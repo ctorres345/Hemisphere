@@ -10,7 +10,9 @@ Python 3.11+, standard library only; runs the same on macOS and Windows.
 copies the working tree into a temporary git clone outside the repo, and runs the project's check command there twice:
 with the change (it must pass), then with every changed file that is not a test restored to the base (docs too;
 files the change added are deleted), so only the changed tests differ from the base. A name the passing run also
-printed does not count. It prints
+printed does not count. With a valid `run-check --stamp` stamp for the same tree, branch and check (matched as
+--mark matches it, and left for --mark), the restored run goes first: a pass is `no` after one run; a failure still
+runs the with-change half after it. A `  with change:` line says which happened (NFX-209). It prints
     Tests-Fail-Without: <verdict> <tree> base:<hash>
 and, for `yes`, one `  failing: <name>` line per failing test. Verdicts:
     yes            the restored run failed and named a failing test, or could not import  exit 0
@@ -33,13 +35,14 @@ reads it (the default branch's copy when it has one):
                                 (src/test*/, src/androidTest*/, src/*Test/), or a *Test.* / *Tests.* name outside
                                 src/main/, src/*Main/ and src/testFixtures/
     failure_pattern = "regex"   matched per line against the restored run's output; group 1 (or the whole match) is a
-                                failing test's name; default covers unittest, pytest, go, cargo and Gradle
+                                failing test's name; default covers unittest, pytest, go, cargo,
+                                Gradle and Flutter
 
 A finished run writes a signed stamp in the git dir (claude-testfail-pass) binding tree, branch, base, check and
 config. `attest` never runs anything: it prints the same line, with run's exit code, for a stamp that matches the
 current tree, else exits 2.
 Both clone runs hold one machine-wide suite slot, taken after the clone (NFX-217; rules in suite_slot.py).
-The gate is the one --mark runs, never a project's own .claude/hooks copy (NFX-214; gate_paths).
+The gate is the one --mark runs, never a project's own .claude/hooks or .gemini/... copy (NFX-214, NFX-316; gate_paths).
 The real working tree and index are never written; a run that finds the tree changed refuses. Same trust limits as
 prove.py: see docs/review-gate.md.
 """
@@ -52,6 +55,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -63,12 +67,22 @@ KIND = "testfail"
 MAX_NAMED = 20
 TAIL_LINES = 20
 RESTORE_BATCH = 100  # paths per git command, so the command line stays short on Windows
+CLONE_PARENT_PREFIX = "testfail-"
+CLONE_DIR = "repo"
+FLUTTER_CLONE_PATH = r"(?=/|[A-Za-z]:[\\/])(?:.*[\\/]" + CLONE_PARENT_PREFIX + r"[^\\/]+[\\/]" + CLONE_DIR + r"[\\/])?"
+FLUTTER_NOT_A_LOAD_FAILURE = r"(?!loading .*_test\.dart(?: |$))"
+FLUTTER_TEST = FLUTTER_CLONE_PATH + r"(.*?_test\.dart: " + FLUTTER_NOT_A_LOAD_FAILURE + r".+?)"
+# The summary lists 4 tests when more than 5 fail, and [E] lines have no path when one file runs, so both are read.
+FLUTTER_PROGRESS_FAILURE = r"^\d+:\d\d \+\d+(?: ~\d+)?(?: -\d+)?: " + FLUTTER_TEST + r"(?<! - did not complete) \[E\]$"
+FLUTTER_SUMMARY_FAILURE = r"^  " + FLUTTER_TEST + r"(?<! \(did not complete\))$"
 DEFAULT_PATTERN = "|".join([
     r"^(?:FAIL|ERROR): (\S+ \((?!unittest\.loader)[^)]*\))",  # unittest; _FailedTest is an import error, not a test
     r"^FAILED (\S+::\S+)",                                    # pytest (not unittest's "FAILED (errors=1)")
     r"^--- FAIL: (\S+)",                                       # go
     r"^test (\S+) \.\.\. FAILED$",                             # cargo
     r"^(\S.* > \S.*) FAILED$",                                 # Gradle
+    FLUTTER_PROGRESS_FAILURE,
+    FLUTTER_SUMMARY_FAILURE,
 ])
 # Python's import errors, found anywhere in a line (pytest prefixes them with "E   "): the missing module, or the name
 # a `from pkg import n` could not find, read as the module pkg.n (NFX-222).
@@ -82,6 +96,11 @@ SUITE_LINE = re.compile("|".join([RUN_CHECKS_SUITE_FAILED, UNITTEST_MODULE_UNLOA
 GIT_ENV_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")  # as the gate's run_check drops them
 RUNNING_MARKER = "claude-testfail-running"  # read by claude/hooks/testfail-running.py (NFX-271)
 VERDICT_EXIT = {"yes": 0, "n/a": 0, "no": 1, "build": 1, "baseline-fail": 1}
+WITH_CHANGE_SOURCE = {  # the `with change:` line run and attest print (NFX-209)
+    "stamp": "run-check --stamp pass for this tree; not run again",
+    "fallback": "run in the clone after the restored run failed (a run-check stamp stands in only for a no)",
+    "clone": "run in the clone",
+}
 
 
 class Refused(Exception):
@@ -120,6 +139,7 @@ def gate_paths(cwd):
     """Where the review gate may come from, reader first (NFX-214; the rule via_run.py follows, NFX-207), as
     (path, kind) pairs, plus the trusted paths a refusal names. The gate --mark runs comes first:
       installed  <home>/.claude/hooks/review-gate.py
+      agy        <home>/.gemini/config/plugins/nousfx/hooks/review-gate.py, hash-checked against hooks.json (NFX-316)
       cloud      <git-dir>/nousfx-gate/current/hooks/review-gate.py, the default branch's copy the project hook
                  extracts when there is no ~/.claude. git runs with every GIT_* variable dropped: a committed
                  settings `env` block could point GIT_DIR at a fake git dir in the repo.
@@ -131,6 +151,7 @@ def gate_paths(cwd):
                  name; a committed link from .claude/skills into a claude/ folder still has a `.claude` abspath."""
     home = home_dir()
     installed = os.path.join(home or "<home>", ".claude", "hooks", "review-gate.py")
+    agy = os.path.join(home or "<home>", ".gemini", "config", "plugins", "nousfx", "hooks", "review-gate.py")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     # A committed folder that looks like a bare repo is not a git dir: --show-toplevel fails inside any git dir,
     # and safe.bareRepository=explicit (git 2.38+) refuses bare discovery as a second layer.
@@ -142,24 +163,68 @@ def gate_paths(cwd):
     except (OSError, subprocess.SubprocessError):
         git_dir = ""  # not a repo, or no git: no cloud copy to find
     cloud = os.path.join(git_dir or "<git-dir>", "nousfx-gate", "current", "hooks", "review-gate.py")
-    paths = ([(installed, "installed")] if home else []) + ([(cloud, "cloud")] if git_dir else [])
+    paths = ([(installed, "installed"), (agy, "agy")] if home else []) + ([(cloud, "cloud")] if git_dir else [])
     roots = [os.path.normpath(os.path.join(os.path.dirname(me), "..", "..", ".."))
              for me in (os.path.abspath(__file__), os.path.realpath(__file__))]
     if all(os.path.basename(root) == "claude" for root in roots):
         # normpath, so the `..` steps are taken in the path as written: the OS would walk them through a symlink
         paths += [(os.path.join(root, "hooks", "review-gate.py"), "checkout") for root in roots]
-    return paths, (installed, cloud)
+    return paths, (installed, agy, cloud)
 
 
 def find_gate(cwd):
     """The first gate in gate_paths() that exists, as (path, kind). None found: refuse, naming the trusted paths."""
-    paths, (installed, cloud) = gate_paths(cwd)
+    paths, (installed, agy, cloud) = gate_paths(cwd)
     found = next(((p, kind) for p, kind in paths if os.path.isfile(p)), None)
     if found is None:
-        raise Refused(f"no trusted review gate: looked for {installed} and {cloud}. The repo's own "
-                      ".claude/hooks/review-gate.py is never loaded: it is code under review. Re-run the NousFX sync "
-                      "(in a cloud session, any Bash call lets the project hook extract the default branch's gate)")
+        raise Refused(f"no trusted review gate: looked for {installed}, {agy} and {cloud}. The repo's own "
+                      ".claude/hooks/review-gate.py and .gemini/... copies are never loaded: they are code under "
+                      "review. Re-run the NousFX sync (in a cloud session, any Bash call lets the project hook "
+                      "extract the default branch's gate)")
     return found
+
+
+def verify_agy_gate(path):
+    """Refuse the agy plugin gate unless hooks.json names its sha256 (and pr_create_parser.py's) in --expect
+    (NFX-316). agy file tools are not hooked yet, so a model could edit the plugin gate; hooks.json is guarded."""
+    hooks_dir = os.path.dirname(path)
+    hooks_json = os.path.join(os.path.dirname(hooks_dir), "hooks.json")
+    sync_hint = "Run `python3 -B scripts/nousfx_sync.py --tools agy` to refresh it."
+    try:
+        with open(hooks_json, encoding="utf-8") as f:
+            command = json.load(f)["nousfx-review-gate"]["PreToolUse"][0]["hooks"][0]["command"]
+        if not isinstance(command, str):
+            raise TypeError("hook command is not a string")
+        argv = [a.strip('"') for a in shlex.split(command, posix=os.name != "nt")]
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Refused(f"cannot verify agy review gate {path}: {hooks_json} is missing or malformed ({e}). "
+                      f"{sync_hint}") from None
+    expect = None
+    for i, arg in enumerate(argv):
+        if arg == "--expect" and i + 1 < len(argv):
+            expect = argv[i + 1]
+            break
+        if arg.startswith("--expect="):
+            expect = arg.split("=", 1)[1]
+            break
+    want = expect.lower().split(",") if expect else []
+    if len(want) < 3 or any(len(h) != 64 or any(c not in "0123456789abcdef" for c in h) for h in want[1:3]):
+        raise Refused(f"cannot verify agy review gate {path}: {hooks_json} has a missing or malformed --expect "
+                      f"hash list. {sync_hint}")
+    for target, expected in ((path, want[1]), (os.path.join(hooks_dir, "pr_create_parser.py"), want[2])):
+        try:
+            with open(target, "rb") as f:
+                actual = hashlib.sha256(f.read()).hexdigest()
+        except OSError as e:
+            raise Refused(f"cannot verify agy review gate {target} against {hooks_json}: {e}. {sync_hint}") from None
+        if actual != expected:
+            raise Refused(f"agy review gate {target} does not match the hash in {hooks_json} "
+                          f"(the plugin file may have been edited). {sync_hint}")
+    for shadow in ("pr_create_parser", "__pycache__"):
+        shadow_path = os.path.join(hooks_dir, shadow)
+        if os.path.exists(shadow_path):
+            raise Refused(f"agy review gate refused: unexpected {shadow_path} could shadow a verified plugin "
+                          f"module. {sync_hint}")
 
 
 def too_old_hint(kind):
@@ -173,6 +238,8 @@ def load_gate(cwd=None):
     load, or lacks a name this script needs, refuses: the next candidate is never tried. The gate puts its own folder
     first on sys.path when it loads, and its `import git_refs` runs later, so sys.path is not restored."""
     path, kind = find_gate(cwd or os.getcwd())
+    if kind == "agy":
+        verify_agy_gate(path)
     spec = importlib.util.spec_from_file_location("review_gate_for_testfail", path)
     module = importlib.util.module_from_spec(spec)
     with refusing(f"cannot load {path}"):
@@ -424,10 +491,44 @@ def verdict_from_logs(s, added, log1, log2):
     return ("yes" if named else "build"), named, notes
 
 
+def check_stamp(gate, s):
+    """The pass time of a `run-check --stamp` stamp for this tree, branch and check (NFX-209), else None. Checked the
+    way --mark checks it (signed, same gate tree hash) and left in place: the next --mark still uses it. A gate without
+    stamp_fields, or a stamp it cannot read, is None."""
+    if not hasattr(gate, "stamp_fields"):
+        return None
+    try:
+        stamp = gate.valid_stamp(s.top, gate.stamp_fields(s.tree, s.branch, s.check))
+    except Exception:
+        return None
+    return (stamp.get("time") or "an unknown time") if stamp else None
+
+
+def run_with_change(gate, s, copy, log1, suffix=""):
+    """None when the check passes with the change in the clone, else the baseline-fail result. A timeout refuses."""
+    ok, why = gate.run_check(copy, s.check, log1)
+    if not ok:
+        if why.startswith("did not finish"):
+            raise Refused(f"the check with the change {why}; a timeout is never a pass. No stamp recorded.")
+        return "baseline-fail", [], tail(log1), []
+    refuse_if_tree_changed(gate, s, suffix)
+    return None
+
+
+def reset_clone(copy, tree, quiet):
+    """Put the clone back at `tree` with nothing the last run wrote left in it, ignored files included."""
+    git(["clean", "-ffdxq"], copy, quiet)
+    git(["read-tree", "--reset", "-u", tree], copy, quiet)
+
+
 def run_in_copy(gate, s, restore):
-    """(verdict, named, log tail, notes) from the two runs in a temporary clone, which is always removed."""
-    scratch = tempfile.mkdtemp(prefix="testfail-")
-    copy = os.path.join(scratch, "repo")
+    """(verdict, named, log tail, notes, source) from the runs in a temporary clone, which is always removed.
+    A matching run-check stamp (NFX-209) puts the restored run first. When it passes, the verdict is `no` and the
+    with-change run is skipped: source is "stamp". When it fails, the with-change run still runs, after it (source
+    "fallback"): the stamp's pass was in the working tree and left no log, and that run is both the clone's
+    baseline-fail check and the passing log the names are filtered against. Without a stamp, source is "clone"."""
+    scratch = tempfile.mkdtemp(prefix=CLONE_PARENT_PREFIX)
+    copy = os.path.join(scratch, CLONE_DIR)
     log1, log2 = os.path.join(scratch, "with-change.log"), os.path.join(scratch, "restored.log")
     nohooks = os.path.join(scratch, "no-hooks")
     os.mkdir(nohooks)
@@ -442,12 +543,11 @@ def run_in_copy(gate, s, restore):
         slot.enter_context(suite_slot_hold())  # one slot for both runs, so a verdict never queues twice
         write_marker(gate, s)  # NFX-271: time queued for the slot is not run time, so expires starts again
         refuse_if_tree_changed(gate, s)
-        ok, why = gate.run_check(copy, s.check, log1)
-        if not ok:
-            if why.startswith("did not finish"):
-                raise Refused(f"the check with the change {why}; a timeout is never a pass. No stamp recorded.")
-            return "baseline-fail", [], tail(log1), []
-        refuse_if_tree_changed(gate, s, " Stopped after the first half.")
+        stamped = check_stamp(gate, s)
+        if not stamped:
+            baseline = run_with_change(gate, s, copy, log1, " Stopped after the first half.")
+            if baseline:
+                return (*baseline, "clone")
         in_base = set(paths_z(git(["ls-tree", "-r", "-z", "--name-only", s.base], copy)))
         # Remove the added files first, then check out the base ones: safe for a file turned into a folder (or back)
         # and for a case-only rename on a case-insensitive disk.
@@ -459,11 +559,17 @@ def run_in_copy(gate, s, restore):
             git(["checkout", s.base, "--", *back[i:i + RESTORE_BATCH]], copy, quiet)
         ok, why = gate.run_check(copy, s.check, log2)
         if ok:
-            return "no", [], "", []
+            return "no", [], "", [], ("stamp" if stamped else "clone")
         if why.startswith("did not finish"):
             raise Refused(f"the restored check {why}; a timeout is never a pass. No stamp recorded.")
+        if stamped:
+            refuse_if_tree_changed(gate, s)
+            reset_clone(copy, s.tree, quiet)
+            baseline = run_with_change(gate, s, copy, log1)
+            if baseline:
+                return (*baseline, "fallback")
         verdict, named, notes = verdict_from_logs(s, added, log1, log2)
-        return verdict, named, ("" if verdict == "yes" else tail(log2)), notes
+        return verdict, named, ("" if verdict == "yes" else tail(log2)), notes, ("fallback" if stamped else "clone")
     finally:
         slot.close()
         shutil.rmtree(scratch, ignore_errors=True)
@@ -513,13 +619,16 @@ def line(verdict, tree, base, why=""):
     return f"Tests-Fail-Without: {verdict} {tree} base:{base}" + (f" ({why})" if why else "")
 
 
-def report(verdict, tree, base, named, notes, why=""):
-    """What run and attest both print: the verdict line, then the failing names and the notes (NFX-222)."""
+def report(verdict, tree, base, named, notes, why="", source=""):
+    """What run and attest both print: the verdict line, then the failing names, the notes (NFX-222) and where the
+    with-change pass came from (NFX-209)."""
     print(line(verdict, tree, base, why))
     for name in named:
         print(f"  failing: {name}")
     for note in notes:
         print(f"  {note}")
+    if source:
+        print(f"  with change: {source}")
 
 
 def run(args):
@@ -532,12 +641,13 @@ def run(args):
     write_marker(gate, s)
     try:
         tests, production, restore = split(tier, s.top, s.base, s.globs)
-        why = ""
+        why, source = "", ""
         if tests and production and comments_only(s):
             verdict, named, detail, notes, why = "n/a", [], "", [], "comments only"
         elif tests and production:
             with refusing("the test-fail run stopped; nothing was recorded"):
-                verdict, named, detail, notes = run_in_copy(gate, s, restore)
+                verdict, named, detail, notes, used = run_in_copy(gate, s, restore)
+            source = "" if verdict == "baseline-fail" else WITH_CHANGE_SOURCE[used]
         else:
             verdict, named, detail, notes = "n/a", [], "", []
         refuse_if_tree_changed(gate, s)
@@ -545,8 +655,8 @@ def run(args):
         remove_marker(gate, s.top)
     with refusing("cannot write the test-fail stamp"):
         gate.write_stamp(s.top, {**s.fields, "verdict": verdict, "why": why, "named": named, "notes": notes,
-                                 "exit": 0, "time": time.strftime("%Y-%m-%dT%H:%M:%S")}, key, gate.TESTFAIL_STAMP_FILE)
-    report(verdict, s.tree, s.base, named, notes, why)
+                                 "with_change": source, "exit": 0, "time": time.strftime("%Y-%m-%dT%H:%M:%S")}, key, gate.TESTFAIL_STAMP_FILE)
+    report(verdict, s.tree, s.base, named, notes, why, source)
     if why:
         print("  comment_check.py verify: only comments changed, so no run")
     elif verdict == "n/a" and production:
@@ -565,7 +675,8 @@ def attest(args):
     stamp = gate.valid_stamp(s.top, s.fields, gate.TESTFAIL_STAMP_FILE)
     if not stamp or stamp.get("verdict") not in VERDICT_EXIT:
         raise Refused("no valid test-fail stamp for this tree, branch, base and check; run `testfail.py run` again")
-    report(stamp["verdict"], s.tree, s.base, stamp.get("named", []), stamp.get("notes", []), stamp.get("why", ""))
+    report(stamp["verdict"], s.tree, s.base, stamp.get("named", []), stamp.get("notes", []), stamp.get("why", ""),
+           stamp.get("with_change", ""))
     return VERDICT_EXIT[stamp["verdict"]]
 
 
