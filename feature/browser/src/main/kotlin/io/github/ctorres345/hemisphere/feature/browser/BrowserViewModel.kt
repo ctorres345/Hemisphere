@@ -25,6 +25,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -59,6 +61,14 @@ class BrowserViewModel
         private var window: BrowserWindow? = null
         private var settings: Settings? = null
 
+        /**
+         * Each time the screen comes back, for folders whose provider cannot watch. The resume that opens
+         * the screen is not sent: opening lists already.
+         */
+        private val resumes =
+            MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private var openingResumeSeen = false
+
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
@@ -87,6 +97,10 @@ class BrowserViewModel
 
                 BrowserIntent.ToggleLayout -> {
                     toggleLayout()
+                }
+
+                BrowserIntent.Resumed -> {
+                    if (openingResumeSeen) resumes.tryEmit(Unit) else openingResumeSeen = true
                 }
             }
         }
@@ -173,7 +187,7 @@ class BrowserViewModel
             emit(BrowserResult.Pane(pane, PaneResult.ListingStarted(folder, lock)))
             if (lock.locked) return
             val listing =
-                observeFolder(folder)
+                observeFolder(folder, resumes)
                     .onEach { emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, it))) }
                     .launchIn(viewModelScope)
             listings[pane] = listing

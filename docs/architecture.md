@@ -202,7 +202,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   key, so gamepad focus stays on the same entry while later batches land. An error part-way
   through keeps the entries read so far, sets `error`, and the screen shows them with a Retry
   banner. Change signals from `observe` are debounced (300 ms) before a relist, so a copy into
-  the open folder does not relist on every file. Budget: in a 10,000-entry folder the first
+  the open folder does not relist on every file. A job that touched the folder (its destination,
+  or the folder that holds one of its roots) also relists it when it finishes, and a provider
+  without `watch` (SAF) relists only then and when the screen resumes. A relist is sent once,
+  complete, so rows keep their keys and focus does not jump. Budget: in a 10,000-entry folder the first
   rows show in under 300 ms on a low-end handheld (section 10).
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).

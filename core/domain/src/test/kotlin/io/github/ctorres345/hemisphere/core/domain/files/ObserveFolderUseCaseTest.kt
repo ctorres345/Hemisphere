@@ -13,12 +13,14 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -29,7 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The default sort, in a flow that ends, so a listing's flow ends after its last batch. */
+/** The default sort, in a flow that ends. */
 private object DefaultSortOnly : FolderViewRepository {
     override fun observe(folder: FsPath): Flow<FolderSort> = flowOf(FolderSort.DEFAULT)
 
@@ -44,7 +46,7 @@ class ObserveFolderUseCaseTest {
     private val home = FsPath.root(FakeVolumeRepository.TEST_VOLUME)
 
     private fun observe(provider: InMemoryProvider) =
-        ObserveFolderUseCase(FakeVolumeRepository(provider, home), DefaultSortOnly, dispatcher)
+        ObserveFolderUseCase(FakeVolumeRepository(provider, home), DefaultSortOnly, FakeJobQueue(), dispatcher)
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
 
@@ -56,7 +58,7 @@ class ObserveFolderUseCaseTest {
                     addFolder(home, file("b.txt"), folder("zeta"), file("A.txt"), folder("Alpha"))
                 }
 
-            val listing = observe(provider)(home).last()
+            val listing = observe(provider)(home).first { it.complete }
 
             assertEquals(listOf("Alpha", "zeta", "A.txt", "b.txt"), listing.entries.map { it.name })
             assertEquals(true, listing.complete)
@@ -76,7 +78,7 @@ class ObserveFolderUseCaseTest {
                     )
                 }
 
-            assertEquals(listOf("keep"), observe(provider)(home).last().entries.map { it.name })
+            assertEquals(listOf("keep"), observe(provider)(home).first { it.complete }.entries.map { it.name })
         }
 
     @Test
@@ -84,7 +86,7 @@ class ObserveFolderUseCaseTest {
         test {
             val provider = InMemoryProvider(batchSize = 2).apply { addFolder(home, file("c"), file("a"), file("b")) }
 
-            val listings = observe(provider)(home).toList()
+            val listings = observe(provider)(home).take(3).toList()
 
             assertEquals(
                 listOf(
@@ -110,7 +112,7 @@ class ObserveFolderUseCaseTest {
                     failNext(home, FsError.Io("disk"), failAfterBatches = 1)
                 }
 
-            val listing = observe(provider)(home).last()
+            val listing = observe(provider)(home).first { it.complete }
 
             assertEquals(Listing(listOf(file("a")), complete = true, error = FsError.Io("disk")), listing)
         }
@@ -119,13 +121,13 @@ class ObserveFolderUseCaseTest {
     fun `an empty folder completes with no entries`() =
         test {
             val provider = InMemoryProvider().apply { addFolder(home) }
-            assertEquals(listOf(Listing(emptyList(), complete = true)), observe(provider)(home).toList())
+            assertEquals(listOf(Listing(emptyList(), complete = true)), observe(provider)(home).take(1).toList())
         }
 
     @Test
     fun `a folder on an unknown volume is VolumeUnavailable`() =
         test {
-            val listing = observe(InMemoryProvider())(FsPath.root(VolumeId("gone"))).toList()
+            val listing = observe(InMemoryProvider())(FsPath.root(VolumeId("gone"))).take(1).toList()
             assertEquals(listOf(Listing(emptyList(), complete = true, error = FsError.VolumeUnavailable)), listing)
         }
 
@@ -141,7 +143,8 @@ class ObserveFolderUseCaseTest {
                             awaitCancellation()
                         }
                 }
-            val useCase = ObserveFolderUseCase(FakeVolumeRepository(stalls, home), DefaultSortOnly, dispatcher)
+            val useCase =
+                ObserveFolderUseCase(FakeVolumeRepository(stalls, home), DefaultSortOnly, FakeJobQueue(), dispatcher)
             val seen = mutableListOf<Listing>()
 
             val job = launch { useCase(home).collect { seen += it } }

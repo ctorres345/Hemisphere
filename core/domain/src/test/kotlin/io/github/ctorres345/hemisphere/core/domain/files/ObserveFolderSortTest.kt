@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
+import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -35,7 +36,7 @@ class ObserveFolderSortTest {
                 folder("a"),
             )
         }
-    private val observe = ObserveFolderUseCase(FakeVolumeRepository(provider, home), views, dispatcher)
+    private val observe = ObserveFolderUseCase(FakeVolumeRepository(provider, home), views, FakeJobQueue(), dispatcher)
 
     private fun Listing.names() = entries.map { it.name }
 

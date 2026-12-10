@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -80,7 +81,7 @@ internal class RoomJobQueue(
             } else {
                 val id = JobId(saved)
                 requests[id] = request
-                states.update { it + JobState(id, request.kind, JobStatus.Queued) }
+                states.update { it + request.queuedState(id) }
                 schedule()
                 EnqueueResult.Accepted(id)
             }
@@ -175,7 +176,7 @@ internal class RoomJobQueue(
         states.value =
             dao.all().map { row ->
                 val request = row.savedRequest()
-                val state = row.toState(request?.kind ?: JobKind.Copy)
+                val state = row.toState(request)
                 when {
                     request != null -> {
                         state.also { requests[it.id] = request }

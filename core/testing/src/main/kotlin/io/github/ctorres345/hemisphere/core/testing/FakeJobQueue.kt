@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,7 @@ class FakeJobQueue : JobQueue {
         }
         val id = JobId(nextId++)
         enqueued += request
-        states.update { it + JobState(id, request.kind, JobStatus.Queued) }
+        states.update { it + request.queuedState(id) }
         return EnqueueResult.Accepted(id)
     }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
@@ -78,6 +79,7 @@ fun BrowserScreen(
     val dual = state.shell.layout == PaneLayout.Dual
     val onPaneIntent: (PaneIntent) -> Unit = remember(paneId, onIntent) { { onIntent(BrowserIntent.Pane(paneId, it)) } }
     ReportWindow(onIntent)
+    ReportResume(onIntent)
     // Back clears a selection first, so it stays in the app at a root folder too.
     BackHandler(enabled = tab?.handlesBack == true) { onPaneIntent(PaneIntent.Back) }
     // Single shows the selection in the app bar and the action bar; Dual in the active pane's header.
@@ -100,6 +102,16 @@ fun BrowserScreen(
         },
     ) { padding ->
         Panes(state, onIntent, Modifier.padding(padding).consumeWindowInsets(padding))
+    }
+}
+
+/** Tells the ViewModel each time the screen resumes, so a folder that cannot be watched is read again. */
+@Composable
+private fun ReportResume(onIntent: (BrowserIntent) -> Unit) {
+    val currentOnIntent by rememberUpdatedState(onIntent)
+    LifecycleResumeEffect(Unit) {
+        currentOnIntent(BrowserIntent.Resumed)
+        onPauseOrDispose {}
     }
 }
 
