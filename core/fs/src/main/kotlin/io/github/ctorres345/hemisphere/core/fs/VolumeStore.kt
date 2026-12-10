@@ -20,8 +20,10 @@ sealed interface RemovableMatch {
     ) : RemovableMatch
 
     /**
-     * Two or more saved ids match. The caller asks the user and never guesses: it shows [candidates],
-     * keeps the one the user picks, and may retire the others with [VolumeStore.removeRemovableId].
+     * Two or more saved ids match, so the match alone cannot say which card this is. The volume list
+     * hands them out in order to the cards mounted together; before trusting one (resuming a job),
+     * the caller asks the user: it shows [candidates], keeps the one the user picks, and may retire
+     * the others with [VolumeStore.removeRemovableId].
      */
     data class Ambiguous(
         val candidates: List<VolumeId>,

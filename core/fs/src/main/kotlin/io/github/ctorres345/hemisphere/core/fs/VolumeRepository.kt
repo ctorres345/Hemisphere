@@ -20,6 +20,13 @@ interface VolumeRepository {
     /** The volumes reachable now. Emits the current list on collect, then again when one mounts or goes away. */
     fun observeVolumes(): Flow<List<Volume>>
 
+    /**
+     * Returns once [volume] can be looked up: at once for internal storage, and for a removable
+     * volume once the volumes mounted at start are known, so [providerFor] right after a cold start
+     * does not call a mounted SD card unavailable. Call it before [providerFor] from a coroutine.
+     */
+    suspend fun awaitVolume(volume: VolumeId) = Unit
+
     /** What [volume]'s file system refuses, or `VolumeUnavailable` when it is not mounted. */
     fun limitsFor(volume: VolumeId): FsResult<VolumeLimits>
 }

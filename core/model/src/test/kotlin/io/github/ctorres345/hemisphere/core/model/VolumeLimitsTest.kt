@@ -51,4 +51,12 @@ class VolumeLimitsTest {
         assertNull(VolumeLimits.FAT32.check("x".repeat(255)))
         assertEquals(FsError.InvalidName, VolumeLimits.FAT32.check("x".repeat(256)))
     }
+
+    @Test
+    fun `exFAT keeps the FAT name rules and has no size cap`() {
+        assertNull(VolumeLimits.EXFAT.check("a.bin", 5L * 1024 * 1024 * 1024))
+        assertEquals(FsError.InvalidName, VolumeLimits.EXFAT.check("a:b"))
+        assertEquals(FsError.InvalidName, VolumeLimits.EXFAT.check("name."))
+        assertEquals(true, VolumeLimits.EXFAT.caseInsensitive)
+    }
 }

@@ -47,6 +47,12 @@ data class VolumeLimits(
                 maxNameLength = FAT_MAX_NAME,
             )
 
+        /**
+         * exFAT: the FAT name rules, but files may be larger than 4 GiB, so there is no size cap.
+         * Also used for a driver that serves both FAT32 and exFAT (Samsung's `sdfat`).
+         */
+        val EXFAT = FAT32.copy(maxFileSize = null)
+
         private const val FAT_MAX_NAME = 255
     }
 }
