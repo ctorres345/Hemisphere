@@ -1,7 +1,9 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
+import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
@@ -23,6 +25,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.robolectric.RuntimeEnvironment
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Builds queues over one in-memory `state.db`, with runners that wait for the test to release them. */
 internal class JobsTestKit {
@@ -33,6 +36,9 @@ internal class JobsTestKit {
                 StateDatabase::class.java,
             ).build()
     val runner = GateRunner()
+
+    /** The DAO every queue of this kit writes through; it fails writes on demand. */
+    val dao = FailingDao(database.jobs())
     private val scopes = mutableListOf<CoroutineScope>()
 
     fun queue(
@@ -40,7 +46,7 @@ internal class JobsTestKit {
         clock: () -> Long = { 0L },
     ): RoomJobQueue {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also(scopes::add)
-        return RoomJobQueue(database, runners, scope, clock)
+        return RoomJobQueue(database, runners, scope, clock, dao)
     }
 
     /** Saves a row as an earlier run of the app left it. */
@@ -53,6 +59,43 @@ internal class JobsTestKit {
 
     fun close() {
         scopes.forEach { it.cancel() }
+    }
+}
+
+/**
+ * Passes every call to the real DAO, except that status and progress writes throw
+ * [SQLiteFullException] while [failStatus] or [failProgress] is set, as on a full disk.
+ */
+internal class FailingDao(
+    private val real: JobsDao,
+) : JobsDao by real {
+    @Volatile var failStatus = false
+
+    @Volatile var failProgress = false
+
+    /** How many status writes were tried, failed ones included. */
+    val statusWrites = AtomicInteger()
+
+    override suspend fun setStatus(
+        id: Long,
+        status: String,
+        error: String?,
+    ) {
+        statusWrites.incrementAndGet()
+        if (failStatus) throw SQLiteFullException("database or disk is full")
+        real.setStatus(id, status, error)
+    }
+
+    override suspend fun saveProgress(
+        id: Long,
+        itemsDone: Long,
+        itemsTotal: Long?,
+        bytesDone: Long,
+        bytesTotal: Long?,
+        currentItem: String?,
+    ) {
+        if (failProgress) throw SQLiteFullException("database or disk is full")
+        real.saveProgress(id, itemsDone, itemsTotal, bytesDone, bytesTotal, currentItem)
     }
 }
 

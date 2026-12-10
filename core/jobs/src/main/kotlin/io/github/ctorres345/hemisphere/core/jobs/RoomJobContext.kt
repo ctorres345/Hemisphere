@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import androidx.room.withTransaction
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
+import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.jobs.db.savedProgress
@@ -21,16 +22,16 @@ import kotlinx.coroutines.withContext
  * Used from the runner's coroutine only, then [flush] once it ends.
  */
 internal class RoomJobContext(
-    override val id: JobId,
     override val request: JobRequest,
     row: JobEntity,
     private val database: StateDatabase,
     private val clock: () -> Long,
+    private val dao: JobsDao,
     private val publish: (JobProgress, FsPath?) -> Unit,
 ) : JobContext {
+    override val id: JobId = JobId(row.id)
     override val cursor: JobCursor = row.savedCursor()
     private var progress: JobProgress = row.savedProgress()
-    private val dao = database.jobs()
     private var item: FsPath? = null
     private var lastSave: Long? = null
     private var unsaved = false
