@@ -1,15 +1,14 @@
 # Refreshing screenshot goldens
 
 The Roborazzi screenshot tests compare Compose renders with the PNG goldens in each module's
-`src/test/screenshots/` (`ScreenshotConventionPlugin` in `build-logic/`). This page is the whole
-procedure for updating them. Follow it instead of rebuilding it from memory.
+`src/test/screenshots/` (`ScreenshotConventionPlugin` in `build-logic/`). This is how to update them.
 
 ## When the goldens need a refresh
 
 - Your change alters what a screenshot test draws: layout, tokens, copy, icons, a new state.
 - You add or rename a screenshot test (a new golden, or an old one that no test writes any more).
 - `gradle-check` fails on the PR with a Roborazzi comparison error and the new look is the intended
-  one. If it is not intended, fix the code instead (see "When the comparison fails" below).
+  one (see "When the comparison fails").
 
 ## The goldens are Linux renders
 
@@ -18,8 +17,8 @@ anti-alias another way), so `./gradlew check` runs `verifyRoborazziDebug` only o
 the comparison on a Mac. A green local `check` on a Mac says nothing about the goldens.
 
 A local `./gradlew recordRoborazziDebug` is fine for looking at a render. Never commit its output:
-throw it away with `git restore --source=HEAD -- '*/src/test/screenshots/'` (and `git clean` for new
-files) before you go on.
+throw it away with `git restore --source=HEAD -- '*/src/test/screenshots/*'` (and `git clean -f -- '*/src/test/screenshots/*'` for new files, after a look at `git clean -n` with
+the same path) before you go on.
 
 ## Steps
 
@@ -31,19 +30,20 @@ files) before you go on.
    tools/goldens/refresh.sh cesar/<KEY>
    ```
 
-   The script dispatches the `android` workflow on the branch with `record-screenshots=true`, waits
-   for the new run whose head SHA is the branch tip (an older run on the same commit is never
-   used), checks that its `record-goldens` job passed, downloads the `screenshot-goldens` artifact
-   and copies it into the tree. It refuses `mvp`, `main`, another checked-out branch and an
-   unpushed HEAD. It rejects an artifact holding anything but PNGs under `*/src/test/screenshots/`,
-   so nothing else can be overwritten. It does not commit.
+   It dispatches the `android` workflow there with `record-screenshots=true`, waits for the new
+   run on the branch tip (never an older run on the same commit) until its `record-goldens` job
+   passes, downloads the `screenshot-goldens` artifact and copies it into the tree. It does not
+   commit. It refuses `mvp`, `main`, another checked-out branch and an unpushed HEAD, and it copies
+   nothing if the artifact holds anything but PNGs under `*/src/test/screenshots/`.
 
-   By hand, the same thing is: `gh workflow run android.yml --ref cesar/<KEY> -f
-   record-screenshots=true`, wait for that run, `gh run download <run-id> -n screenshot-goldens -D
-   <tmp>`, then copy `<tmp>` over the repo root (the artifact keeps repo paths). The run's overall
-   result is failure because its `gradle-check` still sees the old goldens; only `record-goldens`
-   counts.
+   By hand: `gh workflow run android.yml --ref cesar/<KEY> -f record-screenshots=true`, wait for
+   that run's `record-goldens` job (the run as a whole fails, since its `gradle-check` still sees
+   the old goldens), `gh run download <run-id> -n screenshot-goldens -D <tmp>`, then copy `<tmp>`
+   over the repo root: the artifact keeps repo paths.
 3. Look at the changed PNGs (`git status`, open them) and check each change is one you meant.
+   After a renamed or removed test, `git rm` its old PNG by hand: the script only adds and
+   overwrites files, the artifact still carries the old tracked one, and Roborazzi does not flag
+   a golden that no test reads.
 4. Commit them: `git add '*/src/test/screenshots/*.png'` and a commit such as
    `HEM-<n>: Re-record screenshot goldens on CI`, with your DCO sign-off.
 5. The commit changes the tree, so the review gate's earlier stamp and mark no longer match. Run
@@ -52,8 +52,6 @@ files) before you go on.
    names, never the repo copy under `.claude/hooks/`). The Mac check skips the comparison, so it
    passes. Then `python3 <gate> attest`, update the PR body's gate lines, and push. `gradle-check`
    on CI now compares against the new goldens.
-
-Plan the record run before the final review round, so the goldens commit is not the last surprise.
 
 ## When the comparison fails
 
