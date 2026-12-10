@@ -13,17 +13,18 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
  */
 internal class UnsavedStatuses(
     private val dao: JobsDao,
+    private val show: (JobId, JobStatus, String?) -> Unit,
 ) {
-    private val pending = linkedMapOf<JobId, Pair<JobStatus, String?>>()
+    private val pending = linkedMapOf<JobId, Kept>()
 
-    /** Keeps [status] for job [id], replacing an older unsaved one. */
-    fun keep(
+    /** Shows [status] for job [id] at once and keeps it to write, replacing an older unsaved one. */
+    fun showAndKeep(
         id: JobId,
         status: JobStatus,
         error: String?,
     ) {
-        pending.remove(id)
-        pending[id] = status to error
+        putLast(id, Kept(status, error))
+        show(id, status, error)
     }
 
     /** Forgets job [id]'s unsaved status: a newer one was written, or its row is gone. */
@@ -36,13 +37,26 @@ internal class UnsavedStatuses(
     suspend fun save() {
         val iterator = pending.entries.iterator()
         while (iterator.hasNext()) {
-            val (id, ended) = iterator.next()
+            val (id, kept) = iterator.next()
             try {
-                dao.setStatus(id.value, ended.first.name, ended.second)
+                dao.setStatus(id.value, kept.status.name, kept.error)
             } catch (e: SQLiteException) {
                 return
             }
             iterator.remove()
         }
     }
+
+    private fun putLast(
+        id: JobId,
+        kept: Kept,
+    ) {
+        pending.remove(id)
+        pending[id] = kept
+    }
+
+    private data class Kept(
+        val status: JobStatus,
+        val error: String?,
+    )
 }

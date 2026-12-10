@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
  * waiting on a conflict keeps its slot, since its runner is still running.
  *
  * A job's final status is shown even when its write fails (a full disk); it is kept in
- * [unsaved] and written on the queue's next change, so a failed job never comes back `Queued`.
+ * [unsaved] and written on the queue's next change, so once writes succeed again a failed job
+ * never comes back `Queued`. A process death before then loses it (see [UnsavedStatuses]).
  */
 internal class RoomJobQueue(
     private val database: StateDatabase,
@@ -56,7 +57,10 @@ internal class RoomJobQueue(
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
-    private val unsaved = UnsavedStatuses(dao)
+    private val unsaved =
+        UnsavedStatuses(dao) { id, status, error ->
+            states.patch(id) { it.copy(status = status, error = error) }
+        }
 
     @Volatile private var ready: Deferred<Unit> = loadAsync()
 
@@ -224,9 +228,7 @@ internal class RoomJobQueue(
                 true
             }
         } catch (e: SQLiteException) {
-            // Its row may still say Queued, so a restart would run it again: keep Failed to write.
-            unsaved.keep(id, JobStatus.Failed, e.message)
-            states.patch(id) { it.copy(status = JobStatus.Failed, error = e.message) }
+            unsaved.showAndKeep(id, JobStatus.Failed, e.message)
             false
         }
     }
@@ -272,8 +274,7 @@ internal class RoomJobQueue(
         context: RoomJobContext,
         status: JobStatus?,
         error: String?,
-    ) = lock.withLock {
-        unsaved.save()
+    ) = locked {
         val id = context.id
         running.remove(id)
         val asked = stopAs.remove(id)
@@ -284,9 +285,8 @@ internal class RoomJobQueue(
                 else -> JobStatus.Paused
             }
         try {
-            context.flush()
-        } catch (e: SQLiteException) {
-            // Flushed before the status: progress saves only while the row says Running.
+            context.flushWhileRunning()
+        } catch (ignored: SQLiteException) {
         }
         setStatusOrKeep(id, ended, error)
         schedule()
@@ -312,8 +312,7 @@ internal class RoomJobQueue(
         try {
             setStatus(id, status, error)
         } catch (e: SQLiteException) {
-            unsaved.keep(id, status, error)
-            states.patch(id) { it.copy(status = status, error = error) }
+            unsaved.showAndKeep(id, status, error)
         }
     }
 

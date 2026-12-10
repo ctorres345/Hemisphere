@@ -53,9 +53,8 @@ class JobQueueWriteFailureTest {
             assertEquals(JobStatus.Failed.name, kit.row(id).status)
             assertEquals(next, kit.runner.awaitStart())
 
-            // As after process death: the failed copy is not run again.
-            val restarted = kit.queue()
-            restarted.awaitStatus(id, JobStatus.Failed)
+            val afterProcessDeath = kit.queue()
+            afterProcessDeath.awaitStatus(id, JobStatus.Failed)
             assertTrue(kit.runner.noStart())
         }
 
@@ -64,9 +63,10 @@ class JobQueueWriteFailureTest {
         runBlocking<Unit> {
             val runner =
                 JobRunner { job ->
-                    job.progress(JobProgress(bytesDone = 1), null)
-                    // Within the save interval, so only the flush would save it.
-                    job.progress(JobProgress(bytesDone = 2), null)
+                    val savedAtOnce = JobProgress(bytesDone = 1)
+                    val unsavedWithinInterval = JobProgress(bytesDone = 2)
+                    job.progress(savedAtOnce, null)
+                    job.progress(unsavedWithinInterval, null)
                     kit.dao.failProgress = true
                 }
             val queue = kit.queue(mapOf(JobKind.Delete to runner))
@@ -83,19 +83,22 @@ class JobQueueWriteFailureTest {
             val queue = kit.queue()
             kit.dao.failStatus = true
             val first = queue.enqueue(delete(path("sd", "a"))).id()
+            val second = queue.enqueue(delete(path("sd", "b"))).id()
             queue.awaitStatus(first, JobStatus.Failed)
+            queue.awaitStatus(second, JobStatus.Failed)
             val tries = kit.dao.statusWrites.get()
 
             delay(QUIET_MS)
             assertEquals(tries, kit.dao.statusWrites.get())
 
-            // One retry of the kept status, which fails and ends the pass, then the new job's start.
-            val second = queue.enqueue(delete(path("sd", "b"))).id()
-            queue.awaitStatus(second, JobStatus.Failed)
-            assertEquals(tries + 2, kit.dao.statusWrites.get())
+            val third = queue.enqueue(delete(path("sd", "c"))).id()
+            queue.awaitStatus(third, JobStatus.Failed)
+            val firstKeptRetryEndsThePass = 1
+            val thirdStart = 1
+            assertEquals(tries + firstKeptRetryEndsThePass + thirdStart, kit.dao.statusWrites.get())
         }
 
     private companion object {
-        const val QUIET_MS = 300L
+        const val QUIET_MS = 1_000L
     }
 }
