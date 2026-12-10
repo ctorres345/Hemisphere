@@ -176,7 +176,8 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   and restoring from Trash depend on it. Internal storage is `primary`; an SD card or USB drive
   is its file-system UUID (`StorageVolume.getUuid()`); a folder granted by hand is its tree URI;
   a network share (v1.x) is its saved connection id. A removable volume with no UUID gets a
-  random id saved in `VolumeStore`, matched by label and capacity, and the user confirms the
+  random id saved in `VolumeStore`, matched by capacity (not the label or kind, which come from a
+  description the system translates when the volume has no label), and the user confirms the
   match before a job resumes on it. FAT serials are 32 bits and can repeat across cards, so a
   resumed job also checks that its next source and target still look as recorded (size and
   modified time) and pauses with `VolumeUnavailable` if not.
@@ -257,7 +258,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   exception text never reaches the screen.
 - **Volume limits**: each `Volume` reports its file-system limits (maximum file size, forbidden
   name characters, case-insensitive names). FAT32 SD cards and USB drives cap files at 4 GB and
-  reject `: ? " * | < > \` in names. `JobRunner` checks each item against the destination's
+  reject `: ? " * | < > \` in names. `core:fs` reads the file-system type from the mount table (on Android
+  11+ the `/mnt/media_rw/<uuid>` mount behind the FUSE view): `vfat` gets the FAT32 preset; exFAT
+  (and Samsung's `sdfat`, which serves both) gets the FAT name rules and no size cap; anything
+  unknown gets no preset, and the write's own `FileTooLarge` (`EFBIG`) is the backstop. `JobRunner` checks each item against the destination's
   limits before copying that item's bytes, and conflict checks use `EntryKey`, so they ignore
   case on case-insensitive volumes.
 - **Serialized paths**: `FsPath` has one stable string form, defined in `core:model`. It starts

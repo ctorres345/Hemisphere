@@ -54,6 +54,7 @@ class ObserveFolderUseCase
         /** The folder's entries as read so far, unsorted. */
         private fun read(dir: FsPath): Flow<Listing> =
             flow {
+                volumes.awaitVolume(dir.volume)
                 val provider =
                     when (val found = volumes.providerFor(dir.volume)) {
                         is FsResult.Err -> return@flow emit(Listing(emptyList(), complete = true, error = found.error))

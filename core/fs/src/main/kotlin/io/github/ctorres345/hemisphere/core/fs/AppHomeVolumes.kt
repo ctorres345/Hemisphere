@@ -29,8 +29,9 @@ val PrimaryVolume = VolumeId("primary")
  * served only while [storageAccess] is granted, and the app's own `home` folder under [appFilesDir].
  * In debug builds a new app home gets a few sample folders and files on its first listing, so
  * there is something to see. Release builds never seed ([BuildConfig.SEED_SAMPLES]) and start with
- * an empty app home. SD cards and picked folders come with later tickets. Changes on internal
- * storage are passed to [mediaScanner], so other apps see them.
+ * an empty app home. [DeviceVolumeRepository] adds SD cards and USB drives; picked folders come
+ * with the SAF ticket. Changes on internal storage are passed to [mediaScanner], so other apps
+ * see them.
  */
 fun appHomeVolumes(
     appFilesDir: File,

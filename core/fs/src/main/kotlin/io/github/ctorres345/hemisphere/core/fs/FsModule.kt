@@ -3,12 +3,16 @@ package io.github.ctorres345.hemisphere.core.fs
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.util.Log
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.ctorres345.hemisphere.core.model.Volume
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 /**
@@ -33,13 +37,42 @@ object FsModule {
     fun volumeRepository(
         @ApplicationContext context: Context,
         storageAccess: StorageAccess,
+        volumeStore: VolumeStore,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): VolumeRepository =
-        appHomeVolumes(
-            appFilesDir = context.filesDir,
-            primaryRoot = Environment.getExternalStorageDirectory(),
-            storageAccess = storageAccess,
+    ): VolumeRepository {
+        val mediaScanner = AndroidMediaScanner(context)
+        return DeviceVolumeRepository(
+            base =
+                appHomeVolumes(
+                    appFilesDir = context.filesDir,
+                    primaryRoot = Environment.getExternalStorageDirectory(),
+                    storageAccess = storageAccess,
+                    ioDispatcher = ioDispatcher,
+                    mediaScanner = mediaScanner,
+                ),
+            device =
+                DeviceStorage(
+                    source = AndroidVolumeSource(context),
+                    storageAccess = storageAccess,
+                    probe = FileVolumeProbe,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    mediaScanner = mediaScanner,
+                ),
+            volumeStore = volumeStore,
             ioDispatcher = ioDispatcher,
-            mediaScanner = AndroidMediaScanner(context),
+            // Lives as long as the process, like the singleton it serves.
+            scope = CoroutineScope(SupervisorJob() + ioDispatcher),
+            onChange = ::logVolumes,
         )
+    }
+
+    /**
+     * One debug line each time the removable volumes change, for the manual SD card check. Ids and
+     * states only, never paths (ADR 0008).
+     */
+    private fun logVolumes(volumes: List<Volume>) {
+        if (BuildConfig.DEBUG) {
+            Log.d("HemisphereVolumes", volumes.joinToString { "${it.id.value}:${it.kind}:${it.access}" })
+        }
+    }
 }
