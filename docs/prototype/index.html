@@ -549,7 +549,7 @@ function hintsHTML() {
   if (S.overlay) parts = [h('A', 'Choose'), h('B', 'Close')];
   else if (S.settings) parts = [h('A', 'Change'), h('B', 'Back')];
   else if (tabOf(curPane()).sel.length) parts = [h('A', 'Open'), h('B', 'Clear'), h('X', 'Menu'), h('Y', 'Mark')].concat(S.device === 'phone' ? [] : [h('Start', 'Actions', 1)]);
-  // No rows to open, mark or act on: Ⓐ presses whichever control has focus (the first one, as in the empty state).
+  // No rows to open, mark or act on: Ⓐ presses whichever control has focus (the pane's first tab in Dual, Places in Single).
   else if (isLocked(tabOf(curPane()).path)) parts = [h('A', 'Choose'), h('B', 'Back')];
   else parts = [h('A', 'Open'), h('B', 'Back'), h('X', 'Menu'), h('Y', 'Mark')];
   const end = S.layout === 'dual' && !S.overlay && !S.settings ? `<span class="hint end"><span class="keypair" dir="ltr"><span class="gl sq">L1</span><span class="gl sq">R1</span></span>Pane</span>` : `<span class="hint end"><span class="gl sq">Select</span>${S.layout === 'dual' ? 'Single' : 'Dual'}</span>`;
@@ -639,7 +639,13 @@ function applyFocus(scroll) {
   dev.querySelectorAll('.gf').forEach(el => el.classList.remove('gf'));
   const list = focusables();
   let el = list.find(e => e.dataset.f === S.focus);
-  if (!el) { el = list.find(e => e.classList.contains('row') && +e.dataset.pane === curPane()) || list[0]; if (el) S.focus = el.dataset.f; }
+  // Fallback (design-system.md Focus order): the current pane's first row, then in Dual its first tab
+  // (an empty or locked folder has no rows), then the first control on screen (Places in Single).
+  if (!el) {
+    const inPane = e => +e.dataset.pane === curPane();
+    el = list.find(e => e.classList.contains('row') && inPane(e)) || list.find(e => e.getAttribute('role') === 'tab' && inPane(e)) || list[0];
+    if (el) S.focus = el.dataset.f;
+  }
   if (!el) return;
   el.classList.add('gf'); lastFocus = S.focus;
   if (scroll !== false || pad()) keepVisible(el);

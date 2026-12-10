@@ -360,7 +360,8 @@ HEM-73):
   this folder private." and the line "Only the app that owns it can open it." Nothing can be put
   in it: no New button, no New folder, New file or Select all in the menu, no Paste in the clipboard
   tray (Single), and in Dual, Copy or Move to the pane showing it is refused with the same snackbar.
-  Nothing in the list takes focus, so focus starts on the first control, as in the empty state. The
+  Nothing in the list takes focus, so focus falls back as in the empty state (§14 Focus order: the
+  pane's first tab in Dual, the Places button in Single). The
   hint footer shows only `Ⓐ Choose` and `Ⓑ Back` (plus the layout hint): no Menu or Mark.
 - The lock icon pairs (3:1 against every surface it sits on) are in the contrast matrix. A locked
   row is never selected, but the `accent.tint` pair is kept as a guard in case that changes.
@@ -410,6 +411,9 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
   sides and the order follows what is on screen.
 - Sheets and dialogs trap focus until closed. On close, focus goes back to the element that opened them.
 - Opening a folder puts focus on its first row. Going up puts focus on the folder you came from.
+- When a folder has no rows (empty or locked), focus stays in its pane: in Dual it goes to that
+  pane's first tab, in Single to the Places button. This holds when opening the folder, on L1/R1
+  into its pane and on L2/R2 onto its tab, so Ⓐ never flips the layout or opens the queue by accident.
 
 ### Announcements
 
