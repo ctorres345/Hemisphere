@@ -22,6 +22,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
+import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
@@ -151,8 +152,12 @@ class BrowserViewModel
                     list(pane)
                 }
 
-                // Opening files comes with HEM-68 and the actions with HEM-59, 60 and 61; back at the root is
-                // left to the system.
+                // HEM-59, 60 and 61 run the action on this target; null drops a tap from a folder left since.
+                intent is PaneIntent.Act -> {
+                    tab.actionTarget(intent)
+                }
+
+                // Opening files comes with HEM-68; back at the root is left to the system.
                 else -> {}
             }
         }
