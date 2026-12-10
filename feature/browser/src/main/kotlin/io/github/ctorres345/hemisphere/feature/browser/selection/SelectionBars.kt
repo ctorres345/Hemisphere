@@ -46,6 +46,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 
@@ -138,6 +139,7 @@ private fun LeaveSelection(
 @Composable
 internal fun SelectionActionBar(
     summary: SelectionSummary,
+    from: FsPath,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -158,7 +160,7 @@ internal fun SelectionActionBar(
                     .padding(vertical = HemisphereSpacing.xs),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            SelectionAction.entries.forEach { action -> BarAction(action, summary.allows(action), onIntent) }
+            SelectionAction.entries.forEach { action -> BarAction(action, summary.allows(action), from, onIntent) }
         }
     }
 }
@@ -167,11 +169,12 @@ internal fun SelectionActionBar(
 private fun BarAction(
     action: SelectionAction,
     enabled: Boolean,
+    from: FsPath,
     onIntent: (PaneIntent) -> Unit,
 ) {
     val color = action.color(enabled)
     TextButton(
-        onClick = { onIntent(PaneIntent.Act(action)) },
+        onClick = { onIntent(PaneIntent.Act(action, from)) },
         enabled = enabled,
         shape = HemisphereShapes.row,
         contentPadding = PaddingValues(horizontal = HemisphereSpacing.s, vertical = HemisphereSpacing.xs),
@@ -195,6 +198,7 @@ private fun BarAction(
 @Composable
 internal fun PaneSelectionHeader(
     summary: SelectionSummary,
+    from: FsPath,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -221,9 +225,9 @@ internal fun PaneSelectionHeader(
                 modifier = Modifier.weight(1f),
             )
             HEADER_ACTIONS.forEach { action ->
-                HeaderAction(action, summary.allows(action), compact = compact, onIntent = onIntent)
+                HeaderAction(action, summary.allows(action), compact = compact, from = from, onIntent = onIntent)
             }
-            HeaderOverflow(summary, onIntent)
+            HeaderOverflow(summary, from, onIntent)
         }
     }
 }
@@ -243,10 +247,11 @@ private fun HeaderAction(
     action: SelectionAction,
     enabled: Boolean,
     compact: Boolean,
+    from: FsPath,
     onIntent: (PaneIntent) -> Unit,
 ) {
     val color = action.color(enabled)
-    val onClick = { onIntent(PaneIntent.Act(action)) }
+    val onClick = { onIntent(PaneIntent.Act(action, from)) }
     // Copy and Move go to the other pane; screen readers hear that, not only the verb.
     val name =
         when (action) {
@@ -307,6 +312,7 @@ private fun HeaderAction(
 @Composable
 private fun HeaderOverflow(
     summary: SelectionSummary,
+    from: FsPath,
     onIntent: (PaneIntent) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -327,7 +333,7 @@ private fun HeaderOverflow(
             onDismiss = { open = false },
             onSelectAll = { onIntent(PaneIntent.SelectAll) },
             actions = listOf(SelectionAction.Rename, SelectionAction.More).filter(summary::allows),
-            onAction = { onIntent(PaneIntent.Act(it)) },
+            onAction = { onIntent(PaneIntent.Act(it, from)) },
         )
     }
 }

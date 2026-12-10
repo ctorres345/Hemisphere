@@ -31,11 +31,13 @@ sealed interface PaneIntent {
     data object ClearSelection : PaneIntent
 
     /**
-     * [action] on the selection, from the action bar, or on [entry] alone, from its row's menu. The
-     * actions come with HEM-59, 60 and 61; until then this does nothing.
+     * [action] on the selection, from the action bar, or on [entry] alone, from its row's menu, both
+     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`). The actions come
+     * with HEM-59, 60 and 61; until then this does nothing.
      */
     data class Act(
         val action: SelectionAction,
+        val from: FsPath,
         val entry: Entry? = null,
     ) : PaneIntent
 

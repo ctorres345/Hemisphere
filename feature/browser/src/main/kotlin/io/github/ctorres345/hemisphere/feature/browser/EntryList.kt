@@ -119,7 +119,9 @@ internal fun EntryList(
                 onLongPress = { index ->
                     onIntent(PaneIntent.LongPress(tab.listing.entries[index], from = tab.folder))
                 },
-                onAction = { index, action -> onIntent(PaneIntent.Act(action, entry = tab.listing.entries[index])) },
+                onAction = { index, action ->
+                    onIntent(PaneIntent.Act(action, from = tab.folder, entry = tab.listing.entries[index]))
+                },
             )
         }
     LazyColumn(

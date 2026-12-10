@@ -94,7 +94,10 @@ fun BrowserScreen(
                 BrowserTopBar(tab, dual, onIntent, onOpenSettings)
             }
         },
-        bottomBar = { singleSelection?.let { SelectionActionBar(it, onPaneIntent) } },
+        bottomBar = {
+            val folder = tab?.folder
+            if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
+        },
     ) { padding ->
         Panes(state, onIntent, Modifier.padding(padding).consumeWindowInsets(padding))
     }

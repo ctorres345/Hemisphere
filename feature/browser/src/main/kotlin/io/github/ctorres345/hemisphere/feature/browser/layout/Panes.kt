@@ -135,7 +135,7 @@ private fun Pane(
 
                     look.active -> {
                         val summary = remember(tab.listing, tab.selection) { tab.selectionSummary() }
-                        PaneSelectionHeader(summary, onPaneIntent)
+                        PaneSelectionHeader(summary, tab.folder, onPaneIntent)
                     }
 
                     else -> {
