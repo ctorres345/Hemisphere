@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
+import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedRequest
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
@@ -39,19 +40,27 @@ import kotlinx.coroutines.withContext
  * A pause or cancel records what was asked, then cancels the runner's coroutine; when it ends,
  * its progress is flushed and the status written, and its slot frees for the next job. A job
  * waiting on a conflict keeps its slot, since its runner is still running.
+ *
+ * A job's final status is shown even when its write fails (a full disk); it is kept in
+ * [unsaved] and written on the queue's next change, so once writes succeed again a failed job
+ * never comes back `Queued`. A process death before then loses it (see [UnsavedStatuses]).
  */
 internal class RoomJobQueue(
     private val database: StateDatabase,
     private val runners: Map<JobKind, JobRunner>,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    private val dao: JobsDao = database.jobs(),
 ) : JobQueue {
-    private val dao = database.jobs()
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
+    private val unsaved =
+        UnsavedStatuses(dao) { id, status, error ->
+            states.patch(id) { it.copy(status = status, error = error) }
+        }
 
     @Volatile private var ready: Deferred<Unit> = loadAsync()
 
@@ -110,7 +119,10 @@ internal class RoomJobQueue(
                 }
             }
             states.update { list -> list.filterNot { it.id in cleared } }
-            cleared.forEach(requests::remove)
+            cleared.forEach { id ->
+                requests.remove(id)
+                unsaved.drop(id)
+            }
         }
 
     /**
@@ -132,10 +144,16 @@ internal class RoomJobQueue(
         }
     }
 
-    /** Runs [block] once the saved jobs are loaded, under the queue's one lock. */
+    /**
+     * Runs [block] once the saved jobs are loaded, under the queue's one lock, after writing the
+     * statuses an earlier write failed to save.
+     */
     private suspend fun <T> locked(block: suspend () -> T): T {
         awaitLoaded()
-        return lock.withLock { block() }
+        return lock.withLock {
+            unsaved.save()
+            block()
+        }
     }
 
     private fun loadAsync(): Deferred<Unit> = scope.async { lock.withLock { load() } }
@@ -196,12 +214,12 @@ internal class RoomJobQueue(
         return try {
             val row = dao.byId(id.value)
             if (runner == null || row == null) {
-                setStatus(id, JobStatus.Failed, "No runner for ${request.kind}")
+                setStatusOrKeep(id, JobStatus.Failed, "No runner for ${request.kind}")
                 false
             } else {
                 setStatus(id, JobStatus.Running)
                 val context =
-                    RoomJobContext(id, request, row, database, clock) { progress, item ->
+                    RoomJobContext(request, row, database, clock, dao) { progress, item ->
                         states.patch(id) { it.copy(progress = progress, currentItem = item) }
                     }
                 // ATOMIC: a pause or cancel that lands before the coroutine is dispatched still runs
@@ -210,7 +228,7 @@ internal class RoomJobQueue(
                 true
             }
         } catch (e: SQLiteException) {
-            states.patch(id) { it.copy(status = JobStatus.Failed, error = e.message) }
+            unsaved.showAndKeep(id, JobStatus.Failed, e.message)
             false
         }
     }
@@ -248,13 +266,15 @@ internal class RoomJobQueue(
     /**
      * Frees the job's slot and writes how it ended: [status], or when it was stopped, what was
      * asked (Paused when nothing was, as when the app shuts down). The in-memory state is updated
-     * even when the write fails, so a full disk never leaves a job shown as running.
+     * even when the write fails, so a full disk never leaves a job shown as running, and the status
+     * is kept to write on the next change. A failed progress flush never skips the status write.
      */
+    @Suppress("SwallowedException") // The progress stays as last saved; the status still lands.
     private suspend fun finish(
         context: RoomJobContext,
         status: JobStatus?,
         error: String?,
-    ) = lock.withLock {
+    ) = locked {
         val id = context.id
         running.remove(id)
         val asked = stopAs.remove(id)
@@ -265,11 +285,10 @@ internal class RoomJobQueue(
                 else -> JobStatus.Paused
             }
         try {
-            context.flush()
-            setStatus(id, ended, error)
-        } catch (e: SQLiteException) {
-            states.patch(id) { it.copy(status = ended, error = error ?: e.message) }
+            context.flushWhileRunning()
+        } catch (ignored: SQLiteException) {
         }
+        setStatusOrKeep(id, ended, error)
         schedule()
     }
 
@@ -279,7 +298,22 @@ internal class RoomJobQueue(
         error: String? = null,
     ) {
         dao.setStatus(id.value, status.name, error)
+        unsaved.drop(id)
         states.patch(id) { it.copy(status = status, error = error) }
+    }
+
+    /** Like [setStatus], but a failed write is shown anyway and kept to write on the next change. */
+    @Suppress("SwallowedException") // Kept in unsaved, which writes it on the next change.
+    private suspend fun setStatusOrKeep(
+        id: JobId,
+        status: JobStatus,
+        error: String?,
+    ) {
+        try {
+            setStatus(id, status, error)
+        } catch (e: SQLiteException) {
+            unsaved.showAndKeep(id, status, error)
+        }
     }
 
     private companion object {

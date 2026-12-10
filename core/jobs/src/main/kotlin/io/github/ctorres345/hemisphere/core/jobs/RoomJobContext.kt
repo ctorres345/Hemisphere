@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import androidx.room.withTransaction
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
+import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.jobs.db.savedProgress
@@ -18,19 +19,19 @@ import kotlinx.coroutines.withContext
  * One run of a job. Progress goes live through [publish] at once and to `state.db` at most once
  * every [SAVE_INTERVAL_MS]; an item's cursor, progress and records are saved in one transaction.
  * Every write is guarded by the `Running` status, so a late write never undoes a pause or cancel.
- * Used from the runner's coroutine only, then [flush] once it ends.
+ * Used from the runner's coroutine only, then [flushWhileRunning] once it ends.
  */
 internal class RoomJobContext(
-    override val id: JobId,
     override val request: JobRequest,
     row: JobEntity,
     private val database: StateDatabase,
     private val clock: () -> Long,
+    private val dao: JobsDao,
     private val publish: (JobProgress, FsPath?) -> Unit,
 ) : JobContext {
+    override val id: JobId = JobId(row.id)
     override val cursor: JobCursor = row.savedCursor()
     private var progress: JobProgress = row.savedProgress()
-    private val dao = database.jobs()
     private var item: FsPath? = null
     private var lastSave: Long? = null
     private var unsaved = false
@@ -76,8 +77,11 @@ internal class RoomJobContext(
         unsaved = false
     }
 
-    /** Saves progress not yet written. Called once the runner has stopped. */
-    suspend fun flush() {
+    /**
+     * Saves progress not yet written. Called once the runner has stopped and before its status
+     * changes: saves are guarded by the `Running` status, so a later call writes nothing.
+     */
+    suspend fun flushWhileRunning() {
         if (unsaved) save()
     }
 
