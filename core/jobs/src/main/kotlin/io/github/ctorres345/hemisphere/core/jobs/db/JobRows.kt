@@ -46,8 +46,18 @@ internal fun JobEntity.savedProgress(): JobProgress = JobProgress(itemsDone, ite
 internal fun JobEntity.savedCursor(): JobCursor =
     JobCursor(cursorLastItem, cursorBytes, tempCounter, tempPath?.let(::pathOrNull))
 
-internal fun JobEntity.toState(kind: JobKind): JobState =
-    JobState(JobId(id), kind, savedStatus(), savedProgress(), currentItem?.let(::pathOrNull), error)
+/** The row as a [JobState]; a damaged row ([request] `null`) reads as a Copy with no paths. */
+internal fun JobEntity.toState(request: JobRequest?): JobState =
+    JobState(
+        JobId(id),
+        request?.kind ?: JobKind.Copy,
+        savedStatus(),
+        savedProgress(),
+        currentItem?.let(::pathOrNull),
+        error,
+        roots = request?.roots.orEmpty(),
+        destination = request?.destination,
+    )
 
 internal fun JobRecord.toEntity(job: JobId): RecordEntity =
     RecordEntity(jobId = job.value, type = type.name, path = path.encode(), detail = detail)

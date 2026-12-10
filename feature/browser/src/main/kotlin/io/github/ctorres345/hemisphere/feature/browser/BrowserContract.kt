@@ -49,6 +49,9 @@ sealed interface BrowserIntent {
 
     /** The toolbar toggle: pin the other layout for this orientation. */
     data object ToggleLayout : BrowserIntent
+
+    /** The screen came back to the foreground; a folder its provider cannot watch is read again. */
+    data object Resumed : BrowserIntent
 }
 
 /** Everything that can change [BrowserUiState]. */

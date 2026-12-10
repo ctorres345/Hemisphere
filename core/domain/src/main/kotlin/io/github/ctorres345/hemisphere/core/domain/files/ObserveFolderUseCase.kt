@@ -2,47 +2,70 @@ package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
+import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.Listing
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transform
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Streams a folder as [Listing]s (architecture §3): every entry read so far, in the folder's saved
  * sort (folders first), with `complete = false` until the last batch. The app's own entries (Trash,
- * temp files) are hidden. An error part-way keeps what was read and ends the reading.
+ * temp files) are hidden. An error part-way keeps what was read and ends that reading.
  *
- * When the folder's sort changes, the last listing is sent again in the new order, also after it is
- * complete, so the flow ends only when the sort flow does. A sort that cannot be read uses the default.
- * Change signals come with HEM-69.
+ * When the folder's sort changes, the last listing is sent again in the new order. The folder is read
+ * again, 300 ms after the last of a run of changes ([REFRESH_DEBOUNCE]), when the provider signals a
+ * change (only a provider with `watch`), when a job that touched the folder finishes, and on each
+ * [resumed] signal when the provider cannot watch. A re-read is sent once, complete, so rows the
+ * screen keys by `EntryKey` stay put. The flow never ends; cancelling its collector stops the watch.
  */
 class ObserveFolderUseCase
     @Inject
     constructor(
         private val volumes: VolumeRepository,
         private val folderViews: FolderViewRepository,
+        private val jobs: JobQueue,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) {
-        operator fun invoke(dir: FsPath): Flow<Listing> =
-            flow { emitAll(sorted(dir, SortAsRead())) }.flowOn(defaultDispatcher)
+        /** [resumed] signals that the screen came back; it relists only a folder whose provider cannot watch. */
+        operator fun invoke(
+            dir: FsPath,
+            resumed: Flow<Unit> = emptyFlow(),
+        ): Flow<Listing> = flow { emitAll(sorted(dir, resumed, SortAsRead())) }.flowOn(defaultDispatcher)
 
         /** Each listing as read, in the latest saved order; a new order re-sorts the last listing. */
         private fun sorted(
             dir: FsPath,
+            resumed: Flow<Unit>,
             sorter: SortAsRead,
-        ): Flow<Listing> = combine(read(dir), sortOrder(dir), sorter::sorted)
+        ): Flow<Listing> = combine(readAndRefresh(dir, resumed), sortOrder(dir), sorter::sorted)
 
         /** The folder's saved order, one comparator per change. A sort that cannot be read uses the default. */
         private fun sortOrder(dir: FsPath): Flow<Comparator<Entry>> =
@@ -51,8 +74,15 @@ class ObserveFolderUseCase
                 .catch { emit(FolderSort.DEFAULT) }
                 .map { it.comparator() }
 
-        /** The folder's entries as read so far, unsorted. */
-        private fun read(dir: FsPath): Flow<Listing> =
+        /**
+         * The first reading as it streams, then one complete listing per refresh. A refresh waits for the
+         * one before it; refreshes asked for meanwhile become one, as a later reading sees every change.
+         */
+        @OptIn(FlowPreview::class) // debounce
+        private fun readAndRefresh(
+            dir: FsPath,
+            resumed: Flow<Unit>,
+        ): Flow<Listing> =
             flow {
                 volumes.awaitVolume(dir.volume)
                 val provider =
@@ -60,6 +90,42 @@ class ObserveFolderUseCase
                         is FsResult.Err -> return@flow emit(Listing(emptyList(), complete = true, error = found.error))
                         is FsResult.Ok -> found.value
                     }
+                val refreshes =
+                    merge(
+                        if (provider.capabilities.watch) provider.observe(dir) else resumed,
+                        finishedJobsIn(dir),
+                    ).debounce(REFRESH_DEBOUNCE).map { false }
+                emitAll(
+                    refreshes
+                        .onStart { emit(true) }
+                        .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
+                        .transform { first ->
+                            if (first) emitAll(read(provider, dir)) else emit(read(provider, dir).last())
+                        },
+                )
+            }
+
+        /**
+         * A signal each time a job that touched [dir] finishes. Jobs finished before collecting are not
+         * counted, and each finished job is checked against [dir] once.
+         */
+        private fun finishedJobsIn(dir: FsPath): Flow<Unit> =
+            flow {
+                var known: Set<JobId>? = null
+                jobs.observe().collect { states ->
+                    val finished = states.filter { it.status.isFinished }
+                    val before = known
+                    known = finished.mapTo(HashSet()) { it.id }
+                    if (before != null && finished.any { it.id !in before && it.touches(dir) }) emit(Unit)
+                }
+            }
+
+        /** The folder's entries as read so far, unsorted. */
+        private fun read(
+            provider: FileSystemProvider,
+            dir: FsPath,
+        ): Flow<Listing> =
+            flow {
                 var entries = emptyList<Entry>()
                 var failed = false
                 // The provider ends its flow after an error, so nothing arrives once `failed` is set.
@@ -78,4 +144,32 @@ class ObserveFolderUseCase
                 }
                 if (!failed) emit(Listing(entries, complete = true))
             }
+
+        companion object {
+            /** How long the folder must stay quiet before a change relists it, so a camera burst relists once. */
+            val REFRESH_DEBOUNCE: Duration = 300.milliseconds
+        }
     }
+
+/**
+ * Whether this job changed [dir]'s entries: [dir] is its destination, holds one of its roots (a rename,
+ * a new folder, an entry moved or deleted), or is a root or inside one (a folder moved away).
+ */
+internal fun JobState.touches(dir: FsPath): Boolean {
+    val open = dir.nameKey()
+    val target = destination
+    return (target != null && open == target.nameKey()) ||
+        roots.any { root -> open == root.parent().nameKey() || dir.isInside(root) }
+}
+
+/** True when this path is [other] or lies below it, by name. */
+private fun FsPath.isInside(other: FsPath): Boolean =
+    volume == other.volume &&
+        segments.size >= other.segments.size &&
+        EntryKey.of(volume, segments.subList(0, other.segments.size), caseInsensitive) == other.nameKey()
+
+/**
+ * The name-based key, also on an id-addressed volume: a job's paths and the open folder may differ in
+ * whether they carry a ref, and `parent()` drops it, so comparing by `==` would miss the match.
+ */
+private fun FsPath.nameKey(): EntryKey = EntryKey.of(volume, segments, caseInsensitive)

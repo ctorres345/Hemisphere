@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
+import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
@@ -43,7 +44,7 @@ abstract class BrowserViewModelFixture {
         savedState,
         GetHomeFolderUseCase(volumes),
         ObserveSettingsUseCase(settings),
-        ObserveFolderUseCase(volumes, FakeFolderViewRepository(), main.dispatcher),
+        ObserveFolderUseCase(volumes, FakeFolderViewRepository(), FakeJobQueue(), main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt)),
         SetLayoutPinUseCase(settings),
     )

@@ -63,7 +63,11 @@ data class JobRequest(
     }
 }
 
-/** One job as the progress chip and the queue sheet show it. [error] is the message of a failed or paused job. */
+/**
+ * One job as the progress chip and the queue sheet show it. [error] is the message of a failed or paused job.
+ * [roots] and [destination] are the request's, so a screen can tell which folders the job changed; both
+ * are empty for a saved job whose request cannot be read.
+ */
 data class JobState(
     val id: JobId,
     val kind: JobKind,
@@ -71,7 +75,13 @@ data class JobState(
     val progress: JobProgress = JobProgress(),
     val currentItem: FsPath? = null,
     val error: String? = null,
+    val roots: List<FsPath> = emptyList(),
+    val destination: FsPath? = null,
 )
+
+/** This request as the queue shows it right after [id] is saved. */
+fun JobRequest.queuedState(id: JobId): JobState =
+    JobState(id, kind, JobStatus.Queued, roots = roots, destination = destination)
 
 /** The answer to an enqueue. [InUse] means a job that is not finished claims an overlapping path; nothing is stored. */
 sealed interface EnqueueResult {

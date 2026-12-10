@@ -13,7 +13,9 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -301,6 +303,33 @@ class BrowserViewModelTest : BrowserViewModelFixture() {
             viewModel.send(PaneIntent.Retry)
 
             assertEquals(setOf(viewModel.tab.keyOf(file("b.txt"))), viewModel.tab.selection)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle
+    @Test
+    fun `coming back relists a folder that cannot be watched, but not on the first resume`() =
+        runTest(main.dispatcher) {
+            provider.capabilities = provider.capabilities.copy(watch = false)
+            provider.addFolder(home, file("a"))
+            val viewModel = viewModel()
+            viewModel.onIntent(BrowserIntent.Resumed)
+            advanceUntilIdle()
+            provider.putFile(home.child("b"), byteArrayOf())
+            advanceUntilIdle()
+            assertEquals(
+                listOf("a"),
+                viewModel.tab.listing.entries
+                    .map { it.name },
+            )
+
+            viewModel.onIntent(BrowserIntent.Resumed)
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("a", "b"),
+                viewModel.tab.listing.entries
+                    .map { it.name },
+            )
         }
 
     private fun BrowserViewModel.longPress(name: String) =
