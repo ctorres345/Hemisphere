@@ -183,7 +183,7 @@ internal class DeviceVolumeRepository(
         lastIds = ids
         val readable =
             (base.observeVolumes().first() + list.map { it.volume })
-                .filter { it.access == Volume.Access.Ready }
+                .filter { it.access.browsable }
                 .mapNotNull { it.storageTree() }
         list += grantedFolders(held, list.map { it.volume.id }.toSet(), readable, live)
         synchronized(providers) { providers.keys.retainAll(live) }
@@ -301,16 +301,22 @@ internal class DeviceVolumeRepository(
             }
         val fileLimits = limitsForFileSystem(mounted.fileSystem)
         val limits = if (choice == ProviderChoice.Local) fileLimits else safLimits(fileLimits)
+        var readOnly = false
         val provider: FileSystemProvider? =
             when (choice) {
                 ProviderChoice.Local -> {
                     localProvider(id, checkNotNull(root), live)
                 }
 
-                // Android 8 to 10 read by path once LegacyRemovableProvider exists (HEM-42); until then
-                // a card with a root grant is served wholly through SAF, like one with no readable path.
-                ProviderChoice.LegacyRemovable, ProviderChoice.Saf -> {
-                    held.live(id)?.takeIf { isRootOf(it, id) }?.let { safProvider(id, it, limits, live) }
+                ProviderChoice.LegacyRemovable -> {
+                    val grant = rootGrant(held, id)
+                    val saf = grant?.let { safProvider(id, it, limits, live) }
+                    readOnly = saf == null
+                    legacyProvider(id, checkNotNull(root), saf?.let { grant.uri to it }, live)
+                }
+
+                ProviderChoice.Saf -> {
+                    rootGrant(held, id)?.let { safProvider(id, it, limits, live) }
                 }
             }
         val volume =
@@ -320,9 +326,37 @@ internal class DeviceVolumeRepository(
                 kind = mounted.kind,
                 limits = limits,
                 capabilities = provider?.capabilities ?: Capabilities.NONE,
-                access = if (provider != null) Volume.Access.Ready else Volume.Access.NeedsGrant,
+                access =
+                    when {
+                        provider == null -> Volume.Access.NeedsGrant
+                        readOnly -> Volume.Access.ReadOnly
+                        else -> Volume.Access.Ready
+                    },
             )
         return Resolved(volume, provider)
+    }
+
+    private fun rootGrant(
+        held: Grants,
+        id: VolumeId,
+    ): TreeGrant? = held.live(id)?.takeIf { isRootOf(it, id) }
+
+    private fun legacyProvider(
+        id: VolumeId,
+        root: File,
+        saf: Pair<String, FileSystemProvider>?,
+        live: MutableSet<ProviderKey>,
+    ): FileSystemProvider {
+        val key = ProviderKey(id, "${root.path}|${saf?.first}")
+        live += key
+        return synchronized(providers) {
+            providers.getOrPut(key) {
+                LegacyRemovableProvider(
+                    LocalProvider(mapOf(id to root), ioDispatcher, mediaScanner = device.mediaScanner),
+                    saf?.second,
+                )
+            }
+        }
     }
 
     private fun localProvider(

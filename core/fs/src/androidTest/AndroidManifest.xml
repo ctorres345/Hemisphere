@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
+    <!-- LegacyRemovableProviderContractTest reads the card by path on Android 8 to 10. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <application android:requestLegacyExternalStorage="true">
         <!-- Opens the tree picker for the SD card root and keeps the grant (SafTestTree). Test APK only. -->
         <activity
             android:name="io.github.ctorres345.hemisphere.core.fs.GrantActivity"

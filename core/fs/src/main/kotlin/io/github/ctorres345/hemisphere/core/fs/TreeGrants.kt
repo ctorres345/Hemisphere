@@ -111,7 +111,6 @@ internal class StoreTreeGrants(
                 }
 
                 is GrantPlacement.Inside -> {
-                    // A readable volume keeps the grant for writes that need SAF (HEM-42) if it has none.
                     val folder = known.any { it.volume == placement.volume && it.grantedFolder }
                     if (!folder && store.grantFor(placement.volume) == null) store.saveGrant(placement.volume, grant)
                     releaseIfUnused(grant)
@@ -140,8 +139,8 @@ internal class StoreTreeGrants(
                 KnownRoot(
                     volume = volume.id,
                     tree = tree,
-                    readable = volume.access == Volume.Access.Ready,
-                    removable = volume.kind == Volume.Kind.SdCard || volume.kind == Volume.Kind.Usb,
+                    readable = volume.access.browsable,
+                    removable = volume.kind.removable,
                     grantedFolder = volume.kind == Volume.Kind.GrantedFolder,
                 )
             }

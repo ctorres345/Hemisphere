@@ -41,8 +41,7 @@ class RootGrantPrompts
             val waiting =
                 volumes
                     .filter {
-                        it.access == Volume.Access.NeedsGrant &&
-                            (it.kind == Volume.Kind.SdCard || it.kind == Volume.Kind.Usb)
+                        it.access != Volume.Access.Ready && it.kind.removable
                     }.map { it.id }
             synchronized(asked) {
                 asked.retainAll(waiting.toSet())

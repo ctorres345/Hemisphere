@@ -65,6 +65,9 @@ internal class SafProvider(
     private val rootId = root.documentId
     private val pathIds = root.pathIds
 
+    /** A built id missed a document the name walk found: this provider mints other ids, so stop trusting them. */
+    @Volatile private var builtIdsMiss = false
+
     override val capabilities: Capabilities = Capabilities(move = root.move)
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> =
@@ -418,13 +421,25 @@ internal class SafProvider(
         name: String,
         except: String? = null,
     ): DocumentRow? =
-        if (pathIds) {
+        if (pathIds && !builtIdsMiss) {
             // Android's storage provider finds a path-built id the way the file system does, folding
             // case where the volume folds it, so one lookup answers without listing a big folder.
-            quietly { store.query(childId(parentId, name)) }?.takeUnless { except != null && sameName(it.id, except) }
+            val row = quietly { store.query(childId(parentId, name)) }
+            if (row == null || sameName(row.name, name)) {
+                row?.takeUnless { except != null && sameName(it.id, except) }
+            } else {
+                builtIdsMiss = true
+                byName(parentId, name, except)
+            }
         } else {
-            store.children(parentId).firstOrNull { it.id != except && sameName(it.name, name) }
+            byName(parentId, name, except)
         }
+
+    private fun byName(
+        parentId: String,
+        name: String,
+        except: String?,
+    ): DocumentRow? = store.children(parentId).firstOrNull { it.id != except && sameName(it.name, name) }
 
     private fun resolveFolder(path: FsPath): DocumentRow {
         val row = resolve(path)
@@ -435,8 +450,11 @@ internal class SafProvider(
     /** The document at [path]; throws `FileNotFoundException` when there is none. */
     private fun resolve(path: FsPath): DocumentRow {
         val name = path.name
-        val quick = name?.takeIf { pathIds }?.let { byBuiltId(path.segments, it) }
-        return quick ?: walk(store.query(rootId) ?: throw FileNotFoundException("volume root"), path.segments)
+        val quick = name?.takeIf { pathIds && !builtIdsMiss }?.let { byBuiltId(path.segments, it) }
+        return quick ?: walk(store.query(rootId) ?: throw FileNotFoundException("volume root"), path.segments).also {
+            // Only a found document under another id proves the scheme differs; a failed query does not.
+            if (name != null && pathIds && it.id != path.segments.fold(rootId, ::childId)) builtIdsMiss = true
+        }
     }
 
     /**
@@ -448,10 +466,9 @@ internal class SafProvider(
         segments: List<String>,
         name: String,
     ): DocumentRow? =
-        quietly { store.query(segments.fold(rootId) { parent, segment -> childId(parent, segment) }) }?.takeIf {
-            it.name ==
-                name
-        }
+        quietly {
+            store.query(segments.fold(rootId) { parent, segment -> childId(parent, segment) })
+        }?.takeIf { sameName(it.name, name) }
 
     /**
      * Path-built ids keep the caller's case, so on a case-folding volume `uuid:Music` and `uuid:music`

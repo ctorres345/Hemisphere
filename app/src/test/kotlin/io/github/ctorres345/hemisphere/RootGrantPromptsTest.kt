@@ -40,6 +40,16 @@ class RootGrantPromptsTest {
         }
 
     @Test
+    fun `a read-only card on Android 8 to 10 is asked for its root too`() =
+        runTest {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { prompts.run() }
+
+            volumes.mount(card.copy(access = Volume.Access.ReadOnly), InMemoryProvider())
+
+            assertEquals(listOf(GrantRequest.VolumeRoot(card.id)), requests.sent)
+        }
+
+    @Test
     fun `nothing is asked while storage access is denied, and a ready card or a folder is never asked`() =
         runTest {
             access.set(StorageAccessState.Denied)

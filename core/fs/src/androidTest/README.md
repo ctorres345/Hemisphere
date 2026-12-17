@@ -2,7 +2,13 @@
 
 `SafProviderContractTest` runs the shared provider contract against `SafProvider` on a real SAF tree:
 the `Documents` folder of the emulator's virtual SD card. Not its root: Android 11+ refuses an SD card
-root in the tree picker ("Can't use this folder"). HEM-42 reuses the same set-up.
+root in the tree picker ("Can't use this folder").
+
+`LegacyRemovableProviderContractTest` runs the same contract against `LegacyRemovableProvider`
+(Android 8 to 10: reads by path, changes through SAF). It needs an emulator on API 29 or lower,
+skips itself on 30+, and grants the card's whole root (the picker allows it there), plus
+`READ_EXTERNAL_STORAGE` through the test's UiAutomation. The set-up below is the same; run it with
+`-Pandroid.testInstrumentationRunnerArguments.class=io.github.ctorres345.hemisphere.core.fs.LegacyRemovableProviderContractTest`.
 
 These tests are not part of `./gradlew check` or CI. Run them on an emulator before a change to
 `SafProvider`, `ResolverDocumentStore` or the grant code.

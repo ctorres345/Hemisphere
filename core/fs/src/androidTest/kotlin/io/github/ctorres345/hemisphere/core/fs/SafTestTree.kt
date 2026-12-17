@@ -21,8 +21,8 @@ import java.util.regex.Pattern
 object SafTestTree {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    /** The tree URI of the card's `Documents` folder; fails the test with the set-up hint when there is no card. */
-    fun cardRoot(): Uri {
+    /** The card's file-system UUID; fails the test with the set-up hint when there is no card. */
+    fun cardUuid(): String {
         val uuid =
             context
                 .getSystemService(StorageManager::class.java)
@@ -30,11 +30,23 @@ object SafTestTree {
                 .firstOrNull { it.isRemovable }
                 ?.uuid
         assertNotNull("No removable volume: make the virtual SD card first (core/fs/src/androidTest/README.md)", uuid)
-        val wanted = "$uuid:$FOLDER"
+        return uuid!!
+    }
+
+    /** The tree URI of the card's `Documents` folder. */
+    fun cardRoot(): Uri = granted("${cardUuid()}:$FOLDER", FOLDER)
+
+    /** The tree URI of the card's whole root, a volume-root grant. Android 8 to 10 only: 11+ refuses it. */
+    fun cardVolumeRoot(): Uri = granted("${cardUuid()}:", folder = null)
+
+    private fun granted(
+        wanted: String,
+        folder: String?,
+    ): Uri {
         persisted(wanted)?.let { return it }
-        grantWithPicker()
+        grantWithPicker(folder)
         val granted = (0 until POLLS).firstNotNullOfOrNull { persisted(wanted) ?: null.also { Thread.sleep(POLL_MS) } }
-        assertNotNull("The picker did not grant the SD card's $FOLDER folder", granted)
+        assertNotNull("The picker did not grant the SD card's ${folder ?: "root"}", granted)
         return granted!!
     }
 
@@ -44,14 +56,16 @@ object SafTestTree {
             .map { it.uri }
             .firstOrNull { TreeRef.parse(it.toString())?.documentId == documentId }
 
-    private fun grantWithPicker() {
+    private fun grantWithPicker(folder: String?) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
         context.startActivity(Intent(context, GrantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val folder = device.wait(Until.findObject(By.text(FOLDER)), WAIT_MS)
-        assertNotNull("The tree picker did not show the card's $FOLDER folder", folder)
-        folder.click()
-        // The button is disabled on the card root and turns on once the picker is inside the folder.
+        if (folder != null) {
+            val row = device.wait(Until.findObject(By.text(folder)), WAIT_MS)
+            assertNotNull("The tree picker did not show the card's $folder folder", row)
+            row.click()
+        }
+        // On 11+ the button is disabled on the card root and turns on once the picker is inside a folder.
         val use = device.wait(Until.findObject(By.text(Pattern.compile("(?i)use this folder")).enabled(true)), WAIT_MS)
         assertNotNull("The tree picker did not show 'Use this folder'", use)
         use.click()
