@@ -40,4 +40,11 @@ class AccessReducerTest {
 
         assertEquals(AccessUiState(access = StorageAccessState.Granted, launch = null), next)
     }
+
+    @Test
+    fun `a ready folder is kept apart from the access state`() {
+        val next = reduce(AccessUiState(launch = AccessLaunch.Grant), AccessResult.FolderReadyChanged(ready = true))
+
+        assertEquals(AccessUiState(launch = AccessLaunch.Grant, folderReady = true), next)
+    }
 }

@@ -9,6 +9,8 @@ import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 data class AccessUiState(
     val access: StorageAccessState = StorageAccessState.Denied,
     val launch: AccessLaunch? = null,
+    /** A folder granted by hand can be browsed: the app may leave the access screen without all-files access. */
+    val folderReady: Boolean = false,
 )
 
 /** Which system page the screen should open next. The screen maps it to an Android intent by API level. */
@@ -53,4 +55,9 @@ sealed interface AccessResult {
 
     /** The screen handled the pending launch. */
     data object LaunchCleared : AccessResult
+
+    /** A folder granted by hand became browsable, or stopped being so. */
+    data class FolderReadyChanged(
+        val ready: Boolean,
+    ) : AccessResult
 }

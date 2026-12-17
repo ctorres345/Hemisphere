@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Opens the tree picker for the SD card root and keeps the grant (SafTestTree). Test APK only. -->
+        <activity
+            android:name="io.github.ctorres345.hemisphere.core.fs.GrantActivity"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -104,13 +104,13 @@ abstract class FileSystemProviderContract {
     private fun FsPath.byName(): FsPath = FsPath(volume, segments, null, caseInsensitive, idAddressed)
 
     @Test
-    fun `the root is a folder`() =
+    fun theRootIsAFolder() =
         runTest {
             assertEquals(Entry.Kind.Folder, provider.stat(root).value().kind)
         }
 
     @Test
-    fun `a missing entry is NotFound for stat, openRead and delete`() =
+    fun aMissingEntryIsNotFoundForStatOpenReadAndDelete() =
         runTest {
             val missing = root.child("missing")
 
@@ -120,7 +120,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `createDirectory makes a folder that stat and list report`() =
+    fun createDirectoryMakesAFolderThatStatAndListReport() =
         runTest {
             val entry = provider.createDirectory(root.child("docs")).value()
 
@@ -138,7 +138,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `createDirectory on a taken name is AlreadyExists, whatever the taker is`() =
+    fun createDirectoryOnATakenNameIsAlreadyExistsWhateverTheTakerIs() =
         runTest {
             val taken = makeFolder("taken")
             write(root.child("file"), "x")
@@ -148,13 +148,13 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `createDirectory needs its parent`() =
+    fun createDirectoryNeedsItsParent() =
         runTest {
             assertError(FsError.NotFound, provider.createDirectory(root.child("no").child("deeper")))
         }
 
     @Test
-    fun `a name the volume refuses is InvalidName`() =
+    fun aNameTheVolumeRefusesIsInvalidName() =
         runTest {
             assertError(FsError.InvalidName, provider.createDirectory(root.child("a/b")))
             assertError(FsError.InvalidName, provider.createDirectory(root.child("..")))
@@ -162,7 +162,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `list gives every child over any number of batches and ends`() =
+    fun listGivesEveryChildOverAnyNumberOfBatchesAndEnds() =
         runTest {
             write(root.child("a.txt"), "1")
             write(root.child("b.txt"), "22")
@@ -175,7 +175,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `list of a missing folder is NotFound and of a file is Unsupported`() =
+    fun listOfAMissingFolderIsNotFoundAndOfAFileIsUnsupported() =
         runTest {
             write(root.child("file"), "x")
 
@@ -184,7 +184,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `bytes written are read back after close`() =
+    fun bytesWrittenAreReadBackAfterClose() =
         runTest {
             val path = write(root.child("a.txt"), "hello")
 
@@ -194,7 +194,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openRead from an offset skips that many bytes when the provider can resume`() =
+    fun openReadFromAnOffsetSkipsThatManyBytesWhenTheProviderCanResume() =
         runTest {
             assumeTrue(caps.resume)
             val path = write(root.child("a.txt"), "hello")
@@ -205,7 +205,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openRead from an offset is Unsupported without resume`() =
+    fun openReadFromAnOffsetIsUnsupportedWithoutResume() =
         runTest {
             assumeTrue(!caps.resume)
             val path = write(root.child("a.txt"), "hello")
@@ -214,13 +214,13 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openRead of a folder is Unsupported`() =
+    fun openReadOfAFolderIsUnsupported() =
         runTest {
             assertError(FsError.Unsupported, provider.openRead(makeFolder("d")))
         }
 
     @Test
-    fun `openWrite Create on an existing name is AlreadyExists and changes nothing`() =
+    fun openWriteCreateOnAnExistingNameIsAlreadyExistsAndChangesNothing() =
         runTest {
             val path = write(root.child("a.txt"), "original")
 
@@ -233,7 +233,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openWrite Overwrite replaces the whole content and creates a missing entry`() =
+    fun openWriteOverwriteReplacesTheWholeContentAndCreatesAMissingEntry() =
         runTest {
             val path = write(root.child("a.txt"), "a long first content")
 
@@ -245,7 +245,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openWrite Append adds to the end when the provider can resume`() =
+    fun openWriteAppendAddsToTheEndWhenTheProviderCanResume() =
         runTest {
             assumeTrue(caps.resume)
             val path = write(root.child("a.txt"), "part1-")
@@ -257,7 +257,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openWrite Append is Unsupported without resume`() =
+    fun openWriteAppendIsUnsupportedWithoutResume() =
         runTest {
             assumeTrue(!caps.resume)
             val path = write(root.child("a.txt"), "x")
@@ -266,7 +266,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `openWrite needs an existing folder as parent and cannot write over a folder`() =
+    fun openWriteNeedsAnExistingFolderAsParentAndCannotWriteOverAFolder() =
         runTest {
             val dir = makeFolder("d")
 
@@ -275,7 +275,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `close is idempotent and a write after close fails with IOException`() =
+    fun closeIsIdempotentAndAWriteAfterCloseFailsWithIOException() =
         runTest {
             val sink = provider.openWrite(root.child("a.txt"), WriteMode.Create).value()
             sink.write("abc".toByteArray())
@@ -292,7 +292,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `rename keeps the content under the new name`() =
+    fun renameKeepsTheContentUnderTheNewName() =
         runTest {
             val path = write(root.child("old.txt"), "data")
 
@@ -304,7 +304,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `rename onto an existing name is AlreadyExists and both entries keep their bytes`() =
+    fun renameOntoAnExistingNameIsAlreadyExistsAndBothEntriesKeepTheirBytes() =
         runTest {
             val first = write(root.child("a.txt"), "first")
             val second = write(root.child("b.txt"), "second")
@@ -317,7 +317,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `rename with a bad name or a missing entry fails`() =
+    fun renameWithABadNameOrAMissingEntryFails() =
         runTest {
             val path = write(root.child("a.txt"), "x")
 
@@ -327,7 +327,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `move puts the entry under the new path`() =
+    fun movePutsTheEntryUnderTheNewPath() =
         runTest {
             assumeTrue(caps.move)
             val path = write(root.child("a.txt"), "data")
@@ -341,7 +341,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `move onto an existing name is AlreadyExists and both entries keep their bytes`() =
+    fun moveOntoAnExistingNameIsAlreadyExistsAndBothEntriesKeepTheirBytes() =
         runTest {
             assumeTrue(caps.move)
             val first = write(root.child("a.txt"), "first")
@@ -357,7 +357,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `move of a folder carries its children and refuses to go into itself`() =
+    fun moveOfAFolderCarriesItsChildrenAndRefusesToGoIntoItself() =
         runTest {
             assumeTrue(caps.move)
             val outer = makeFolder("outer")
@@ -371,7 +371,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `move is Unsupported without the move capability`() =
+    fun moveIsUnsupportedWithoutTheMoveCapability() =
         runTest {
             assumeTrue(!caps.move)
             val path = write(root.child("a.txt"), "x")
@@ -380,7 +380,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `move to another volume is Unsupported`() =
+    fun moveToAnotherVolumeIsUnsupported() =
         runTest {
             val path = write(root.child("a.txt"), "x")
             val elsewhere =
@@ -391,7 +391,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `copy leaves the source and makes a second file`() =
+    fun copyLeavesTheSourceAndMakesASecondFile() =
         runTest {
             assumeTrue(caps.serverCopy)
             val source = write(root.child("a.txt"), "data")
@@ -403,7 +403,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `copy onto an existing name is AlreadyExists and both entries keep their bytes`() =
+    fun copyOntoAnExistingNameIsAlreadyExistsAndBothEntriesKeepTheirBytes() =
         runTest {
             assumeTrue(caps.serverCopy)
             val first = write(root.child("a.txt"), "first")
@@ -417,7 +417,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `copy of a folder is Unsupported`() =
+    fun copyOfAFolderIsUnsupported() =
         runTest {
             assumeTrue(caps.serverCopy)
             val dir = makeFolder("d")
@@ -426,7 +426,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `copy is Unsupported without the serverCopy capability`() =
+    fun copyIsUnsupportedWithoutTheServerCopyCapability() =
         runTest {
             assumeTrue(!caps.serverCopy)
             val path = write(root.child("a.txt"), "x")
@@ -435,7 +435,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `setTimes changes the modified time when the provider can`() =
+    fun setTimesChangesTheModifiedTimeWhenTheProviderCan() =
         runTest {
             assumeTrue(caps.setTimes)
             val path = write(root.child("a.txt"), "x")
@@ -447,7 +447,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `setTimes is Unsupported without the setTimes capability`() =
+    fun setTimesIsUnsupportedWithoutTheSetTimesCapability() =
         runTest {
             assumeTrue(!caps.setTimes)
             val path = write(root.child("a.txt"), "x")
@@ -456,7 +456,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `freeSpace is null or not negative`() =
+    fun freeSpaceIsNullOrNotNegative() =
         runTest {
             val free = provider.freeSpace(root.volume).value()
 
@@ -464,7 +464,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `delete removes a file, and a folder with everything in it`() =
+    fun deleteRemovesAFileAndAFolderWithEverythingInIt() =
         runTest {
             val file = write(root.child("a.txt"), "x")
             val dir = makeFolder("d")
@@ -480,7 +480,7 @@ abstract class FileSystemProviderContract {
     // Real watchers run on their own threads, so this test waits in real time, not on the test clock.
     @Suppress("InjectDispatcher")
     @Test
-    fun `observe signals a change directly in the folder when the provider can watch`() =
+    fun observeSignalsAChangeDirectlyInTheFolderWhenTheProviderCanWatch() =
         runTest {
             assumeTrue(caps.watch)
             val dir = makeFolder("watched")
@@ -505,7 +505,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `a cancelled caller gets CancellationException, never an Err`() =
+    fun aCancelledCallerGetsCancellationExceptionNeverAnErr() =
         runTest {
             val path = write(root.child("a.txt"), "x")
             val calls: List<suspend () -> FsResult<*>> =
@@ -533,7 +533,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `on a name-addressed volume a stale ref is ignored and the name decides`() =
+    fun onANameaddressedVolumeAStaleRefIsIgnoredAndTheNameDecides() =
         runTest {
             assumeTrue(!caps.idAddressed)
             write(root.child("a.txt"), "x")
@@ -549,7 +549,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `names that differ only by case collide on a case-insensitive volume and not otherwise`() =
+    fun namesThatDifferOnlyByCaseCollideOnACaseinsensitiveVolumeAndNotOtherwise() =
         runTest {
             val upper = write(root.child("Name.txt"), "upper")
             val second = provider.openWrite(root.child("name.txt"), WriteMode.Create)
@@ -566,7 +566,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `rename onto a name that differs only by case follows the volume's case rule`() =
+    fun renameOntoANameThatDiffersOnlyByCaseFollowsTheVolumesCaseRule() =
         runTest {
             val first = write(root.child("a.txt"), "first")
             write(root.child("B.txt"), "second")
@@ -584,7 +584,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `a case-only rename of the entry itself is allowed on a case-insensitive volume`() =
+    fun aCaseonlyRenameOfTheEntryItselfIsAllowedOnACaseinsensitiveVolume() =
         runTest {
             assumeTrue(root.caseInsensitive)
             val path = write(root.child("a.txt"), "x")
@@ -596,7 +596,7 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
-    fun `on an id-addressed volume a rename keeps the ref, and the old path still finds the entry`() =
+    fun onAnIdaddressedVolumeARenameKeepsTheRefAndTheOldPathStillFindsTheEntry() =
         runTest {
             assumeTrue(root.idAddressed)
             val path = write(root.child("a.txt"), "x")

@@ -21,8 +21,9 @@ import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
 /**
  * The app back stack (architecture §7). It is saved across rotation and process death. Access is
  * the gate: the stack starts on the access screen and moves to Browser once storage access is
- * granted. Storage access is read again every time the app comes to the foreground, so revoking
- * it in the system settings puts the access screen back. Each entry gets its own saved state and
+ * granted, or once a folder granted by hand ("Pick a folder instead") can be browsed, whose root is
+ * then the home folder. Storage access is read again every time the app comes to the foreground, so
+ * revoking it in the system settings puts the access screen back. Each entry gets its own saved state and
  * ViewModel store, so a screen's ViewModel lives while its key is on the stack and is cleared when
  * it is popped. The gate reads the access state through its own [AccessViewModel].
  */
@@ -32,7 +33,7 @@ fun HemisphereNavHost(
     accessViewModel: AccessViewModel = hiltViewModel(),
 ) {
     val access by accessViewModel.state.collectAsStateWithLifecycle()
-    val gate: NavKey = if (access.access == StorageAccessState.Granted) BrowserKey else AccessKey
+    val gate: NavKey = if (access.access == StorageAccessState.Granted || access.folderReady) BrowserKey else AccessKey
     val backStack = rememberNavBackStack(gate)
     LaunchedEffect(gate) {
         // The gate is the stack's root: Settings opened over Browser stays after a restore.

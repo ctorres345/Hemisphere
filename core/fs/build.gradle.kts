@@ -7,6 +7,8 @@ plugins {
 
 android {
     buildFeatures.buildConfig = true
+    // SafProviderContractTest runs on an emulator against a granted SD card tree (core/fs/src/androidTest/README.md).
+    defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Sample files are for development only: a release install starts with an empty home (HEM-9).
     // The app's release build uses this module's release variant, so it gets the release value.
     // testDebug and testRelease list a new home with these values, so a wrong one fails `./gradlew check`.
@@ -32,4 +34,8 @@ dependencies {
     testImplementation(libs.robolectric)
     // The contract suite; core:fs-testing is built on core:fs, so tests only (architecture §2).
     testImplementation(project(":core:fs-testing"))
+    androidTestImplementation(project(":core:fs-testing"))
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }

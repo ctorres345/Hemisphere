@@ -1,8 +1,16 @@
 package io.github.ctorres345.hemisphere.feature.browser.access
 
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderReadyUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveStorageAccessUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.PickFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RecordStoragePermissionResultUseCase
+import io.github.ctorres345.hemisphere.core.fs.GrantRequest
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
+import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.testing.FakeGrantRequests
 import io.github.ctorres345.hemisphere.core.testing.FakeStorageAccess
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
@@ -15,8 +23,16 @@ class AccessViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
+    private val requests = FakeGrantRequests()
+    private val volumes = FakeVolumeRepository()
+
     private fun viewModel(access: FakeStorageAccess) =
-        AccessViewModel(ObserveStorageAccessUseCase(access), RecordStoragePermissionResultUseCase(access))
+        AccessViewModel(
+            ObserveStorageAccessUseCase(access),
+            ObserveFolderReadyUseCase(volumes),
+            RecordStoragePermissionResultUseCase(access),
+            PickFolderUseCase(requests),
+        )
 
     @Test
     fun `denied access shows the access screen state`() =
@@ -74,13 +90,26 @@ class AccessViewModelTest {
         }
 
     @Test
-    fun `Pick a folder is a placeholder that changes nothing`() =
+    fun `Pick a folder asks for the tree picker and changes no state`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
             val before = viewModel.state.value
 
             viewModel.onIntent(AccessIntent.PickFolderClicked)
 
+            assertEquals(listOf(GrantRequest.PickFolder), requests.sent)
             assertEquals(before, viewModel.state.value)
+        }
+
+    @Test
+    fun `a browsable granted folder lets the app past the access screen`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
+            assertEquals(false, viewModel.state.value.folderReady)
+
+            volumes.mount(Volume(VolumeId("content://tree"), "Notes", Volume.Kind.GrantedFolder), InMemoryProvider())
+
+            assertEquals(true, viewModel.state.value.folderReady)
+            assertEquals(StorageAccessState.Denied, viewModel.state.value.access)
         }
 }

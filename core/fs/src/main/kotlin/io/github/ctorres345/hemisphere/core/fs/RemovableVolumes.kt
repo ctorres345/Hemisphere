@@ -34,10 +34,10 @@ internal enum class ProviderChoice {
     /** Direct file access through [LocalProvider]. */
     Local,
 
-    /** Android 8 to 10: read by path, write through a SAF grant (HEM-42). Not built yet. */
+    /** Android 8 to 10: read by path, write through a SAF grant (HEM-42). Until then served by [SafProvider]. */
     LegacyRemovable,
 
-    /** `SafProvider` through a volume-root grant (HEM-41). Not built yet. */
+    /** [SafProvider] through a volume-root grant. */
     Saf,
 }
 
