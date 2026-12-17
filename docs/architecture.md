@@ -503,6 +503,12 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
 - **Order**: write the info file, create the id folder, then move the entry into it. When a
   volume mounts, the scan repairs a crash between steps: an info file whose id folder is missing
   or empty is deleted with that folder. There is nothing to match by name.
+  The id (12 lowercase letters and digits) is saved in the job's cursor before the info file is
+  written, and each item runs under the volume's job lock: the scan takes the same lock and skips
+  ids an unfinished Trash job claims. An item whose info file cannot be written fails and stays
+  where it was; a later step that fails takes back the info file and the id folder.
+- `Path=` is UTF-8 percent-encoded per segment (`/` stays the separator); `DeletionDate=` is local
+  time to the second, as the spec writes it. An info file of another version is left alone.
 - Room keeps an index of every volume's trash for the Trash screen. It is a cache and can be
   rebuilt by scanning `info/` when a volume mounts.
 - A `.nomedia` file in the trash folder keeps trashed media out of galleries.
@@ -515,7 +521,8 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   (`DocumentsContract.moveDocument`, API 24+), so they keep Trash as the design spec promises.
   `core:jobs` also scans each volume's `info/` folder when `VolumeRepository` reports it mounted.
 - Volumes without Trash (read-only, providers that cannot move, folders granted by hand, later
-  network) delete permanently, with the `danger` dialog and no Undo.
+  network) delete permanently, with the `danger` dialog and no Undo. The permanent delete refuses the volume
+  root and the Trash folder, and is one `provider.delete` per root, which never follows a link.
 - Undo for delete, move, rename and new folder is a reverse job queued in `core:jobs`.
 - **Restore** is a job too. It recreates missing parent folders, and if the original path is
   taken, it shows the conflict sheet (Skip, Replace, Keep both).
