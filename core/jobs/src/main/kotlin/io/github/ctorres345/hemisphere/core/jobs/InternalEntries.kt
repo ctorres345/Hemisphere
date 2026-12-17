@@ -8,7 +8,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
  * (architecture §3). Listings hide them and the job walker skips them.
  */
 object InternalEntries {
-    private const val TRASH_FOLDER = ".Trash-hemisphere"
+    const val TRASH_FOLDER = ".Trash-hemisphere"
 
     /** A copy's temp files: `.hemisphere-part-<job>-<n>`. */
     const val COPY_TEMP_PREFIX = ".hemisphere-part-"
