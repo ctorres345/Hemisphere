@@ -132,10 +132,10 @@ class VolumeRepositoryTest {
         override fun writable(root: File) = root !in unwritable
     }
 
-    /** The SAF side of a device: which grants hold, and whether all-files access is granted. */
     private class Grants(
         val saf: SafVolumes = SafVolumes.None,
         val access: StorageAccess = GrantedAccess,
+        val sdkInt: Int = 34,
     )
 
     private fun card(
@@ -166,7 +166,7 @@ class VolumeRepositoryTest {
                     storageAccess = grants.access,
                     ioDispatcher = dispatcher,
                 ),
-            device = DeviceStorage(source, grants.access, probe, sdkInt = 34, saf = grants.saf),
+            device = DeviceStorage(source, grants.access, probe, sdkInt = grants.sdkInt, saf = grants.saf),
             volumeStore = store,
             ioDispatcher = dispatcher,
             scope = backgroundScope,
@@ -550,6 +550,58 @@ class VolumeRepositoryTest {
             assertEquals(Volume.Access.NeedsGrant, volume.access)
             assertEquals("Music", volume.label)
             assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
+        }
+
+    @Test
+    fun `on Android 10 a readable card is read by path, read-only until its root grant arrives`() =
+        runTest {
+            val source = FakeSource()
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val repo = device(source, store = store, grants = Grants(saf, sdkInt = 29))
+            val mounted = card("1234-ABCD")
+            File(mounted.path, "song.mp3").writeText("la")
+            source.volumes.value = listOf(mounted)
+            val sd = VolumeId("1234-ABCD")
+            val music = FsPath.root(sd, caseInsensitive = true)
+
+            val readOnly = repo.observeVolumes().first().single { it.id == sd }
+            assertEquals(Volume.Access.ReadOnly, readOnly.access)
+            assertEquals(Capabilities.NONE, readOnly.capabilities)
+            val byPath = (repo.providerFor(sd) as FsResult.Ok).value
+            assertEquals("song.mp3", (byPath.stat(music.child("song.mp3")) as FsResult.Ok).value.name)
+            assertEquals(FsResult.Err(FsError.ReadOnly), byPath.createDirectory(music.child("Games")))
+
+            saf.persisted += tree("1234-ABCD:")
+            store.saveGrant(sd, TreeGrant(tree("1234-ABCD:")))
+            val granted = repo.observeVolumes().first().single { it.id == sd }
+            assertEquals(Volume.Access.Ready, granted.access)
+            assertEquals(Capabilities(move = true), granted.capabilities)
+            val writable = (repo.providerFor(sd) as FsResult.Ok).value
+            assertEquals("Games", (writable.createDirectory(music.child("Games")) as FsResult.Ok).value.name)
+            assertEquals("song.mp3", (writable.stat(music.child("song.mp3")) as FsResult.Ok).value.name)
+        }
+
+    @Test
+    fun `on Android 10 a grant of a subfolder leaves the card read-only`() =
+        runTest {
+            val source = FakeSource()
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val repo = device(source, store = store, grants = Grants(saf, sdkInt = 29))
+            source.volumes.value = listOf(card("1234-ABCD"))
+            val sd = VolumeId("1234-ABCD")
+            saf.persisted += tree("1234-ABCD:Music")
+            store.saveGrant(sd, TreeGrant(tree("1234-ABCD:Music")))
+
+            assertEquals(
+                Volume.Access.ReadOnly,
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id == sd }
+                    .access,
+            )
         }
 
     @Test

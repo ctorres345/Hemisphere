@@ -20,6 +20,6 @@ class ObserveFolderReadyUseCase
         operator fun invoke(): Flow<Boolean> =
             volumes
                 .observeVolumes()
-                .map { list -> list.any { it.kind != Volume.Kind.Internal && it.access == Volume.Access.Ready } }
+                .map { list -> list.any { it.kind != Volume.Kind.Internal && it.access.browsable } }
                 .distinctUntilChanged()
     }
