@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
+import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -19,6 +20,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -44,7 +46,10 @@ internal class RenameJobRunner
     constructor(
         private val volumes: VolumeRepository,
         private val locks: VolumeLocks,
+        database: StateDatabase,
     ) : JobRunner {
+        private val dao = database.jobs()
+
         override suspend fun run(job: JobContext) {
             val entry = job.request.roots.single()
             val newName = job.request.newName ?: throw JobFailedException(NO_NAME)
@@ -70,7 +75,8 @@ internal class RenameJobRunner
 
         /**
          * A rename cancelled between its steps (it was paused after a kill, then cancelled) gets its
-         * old name back, or else `Recovered <job>`, so the file is never left hidden.
+         * old name back, or else `Recovered <job>`, so the file is never left hidden; then its saved temp
+         * path is forgotten, so "Clear finished" can remove it.
          */
         override suspend fun discard(
             request: JobRequest,
@@ -86,16 +92,28 @@ internal class RenameJobRunner
                     .removePrefix(InternalEntries.RENAME_TEMP_PREFIX)
                     .toLongOrNull() ?: 0L
             locks.withVolumes(setOf(entry.volume)) {
-                val present = provider.tempState(temp) as? TempState.Present
-                if (present != null) {
-                    val back = oldName.isNotEmpty() && provider.rename(present.path, oldName) is FsResult.Ok
-                    if (!back) provider.renameToRecovered(present.path, job)
-                }
+                val shown =
+                    when (val state = provider.tempState(temp)) {
+                        TempState.Gone -> {
+                            true
+                        }
+
+                        is TempState.Unknown -> {
+                            false
+                        }
+
+                        is TempState.Present -> {
+                            (oldName.isNotEmpty() && provider.rename(state.path, oldName) is FsResult.Ok) ||
+                                provider.renameToRecovered(state.path, job)
+                        }
+                    }
+                if (shown) dao.clearTempPath(job, CANCELLED)
             }
         }
 
         private companion object {
             const val NO_NAME = "A rename needs a new name"
+            val CANCELLED = listOf(JobStatus.Cancelled.name)
         }
     }
 
@@ -200,7 +218,12 @@ private class RenameSteps(
      */
     private suspend fun restore(path: FsPath) {
         val back = entry.name?.let { provider.rename(path, it) } is FsResult.Ok
-        if (back || provider.renameToRecovered(path, job.id.value)) job.checkpoint(JobCursor(), JobProgress())
+        // A failed save must not hide the error that stopped the rename.
+        if (back ||
+            provider.renameToRecovered(path, job.id.value)
+        ) {
+            runCatching { job.checkpoint(JobCursor(), JobProgress()) }
+        }
     }
 
     /** A first step that failed with nothing hidden forgets the temp path, then fails with [error]. */
@@ -208,7 +231,7 @@ private class RenameSteps(
         intended: FsPath,
         error: FsError,
     ): Nothing {
-        if (provider.tempState(intended) == TempState.Gone) job.checkpoint(JobCursor(), JobProgress())
+        if (provider.tempState(intended) == TempState.Gone) runCatching { job.checkpoint(JobCursor(), JobProgress()) }
         error.fail()
     }
 

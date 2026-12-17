@@ -64,9 +64,9 @@ class MountScan
             }
         }
 
-        /** Runs the tasks of one volume in their own coroutine, so a slow scan never holds back the next list. */
+        /** Runs each task of one volume in its own coroutine, so a slow or retrying task never holds back another. */
         private fun launchTasks(volume: VolumeId) {
-            scope.launch { tasks.get().forEach { task -> untilDone(volume) { task.onMount(volume) } } }
+            scope.launch { tasks.get().forEach { task -> launch { untilDone(volume) { task.onMount(volume) } } } }
         }
 
         /** Tries [block] again, waiting longer each time, until it is done or [volume] goes away. */

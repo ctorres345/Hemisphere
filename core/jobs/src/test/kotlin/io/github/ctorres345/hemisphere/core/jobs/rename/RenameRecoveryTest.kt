@@ -245,6 +245,7 @@ class RenameRecoveryTest {
 
             kit.queue.awaitStatus(id, JobStatus.Cancelled)
             kit.jobs.waitFor { kit.names() == listOf("a.txt") }
+            kit.jobs.waitFor { kit.jobs.row(id).tempPath == null }
         }
 
     @Test

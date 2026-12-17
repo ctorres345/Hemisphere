@@ -42,7 +42,7 @@ internal class RenameTestKit(
         FakeVolumeRepository(provider, root, if (caseInsensitive) VolumeLimits.EXFAT else VolumeLimits.NONE)
     val locks = VolumeLocks()
     val jobs = JobsTestKit()
-    val renameRunner = RenameJobRunner(volumes, locks)
+    val renameRunner = RenameJobRunner(volumes, locks, jobs.database)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
     val queue: RoomJobQueue by lazy {

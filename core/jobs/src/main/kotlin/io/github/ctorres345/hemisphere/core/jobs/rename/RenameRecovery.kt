@@ -48,7 +48,15 @@ internal class RenameRecovery
 
         override suspend fun onMount(volume: VolumeId): Boolean {
             if (!hasTempOn(volume)) return true
-            val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value ?: return false
+            val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value
+            return provider != null && settleOn(volume, provider)
+        }
+
+        /** Resumes unfinished renames and settles finished ones; `false` while a temp could not be settled. */
+        private suspend fun settleOn(
+            volume: VolumeId,
+            provider: FileSystemProvider,
+        ): Boolean {
             val resume = mutableListOf<JobId>()
             var settled = true
             locks.withVolumes(setOf(volume)) {
