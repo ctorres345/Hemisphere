@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Whether Android keeps a folder private, and which of its children it keeps private (architecture §3).
@@ -20,7 +21,12 @@ class GetFolderLockUseCase
     ) {
         suspend operator fun invoke(dir: FsPath): FolderLock {
             if (!lockedFolders.mayLock(dir)) return FolderLock.NONE
-            val root = volumes.observeVolumes().first().firstOrNull { it.id == dir.volume }
+            // A failed lookup leaves the root unknown, which locks: never list a real root by mistake.
+            val root =
+                runCatching { volumes.observeVolumes().first() }
+                    .onFailure { if (it is CancellationException) throw it }
+                    .getOrNull()
+                    ?.firstOrNull { it.id == dir.volume }
             return FolderLock(
                 locked = lockedFolders.isLocked(dir, root),
                 lockedChildren = lockedFolders.lockedChildren(dir, root),

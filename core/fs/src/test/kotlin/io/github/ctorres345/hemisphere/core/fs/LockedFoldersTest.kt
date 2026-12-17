@@ -21,7 +21,10 @@ class LockedFoldersTest {
     private val sdCard = volume("1A2B-3C4D", Volume.Kind.SdCard)
     private val usb = volume("5E6F-7A8B", Volume.Kind.Usb)
     private val grantedFolder =
-        volume("content://com.android.externalstorage.documents/tree/primary%3ADownload%2FGames", Volume.Kind.GrantedFolder)
+        volume(
+            "content://com.android.externalstorage.documents/tree/primary%3ADownload%2FGames",
+            Volume.Kind.GrantedFolder,
+        )
     private val appHome = volume(AppHomeVolume.value, Volume.Kind.Internal)
 
     private fun data(on: Volume): FsPath = FsPath.root(on.id).child("Android").child("data")
@@ -44,6 +47,14 @@ class LockedFoldersTest {
     }
 
     @Test
+    fun `a whole storage volume granted by hand is a root`() {
+        val cardTree =
+            volume("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3A", Volume.Kind.GrantedFolder)
+
+        assertTrue(api30.isLocked(data(cardTree), cardTree))
+    }
+
+    @Test
     fun `the app's own folder is not a storage root`() {
         assertFalse(api30.isLocked(data(appHome), appHome))
     }
@@ -55,7 +66,16 @@ class LockedFoldersTest {
 
     @Test
     fun `deeper Android folders and other names are never locked`() {
-        assertFalse(api30.isLocked(FsPath.root(internal.id).child("Games").child("Android").child("data"), internal))
+        assertFalse(
+            api30.isLocked(
+                FsPath
+                    .root(internal.id)
+                    .child("Games")
+                    .child("Android")
+                    .child("data"),
+                internal,
+            ),
+        )
         assertFalse(api30.isLocked(android(internal).child("media"), internal))
         assertFalse(api30.mayLock(FsPath.root(internal.id).child("Games")))
         assertTrue(api30.mayLock(data(internal)))

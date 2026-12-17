@@ -13,7 +13,8 @@ import java.util.Locale
  * Names are compared ignoring case, because shared storage is case-insensitive. Whether the path's
  * volume starts at a real storage root comes from the volume's kind, never from the path text
  * ([isRealRoot]): internal storage and a removable volume are, also when a SAF volume-root grant
- * serves them; a folder granted by hand is not, so the `Android/data` inside it lists normally.
+ * serves them; a folder granted by hand is not (unless its tree is a whole storage volume), so the
+ * `Android/data` inside it lists normally.
  *
  * [sdkInt] is `Build.VERSION.SDK_INT` in the app ([FsModule]); tests pass the level they need.
  */
@@ -27,7 +28,7 @@ class LockedFolders(
     fun mayLock(path: FsPath): Boolean =
         sdkInt >= API_R && path.segments.size in 1..LOCKED_DEPTH && fold(path.segments.first()) == ANDROID
 
-    /** True when [path] is one of the locked folders on this Android version. [root] is its volume, null when unknown. */
+    /** True when [path] is a locked folder on this Android version. [root] is its volume, null when unknown. */
     fun isLocked(
         path: FsPath,
         root: Volume?,
@@ -44,7 +45,14 @@ class LockedFolders(
     fun lockedChildren(
         dir: FsPath,
         root: Volume?,
-    ): Set<String> = if (dir.segments.size == LOCKED_DEPTH - 1) lockedChildren(dir.segments.first(), root) else emptySet()
+    ): Set<String> =
+        if (dir.segments.size ==
+            LOCKED_DEPTH - 1
+        ) {
+            lockedChildren(dir.segments.first(), root)
+        } else {
+            emptySet()
+        }
 
     private fun lockedChildren(
         parentName: String,
@@ -65,11 +73,28 @@ class LockedFolders(
 
         /**
          * Whether [volume] starts at a storage root where Android blocks `Android/data`: internal
-         * storage, an SD card or a USB drive. Not a folder granted by hand, and not the app's own
-         * folder ([AppHomeVolume]). An unknown volume (null) counts as a root, so a real root is never
-         * listed by mistake; it is not mounted then, so nothing would list anyway.
+         * storage, an SD card or a USB drive. Not the app's own folder ([AppHomeVolume]), and not a
+         * folder granted by hand, unless its tree is a whole storage volume (a card without a UUID,
+         * or one picked while it was not mounted, is saved that way). An unknown volume (null) counts
+         * as a root, so a real root is never listed by mistake; it is not mounted then anyway.
          */
         fun isRealRoot(volume: Volume?): Boolean =
-            volume == null || (volume.kind != Volume.Kind.GrantedFolder && volume.id != AppHomeVolume)
+            when {
+                volume == null -> {
+                    true
+                }
+
+                volume.id == AppHomeVolume -> {
+                    false
+                }
+
+                volume.kind == Volume.Kind.GrantedFolder -> {
+                    volume.storageTree()?.let { it.storageVolume != null && it.storagePath.isEmpty() } == true
+                }
+
+                else -> {
+                    true
+                }
+            }
     }
 }
