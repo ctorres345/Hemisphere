@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.jobs.describe
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath

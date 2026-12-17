@@ -401,15 +401,29 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   files; the second step renames that path and then checks the final name. If the app dies
   between the steps, the rename finishes when the job's volume is next mounted. This is the one
   exception to "Nothing resumes silently" below, because until then the user's file is hidden.
-  Rename temps are never deleted by temp-file cleanup. When the mount scan finds a
-  `.hemisphere-rename-*` entry with no job record (the app data was cleared, or the card comes
-  from another device), it renames the entry to `Recovered <job>`, with a Keep-both suffix if
-  that name is taken, so the file never stays hidden.
+  Rename temps are never deleted by temp-file cleanup. The first step saves the temp path it
+  asks for before it runs, and once it is done the second step runs even if the job is being
+  paused, so only a kill can land between them; a failed second step puts the old name back.
+  On mount, under the volume's job lock, the scan looks at every rename job that saved a temp
+  path: one that is not finished is resumed and finishes from its cursor. A finished one whose
+  temp is still there gets its new name if it failed, or its old name if it was cancelled (a
+  failed one falls back to its old name); when those names are taken it cannot finish, so the temp
+  is renamed to `Recovered <job>`, with a ` (n)` suffix while that name is taken. The record is
+  kept while the volume cannot tell where the temp is, and "Clear finished" keeps such a job
+  until the scan settles it. A failed rename tries its old name, then `Recovered <job>`, at once. A `.hemisphere-rename-*` entry with no job record at all (the app data was
+  cleared, or the card comes from another device) is found by the temp-file sweep (HEM-50),
+  which renames it the same way, so the file never stays hidden.
+  Until conflicts land (HEM-48) a name taken by another entry fails the rename job.
   A name taken by another entry shows the conflict sheet (Skip, Replace, Keep both); Replace
   sends that other entry to Trash first, as for copy.
-- **New folder**: a taken name is shown as an error in the name dialog, before the job is
+- **New folder**: the job's one root is the new folder, so a copy into its parent never blocks
+  it. A taken name is shown as an error in the name dialog, before the job is
   queued; `AlreadyExists` from the provider is the backstop. Undo deletes the folder only if it
   is still empty.
+- **Names**: the use cases check a new name against the volume's limits and refuse the app's own
+  names (`.Trash-hemisphere`, `.hemisphere-part-*`, `.hemisphere-rename-*`) with `InvalidName`;
+  the runners check again as a backstop. Each short job writes one Undo step: the renamed entry's
+  new path with its old name, or the new folder.
 - **Fast paths**: a move inside one volume uses `move` when the provider has the `move`
   capability. Copy plus delete is used only across volumes or when `move` is missing. A copy
   inside one volume uses `copy` when the provider has `serverCopy` (network shares, v1.x).

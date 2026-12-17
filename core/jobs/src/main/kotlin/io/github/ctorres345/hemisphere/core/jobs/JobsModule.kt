@@ -11,10 +11,14 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
+import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.rename.RenameRecovery
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -27,17 +31,34 @@ annotation class JobKindKey(
     val value: JobKind,
 )
 
-/** Declares the runner map and binds one runner per kind as the tickets add them. */
+/** Declares the runner map and the mount tasks, and binds one runner per kind as the tickets add them. */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class JobRunnersModule {
     @Multibinds
     abstract fun runners(): Map<JobKind, JobRunner>
 
+    @Multibinds
+    abstract fun mountTasks(): Set<MountTask>
+
+    @Binds
+    @IntoSet
+    internal abstract fun renameRecovery(task: RenameRecovery): MountTask
+
     @Binds
     @IntoMap
     @JobKindKey(JobKind.Copy)
     internal abstract fun copy(runner: CopyJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Rename)
+    internal abstract fun rename(runner: RenameJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.CreateFolder)
+    internal abstract fun createFolder(runner: CreateFolderJobRunner): JobRunner
 }
 
 /**

@@ -8,8 +8,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The per-volume job lock. Runners and the mount scan (HEM-47, HEM-50) hold it while they touch a
- * volume's temp or Trash files. Not reentrant.
+ * The per-volume job lock. Runners and the mount scan's tasks ([MountTask]; HEM-47 and HEM-50 add
+ * theirs) hold it while they touch a volume's temp or Trash files. A rename holds
+ * it across both of its steps. Not reentrant.
  */
 @Singleton
 class VolumeLocks

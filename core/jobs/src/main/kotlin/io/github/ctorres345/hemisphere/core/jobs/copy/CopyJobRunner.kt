@@ -7,7 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
-import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -36,11 +36,7 @@ internal class CopyJobRunner(
 
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(NO_DESTINATION)
-        val target =
-            when (val found = provider(destination.volume)) {
-                is FsResult.Ok -> found.value
-                is FsResult.Err -> throw JobFailedException(describe(found.error))
-            }
+        val target = provider(destination.volume).orFail()
         val files = FileCopy(job.id, target, ioDispatcher, chunkSize, checkpointBytes)
         val walk = CopyWalk(job, target, files)
         job.request.roots.forEachIndexed { index, root ->
@@ -70,10 +66,3 @@ internal class CopyJobRunner(
         const val NO_DESTINATION = "A copy needs a destination folder"
     }
 }
-
-/** A short text for a record's detail or a failed job's message; never a path (ADR 0008). */
-internal fun describe(error: FsError): String =
-    when (error) {
-        is FsError.Io -> "I/O error"
-        else -> error.toString()
-    }

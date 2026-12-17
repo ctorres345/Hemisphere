@@ -1,0 +1,118 @@
+package io.github.ctorres345.hemisphere.core.jobs.rename
+
+import io.github.ctorres345.hemisphere.core.jobs.id
+import io.github.ctorres345.hemisphere.core.jobs.rename.RenameTestKit.Companion.DATA
+import io.github.ctorres345.hemisphere.core.model.JobStatus
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** A case-only rename goes through `.hemisphere-rename-<job>` on a case-insensitive volume (HEM-17). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class CaseRenameTest {
+    private var kit = RenameTestKit(caseInsensitive = true)
+
+    @After
+    fun tearDown() = kit.close()
+
+    @Test
+    fun `a dot txt to A dot txt works on a case-insensitive volume that ignores case-only renames`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
+            assertArrayEquals(DATA, kit.memory.bytesOf(kit.root.child("A.txt")))
+            assertEquals(2, kit.provider.renames)
+            assertEquals(null, kit.jobs.row(id).tempPath)
+            assertEquals("a.txt", kit.records(id).single().detail)
+        }
+
+    @Test
+    fun `a rename that only changes case is one plain rename on a case-sensitive volume`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(caseInsensitive = false)
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
+            assertEquals(1, kit.provider.renames)
+        }
+
+    @Test
+    fun `a second step that keeps another name puts the old name back`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.keepNameOnce = "A (1).txt"
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("a.txt"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
+        }
+
+    @Test
+    fun `a pause while the first step runs still finishes the rename`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            val held = kit.provider.holdNextRename()
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+            held.awaitEntered()
+            kit.queue.pause(id)
+            held.release()
+
+            kit.awaitEnd(id)
+            assertEquals(listOf("A.txt"), kit.names())
+        }
+
+    @Test
+    fun `a failed save after the first step still finishes the rename`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.jobs.dao.failCursorSave = 2
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
+        }
+
+    @Test
+    fun `a second step whose old name is taken too ends as Recovered at once`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.failRenamesTo += listOf("A.txt", "a.txt")
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("Recovered ${id.value}"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
+        }
+
+    @Test
+    fun `a failed second step puts the old name back`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.failRenamesTo += "A.txt"
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("a.txt"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
+        }
+}

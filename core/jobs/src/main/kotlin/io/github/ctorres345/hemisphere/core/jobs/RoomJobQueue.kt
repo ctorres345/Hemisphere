@@ -107,9 +107,10 @@ internal class RoomJobQueue(
         locked {
             // By the ids shown as finished, so a job whose final status write failed goes too.
             // Records and conflicts are deleted explicitly, not left to the foreign-key cascade.
+            val hiding = dao.renamesWithTemp().mapTo(mutableSetOf()) { JobId(it.id) }
             val cleared =
                 states.value
-                    .filter { it.status.isFinished }
+                    .filter { it.status.isFinished && it.id !in hiding }
                     .map { it.id }
                     .toSet()
             val ids = cleared.map { it.value }
