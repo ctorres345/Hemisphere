@@ -52,6 +52,7 @@ internal fun JobEntity.savedCursor(): JobCursor =
         cursorItem,
         cursorSourceSize,
         cursorSourceModified,
+        cursorRenameDue,
     )
 
 /** The row as a [JobState]; a damaged row ([request] `null`) reads as a Copy with no paths. */

@@ -277,6 +277,10 @@ class InMemoryProvider(
 
     override suspend fun delete(path: FsPath): FsResult<Unit> = run(FsCall.Delete) { tree(path.volume).delete(path) }
 
+    /** Atomic under the lock, like Local's `rmdir`; counted and failed as [FsCall.Delete]. */
+    override suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> =
+        run(FsCall.Delete) { tree(path.volume).deleteEmptyFolder(path) }
+
     override fun observe(dir: FsPath): Flow<Unit> =
         flow {
             gate(FsCall.Observe)

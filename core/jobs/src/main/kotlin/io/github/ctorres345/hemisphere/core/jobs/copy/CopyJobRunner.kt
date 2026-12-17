@@ -1,6 +1,5 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
-import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
@@ -8,9 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.orFail
-import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobRequest
-import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
 
@@ -32,15 +29,15 @@ internal class CopyJobRunner(
     constructor(
         volumes: VolumeRepository,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ) : this(volumes, ioDispatcher, CHUNK_SIZE, CHECKPOINT_BYTES)
+    ) : this(volumes, ioDispatcher, CopyTuning.CHUNK_SIZE, CopyTuning.CHECKPOINT_BYTES)
 
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(NO_DESTINATION)
-        val target = provider(destination.volume).orFail()
+        val target = volumes.awaitProvider(destination.volume).orFail()
         val files = FileCopy(job.id, target, ioDispatcher, chunkSize, checkpointBytes)
         val walk = CopyWalk(job, target, files)
         job.request.roots.forEachIndexed { index, root ->
-            walk.root(index, root, destination) { provider(root.volume) }
+            walk.root(index, root, destination) { volumes.awaitProvider(root.volume) }
         }
         walk.end()
     }
@@ -49,20 +46,9 @@ internal class CopyJobRunner(
     override suspend fun discard(
         request: JobRequest,
         cursor: JobCursor,
-    ) {
-        val temp = cursor.tempPath ?: return
-        // No wait for an unmounted volume: the mount sweep (HEM-50) cleans its temp files.
-        (volumes.providerFor(temp.volume) as? FsResult.Ok)?.value?.deleteTemp(temp)
-    }
-
-    private suspend fun provider(volume: VolumeId): FsResult<FileSystemProvider> {
-        volumes.awaitVolume(volume)
-        return volumes.providerFor(volume)
-    }
+    ) = volumes.discardTemp(cursor)
 
     private companion object {
-        const val CHUNK_SIZE = 256 * 1024
-        const val CHECKPOINT_BYTES = 8L * 1024 * 1024
         const val NO_DESTINATION = "A copy needs a destination folder"
     }
 }

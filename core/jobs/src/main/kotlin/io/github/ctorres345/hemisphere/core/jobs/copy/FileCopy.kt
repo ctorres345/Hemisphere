@@ -108,7 +108,7 @@ internal class FileCopy(
             }
 
             tempEntry == null -> {
-                if (same && landed(item, source)) Attempt.Done else fresh(item, source)
+                noTemp(item, source, resume, same)
             }
 
             same && canAppend(item, tempEntry, resume, source) -> {
@@ -121,6 +121,37 @@ internal class FileCopy(
             }
         }
     }
+
+    /**
+     * The earlier run's temp file is gone. When that run renamed it into place, the file counts as
+     * done if the source is unchanged; a move's own copy of a source that changed since is deleted
+     * and the file started over, so it never blocks its own name.
+     */
+    private suspend fun noTemp(
+        item: Item,
+        source: Entry,
+        resume: JobCursor,
+        same: Boolean,
+    ): Attempt {
+        val due = renameWasDue(item, resume)
+        if (same && due && landed(item, source)) return Attempt.Done
+        if (due && item.progress.savesBeforeRename) {
+            val final = item.parent.child(item.name)
+            val stale = (target.stat(final) as? FsResult.Ok)?.value
+            if (stale?.kind == Entry.Kind.File && stale.size == resume.sourceSize) target.delete(final)
+        }
+        return fresh(item, source)
+    }
+
+    /**
+     * Whether the earlier run may have renamed its temp file into place. A move marks the place it saves
+     * right before the rename ([JobCursor.renameDue]); without that mark the temp file went away some
+     * other way, and a file under the final name is not this job's.
+     */
+    private fun renameWasDue(
+        item: Item,
+        saved: JobCursor,
+    ): Boolean = !item.progress.savesBeforeRename || saved.renameDue
 
     /** Whether the source has the size and time it had when the earlier run started the file. */
     private fun unchanged(
@@ -223,6 +254,7 @@ internal class FileCopy(
                 currentItem = item.position.encode(),
                 sourceSize = source.size,
                 sourceModified = source.millis(),
+                renameDue = false,
             )
         val size = source.size
         val pump = Pump(item, output, offset)
@@ -247,7 +279,7 @@ internal class FileCopy(
                     discard(path, FsError.Io(e.message))
                 }
             }
-        return failed ?: withContext(NonCancellable) { finish(item, source, path, pump.length, offset) }
+        return failed ?: withContext(NonCancellable) { finish(item, source, saved, pump.length, offset) }
     }
 
     /**
@@ -295,15 +327,18 @@ internal class FileCopy(
     /**
      * Checks the closed temp file and the source, then renames into place and sets the time. The
      * caller runs it to the end even when the job is stopped, so a stop never strands the temp file
-     * or records a file that already landed as failed.
+     * or records a file that already landed as failed. [saved] is the file's place with its temp file;
+     * a move saves it right before the rename and drops it again when the rename fails, so a resume
+     * never takes a file of another job's making under the final name for its own.
      */
     private suspend fun finish(
         item: Item,
         source: Entry,
-        temp: FsPath,
+        saved: JobCursor,
         written: Long,
         offset: Long,
     ): Attempt {
+        val temp = checkNotNull(saved.tempPath)
         val tempSize = (target.stat(temp) as? FsResult.Ok)?.value?.size
         val now = (item.provider.stat(item.source) as? FsResult.Ok)?.value
         val sourceSame = now != null && now.size == source.size && now.millis() == source.millis()
@@ -312,8 +347,19 @@ internal class FileCopy(
             item.progress.bytes(-(written - offset), item.source)
             return restart(temp)
         }
-        return when (val renamed = target.rename(temp, item.name)) {
+        if (item.progress.savesBeforeRename) item.progress.checkpoint(saved.copy(bytesDone = written, renameDue = true))
+        return renameIntoPlace(item, source, temp)
+    }
+
+    /** Renames the checked [temp] file to the item's name and gives it the source's modified time. */
+    private suspend fun renameIntoPlace(
+        item: Item,
+        source: Entry,
+        temp: FsPath,
+    ): Attempt =
+        when (val renamed = target.rename(temp, item.name)) {
             is FsResult.Err -> {
+                if (item.progress.savesBeforeRename) item.progress.checkpoint(item.progress.cursor)
                 val alreadyThere =
                     renamed.error == FsError.AlreadyExists && item.progress.mayHaveLanded &&
                         landed(item, source, checkTime = true)
@@ -333,7 +379,6 @@ internal class FileCopy(
                 Attempt.Done
             }
         }
-    }
 
     private suspend fun returnedPath(requested: FsPath): FsPath {
         val entry = if (target.capabilities.idAddressed) (target.stat(requested) as? FsResult.Ok)?.value else null

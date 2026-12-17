@@ -108,7 +108,8 @@ internal class CopyTestKit {
  * the next source after some bytes until the test releases it; [afterFirstRead] runs once a source
  * returned its first chunk; [flushedBytes] is how many bytes the last sink had written when it was
  * last flushed (`-1` before any flush), and [beforeFlush] runs at each flush before that is updated;
- * [beforeRename] runs once before the next rename.
+ * [beforeRename] runs once before the next rename; [growOnStat] makes one path's `stat` lie;
+ * [beforeStat] runs before every `stat`, and [beforeMove] once before the next `move`.
  */
 internal class TestProvider(
     private val inner: InMemoryProvider,
@@ -126,6 +127,28 @@ internal class TestProvider(
     @Volatile var beforeFlush: (() -> Unit)? = null
 
     @Volatile var beforeRename: (suspend () -> Unit)? = null
+
+    /** A file whose `stat` reports one byte more than it holds, as a lying backend would. */
+    @Volatile var growOnStat: FsPath? = null
+
+    @Volatile var beforeStat: (suspend (FsPath) -> Unit)? = null
+
+    @Volatile var beforeMove: (suspend () -> Unit)? = null
+
+    override suspend fun move(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> {
+        beforeMove?.also { beforeMove = null }?.invoke()
+        return inner.move(from, to)
+    }
+
+    override suspend fun stat(path: FsPath): FsResult<Entry> {
+        beforeStat?.invoke(path)
+        val found = inner.stat(path)
+        val entry = (found as? FsResult.Ok)?.value ?: return found
+        return if (path == growOnStat) FsResult.Ok(entry.copy(size = entry.size?.plus(1))) else found
+    }
 
     override suspend fun rename(
         path: FsPath,

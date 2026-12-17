@@ -25,6 +25,18 @@ fun interface JobRunner {
         request: JobRequest,
         cursor: JobCursor,
     ) = Unit
+
+    /**
+     * What the queue calls for a job that ended `Cancelled`: [discard], then the records the
+     * cleanup has to leave (a move's source it kept, say), which the queue saves with the job.
+     */
+    suspend fun cancelled(
+        request: JobRequest,
+        cursor: JobCursor,
+    ): List<JobRecord> {
+        discard(request, cursor)
+        return emptyList()
+    }
 }
 
 /** What a runner sees of its job, and how it saves its place. */
@@ -71,7 +83,9 @@ interface JobContext {
  * and the current temp file's path as the provider returned it. [currentItem] is the walk position
  * of the file that temp file belongs to, and [sourceSize] and [sourceModified] (epoch
  * milliseconds) its source as it was when its copy started, so a resume continues only that file
- * and only if it did not change meanwhile. Positions are the runner's own text.
+ * and only if it did not change meanwhile. [renameDue] marks the place a move saves right before
+ * it renames that temp file into place, so only that save lets a later step take the file under
+ * the final name for the job's own. Positions are the runner's own text.
  */
 data class JobCursor(
     val lastItem: String? = null,
@@ -81,16 +95,24 @@ data class JobCursor(
     val currentItem: String? = null,
     val sourceSize: Long? = null,
     val sourceModified: Long? = null,
+    val renameDue: Boolean = false,
 )
 
-/** One row that outlives the job: a failure, a skip, a Replace, or an Undo step. */
+/**
+ * One row that outlives the job: a failure, a skip, a Replace, an Undo step, or what a move did to
+ * its source. A move's Undo step has the moved entry's new [path] and its old path, `FsPath.encode`d,
+ * as [detail] (a rename's has the old name). [RecordType.SourceKept] has a source the move kept and
+ * why; after an Undo step for the same source it means the file was only copied.
+ * [RecordType.SourceFolderRemoved] has a source folder a move emptied and removed, with the folder
+ * its files went to as [detail]; that folder may have existed before (folders merge).
+ */
 data class JobRecord(
     val type: RecordType,
     val path: FsPath,
     val detail: String? = null,
 )
 
-enum class RecordType { Failure, Skip, Replace, UndoStep }
+enum class RecordType { Failure, Skip, Replace, UndoStep, SourceKept, SourceFolderRemoved }
 
 /** A runner's way to fail its job with a message for the user. */
 class JobFailedException(

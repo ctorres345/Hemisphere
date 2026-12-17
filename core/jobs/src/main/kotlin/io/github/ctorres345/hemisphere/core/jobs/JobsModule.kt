@@ -16,6 +16,7 @@ import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
+import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameRecovery
@@ -49,6 +50,11 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.Copy)
     internal abstract fun copy(runner: CopyJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Move)
+    internal abstract fun move(runner: MoveJobRunner): JobRunner
 
     @Binds
     @IntoMap
