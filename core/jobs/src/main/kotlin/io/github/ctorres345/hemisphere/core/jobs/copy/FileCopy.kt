@@ -1,0 +1,358 @@
+package io.github.ctorres345.hemisphere.core.jobs.copy
+
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.Sink
+import io.github.ctorres345.hemisphere.core.fs.WriteMode
+import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
+import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/**
+ * Copies one file (architecture §4 "Copy", "Temp files", "Pause", "Modified times"): stream it in
+ * chunks into `.hemisphere-part-<job>-<n>`, close the sink (which syncs), check the temp file has
+ * exactly the source's bytes and the source did not change, then rename the temp file into place
+ * and give it the source's modified time. A failed check restarts the file once, then fails it.
+ * Any failure deletes the temp file, so nothing half-written ever has the final name.
+ *
+ * A stop (pause or cancel) lands at a chunk boundary: the sink is closed and the temp file's
+ * length saved in the cursor, so a resume can continue it and a cancel can delete it.
+ */
+internal class FileCopy(
+    private val job: JobId,
+    private val target: FileSystemProvider,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val chunkSize: Int,
+    private val checkpointBytes: Long,
+) {
+    private class Item(
+        val provider: FileSystemProvider,
+        val source: FsPath,
+        val name: String,
+        val parent: FsPath,
+        val position: WalkPosition,
+        val progress: CopyProgress,
+    )
+
+    private sealed interface Attempt {
+        data object Done : Attempt
+
+        data object Restart : Attempt
+
+        data class Failed(
+            val error: FsError,
+        ) : Attempt
+    }
+
+    private class TempFile(
+        val path: FsPath,
+        val length: Long,
+        val counter: Long,
+    )
+
+    private val buffer = ByteArray(chunkSize)
+
+    /** Copies [entry] into [parent]; `null` when it landed, else why it failed. */
+    @Suppress("LongParameterList") // One file's place in the walk; grouped into Item right away.
+    suspend fun copy(
+        provider: FileSystemProvider,
+        source: FsPath,
+        entry: Entry,
+        parent: FsPath,
+        position: WalkPosition,
+        resume: JobCursor?,
+        progress: CopyProgress,
+    ): FsError? {
+        val item = Item(provider, source, entry.name, parent, position, progress)
+        var result = attempt(item, entry, resume)
+        if (result == Attempt.Restart) {
+            val now = (provider.stat(source) as? FsResult.Ok)?.value
+            result = now?.let { attempt(item, it, resume = null) } ?: Attempt.Failed(FsError.NotFound)
+        }
+        return when (result) {
+            Attempt.Done -> null
+            is Attempt.Failed -> result.error
+            Attempt.Restart -> FsError.Io("the source changed or a write was short twice")
+        }
+    }
+
+    /**
+     * One try at the file, from [source] as it is now. With [resume] it continues the earlier run's
+     * temp file when it can, and counts the file as done when that run renamed it in place but died
+     * before saving so (no temp file, and the final file has the source's size).
+     */
+    private suspend fun attempt(
+        item: Item,
+        source: Entry,
+        resume: JobCursor?,
+    ): Attempt {
+        val temp = resume?.tempPath ?: return fresh(item, source)
+        val same = unchanged(resume, source)
+        val stat = target.stat(temp)
+        // On an id-addressed volume a temp path renamed into place resolves to the final file.
+        val tempEntry = (stat as? FsResult.Ok)?.value?.takeIf { it.name.startsWith(InternalEntries.COPY_TEMP_PREFIX) }
+        return when {
+            stat is FsResult.Err && stat.error != FsError.NotFound -> {
+                target.deleteTemp(temp)
+                Attempt.Failed(stat.error)
+            }
+
+            tempEntry == null -> {
+                if (same && landed(item, source)) Attempt.Done else fresh(item, source)
+            }
+
+            same && canAppend(item, tempEntry, resume, source) -> {
+                append(item, source, TempFile(temp, tempEntry.size ?: 0, resume.tempCounter))
+            }
+
+            else -> {
+                target.deleteTemp(temp)
+                fresh(item, source)
+            }
+        }
+    }
+
+    /** Whether the source has the size and time it had when the earlier run started the file. */
+    private fun unchanged(
+        saved: JobCursor,
+        source: Entry,
+    ): Boolean = source.size != null && saved.sourceSize == source.size && saved.sourceModified == source.millis()
+
+    /** Both providers resume, and the temp length is between the saved length and the source size. */
+    private fun canAppend(
+        item: Item,
+        temp: Entry,
+        saved: JobCursor,
+        source: Entry,
+    ): Boolean {
+        val length = temp.size
+        val size = source.size
+        return length != null && size != null && item.provider.capabilities.resume &&
+            target.capabilities.resume && length in saved.bytesDone..size
+    }
+
+    /**
+     * The final file is there with [source]'s size and, when [checkTime], with the time this job sets
+     * (never true on a destination that cannot set times).
+     */
+    private suspend fun landed(
+        item: Item,
+        source: Entry,
+        checkTime: Boolean = false,
+    ): Boolean {
+        val final = (target.stat(item.parent.child(item.name)) as? FsResult.Ok)?.value
+        val timeMatches = !checkTime || (target.capabilities.setTimes && final?.modified == source.modified)
+        return final?.kind == Entry.Kind.File && final.size == source.size && timeMatches
+    }
+
+    /** Continues the earlier temp file; one that cannot be opened to append starts the file over. */
+    private suspend fun append(
+        item: Item,
+        source: Entry,
+        temp: TempFile,
+    ): Attempt =
+        when (
+            val opened =
+                withContext(NonCancellable) {
+                    target.openWrite(temp.path, WriteMode.Append, source.size?.minus(temp.length))
+                }
+        ) {
+            is FsResult.Ok -> stream(item, source, temp, opened.value)
+            is FsResult.Err -> restart(temp.path)
+        }
+
+    /**
+     * Starts the file over in a new temp file with the next counter. Opening it runs to the end even
+     * when the job is stopped, so the temp file always reaches [stream], which saves or deletes it.
+     */
+    private suspend fun fresh(
+        item: Item,
+        source: Entry,
+    ): Attempt {
+        val counter = item.progress.nextTempCounter()
+        val requested = item.parent.child(tempName(counter))
+        val (opened, path) =
+            withContext(NonCancellable) {
+                val opened = openTemp(requested, source.size)
+                opened to if (opened is FsResult.Ok) returnedPath(requested) else requested
+            }
+        return when (opened) {
+            is FsResult.Err -> Attempt.Failed(opened.error)
+            is FsResult.Ok -> stream(item, source, TempFile(path, 0, counter), opened.value)
+        }
+    }
+
+    /**
+     * Opens the temp file with `Create`. A name left by a run that died before saving its counter is
+     * this job's own, so it is deleted and opened again.
+     */
+    private suspend fun openTemp(
+        path: FsPath,
+        size: Long?,
+    ): FsResult<Sink> {
+        val opened = target.openWrite(path, WriteMode.Create, size)
+        if (opened !is FsResult.Err || opened.error != FsError.AlreadyExists) return opened
+        target.delete(path)
+        return target.openWrite(path, WriteMode.Create, size)
+    }
+
+    /** Streams [source] into [temp] through [output] from the temp's length, then checks and renames it. */
+    private suspend fun stream(
+        item: Item,
+        source: Entry,
+        temp: TempFile,
+        output: Sink,
+    ): Attempt {
+        val offset = temp.length
+        val path = temp.path
+        var saved =
+            item.progress.cursor.copy(
+                bytesDone = offset,
+                tempCounter = temp.counter,
+                tempPath = path,
+                currentItem = item.position.encode(),
+                sourceSize = source.size,
+                sourceModified = source.millis(),
+            )
+        val size = source.size
+        val pump = Pump(item, output, offset)
+        val failed: Attempt? =
+            try {
+                if (size == null || size - offset > checkpointBytes) item.progress.checkpoint(saved)
+                pump.run { length ->
+                    saved = saved.copy(bytesDone = length)
+                    item.progress.checkpoint(saved)
+                }
+                null
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    val closed = runCatching { output.close() }.isSuccess
+                    runCatching { item.progress.checkpoint(if (closed) saved.copy(bytesDone = pump.length) else saved) }
+                }
+                throw e
+            } catch (e: IOException) {
+                withContext(NonCancellable) {
+                    runCatching { output.close() }
+                    item.progress.bytes(-(pump.length - offset), item.source)
+                    discard(path, FsError.Io(e.message))
+                }
+            }
+        return failed ?: withContext(NonCancellable) { finish(item, source, path, pump.length, offset) }
+    }
+
+    /**
+     * Reads the source from [offset] into [output] and closes it. Every [checkpointBytes] the sink is
+     * flushed and `onFlush` saves the length. Stops at a chunk boundary when the job is stopped.
+     * [length] is the temp file's length so far.
+     */
+    private inner class Pump(
+        private val item: Item,
+        private val output: Sink,
+        offset: Long,
+    ) {
+        var length = offset
+            private set
+
+        suspend fun run(onFlush: suspend (Long) -> Unit) {
+            val input =
+                when (val opened = item.provider.openRead(item.source, length)) {
+                    is FsResult.Ok -> opened.value
+                    is FsResult.Err -> throw IOException("could not open the source: ${describe(opened.error)}")
+                }
+            var sinceSave = 0L
+            input.use {
+                withContext(ioDispatcher) {
+                    while (true) {
+                        ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        length += read
+                        sinceSave += read
+                        item.progress.bytes(read.toLong(), item.source)
+                        if (sinceSave >= checkpointBytes) {
+                            output.flush()
+                            onFlush(length)
+                            sinceSave = 0
+                        }
+                    }
+                    output.close()
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks the closed temp file and the source, then renames into place and sets the time. The
+     * caller runs it to the end even when the job is stopped, so a stop never strands the temp file
+     * or records a file that already landed as failed.
+     */
+    private suspend fun finish(
+        item: Item,
+        source: Entry,
+        temp: FsPath,
+        written: Long,
+        offset: Long,
+    ): Attempt {
+        val tempSize = (target.stat(temp) as? FsResult.Ok)?.value?.size
+        val now = (item.provider.stat(item.source) as? FsResult.Ok)?.value
+        val sourceSame = now != null && now.size == source.size && now.millis() == source.millis()
+        val whole = tempSize == written && (source.size == null || written == source.size)
+        if (!sourceSame || !whole) {
+            item.progress.bytes(-(written - offset), item.source)
+            return restart(temp)
+        }
+        return when (val renamed = target.rename(temp, item.name)) {
+            is FsResult.Err -> {
+                val alreadyThere =
+                    renamed.error == FsError.AlreadyExists && item.progress.mayHaveLanded &&
+                        landed(item, source, checkTime = true)
+                if (alreadyThere) {
+                    target.delete(temp)
+                    Attempt.Done
+                } else {
+                    discard(temp, renamed.error)
+                }
+            }
+
+            is FsResult.Ok -> {
+                val modified = source.modified
+                if (modified != null && target.capabilities.setTimes) {
+                    target.setTimes(item.parent.child(renamed.value.name, renamed.value.ref), modified)
+                }
+                Attempt.Done
+            }
+        }
+    }
+
+    private suspend fun returnedPath(requested: FsPath): FsPath {
+        val entry = if (target.capabilities.idAddressed) (target.stat(requested) as? FsResult.Ok)?.value else null
+        return entry?.let { requested.parent().child(it.name, it.ref) } ?: requested
+    }
+
+    private suspend fun restart(temp: FsPath): Attempt {
+        target.delete(temp)
+        return Attempt.Restart
+    }
+
+    private suspend fun discard(
+        temp: FsPath,
+        error: FsError,
+    ): Attempt {
+        target.delete(temp)
+        return Attempt.Failed(error)
+    }
+
+    private fun tempName(counter: Long) = "${InternalEntries.COPY_TEMP_PREFIX}${job.value}-$counter"
+}
+
+private fun Entry.millis(): Long? = modified?.toEpochMilli()

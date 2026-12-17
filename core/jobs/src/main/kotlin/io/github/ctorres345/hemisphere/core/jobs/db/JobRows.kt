@@ -44,7 +44,15 @@ internal fun JobEntity.savedStatus(): JobStatus =
 internal fun JobEntity.savedProgress(): JobProgress = JobProgress(itemsDone, itemsTotal, bytesDone, bytesTotal)
 
 internal fun JobEntity.savedCursor(): JobCursor =
-    JobCursor(cursorLastItem, cursorBytes, tempCounter, tempPath?.let(::pathOrNull))
+    JobCursor(
+        cursorLastItem,
+        cursorBytes,
+        tempCounter,
+        tempPath?.let(::pathOrNull),
+        cursorItem,
+        cursorSourceSize,
+        cursorSourceModified,
+    )
 
 /** The row as a [JobState]; a damaged row ([request] `null`) reads as a Copy with no paths. */
 internal fun JobEntity.toState(request: JobRequest?): JobState =

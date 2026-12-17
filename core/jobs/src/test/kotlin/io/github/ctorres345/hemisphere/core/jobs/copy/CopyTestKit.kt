@@ -1,0 +1,242 @@
+package io.github.ctorres345.hemisphere.core.jobs.copy
+
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.Sink
+import io.github.ctorres345.hemisphere.core.fs.Source
+import io.github.ctorres345.hemisphere.core.fs.WriteMode
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
+import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
+import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
+import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
+import io.github.ctorres345.hemisphere.core.jobs.id
+import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
+import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import java.io.FilterInputStream
+import java.io.FilterOutputStream
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * A copy runner over an [InMemoryProvider] seen through [TestProvider], behind a real queue on an
+ * in-memory `state.db`. Chunks are [CHUNK] bytes and a checkpoint lands every [CHECKPOINT] bytes,
+ * so a few dozen bytes exercise every boundary.
+ */
+internal class CopyTestKit {
+    val memory = InMemoryProvider(clock = { NOW })
+    val provider = TestProvider(memory)
+    val jobs = JobsTestKit()
+    val runner =
+        CopyJobRunner(FakeVolumeRepository(provider, root), Dispatchers.IO, CHUNK, CHECKPOINT)
+
+    /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
+    val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Copy to runner)) }
+
+    suspend fun enqueue(request: JobRequest): JobId = queue.enqueue(request).id()
+
+    /** Queues [request] and waits until it ends; returns its id and how it ended. */
+    suspend fun copyAndWait(request: JobRequest): Pair<JobId, JobStatus> {
+        val id = enqueue(request)
+        return id to awaitEnd(id)
+    }
+
+    suspend fun awaitEnd(id: JobId): JobStatus =
+        withTimeout(TIMEOUT_MS) {
+            queue
+                .observe()
+                .first { list -> list.any { it.id == id && it.status.isFinished } }
+                .first { it.id == id }
+                .status
+        }
+
+    suspend fun awaitStatus(
+        id: JobId,
+        status: JobStatus,
+    ) = queue.awaitStatus(id, status)
+
+    suspend fun records(id: JobId): List<RecordEntity> = jobs.database.jobs().records(id.value)
+
+    /** Every name left in [folder], to check that no temp file stayed behind. */
+    suspend fun names(folder: FsPath): List<String> {
+        val names = mutableListOf<String>()
+        memory.list(folder).collect { batch -> (batch as? FsResult.Ok)?.value?.forEach { names += it.name } }
+        return names.sorted()
+    }
+
+    suspend fun entry(path: FsPath): Entry? = (memory.stat(path) as? FsResult.Ok)?.value
+
+    fun close() = jobs.close()
+
+    companion object {
+        const val CHUNK = 4
+        const val CHECKPOINT = 8L
+        const val TIMEOUT_MS = 10_000L
+        val NOW: Instant = Instant.parse("2026-12-17T00:00:00Z")
+        val OLD: Instant = Instant.parse("2020-01-02T03:04:05Z")
+        val root: FsPath = FsPath.root(VolumeId("v"))
+        val src: FsPath = root.child("src")
+        val dst: FsPath = root.child("dst")
+
+        fun bytes(
+            size: Int,
+            seed: Int = 1,
+        ): ByteArray = ByteArray(size) { ((it * 7 + seed) % 251).toByte() }
+
+        fun copyRequest(
+            vararg roots: FsPath,
+            to: FsPath = dst,
+        ) = JobRequest(JobKind.Copy, roots.toList(), to)
+    }
+}
+
+/**
+ * Passes every call to [inner] and lets a test see or bend the streams: [readOffsets] lists each
+ * `openRead` offset; [dropWrites] makes the next sinks lose one byte of every write; [gate] stops
+ * the next source after some bytes until the test releases it; [afterFirstRead] runs once a source
+ * returned its first chunk; [flushedBytes] is how many bytes the last sink had written when it was
+ * last flushed (`-1` before any flush), and [beforeFlush] runs at each flush before that is updated;
+ * [beforeRename] runs once before the next rename.
+ */
+internal class TestProvider(
+    private val inner: InMemoryProvider,
+) : FileSystemProvider by inner {
+    val readOffsets = mutableListOf<Long>()
+
+    @Volatile var dropWrites = 0
+
+    @Volatile var gate: ReadGate? = null
+
+    @Volatile var afterFirstRead: (() -> Unit)? = null
+
+    val flushedBytes = AtomicLong(-1)
+
+    @Volatile var beforeFlush: (() -> Unit)? = null
+
+    @Volatile var beforeRename: (suspend () -> Unit)? = null
+
+    override suspend fun rename(
+        path: FsPath,
+        newName: String,
+    ): FsResult<Entry> {
+        beforeRename?.also { beforeRename = null }?.invoke()
+        return inner.rename(path, newName)
+    }
+
+    override suspend fun openRead(
+        path: FsPath,
+        offset: Long,
+    ): FsResult<Source> {
+        synchronized(readOffsets) { readOffsets += offset }
+        return when (val opened = inner.openRead(path, offset)) {
+            is FsResult.Err -> opened
+            is FsResult.Ok -> FsResult.Ok(WatchedSource(opened.value, gate.also { gate = null }))
+        }
+    }
+
+    override suspend fun openWrite(
+        path: FsPath,
+        mode: WriteMode,
+        sizeHint: Long?,
+    ): FsResult<Sink> =
+        when (val opened = inner.openWrite(path, mode, sizeHint)) {
+            is FsResult.Err -> {
+                opened
+            }
+
+            is FsResult.Ok -> {
+                if (dropWrites > 0) {
+                    dropWrites--
+                    FsResult.Ok(DroppingSink(opened.value))
+                } else {
+                    FsResult.Ok(FlushWatchingSink(opened.value))
+                }
+            }
+        }
+
+    private inner class WatchedSource(
+        source: Source,
+        private val gate: ReadGate?,
+    ) : FilterInputStream(source) {
+        private var total = 0L
+
+        override fun read(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ): Int {
+            gate?.let { if (total >= it.after) it.hold() }
+            val read = super.read(b, off, len)
+            if (read > 0) {
+                if (total == 0L) afterFirstRead?.also { afterFirstRead = null }?.invoke()
+                total += read
+            }
+            return read
+        }
+    }
+
+    private inner class FlushWatchingSink(
+        sink: Sink,
+    ) : FilterOutputStream(sink) {
+        private var written = 0L
+
+        override fun write(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ) {
+            out.write(b, off, len)
+            written += len
+        }
+
+        override fun flush() {
+            beforeFlush?.invoke()
+            out.flush()
+            flushedBytes.set(written)
+        }
+    }
+
+    /** Loses the last byte of every write, as a sink that drops data would. */
+    private class DroppingSink(
+        sink: Sink,
+    ) : FilterOutputStream(sink) {
+        override fun write(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ) {
+            out.write(b, off, (len - 1).coerceAtLeast(0))
+        }
+    }
+}
+
+/** Holds a source's read once [after] bytes were read, until [release]. */
+internal class ReadGate(
+    val after: Long,
+) {
+    private val latch = CountDownLatch(1)
+    val reached = CompletableDeferred<Unit>()
+
+    fun hold() {
+        reached.complete(Unit)
+        latch.await(TIMEOUT_S, TimeUnit.SECONDS)
+    }
+
+    fun release() = latch.countDown()
+
+    private companion object {
+        const val TIMEOUT_S = 10L
+    }
+}

@@ -106,3 +106,16 @@ class FsPath(
         ): FsPath = FsPath(volume, emptyList(), null, caseInsensitive, idAddressed)
     }
 }
+
+/**
+ * Whether this path is [other] or inside it: equal keys, or the same volume with [other]'s
+ * name-based key a prefix of this one's (folded on a case-insensitive volume).
+ */
+fun FsPath.isAtOrInside(other: FsPath): Boolean {
+    val mine = EntryKey.of(volume, segments, caseInsensitive) as EntryKey.ByPath
+    val theirs = EntryKey.of(other.volume, other.segments, other.caseInsensitive) as EntryKey.ByPath
+    val byName =
+        mine.volume == theirs.volume && mine.segments.size >= theirs.segments.size &&
+            mine.segments.subList(0, theirs.segments.size) == theirs.segments
+    return key == other.key || byName
+}

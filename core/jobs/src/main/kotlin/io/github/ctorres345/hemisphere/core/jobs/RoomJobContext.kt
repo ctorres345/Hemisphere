@@ -31,7 +31,8 @@ internal class RoomJobContext(
 ) : JobContext {
     override val id: JobId = JobId(row.id)
     override val cursor: JobCursor = row.savedCursor()
-    private var progress: JobProgress = row.savedProgress()
+    override val savedProgress: JobProgress = row.savedProgress()
+    private var progress: JobProgress = savedProgress
     private var item: FsPath? = null
     private var lastSave: Long? = null
     private var unsaved = false
@@ -66,6 +67,9 @@ internal class RoomJobContext(
                         cursor.bytesDone,
                         cursor.tempCounter,
                         cursor.tempPath?.encode(),
+                        cursor.currentItem,
+                        cursor.sourceSize,
+                        cursor.sourceModified,
                     )
                 if (saved > 0) {
                     saveProgress()

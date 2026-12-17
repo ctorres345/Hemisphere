@@ -1,8 +1,8 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
-import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.isAtOrInside
 
 /**
  * The overlap rule of [JobQueue.enqueue]. A job claims its roots and the entries it creates in the
@@ -56,16 +56,5 @@ internal object PathOverlap {
     private fun covers(
         outer: FsPath,
         inner: FsPath,
-    ): Boolean {
-        val sameKey = outer.key == inner.key
-        val o = nameKey(outer)
-        val i = nameKey(inner)
-        val byName =
-            o.volume == i.volume && i.segments.size >= o.segments.size &&
-                i.segments.subList(0, o.segments.size) == o.segments
-        return sameKey || byName
-    }
-
-    private fun nameKey(path: FsPath): EntryKey.ByPath =
-        EntryKey.of(path.volume, path.segments, path.caseInsensitive) as EntryKey.ByPath
+    ): Boolean = inner.isAtOrInside(outer)
 }

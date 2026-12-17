@@ -3,14 +3,17 @@ package io.github.ctorres345.hemisphere.core.jobs
 import android.content.Context
 import android.os.SystemClock
 import androidx.room.Room
+import dagger.Binds
 import dagger.MapKey
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoMap
 import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
+import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,12 +27,17 @@ annotation class JobKindKey(
     val value: JobKind,
 )
 
-/** Declares the runner map, so it may stay empty until the tickets that fill it. */
+/** Declares the runner map and binds one runner per kind as the tickets add them. */
 @Module
 @InstallIn(SingletonComponent::class)
-interface JobRunnersModule {
+abstract class JobRunnersModule {
     @Multibinds
-    fun runners(): Map<JobKind, JobRunner>
+    abstract fun runners(): Map<JobKind, JobRunner>
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Copy)
+    internal abstract fun copy(runner: CopyJobRunner): JobRunner
 }
 
 /**
