@@ -337,7 +337,11 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   path of the last finished item in a depth-first walk sorted by a fixed ordinal comparator (code
   points, not the locale), plus `bytesDone` of the current file. Resume walks again and skips
   everything at or before the cursor, so files that were moved away or added elsewhere do not
-  shift it. There is no row per item written up front: a 100,000-file folder starts copying at
+  shift it. A copy writes the path as the root's index in the request, then the path from the
+  root's parent (`0/Games/a.rom`); a folder counts as finished once it is created, so its
+  contents come after it. Next to the temp file the job stores the walk path of the file it
+  belongs to and that source's size and modified time when its copy started, so a resume
+  continues only that file and only if its source did not change. There is no row per item written up front: a 100,000-file folder starts copying at
   once. Progress lives in memory and is written to Room at most once a second and when a file
   finishes.
 - **Records** that must outlive the job (failures, skips, what Undo needs) grow by one row per
@@ -395,8 +399,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field
-  next to the cursor. They are deleted on cancel, when a resume
-  restarts the item, and at app start for any job that is not running and cannot resume.
+  next to the cursor. They are deleted on cancel (also of a paused job, through the runner's
+  `discard`), when a resume restarts the item, and when the volume mounts for any job that is
+  not running and cannot resume (HEM-50).
 - **Replace** (conflict choice) moves the existing target to Trash first, then renames the temp
   file into place, so Replace can be undone like a delete. On a volume without Trash the target is deleted permanently, and the conflict sheet says so with `danger`.
   The item records each step, so a crash between the two is reported, not hidden.
@@ -410,8 +415,12 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   The sink is flushed before every save of `bytesDone`, so after process death the temp file is
   never shorter than the saved value. Otherwise it restarts that file. A paused or killed 30 GB
   copy does not start over.
+- **Verify**: before the rename into place the temp file's length must equal the bytes written
+  and the source's size, and the source's size and modified time must be what they were when the
+  file started. Otherwise the file restarts once, then is recorded as a failure. A copy ends
+  `Done` with its failures recorded, or `Failed` when its first run could copy nothing.
 - **Modified times**: after a copy, the target gets the source's modified time when the
-  destination has `setTimes`.
+  destination has `setTimes`; a time that cannot be set is not a failure.
 - **Conflicts** pause the job in `WaitingForConflict`. The conflict sheet answers it, from the
   progress chip, the queue sheet or the notification; "apply to all" is stored on the job.
 - **Process death**: on start, jobs that were `Running` become `Paused` and show in the progress

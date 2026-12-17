@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
  *
  * A pause or cancel records what was asked, then cancels the runner's coroutine; when it ends,
  * its progress is flushed and the status written, and its slot frees for the next job. A job
+ * that ends `Cancelled`, running or not, then gets its runner's [JobRunner.discard]. A job
  * waiting on a conflict keeps its slot, since its runner is still running.
  *
  * A job's final status is shown even when its write fails (a full disk); it is kept in
@@ -58,6 +59,7 @@ internal class RoomJobQueue(
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
+    private val cleanup = CancelCleanup(dao, runners, scope)
     private val unsaved =
         UnsavedStatuses(dao) { id, status, error ->
             states.patch(id) { it.copy(status = status, error = error) }
@@ -142,6 +144,7 @@ internal class RoomJobQueue(
             job.cancel()
         } else if (current in idleStoppable || (status == JobStatus.Cancelled && current == JobStatus.Paused)) {
             setStatus(id, status)
+            if (status == JobStatus.Cancelled) cleanup.after(id, requests[id])
         }
     }
 
@@ -290,6 +293,7 @@ internal class RoomJobQueue(
         } catch (ignored: SQLiteException) {
         }
         setStatusOrKeep(id, ended, error)
+        if (ended == JobStatus.Cancelled) cleanup.after(id, requests[id])
         schedule()
     }
 

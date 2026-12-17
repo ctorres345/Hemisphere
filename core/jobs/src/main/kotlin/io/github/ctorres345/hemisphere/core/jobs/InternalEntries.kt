@@ -6,7 +6,10 @@ package io.github.ctorres345.hemisphere.core.jobs
  */
 object InternalEntries {
     private const val TRASH_FOLDER = ".Trash-hemisphere"
-    private val tempPrefixes = listOf(".hemisphere-part-", ".hemisphere-rename-")
+
+    /** A copy's temp files: `.hemisphere-part-<job>-<n>`. */
+    const val COPY_TEMP_PREFIX = ".hemisphere-part-"
+    private val tempPrefixes = listOf(COPY_TEMP_PREFIX, ".hemisphere-rename-")
 
     fun isInternal(name: String): Boolean = name == TRASH_FOLDER || tempPrefixes.any(name::startsWith)
 }

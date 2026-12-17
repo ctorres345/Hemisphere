@@ -29,6 +29,9 @@ internal data class JobEntity(
     @ColumnInfo(name = "cursor_bytes") val cursorBytes: Long = 0,
     @ColumnInfo(name = "temp_counter") val tempCounter: Long = 0,
     @ColumnInfo(name = "temp_path") val tempPath: String? = null,
+    @ColumnInfo(name = "cursor_item") val cursorItem: String? = null,
+    @ColumnInfo(name = "cursor_source_size") val cursorSourceSize: Long? = null,
+    @ColumnInfo(name = "cursor_source_modified") val cursorSourceModified: Long? = null,
     @ColumnInfo(name = "items_done") val itemsDone: Long = 0,
     @ColumnInfo(name = "items_total") val itemsTotal: Long? = null,
     @ColumnInfo(name = "bytes_done") val bytesDone: Long = 0,
@@ -127,14 +130,19 @@ internal interface JobsDao {
 
     @Query(
         "UPDATE jobs SET cursor_last_item = :lastItem, cursor_bytes = :bytes, temp_counter = :tempCounter, " +
-            "temp_path = :tempPath WHERE id = :id AND status = 'Running'",
+            "temp_path = :tempPath, cursor_item = :item, cursor_source_size = :sourceSize, " +
+            "cursor_source_modified = :sourceModified WHERE id = :id AND status = 'Running'",
     )
+    @Suppress("LongParameterList") // One parameter per column of a column-targeted UPDATE.
     suspend fun saveCursor(
         id: Long,
         lastItem: String?,
         bytes: Long,
         tempCounter: Long,
         tempPath: String?,
+        item: String?,
+        sourceSize: Long?,
+        sourceModified: Long?,
     ): Int
 
     @Insert
