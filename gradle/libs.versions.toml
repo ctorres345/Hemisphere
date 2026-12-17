@@ -43,7 +43,7 @@ androidx-test-runner = "1.7.0"
 androidx-test-ext-junit = "1.3.0"
 androidx-test-uiautomator = "2.4.1"
 # Screenshot tests (HEM-13): Robolectric renders Compose on the JVM, Roborazzi compares the images.
-robolectric = "4.17"
+robolectric = "4.18.1"
 roborazzi = "1.78.0"
 
 [libraries]
