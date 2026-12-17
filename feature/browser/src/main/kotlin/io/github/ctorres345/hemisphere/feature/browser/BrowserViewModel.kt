@@ -183,14 +183,14 @@ class BrowserViewModel
                 state.value.panes[pane]
                     ?.tab
                     ?.folder ?: return
-            val lock = getFolderLock(folder)
-            emit(BrowserResult.Pane(pane, PaneResult.ListingStarted(folder, lock)))
-            if (lock.locked) return
-            val listing =
-                observeFolder(folder, resumes)
-                    .onEach { emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, it))) }
-                    .launchIn(viewModelScope)
-            listings[pane] = listing
+            listings[pane] =
+                viewModelScope.launch {
+                    val lock = getFolderLock(folder)
+                    emit(BrowserResult.Pane(pane, PaneResult.ListingStarted(folder, lock)))
+                    if (lock.locked) return@launch
+                    observeFolder(folder, resumes)
+                        .collect { emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, it))) }
+                }
         }
 
         private companion object {

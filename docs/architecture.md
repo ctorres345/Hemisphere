@@ -339,7 +339,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   name right after it.
 
 Known limit: Android 11+ blocks `Android/data` and `Android/obb` for every app, even with
-all-files access. The browser shows these folders as locked, with a short explanation.
+all-files access, at a real storage root: internal storage, an SD card or a USB drive (also when a
+SAF volume-root grant serves it). The browser shows these folders as locked, with a short
+explanation. The rule goes by the volume's kind, not the path text: a folder granted by hand
+(`GrantedFolder`) that holds its own `Android/data` lists it normally.
 
 ## 4. `core:jobs`: the job queue
 

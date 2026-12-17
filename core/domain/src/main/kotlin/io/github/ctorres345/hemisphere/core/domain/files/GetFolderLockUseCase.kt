@@ -1,24 +1,31 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
+import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
  * Whether Android keeps a folder private, and which of its children it keeps private (architecture §3).
- * On Android 11+ `Android/data` and `Android/obb` cannot be read, so the browser shows them as locked
- * rows and opens them on a short explanation instead of listing them.
+ * On Android 11+ `Android/data` and `Android/obb` at a real storage root cannot be read, so the browser
+ * shows them as locked rows and opens them on a short explanation instead of listing them. The root's
+ * kind comes from [volumes]: inside a folder granted by hand those folders list normally.
  */
 class GetFolderLockUseCase
     @Inject
     constructor(
         private val lockedFolders: LockedFolders,
+        private val volumes: VolumeRepository,
     ) {
-        operator fun invoke(dir: FsPath): FolderLock =
-            FolderLock(
-                locked = lockedFolders.isLocked(dir),
-                lockedChildren = lockedFolders.lockedChildren(dir),
+        suspend operator fun invoke(dir: FsPath): FolderLock {
+            if (!lockedFolders.mayLock(dir)) return FolderLock.NONE
+            val root = volumes.observeVolumes().first().firstOrNull { it.id == dir.volume }
+            return FolderLock(
+                locked = lockedFolders.isLocked(dir, root),
+                lockedChildren = lockedFolders.lockedChildren(dir, root),
             )
+        }
     }
 
 /**
