@@ -183,14 +183,20 @@ class BrowserViewModel
                 state.value.panes[pane]
                     ?.tab
                     ?.folder ?: return
+            listings[pane] = viewModelScope.launch { listFolder(pane, folder) }
+        }
+
+        /** Reads the folder's lock first; a locked folder is never listed. */
+        private suspend fun listFolder(
+            pane: PaneId,
+            folder: FsPath,
+        ) {
             val lock = getFolderLock(folder)
             emit(BrowserResult.Pane(pane, PaneResult.ListingStarted(folder, lock)))
             if (lock.locked) return
-            val listing =
-                observeFolder(folder, resumes)
-                    .onEach { emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, it))) }
-                    .launchIn(viewModelScope)
-            listings[pane] = listing
+            observeFolder(folder, resumes).collect { listing ->
+                emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, listing)))
+            }
         }
 
         private companion object {
