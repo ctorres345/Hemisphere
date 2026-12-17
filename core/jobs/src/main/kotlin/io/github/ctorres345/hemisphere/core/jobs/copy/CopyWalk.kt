@@ -8,10 +8,14 @@ import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.describe
+import io.github.ctorres345.hemisphere.core.jobs.failure
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.encode
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * One run of a copy's walk (architecture §4 "What is stored"). Entries go in [WalkPosition] order;
@@ -22,17 +26,32 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
  *
  * The file the last run stopped in is continued only when the walk reaches that same position
  * ([JobCursor.currentItem]); otherwise its temp file is deleted.
+ *
+ * A move ([move]) walks the same way and adds its own steps: a root on the destination's volume goes
+ * in one provider `move`, and every other file's source is deleted once it landed and checked out
+ * (architecture §4 "Move across volumes").
  */
 internal class CopyWalk(
     private val job: JobContext,
     private val target: FileSystemProvider,
     private val files: FileCopy,
+    private val move: MoveSteps? = null,
 ) : CopyProgress {
     private val resumeAfter = WalkPosition.decode(job.cursor.lastItem)
+
+    /**
+     * A move's file whose Undo step the last run saved before it could delete the source: its
+     * position is both the cursor and the current item, with no temp file.
+     */
+    private val sourceDue =
+        job.cursor.takeIf { move != null && it.tempPath == null && it.currentItem == it.lastItem }?.currentItem
     private var lastFinished = resumeAfter
-    override var mayHaveLanded = resumeAfter != null
+
+    // A move saves each file's place before its rename, so it never needs this guess.
+    override var mayHaveLanded = resumeAfter != null && move == null
         private set
     private var pending: JobCursor? = job.cursor.takeIf { it.currentItem != null || it.tempPath != null }
+    override val savesBeforeRename = move != null
 
     /** Keeps the earlier run's temp fields until that file is continued or its temp file deleted. */
     override var cursor: JobCursor = job.cursor
@@ -49,22 +68,23 @@ internal class CopyWalk(
     ) {
         val position = WalkPosition(index, listOf(root.name.orEmpty()))
         if (skipped(position)) return
-        if (root.name == null) return fail(position, root, FsError.InvalidName)
+        val name = root.name ?: return fail(position, root, FsError.InvalidName)
         when (val found = source()) {
-            is FsResult.Err -> fail(position, root, found.error)
-            is FsResult.Ok -> visitRoot(found.value, root, destination, position)
-        }
-    }
+            is FsResult.Err -> {
+                fail(position, root, found.error)
+            }
 
-    private suspend fun visitRoot(
-        provider: FileSystemProvider,
-        root: FsPath,
-        destination: FsPath,
-        position: WalkPosition,
-    ) {
-        when (val entry = provider.stat(root)) {
-            is FsResult.Ok -> visit(provider, root, entry.value, destination, position)
-            is FsResult.Err -> fail(position, root, entry.error)
+            is FsResult.Ok -> {
+                val to = destination.child(name)
+                if (move?.movesWhole(found.value, root, to) == true) {
+                    moveRoot(found.value, root, to, position)
+                } else {
+                    when (val entry = found.value.stat(root)) {
+                        is FsResult.Ok -> visit(found.value, root, entry.value, destination, position)
+                        is FsResult.Err -> fail(position, root, entry.error, goneAfterMove = true)
+                    }
+                }
+            }
         }
     }
 
@@ -76,7 +96,8 @@ internal class CopyWalk(
         discardPending()
         val error = firstError
         if (succeeded == 0 && error != null && resumeAfter == null) {
-            throw JobFailedException("Nothing could be copied: ${describe(error)}")
+            val verb = if (move == null) "copied" else "moved"
+            throw JobFailedException("Nothing could be $verb: ${describe(error)}")
         }
     }
 
@@ -124,7 +145,11 @@ internal class CopyWalk(
                 }
             }
 
-            passedThrough -> {}
+            passedThrough -> {
+                if (sourceDue != null && position.encode() == sourceDue) {
+                    moveFile(provider, source, destinationParent.child(entry.name), position, resumed = true)
+                }
+            }
 
             entry.kind == Entry.Kind.Folder -> {
                 copyFolder(provider, source, entry, destinationParent, position)
@@ -168,8 +193,12 @@ internal class CopyWalk(
         discardPending(deleteTemp = resume == null)
         when (val outcome = files.copy(provider, source, entry, destinationParent, position, resume, this)) {
             null -> {
-                succeeded++
-                finished(position, itemDone = true)
+                if (move == null) {
+                    succeeded++
+                    finished(position, itemDone = true)
+                } else {
+                    moveFile(provider, source, destinationParent.child(entry.name), position, resumed = false)
+                }
             }
 
             else -> {
@@ -197,7 +226,7 @@ internal class CopyWalk(
                 is FsResult.Err -> error = batch.error
             }
         }
-        error?.let { return record(source, it) }
+        error?.let { return record(listOf(failure(source, it))) }
         entries.removeAll { InternalEntries.isInternal(it.name) }
         entries.sortWith { a, b -> compareCodePoints(a.name, b.name) }
         for (child in entries) {
@@ -251,21 +280,119 @@ internal class CopyWalk(
         job.itemFinished(cursor, progress, records)
     }
 
+    /**
+     * Records [source] as failed. With [goneAfterMove], a root a move finished in an earlier run and
+     * that is gone now ([FsError.NotFound]) is no failure: that move deleted it.
+     */
     private suspend fun fail(
         position: WalkPosition,
         source: FsPath,
         error: FsError,
+        goneAfterMove: Boolean = false,
     ) {
+        val movedBefore = move != null && resumeAfter?.let { position <= it } == true
+        if (goneAfterMove && movedBefore && error == FsError.NotFound) return
         if (firstError == null) firstError = error
         finished(position, itemDone = true, records = listOf(failure(source, error)))
     }
 
-    /** A failure with no item of its own (a folder that could not be read): records only. */
-    private suspend fun record(
-        source: FsPath,
-        error: FsError,
+    /**
+     * Saves [records] that belong to no item of their own (a folder that could not be read, a source
+     * folder a move removed or kept), with the cursor as it is.
+     */
+    suspend fun record(records: List<JobRecord>) {
+        job.itemFinished(cursor, progress, records)
+    }
+
+    /**
+     * Moves a whole root in one provider `move`, so no byte is copied. The position is saved as the
+     * current item first, so a run that died after the move knows, on resume, that the root it finds
+     * gone is at [to] because of it. A root at the saved position was moved by an earlier run.
+     */
+    private suspend fun moveRoot(
+        provider: FileSystemProvider,
+        root: FsPath,
+        to: FsPath,
+        position: WalkPosition,
     ) {
-        job.itemFinished(cursor, progress, listOf(failure(source, error)))
+        val after = resumeAfter
+        if (after != null && position <= after) return
+        val marker = position.encode()
+        val diedHere = job.cursor.currentItem == marker && job.cursor.tempPath == null
+        discardPending()
+        cursor = cursor.copy(currentItem = marker)
+        job.checkpoint(cursor, progress)
+        // A cancel waits until the move and its Undo step are saved: a cancelled job is never resumed.
+        withContext(NonCancellable) {
+            val gone = diedHere && provider.stat(root) == FsResult.Err(FsError.NotFound)
+            // The earlier run's move landed when the root is gone and [to] is there.
+            val landedBefore = if (gone) (target.stat(to) as? FsResult.Ok)?.value else null
+            val moved = landedBefore?.let { FsResult.Ok(it) } ?: provider.move(root, to)
+            cursor = cursor.copy(currentItem = null)
+            val landed =
+                when (moved) {
+                    is FsResult.Ok -> to.parent().child(moved.value.name, moved.value.ref)
+                    is FsResult.Err -> return@withContext fail(position, root, moved.error)
+                }
+            succeeded++
+            val undo = JobRecord(RecordType.UndoStep, landed, root.encode())
+            finished(position, itemDone = true, records = listOf(undo))
+        }
+    }
+
+    /**
+     * A move's file landed at [landed]. When a fresh `stat` of both checks out, the Undo step is saved
+     * with the cursor and a mark that the source is due ([sourceDue]); then the source is deleted and
+     * the mark cleared. A run that died in between finds the mark ([resumed]) and deletes the source
+     * then. A failed check keeps the source: as a failed item, or after the Undo step as a kept source.
+     */
+    private suspend fun moveFile(
+        provider: FileSystemProvider,
+        source: FsPath,
+        landed: FsPath,
+        position: WalkPosition,
+        resumed: Boolean,
+    ) {
+        val steps = move ?: return
+        // A cancel waits until the source is deleted or kept: a cancelled job is never resumed, so a
+        // cancel between the rename and the delete would leave the file complete in both places.
+        withContext(NonCancellable) {
+            val problem = steps.check(provider, source, landed, due = job.cursor.takeIf { resumed })
+            val records =
+                when {
+                    problem == null && !resumed -> {
+                        succeeded++
+                        // The source as it is now goes with the mark, so a later run deletes it only unchanged.
+                        val now = (provider.stat(source) as? FsResult.Ok)?.value
+                        cursor =
+                            cursor.copy(
+                                currentItem = position.encode(),
+                                sourceSize = now?.size,
+                                sourceModified = now?.modified?.toEpochMilli(),
+                            )
+                        val undo = JobRecord(RecordType.UndoStep, landed, source.encode())
+                        finished(position, itemDone = true, records = listOf(undo))
+                        listOfNotNull(steps.deleteSource(provider, source))
+                    }
+
+                    problem == null -> {
+                        listOfNotNull(steps.deleteSource(provider, source))
+                    }
+
+                    resumed -> {
+                        listOf(JobRecord(RecordType.SourceKept, source, problem))
+                    }
+
+                    else -> {
+                        if (firstError == null) firstError = FsError.Io(problem)
+                        val failure = JobRecord(RecordType.Failure, source, problem)
+                        return@withContext finished(position, itemDone = true, records = listOf(failure))
+                    }
+                }
+            pending = null
+            cursor = cursor.copy(currentItem = null, sourceSize = null, sourceModified = null)
+            job.itemFinished(cursor, progress, records)
+        }
     }
 
     /**
@@ -277,13 +404,15 @@ internal class CopyWalk(
         if (deleteTemp) stale.tempPath?.let { target.deleteTemp(it) }
         pending = null
         cursor =
-            cursor.copy(bytesDone = 0, tempPath = null, currentItem = null, sourceSize = null, sourceModified = null)
+            cursor.copy(
+                bytesDone = 0,
+                tempPath = null,
+                currentItem = null,
+                sourceSize = null,
+                sourceModified = null,
+                renameDue = false,
+            )
     }
-
-    private fun failure(
-        source: FsPath,
-        error: FsError,
-    ) = JobRecord(RecordType.Failure, source, describe(error))
 }
 
 /** What [FileCopy] reports to the walk while one file copies. */
@@ -302,6 +431,12 @@ internal interface CopyProgress {
 
     /** Takes the next temp counter; it is saved with the next checkpoint or finished item. */
     fun nextTempCounter(): Long
+
+    /**
+     * Whether a file's place is saved right before its rename into place (a move): a run that dies
+     * after the rename then knows on resume that the file under the final name is its own.
+     */
+    val savesBeforeRename: Boolean
 
     /**
      * True until a resumed run finishes its first item: that item may have been renamed into place

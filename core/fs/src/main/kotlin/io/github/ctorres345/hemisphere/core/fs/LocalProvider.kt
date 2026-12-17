@@ -22,6 +22,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.nio.channels.FileChannel
+import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.DirectoryStream
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
@@ -268,6 +269,36 @@ internal class LocalProvider(
                         mediaScanner.scan(listOf(file.toString()))
                     }
                     FsResult.Ok(Unit)
+                }
+            }
+        }
+
+    /**
+     * One `Files.delete` of a folder, which the file system refuses while it holds anything, so
+     * nothing inside is lost. Errors reading the folder (gone, no access) come back as errors.
+     */
+    override suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> =
+        if (path.segments.isEmpty()) {
+            FsResult.Err(FsError.Unsupported) // the volume root is not the provider's to delete
+        } else {
+            io {
+                resolve(path).andThen { file ->
+                    val attributes =
+                        Files.readAttributes(
+                            file,
+                            BasicFileAttributes::class.java,
+                            LinkOption.NOFOLLOW_LINKS,
+                        )
+                    if (!attributes.isDirectory) return@andThen FsResult.Ok(false)
+                    try {
+                        Files.delete(file)
+                        mediaScanner.scan(listOf(file.toString()))
+                        FsResult.Ok(true)
+                    } catch (
+                        @Suppress("SwallowedException") e: DirectoryNotEmptyException, // the folder is kept: Ok(false)
+                    ) {
+                        FsResult.Ok(false)
+                    }
                 }
             }
         }

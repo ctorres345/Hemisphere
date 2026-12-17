@@ -1,7 +1,7 @@
 # core:fs is the one module that touches java.io.File and temp files (ADR 0006).
 # Detekt replaces lists instead of merging them: keep this list in step with detekt.yml.
 # Only the Color rule stays.
-# FileSystemProvider mirrors the architecture §3 interface (12 calls), and a provider implements all of them.
+# FileSystemProvider mirrors the architecture §3 interface (13 calls), and a provider implements all of them.
 style:
   ForbiddenImport:
     active: false
@@ -14,4 +14,4 @@ style:
 complexity:
   TooManyFunctions:
     thresholdInInterfaces: 20
-    thresholdInClasses: 25
+    thresholdInClasses: 26

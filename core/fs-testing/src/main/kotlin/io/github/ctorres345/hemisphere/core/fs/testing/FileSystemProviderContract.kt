@@ -477,6 +477,25 @@ abstract class FileSystemProviderContract {
             assertError(FsError.NotFound, provider.delete(file))
         }
 
+    @Test
+    fun deleteEmptyFolderRemovesOnlyAnEmptyFolderAndNeverWhatIsInside() =
+        runTest {
+            assumeTrue(provider.deleteEmptyFolder(root.child("missing")) != FsResult.Err(FsError.Unsupported))
+            val empty = makeFolder("empty")
+            val full = makeFolder("full")
+            val inner = write(full.child("inner.txt"), "y")
+            val file = write(root.child("a.txt"), "x")
+
+            assertEquals(true, provider.deleteEmptyFolder(empty).value())
+            assertEquals(false, provider.deleteEmptyFolder(full).value())
+            assertEquals(false, provider.deleteEmptyFolder(file).value())
+
+            assertError(FsError.NotFound, provider.stat(empty))
+            assertEquals(Entry.Kind.File, provider.stat(inner).value().kind)
+            assertEquals(Entry.Kind.File, provider.stat(file).value().kind)
+            assertError(FsError.NotFound, provider.deleteEmptyFolder(empty))
+        }
+
     // Real watchers run on their own threads, so this test waits in real time, not on the test clock.
     @Suppress("InjectDispatcher")
     @Test

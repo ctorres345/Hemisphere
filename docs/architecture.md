@@ -154,6 +154,7 @@ interface FileSystemProvider {
     suspend fun setTimes(path: FsPath, modified: Instant): FsResult<Unit> // only if capabilities.setTimes
     suspend fun freeSpace(volume: VolumeId): FsResult<Long?>        // null when the backend cannot tell
     suspend fun delete(path: FsPath): FsResult<Unit>                // permanent
+    suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean>  // never what is inside; false = kept
     fun observe(dir: FsPath): Flow<Unit>                            // change signal, may be a no-op
 }
 
@@ -437,7 +438,36 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   `freeSpace` and pauses with `NoSpace` if they cannot fit. Before each file it checks that file
   alone. A `NoSpace` error from a write is the backstop. `null` (unknown) skips the checks.
 - **Move across volumes** deletes each source file right after its copy is complete and renamed
-  into place, not at the end, so a stopped move never leaves two full copies to clean up.
+  into place, not at the end, so a stopped move never leaves two full copies to clean up. A move
+  walks like a copy (same cursor, same temp files), and saves each file's place right before its
+  rename into place, marked as rename-due (`cursor_rename_due`), so a resume or a cancel takes a
+  file under the final name for its own only after that marked save; a root on the destination's volume with the
+  `move` capability is one `move` call instead, with its position saved as the current item first,
+  so a run that dies after the call knows on resume that the root it finds gone is in the
+  destination. For each other file, after the rename into place a fresh `stat` of the copy and the
+  source must show two files of one size; then the file's Undo step is saved with the cursor and a
+  mark that its source is due (the cursor's current item is the cursor itself, with the source's
+  size and time), the source is deleted, and the mark is cleared. A resumed run that finds the mark
+  deletes the source then, only if it still has that size and time; else both are kept. A
+  cancel waits for these steps (and for a whole-root `move` and its Undo step): a cancelled job is
+  never resumed, so a cancel there would leave the file in both places or without a record. A run
+  that died mid-item and is then cancelled is settled by the move's cancel cleanup
+  (`JobRunner.cancelled`, whose records the queue saves) from the saved cursor: a due source is
+  deleted once the copy checks out and the source is unchanged, else kept and recorded; a file
+  renamed into place (rename-due) with no Undo step saved is deleted from the destination, as the
+  source still holds it; a root moved whole with no Undo step saved is moved back. A check that fails keeps the source and
+  records a failure; a copy of the wrong size is this job's own and is deleted. A source that cannot be deleted (a
+  read-only card) is recorded as "copied, source kept" (`SourceKept`); the copy stays and the job
+  still ends Done. Source folders are removed after the walk, deepest first, each with
+  `deleteEmptyFolder` and only when its copy exists; a folder that still holds entries (a file that
+  failed or arrived during the move) stays and is recorded as kept. `deleteEmptyFolder` is atomic on
+  Local (`rmdir`); SAF has no such call (`deleteDocument` is recursive), so on SAF the emptied
+  source folders are kept and recorded.
+- **Move records**: each moved file, and each root moved whole, gets an Undo step with its new path
+  and, as its detail, its old path (`FsPath.encode`). A removed source folder gets a
+  `SourceFolderRemoved` row (the folder, and the folder its files went to, which may have existed
+  before: folders merge), so Undo recreates it and never moves a merged folder back. A
+  `SourceKept` row after an Undo step for the same source means that file was only copied.
 - **Copy** streams in chunks through `openRead`/`openWrite`, writes to a temp name, then renames.
   A failed or cancelled item leaves no half-written file under the final name.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
