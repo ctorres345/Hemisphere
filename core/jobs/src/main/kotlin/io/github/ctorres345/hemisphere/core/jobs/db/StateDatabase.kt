@@ -159,6 +159,17 @@ internal interface JobsDao {
 
     @Query("DELETE FROM jobs WHERE id IN (:ids)")
     suspend fun deleteJobs(ids: List<Long>)
+
+    /** Rename jobs that saved a temp path: a case-only rename between its steps, or one that could not finish. */
+    @Query("SELECT * FROM jobs WHERE kind = 'Rename' AND temp_path IS NOT NULL ORDER BY id")
+    suspend fun renamesWithTemp(): List<JobEntity>
+
+    /** Forgets a finished job's temp path once the mount scan has dealt with its temp. */
+    @Query("UPDATE jobs SET temp_path = NULL WHERE id = :id AND status IN (:finished)")
+    suspend fun clearTempPath(
+        id: Long,
+        finished: List<String>,
+    )
 }
 
 /**
