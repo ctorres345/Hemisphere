@@ -21,11 +21,15 @@ object InternalEntries {
 
     /**
      * `null` when the user may give an entry [name] on a volume with [limits], else
-     * [FsError.InvalidName]: the volume refuses it, or it is one of the app's own names, which
-     * listings would hide and the mount scan would treat as a leftover.
+     * [FsError.InvalidName]: the volume refuses it, or it is one of the app's own names in any case
+     * (on a case-insensitive volume `.TRASH-HEMISPHERE` is the Trash folder), which listings would
+     * hide and the mount scan would treat as a leftover.
      */
     fun checkName(
         name: String,
         limits: VolumeLimits,
-    ): FsError? = limits.check(name) ?: FsError.InvalidName.takeIf { isInternal(name) }
+    ): FsError? = limits.check(name) ?: FsError.InvalidName.takeIf { isReserved(name) }
+
+    private fun isReserved(name: String): Boolean =
+        name.equals(TRASH_FOLDER, ignoreCase = true) || tempPrefixes.any { name.startsWith(it, ignoreCase = true) }
 }

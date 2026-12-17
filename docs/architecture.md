@@ -405,10 +405,12 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   asks for before it runs, and once it is done the second step runs even if the job is being
   paused, so only a kill can land between them; a failed second step puts the old name back.
   On mount, under the volume's job lock, the scan looks at every rename job that saved a temp
-  path: one that is not finished is resumed and finishes from its cursor; a finished one
-  (`Failed`, `Cancelled`) whose temp is still there cannot finish, so the temp is renamed to
-  `Recovered <job>`, with a ` (n)` suffix if that name is taken. A cancelled rename gets its old
-  name back first. A `.hemisphere-rename-*` entry with no job record at all (the app data was
+  path: one that is not finished is resumed and finishes from its cursor. A finished one whose
+  temp is still there gets its new name if it failed, or its old name if it was cancelled (a
+  failed one falls back to its old name); when those names are taken it cannot finish, so the temp
+  is renamed to `Recovered <job>`, with a ` (n)` suffix while that name is taken. The record is
+  kept while the volume cannot tell where the temp is, and "Clear finished" keeps such a job
+  until the scan settles it. A failed rename tries its old name, then `Recovered <job>`, at once. A `.hemisphere-rename-*` entry with no job record at all (the app data was
   cleared, or the card comes from another device) is found by the temp-file sweep (HEM-50),
   which renames it the same way, so the file never stays hidden.
   Until conflicts land (HEM-48) a name taken by another entry fails the rename job.

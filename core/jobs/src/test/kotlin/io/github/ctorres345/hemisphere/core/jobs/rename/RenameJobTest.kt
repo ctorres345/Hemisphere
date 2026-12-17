@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -35,18 +36,21 @@ class RenameJobTest {
     @Test
     fun `a rename that overlaps a running copy is refused as in use`() =
         runBlocking<Unit> {
-            kit.memory.putFile(src.child("a.rom"), DATA)
-            kit.memory.addFolder(dst)
-            val copyId = kit.queue.enqueue(copy(src, to = dst)).id()
-            kit.jobs.runner.awaitStart()
+            val copyId = startHeldCopy()
 
-            // The source, the destination, an ancestor of both, and an entry inside the source.
-            for (entry in listOf(src, dst, src.child("a.rom"))) {
+            val overlapping = listOf(src, dst, src.child("a.rom"), kit.root)
+            for (entry in overlapping) {
                 assertEquals(EnqueueResult.InUse, kit.queue.enqueue(kit.rename(entry, "renamed")))
             }
-            // Renaming a sibling onto the name the copy creates is refused too.
-            kit.memory.addFolder(kit.root.child("other"))
+            kit.jobs.runner.release(copyId)
+        }
+
+    @Test
+    fun `renaming onto the name a copy creates is in use`() =
+        runBlocking<Unit> {
             kit.memory.addFolder(dst.child("other"))
+            val copyId = startHeldCopy()
+
             assertEquals(EnqueueResult.InUse, kit.queue.enqueue(kit.rename(dst.child("other"), "src")))
             kit.jobs.runner.release(copyId)
         }
@@ -146,7 +150,14 @@ class RenameJobTest {
             val undo = kit.records(id).single()
             assertEquals(RecordType.UndoStep.name, undo.type)
             assertEquals(dst.child("Saves"), (decodeFsPath(undo.path) as FsResult.Ok).value)
-            // The entry the copy will create is still its own.
+            kit.jobs.runner.release(copyId)
+        }
+
+    @Test
+    fun `a new folder onto the entry a copy creates is in use`() =
+        runBlocking<Unit> {
+            val copyId = startHeldCopy()
+
             assertEquals(EnqueueResult.InUse, kit.queue.enqueue(newFolder(dst.child("src"))))
             kit.jobs.runner.release(copyId)
         }
@@ -170,4 +181,12 @@ class RenameJobTest {
         }
 
     private fun newFolder(path: FsPath) = JobRequest(JobKind.CreateFolder, listOf(path))
+
+    private suspend fun startHeldCopy(): JobId {
+        kit.memory.putFile(src.child("a.rom"), DATA)
+        kit.memory.addFolder(dst)
+        val id = kit.queue.enqueue(copy(src, to = dst)).id()
+        kit.jobs.runner.awaitStart()
+        return id
+    }
 }

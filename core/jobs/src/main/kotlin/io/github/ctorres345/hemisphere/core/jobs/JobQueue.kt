@@ -35,6 +35,10 @@ interface JobQueue {
     /** Stops a job for good. A finished job is left as it is. */
     suspend fun cancel(id: JobId)
 
-    /** Removes Done, Failed and Cancelled jobs and their records. Undo rows are kept. */
+    /**
+     * Removes Done, Failed and Cancelled jobs and their records. Undo rows are kept, and so is a
+     * finished rename whose temp path is still saved: it is the only record of a hidden file, so it
+     * stays until the mount scan settles it.
+     */
     suspend fun clearFinished()
 }

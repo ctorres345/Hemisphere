@@ -51,6 +51,59 @@ class CaseRenameTest {
         }
 
     @Test
+    fun `a second step that keeps another name puts the old name back`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.keepNameOnce = "A (1).txt"
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("a.txt"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
+        }
+
+    @Test
+    fun `a pause while the first step runs still finishes the rename`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            val held = kit.provider.holdNextRename()
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+            held.awaitEntered()
+            kit.queue.pause(id)
+            held.release()
+
+            kit.awaitEnd(id)
+            assertEquals(listOf("A.txt"), kit.names())
+        }
+
+    @Test
+    fun `a failed save after the first step still finishes the rename`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.jobs.dao.failCursorSave = 2
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
+        }
+
+    @Test
+    fun `a second step whose old name is taken too ends as Recovered at once`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.failRenamesTo += listOf("A.txt", "a.txt")
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("Recovered ${id.value}"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
+        }
+
+    @Test
     fun `a failed second step puts the old name back`() =
         runBlocking<Unit> {
             kit.memory.putFile(kit.root.child("a.txt"), DATA)
@@ -60,5 +113,6 @@ class CaseRenameTest {
 
             assertEquals(JobStatus.Failed, kit.awaitEnd(id))
             assertEquals(listOf("a.txt"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
         }
 }

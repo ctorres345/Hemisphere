@@ -10,7 +10,6 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
-import io.github.ctorres345.hemisphere.core.model.andThen
 import javax.inject.Inject
 
 /**
@@ -29,15 +28,25 @@ class CreateFolderUseCase
             parent: FsPath,
             name: String,
         ): CreateFolderResult {
-            val checked =
-                volumes.limitsFor(parent.volume).andThen { limits ->
-                    InternalEntries.checkName(name, limits)?.let { FsResult.Err(it) } ?: FsResult.Ok(Unit)
-                }
-            if (checked is FsResult.Err) return CreateFolderResult.Failed(checked.error)
             val folder = parent.child(name)
-            val taken =
-                volumes.providerFor(parent.volume).andThen { provider -> provider.stat(folder) } is FsResult.Ok
-            return if (taken) CreateFolderResult.Failed(FsError.AlreadyExists) else enqueue(folder)
+            val refused = refusal(folder, name)
+            return if (refused != null) CreateFolderResult.Failed(refused) else enqueue(folder)
+        }
+
+        /** Why [folder] cannot be made: the volume cannot be read, [name] is refused, or it is taken. */
+        private suspend fun refusal(
+            folder: FsPath,
+            name: String,
+        ): FsError? {
+            val limits = volumes.limitsFor(folder.volume)
+            val provider = volumes.providerFor(folder.volume)
+            return when {
+                limits is FsResult.Err -> limits.error
+                provider is FsResult.Err -> provider.error
+                InternalEntries.checkName(name, (limits as FsResult.Ok).value) != null -> FsError.InvalidName
+                (provider as FsResult.Ok).value.stat(folder) is FsResult.Ok -> FsError.AlreadyExists
+                else -> null
+            }
         }
 
         private suspend fun enqueue(folder: FsPath): CreateFolderResult =

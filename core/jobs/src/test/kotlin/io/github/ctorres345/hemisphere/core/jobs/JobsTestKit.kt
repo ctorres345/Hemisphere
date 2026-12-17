@@ -64,7 +64,8 @@ internal class JobsTestKit {
 
 /**
  * Passes every call to the real DAO, except that status and progress writes throw
- * [SQLiteFullException] while [failStatus] or [failProgress] is set, as on a full disk.
+ * [SQLiteFullException] while [failStatus] or [failProgress] is set, and so does cursor save number
+ * [failCursorSave], as on a full disk.
  */
 internal class FailingDao(
     private val real: JobsDao,
@@ -72,6 +73,11 @@ internal class FailingDao(
     @Volatile var failStatus = false
 
     @Volatile var failProgress = false
+
+    /** The cursor save with this number (counting from 1) throws, once. */
+    @Volatile var failCursorSave = 0
+
+    private val cursorSaves = AtomicInteger()
 
     /** How many status writes were tried, failed ones included. */
     val statusWrites = AtomicInteger()
@@ -96,6 +102,21 @@ internal class FailingDao(
     ) {
         if (failProgress) throw SQLiteFullException("database or disk is full")
         real.saveProgress(id, itemsDone, itemsTotal, bytesDone, bytesTotal, currentItem)
+    }
+
+    @Suppress("LongParameterList") // Overrides the DAO's one-parameter-per-column UPDATE.
+    override suspend fun saveCursor(
+        id: Long,
+        lastItem: String?,
+        bytes: Long,
+        tempCounter: Long,
+        tempPath: String?,
+        item: String?,
+        sourceSize: Long?,
+        sourceModified: Long?,
+    ): Int {
+        if (cursorSaves.incrementAndGet() == failCursorSave) throw SQLiteFullException("database or disk is full")
+        return real.saveCursor(id, lastItem, bytes, tempCounter, tempPath, item, sourceSize, sourceModified)
     }
 }
 

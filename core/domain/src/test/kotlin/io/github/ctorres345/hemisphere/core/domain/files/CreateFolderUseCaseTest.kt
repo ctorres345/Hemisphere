@@ -28,9 +28,16 @@ class CreateFolderUseCaseTest {
         }
 
     @Test
-    fun `a name ending in a dot, an empty name and an internal name are refused`() =
+    fun `a name ending in a dot, an empty name and an internal name in any case are refused`() =
         runTest {
-            for (name in listOf("Saves.", "", ".hemisphere-rename-3", ".Trash-hemisphere")) {
+            for (name in listOf(
+                "Saves.",
+                "",
+                ".hemisphere-rename-3",
+                ".Trash-hemisphere",
+                ".TRASH-HEMISPHERE",
+                ".Hemisphere-Part-1",
+            )) {
                 assertEquals(name, CreateFolderResult.Failed(FsError.InvalidName), createFolder(root, name))
             }
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)

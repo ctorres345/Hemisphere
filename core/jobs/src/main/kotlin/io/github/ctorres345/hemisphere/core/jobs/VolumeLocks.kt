@@ -8,8 +8,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The per-volume job lock. Runners and the mount scan ([io.github.ctorres345.hemisphere.core.jobs.rename.MountScan];
- * HEM-47, HEM-50 add to it) hold it while they touch a volume's temp or Trash files. A rename holds
+ * The per-volume job lock. Runners and the mount scan's tasks ([MountTask]; HEM-47 and HEM-50 add
+ * theirs) hold it while they touch a volume's temp or Trash files. A rename holds
  * it across both of its steps. Not reentrant.
  */
 @Singleton

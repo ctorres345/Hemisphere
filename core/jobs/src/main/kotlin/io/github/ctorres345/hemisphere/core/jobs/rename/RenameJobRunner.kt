@@ -10,7 +10,8 @@ import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
-import io.github.ctorres345.hemisphere.core.jobs.copy.describe
+import io.github.ctorres345.hemisphere.core.jobs.fail
+import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -30,10 +31,13 @@ import javax.inject.Inject
  * A case-only rename (`a.txt` to `A.txt` on a case-insensitive volume) goes through the temp name
  * `.hemisphere-rename-<job>`, because some file systems ignore a rename that only changes case. The
  * temp path is saved before the first step and again as the provider returned it, so a kill
- * between the steps can be finished from the cursor (see [RenameRecovery]). Once the first step is
- * done the second runs even if the job is being stopped, so a pause never leaves the file hidden.
+ * between the steps can be finished from the cursor (see [RenameRecovery]). Once the temp path is
+ * saved, both steps run even if the job is being stopped, and so does a resumed job's finish, so a
+ * pause never leaves the file hidden.
  *
- * A name taken by another entry fails the job for now; HEM-48 turns it into a conflict.
+ * A resumed job with a saved temp path finishes from it before the name is checked again, since
+ * the file may be hidden until then. A name taken by another entry fails the job for now; HEM-48
+ * turns it into a conflict.
  */
 internal class RenameJobRunner
     @Inject
@@ -44,25 +48,29 @@ internal class RenameJobRunner
         override suspend fun run(job: JobContext) {
             val entry = job.request.roots.single()
             val newName = job.request.newName ?: throw JobFailedException(NO_NAME)
+            volumes.awaitVolume(entry.volume)
             val provider = volumes.providerFor(entry.volume).orFail()
+            val temp = job.cursor.tempPath
+            if (temp != null) {
+                // The file may be hidden under the temp, so a pause must not stop this part.
+                withContext(NonCancellable) {
+                    locks.withVolumes(
+                        setOf(entry.volume),
+                    ) { RenameSteps(job, provider, entry, newName).finishFrom(temp) }
+                }
+                return
+            }
             val limits = volumes.limitsFor(entry.volume).orFail()
-            val refused = InternalEntries.checkName(newName, limits)
-            if (refused != null) throw JobFailedException(describe(refused))
+            InternalEntries.checkName(newName, limits)?.fail()
             locks.withVolumes(setOf(entry.volume)) {
                 val step = RenameSteps(job, provider, entry, newName)
-                val temp = job.cursor.tempPath
-                when {
-                    temp != null -> step.finishFrom(temp)
-                    isCaseOnly(entry, newName, limits) -> step.throughTemp()
-                    else -> step.direct()
-                }
+                if (isCaseOnly(entry, newName, limits)) step.throughTemp() else step.direct()
             }
         }
 
         /**
          * A rename cancelled between its steps (it was paused after a kill, then cancelled) gets its
-         * old name back, so the file is never left hidden; if that fails the mount scan names it
-         * `Recovered <job>`.
+         * old name back, or else `Recovered <job>`, so the file is never left hidden.
          */
         override suspend fun discard(
             request: JobRequest,
@@ -71,16 +79,20 @@ internal class RenameJobRunner
             val temp = cursor.tempPath ?: return
             val entry = request.roots.single()
             val provider = (volumes.providerFor(entry.volume) as? FsResult.Ok)?.value ?: return
+            val oldName = entry.name.orEmpty()
+            val job =
+                temp.name
+                    .orEmpty()
+                    .removePrefix(InternalEntries.RENAME_TEMP_PREFIX)
+                    .toLongOrNull() ?: 0L
             locks.withVolumes(setOf(entry.volume)) {
-                if (provider.isRenameTemp(temp)) entry.name?.let { provider.rename(temp, it) }
+                val present = provider.tempState(temp) as? TempState.Present
+                if (present != null) {
+                    val back = oldName.isNotEmpty() && provider.rename(present.path, oldName) is FsResult.Ok
+                    if (!back) provider.renameToRecovered(present.path, job)
+                }
             }
         }
-
-        private fun <T> FsResult<T>.orFail(): T =
-            when (this) {
-                is FsResult.Ok -> value
-                is FsResult.Err -> throw JobFailedException(describe(error))
-            }
 
         private companion object {
             const val NO_NAME = "A rename needs a new name"
@@ -99,63 +111,105 @@ internal fun isCaseOnly(
         EntryKey.of(entry.volume, listOf(newName), limits.caseInsensitive)
 }
 
-/** Whether [path] still exists under a rename temp name (on an id-addressed volume the ref may have moved on). */
-internal suspend fun FileSystemProvider.isRenameTemp(path: FsPath): Boolean {
-    val found = (stat(path) as? FsResult.Ok)?.value ?: return false
-    return found.name.startsWith(InternalEntries.RENAME_TEMP_PREFIX)
-}
-
-/** The steps of one rename job; see [RenameJobRunner]. */
 private class RenameSteps(
     private val job: JobContext,
     private val provider: FileSystemProvider,
     private val entry: FsPath,
     private val newName: String,
 ) {
-    suspend fun direct() {
-        val renamed = provider.rename(entry, newName).orFail()
-        done(entry.parent().child(renamed.name, renamed.ref))
-    }
+    /** Not stopped by a pause either: a rename that reached the disk must save its Undo step. */
+    suspend fun direct() =
+        withContext(NonCancellable) {
+            val renamed = provider.rename(entry, newName).orFail()
+            done(entry.parent().child(renamed.name, renamed.ref))
+        }
 
+    /**
+     * Once the temp path is saved, both steps run even if the job is being stopped: a pause that
+     * landed after the first rename reached the disk would otherwise leave the file hidden. For the
+     * same reason a failed save of the provider's temp path (a full disk) does not stop the second
+     * step; saving its end then fails the job if the disk is still full.
+     */
     suspend fun throughTemp() {
         val tempName = InternalEntries.RENAME_TEMP_PREFIX + job.id.value
         val intended = entry.parent().child(tempName)
         job.checkpoint(JobCursor(tempPath = intended), JobProgress())
-        val first = provider.rename(entry, tempName).orFail()
         withContext(NonCancellable) {
+            val first =
+                when (val moved = provider.rename(entry, tempName)) {
+                    is FsResult.Ok -> moved.value
+                    is FsResult.Err -> forgetUnused(intended, moved.error)
+                }
             val temp = intended.parent().child(first.name, first.ref)
-            job.checkpoint(JobCursor(tempPath = temp), JobProgress())
+            // Any failed save (not only SQLite's) must still let the second step run.
+            runCatching { job.checkpoint(JobCursor(tempPath = temp), JobProgress()) }
             second(temp)
         }
     }
 
     /**
-     * Resumes from a saved temp path. When it holds no temp (the kill came before the first step),
-     * the entry is still under its old name, so the rename starts again; when the new name is
-     * already there, the second step had landed.
+     * Resumes from a saved temp path. When it holds no temp, either the kill came before the first
+     * step (the entry still has its old name, so the rename starts again) or after the second (the
+     * new name is there). An error that says neither fails the job with that error.
      */
     suspend fun finishFrom(temp: FsPath) {
-        when {
-            provider.isRenameTemp(temp) -> withContext(NonCancellable) { second(temp) }
-            nameAt(entry) == entry.name -> throughTemp()
-            nameAt(target()) == newName -> done(target())
-            else -> throw JobFailedException(describe(FsError.NotFound))
+        when (val state = provider.tempState(temp)) {
+            is TempState.Present -> second(state.path)
+            is TempState.Unknown -> state.error.fail()
+            TempState.Gone -> resumeWithoutTemp()
         }
     }
 
-    /** Renames the temp to the new name; on failure tries the old name, so the file is not left hidden. */
+    private suspend fun resumeWithoutTemp() {
+        val old = entryAt(entry)
+        val renamed = entryAt(target())
+        when {
+            old?.name == entry.name -> throughTemp()
+            renamed?.name == newName -> done(entry.parent().child(renamed.name, renamed.ref))
+            else -> FsError.NotFound.fail()
+        }
+    }
+
+    /**
+     * Renames the temp to the new name. If that fails, or the provider kept another name, the entry
+     * gets its old name back and the saved temp path is cleared, so the file is not left hidden.
+     */
     private suspend fun second(temp: FsPath) {
         when (val renamed = provider.rename(temp, newName)) {
             is FsResult.Ok -> {
-                if (renamed.value.name != newName) throw JobFailedException(NAME_NOT_KEPT)
-                done(temp.parent().child(renamed.value.name, renamed.value.ref))
+                val now = temp.parent().child(renamed.value.name, renamed.value.ref)
+                if (renamed.value.name == newName) {
+                    done(now)
+                } else {
+                    restore(now)
+                    throw JobFailedException(NAME_NOT_KEPT)
+                }
             }
 
             is FsResult.Err -> {
-                entry.name?.let { provider.rename(temp, it) }
-                throw JobFailedException(describe(renamed.error))
+                restore(temp)
+                renamed.error.fail()
             }
         }
+    }
+
+    /**
+     * Gives the entry its old name back, or else `Recovered <job>`, and then forgets the temp path,
+     * so a failed rename never leaves the file hidden for the rest of the session. Only when both
+     * fail does the temp path stay saved, for the mount scan.
+     */
+    private suspend fun restore(path: FsPath) {
+        val back = entry.name?.let { provider.rename(path, it) } is FsResult.Ok
+        if (back || provider.renameToRecovered(path, job.id.value)) job.checkpoint(JobCursor(), JobProgress())
+    }
+
+    /** A first step that failed with nothing hidden forgets the temp path, then fails with [error]. */
+    private suspend fun forgetUnused(
+        intended: FsPath,
+        error: FsError,
+    ): Nothing {
+        if (provider.tempState(intended) == TempState.Gone) job.checkpoint(JobCursor(), JobProgress())
+        error.fail()
     }
 
     private suspend fun done(renamed: FsPath) {
@@ -166,12 +220,11 @@ private class RenameSteps(
 
     private fun target(): FsPath = entry.parent().child(newName)
 
-    private suspend fun nameAt(path: FsPath): String? = (provider.stat(path) as? FsResult.Ok)?.value?.name
-
-    private fun FsResult<Entry>.orFail() =
-        when (this) {
-            is FsResult.Ok -> value
-            is FsResult.Err -> throw JobFailedException(describe(error))
+    /** The entry at [path], `null` when there is none; any other error fails the job with it. */
+    private suspend fun entryAt(path: FsPath): Entry? =
+        when (val found = provider.stat(path)) {
+            is FsResult.Ok -> found.value
+            is FsResult.Err -> if (found.error == FsError.NotFound) null else found.error.fail()
         }
 
     private companion object {

@@ -4,12 +4,12 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
-import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
-import io.github.ctorres345.hemisphere.core.jobs.copy.describe
-import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.jobs.fail
+import io.github.ctorres345.hemisphere.core.jobs.orFail
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import javax.inject.Inject
 
@@ -25,19 +25,14 @@ internal class CreateFolderJobRunner
     ) : JobRunner {
         override suspend fun run(job: JobContext) {
             val folder = job.request.roots.single()
-            // The volume root has no name; an empty name is refused as InvalidName below.
-            val name = folder.name.orEmpty()
+            if (folder.segments.isEmpty()) FsError.InvalidName.fail()
+            val name = folder.segments.last()
+            volumes.awaitVolume(folder.volume)
             val provider = volumes.providerFor(folder.volume).orFail()
             val refused = InternalEntries.checkName(name, volumes.limitsFor(folder.volume).orFail())
-            if (refused != null) throw JobFailedException(describe(refused))
+            refused?.fail()
             val made = provider.createDirectory(folder).orFail()
             val undo = JobRecord(RecordType.UndoStep, folder.parent().child(made.name, made.ref))
             job.itemFinished(JobCursor(), JobProgress(itemsDone = 1, itemsTotal = 1), listOf(undo))
         }
-
-        private fun <T> FsResult<T>.orFail(): T =
-            when (this) {
-                is FsResult.Ok -> value
-                is FsResult.Err -> throw JobFailedException(describe(error))
-            }
     }

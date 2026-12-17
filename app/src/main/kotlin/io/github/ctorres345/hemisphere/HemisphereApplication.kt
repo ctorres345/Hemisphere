@@ -3,7 +3,7 @@ package io.github.ctorres345.hemisphere
 import android.app.Application
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
-import io.github.ctorres345.hemisphere.core.jobs.rename.MountScan
+import io.github.ctorres345.hemisphere.core.jobs.MountScan
 import javax.inject.Inject
 
 /** The Hilt root (architecture §9): the only `@HiltAndroidApp`. It starts the mount scan. */

@@ -20,6 +20,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.encode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
@@ -27,13 +28,15 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Rename and new-folder runners over an [InMemoryProvider] seen through [CaseIgnoringProvider], behind
  * a real queue on an in-memory `state.db`. Long kinds get the [JobsTestKit.runner] gate, so a test
- * can hold a copy running. With [caseInsensitive] the volume folds names like exFAT.
+ * can hold a copy running. With [caseInsensitive] the volume folds names like exFAT; with [idAddressed]
+ * entries have refs that follow them through renames, as on SAF.
  */
 internal class RenameTestKit(
     caseInsensitive: Boolean = false,
+    idAddressed: Boolean = false,
 ) {
-    val root: FsPath = FsPath.root(VOLUME, caseInsensitive)
-    val memory = InMemoryProvider(caseInsensitive = caseInsensitive)
+    val root: FsPath = FsPath.root(VOLUME, caseInsensitive, idAddressed)
+    val memory = InMemoryProvider(caseInsensitive = caseInsensitive, idAddressed = idAddressed)
     val provider = CaseIgnoringProvider(memory)
     val volumes =
         FakeVolumeRepository(provider, root, if (caseInsensitive) VolumeLimits.EXFAT else VolumeLimits.NONE)
@@ -111,16 +114,52 @@ internal class CaseIgnoringProvider(
     /** A rename to one of these names fails with `Io`, once per name. */
     val failRenamesTo: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** The next rename to a name that is not a temp name lands under this name instead, as SAF may do. */
+    @Volatile var keepNameOnce: String? = null
+
+    @Volatile private var hold: RenameHold? = null
+
+    /** Holds the next rename after it reached the disk, until the test releases it. */
+    fun holdNextRename(): RenameHold = RenameHold().also { hold = it }
+
     override suspend fun rename(
         path: FsPath,
         newName: String,
     ): FsResult<Entry> {
         renames++
-        val old = path.name
-        if (failRenamesTo.remove(newName)) return FsResult.Err(FsError.Io("injected"))
-        val caseOnly =
-            old != null && old != newName && path.caseInsensitive &&
-                EntryKey.of(path.volume, listOf(old), true) == EntryKey.of(path.volume, listOf(newName), true)
-        return if (ignoreCaseOnly && caseOnly) inner.stat(path) else inner.rename(path, newName)
+        val kept = keepNameOnce?.takeIf { !newName.startsWith(".") }
+        if (kept != null) keepNameOnce = null
+        val held = hold.also { hold = null }
+        val result =
+            when {
+                failRenamesTo.remove(newName) -> FsResult.Err(FsError.Io("injected"))
+                kept != null -> inner.rename(path, kept)
+                ignoreCaseOnly && isCaseOnly(path, newName) -> inner.stat(path)
+                else -> inner.rename(path, newName)
+            }
+        held?.let {
+            it.entered.complete(Unit)
+            it.released.await()
+        }
+        return result
     }
+
+    private fun isCaseOnly(
+        path: FsPath,
+        newName: String,
+    ): Boolean {
+        val old = path.name ?: return false
+        return old != newName && path.caseInsensitive &&
+            EntryKey.of(path.volume, listOf(old), true) == EntryKey.of(path.volume, listOf(newName), true)
+    }
+}
+
+/** A rename held after it reached the disk; see [CaseIgnoringProvider.holdNextRename]. */
+internal class RenameHold {
+    val entered = CompletableDeferred<Unit>()
+    val released = CompletableDeferred<Unit>()
+
+    suspend fun awaitEntered() = withTimeout(RenameTestKit.TIMEOUT_MS) { entered.await() }
+
+    fun release() = released.complete(Unit)
 }
