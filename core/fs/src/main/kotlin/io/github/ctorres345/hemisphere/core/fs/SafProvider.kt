@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
 /** The document a [SafProvider]'s volume root stands for, and whether its ids are paths (`uuid:Music/a.mp3`). */
@@ -302,6 +303,10 @@ internal class SafProvider(
                 FsResult.Ok(row)
             }
 
+            limits.caseInsensitive && sameName(newName, row.name) -> {
+                renameCaseOnly(parentId, row, newName)
+            }
+
             else -> {
                 val renamed = store.query(store.rename(row.id, newName))
                 when {
@@ -324,6 +329,25 @@ internal class SafProvider(
             moved != null && moved.name == row.name -> FsResult.Ok(moved)
             moved == null -> FsResult.Err(FsError.Io("moved document is missing"))
             else -> undo(FsError.AlreadyExists) { moveBack(moved, toParentId, fromParentId, row.name) }
+        }
+    }
+
+    /**
+     * On a case-folding volume Android's storage provider sees the entry's own name as taken and saves
+     * `name (1)` for a case-only rename, so it goes through a temporary name; each step is undone if
+     * the next fails.
+     */
+    private fun renameCaseOnly(
+        parentId: String,
+        row: DocumentRow,
+        newName: String,
+    ): FsResult<DocumentRow> {
+        val temp = "$CASE_RENAME_PREFIX${UUID.randomUUID()}"
+        val step = store.query(store.rename(row.id, temp))
+        return when {
+            step == null -> FsResult.Err(FsError.Io("renamed document is missing"))
+            step.name != temp -> undo(FsError.AlreadyExists) { renameBack(step, row.name) }
+            else -> renameExact(parentId, step, newName).undoneOnError { renameBack(step, row.name) }
         }
     }
 
@@ -522,5 +546,6 @@ internal class SafProvider(
 
     private companion object {
         const val BATCH_SIZE = 500
+        const val CASE_RENAME_PREFIX = ".hemisphere-rename-"
     }
 }

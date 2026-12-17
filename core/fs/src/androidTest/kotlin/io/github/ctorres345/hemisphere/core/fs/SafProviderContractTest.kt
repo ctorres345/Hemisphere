@@ -57,7 +57,8 @@ class SafProviderContractTest : FileSystemProviderContract() {
     @Test
     fun namesAreExact() =
         runTest {
-            val names = listOf(".nomedia", "README", "a.weird-ext")
+            // Not `.nomedia`: the media scanner writes the folder path into it.
+            val names = listOf(".hidden", "README", "a.weird-ext")
             names.forEach { write(root.child(it), it) }
             names.forEach { provider.rename(root.child(it), "$it-2").value() }
             val target = root.at(provider.createDirectory(root.child("new folder")).value())

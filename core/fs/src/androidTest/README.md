@@ -1,7 +1,8 @@
 # Instrumented tests for `core:fs`
 
 `SafProviderContractTest` runs the shared provider contract against `SafProvider` on a real SAF tree:
-the root of the emulator's virtual SD card. HEM-42 reuses the same set-up.
+the `Documents` folder of the emulator's virtual SD card. Not its root: Android 11+ refuses an SD card
+root in the tree picker ("Can't use this folder"). HEM-42 reuses the same set-up.
 
 These tests are not part of `./gradlew check` or CI. Run them on an emulator before a change to
 `SafProvider`, `ResolverDocumentStore` or the grant code.
@@ -25,8 +26,9 @@ These tests are not part of `./gradlew check` or CI. Run them on an emulator bef
      -Pandroid.testInstrumentationRunnerArguments.class=io.github.ctorres345.hemisphere.core.fs.SafProviderContractTest
    ```
 
-The first run has no grant yet: `SafTestTree` opens the tree picker on the card root through the
-test-only `GrantActivity` and accepts it with UiAutomator ("Use this folder", then "Allow"). The
+The first run has no grant yet: `SafTestTree` opens the tree picker on the card through the
+test-only `GrantActivity`, opens `Documents` and accepts it with UiAutomator ("Use this folder", then
+"Allow"). The
 grant is persisted, so later runs on the same emulator skip the picker. Each test works in its own
 `hemisphere-test-<uuid>` folder on the card and deletes it afterwards.
 

@@ -76,7 +76,10 @@ internal class FakeDocumentStore(
         record("rename")
         check(!failRenames) { "rename refused" }
         val node = nodes[id] ?: throw FileNotFoundException(id)
-        node.name = unique(node.parent!!, renames(name), except = id)
+        // Like Android's storage provider on FAT, the entry's own name counts as taken, so a case-only
+        // rename picks `name (1)`.
+        val asked = renames(name)
+        node.name = unique(node.parent!!, asked, except = id.takeIf { asked == node.name })
         return id
     }
 
