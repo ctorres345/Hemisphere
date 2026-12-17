@@ -30,4 +30,8 @@ fun reduce(
         AccessResult.LaunchCleared -> {
             state.copy(launch = null)
         }
+
+        is AccessResult.FolderReadyChanged -> {
+            state.copy(folderReady = result.ready)
+        }
     }

@@ -3,21 +3,27 @@ package io.github.ctorres345.hemisphere.core.fs
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
-/** Removable ids in memory, `saved-1`, `saved-2`, ... `core:fs` tests cannot use `core:testing`'s fake. */
+/**
+ * Grants and removable ids in memory; removable ids are `saved-1`, `saved-2`, ... `core:fs` tests
+ * cannot use `core:testing`'s fake.
+ */
 internal class TestVolumeStore : VolumeStore {
     val removables = mutableListOf<Triple<VolumeId, String, Long>>()
+
+    val grants = MutableStateFlow<Map<VolumeId, TreeGrant>>(emptyMap())
 
     override suspend fun saveGrant(
         volume: VolumeId,
         grant: TreeGrant,
-    ) = Unit
+    ) = grants.update { it + (volume to grant) }
 
-    override suspend fun grantFor(volume: VolumeId): TreeGrant? = null
+    override suspend fun grantFor(volume: VolumeId): TreeGrant? = grants.value[volume]
 
-    override suspend fun removeGrant(volume: VolumeId) = Unit
+    override suspend fun removeGrant(volume: VolumeId) = grants.update { it - volume }
 
-    override fun observeGrants(): Flow<Map<VolumeId, TreeGrant>> = MutableStateFlow(emptyMap())
+    override fun observeGrants(): Flow<Map<VolumeId, TreeGrant>> = grants
 
     override suspend fun findRemovableId(
         label: String,

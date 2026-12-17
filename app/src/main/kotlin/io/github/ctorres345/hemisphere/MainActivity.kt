@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -10,24 +11,54 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.InputReporter
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputReporter
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
+import io.github.ctorres345.hemisphere.core.fs.GrantRequest
+import io.github.ctorres345.hemisphere.core.fs.GrantRequests
+import io.github.ctorres345.hemisphere.core.fs.TreeGrants
 import io.github.ctorres345.hemisphere.core.input.InputModeTracker
+import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
+import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * The only Activity. Hosts the app back stack ([HemisphereNavHost]) and tracks the last input used
  * (touch, gamepad or keyboard), which it provides to the UI as [LocalInputMode]. The theme follows the
  * saved settings live ([HemisphereAppTheme]), with no Activity recreate.
+ *
+ * It also owns the SAF tree picker (HEM-41): while started it launches the picker for each
+ * [GrantRequests] request, one at a time, and hands the picked tree to [TreeGrants]. A result that
+ * comes back to a recreated Activity is still accepted, because the launcher is registered again in
+ * `onCreate` under the same key.
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var observeSettings: ObserveSettingsUseCase
+
+    @Inject lateinit var grantRequests: GrantRequests
+
+    @Inject lateinit var treeGrants: TreeGrants
+
+    @Inject lateinit var rootGrantPrompts: RootGrantPrompts
+
+    // Completed when the picker returns, so the next request waits for it.
+    private var picking: CompletableDeferred<Unit>? = null
+
+    private val treePicker =
+        registerForActivityResult(TreePickerContract()) { uri ->
+            picking?.complete(Unit)
+            if (uri != null) lifecycleScope.launch { treeGrants.accept(uri.toString()) }
+        }
 
     private lateinit var inputModes: InputModeTracker
 
@@ -37,6 +68,22 @@ class MainActivity : ComponentActivity() {
         // Attaching a keyboard recreates the Activity: keep the mode, so the ring does not blink off.
         val saved = savedInstanceState?.getString(INPUT_MODE_KEY)
         inputModes = InputModeTracker(InputMode.entries.firstOrNull { it.name == saved } ?: InputMode.Touch)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { rootGrantPrompts.run() }
+                grantRequests.requests.collect { request ->
+                    val done = CompletableDeferred<Unit>().also { picking = it }
+                    try {
+                        treePicker.launch(request.toPickerInput())
+                        done.await()
+                    } catch (
+                        @Suppress("SwallowedException") e: ActivityNotFoundException, // no picker on this device
+                    ) {
+                        picking = null
+                    }
+                }
+            }
+        }
         setContent {
             val mode by inputModes.mode.collectAsStateWithLifecycle()
             val settings = remember { observeSettings() }
@@ -78,6 +125,14 @@ class MainActivity : ComponentActivity() {
         inputModes.onMotion(event)
         return super.dispatchGenericMotionEvent(event)
     }
+
+    private fun GrantRequest.toPickerInput(): TreePickerInput =
+        when (this) {
+            GrantRequest.PickFolder -> TreePickerInput()
+
+            // A removable volume's id is its file-system UUID; a saved id finds no volume and gets the plain picker.
+            is GrantRequest.VolumeRoot -> TreePickerInput(volumeUuid = volume.value)
+        }
 
     private companion object {
         const val INPUT_MODE_KEY = "input_mode"

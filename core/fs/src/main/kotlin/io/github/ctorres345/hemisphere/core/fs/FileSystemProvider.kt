@@ -11,7 +11,7 @@ import java.time.Instant
 /**
  * One storage backend (architecture §3, ADR 0006). No Android types appear here: a Konsist test
  * checks it. The shared contract suite (`FileSystemProviderContract` in `core:fs-testing`) pins
- * what every method below promises; the in-memory provider runs it, real ones will (architecture §2).
+ * what every method below promises; the in-memory, local and SAF providers run it (architecture §2).
  *
  * **Errors are values.** Every call returns [FsResult] (or emits it, for [list]); the only
  * exception that escapes is `CancellationException`, which is always rethrown so Pause and Cancel
@@ -83,8 +83,9 @@ interface FileSystemProvider {
      * when [to] is taken; moving a folder into itself is `InvalidName`. Across volumes: `Unsupported`.
      *
      * SAF note: `DocumentsContract.moveDocument` takes a target folder and keeps the name, so a SAF
-     * provider moves into `to`'s parent and then renames, and a provider may pick another name if a
-     * clash appears between the two steps. The returned [Entry] carries the name it really got.
+     * provider moves into `to`'s parent and renames (or renames first, when the old name is taken
+     * there). It reads the name back after each step; if the document provider picked another one
+     * (a clash that raced the check), it undoes the move and returns `AlreadyExists`.
      */
     suspend fun move(
         from: FsPath,

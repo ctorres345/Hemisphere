@@ -57,6 +57,7 @@ object FsModule {
                     probe = FileVolumeProbe,
                     sdkInt = Build.VERSION.SDK_INT,
                     mediaScanner = mediaScanner,
+                    saf = AndroidSafVolumes(context.contentResolver, ioDispatcher),
                 ),
             volumeStore = volumeStore,
             ioDispatcher = ioDispatcher,
@@ -66,13 +67,27 @@ object FsModule {
         )
     }
 
+    @Provides
+    @Singleton
+    fun grantRequests(): GrantRequests = ChannelGrantRequests()
+
+    @Provides
+    @Singleton
+    fun treeGrants(
+        @ApplicationContext context: Context,
+        volumeRepository: VolumeRepository,
+        volumeStore: VolumeStore,
+    ): TreeGrants = StoreTreeGrants(volumeRepository, volumeStore, AndroidUriPermissions(context.contentResolver))
+
     /**
      * One debug line each time the removable volumes change, for the manual SD card check. Ids and
      * states only, never paths (ADR 0008).
      */
     private fun logVolumes(volumes: List<Volume>) {
         if (BuildConfig.DEBUG) {
-            Log.d("HemisphereVolumes", volumes.joinToString { "${it.id.value}:${it.kind}:${it.access}" })
+            // A folder granted by hand is identified by its tree URI, which holds a path: never log it.
+            val ids = volumes.map { if (it.kind == Volume.Kind.GrantedFolder) "granted-folder" else it.id.value }
+            Log.d("HemisphereVolumes", volumes.zip(ids).joinToString { (it, id) -> "$id:${it.kind}:${it.access}" })
         }
     }
 }

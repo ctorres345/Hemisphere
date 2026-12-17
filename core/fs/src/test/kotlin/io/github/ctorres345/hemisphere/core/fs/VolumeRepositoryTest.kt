@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.fs
 
+import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -25,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -130,6 +132,12 @@ class VolumeRepositoryTest {
         override fun writable(root: File) = root !in unwritable
     }
 
+    /** The SAF side of a device: which grants hold, and whether all-files access is granted. */
+    private class Grants(
+        val saf: SafVolumes = SafVolumes.None,
+        val access: StorageAccess = GrantedAccess,
+    )
+
     private fun card(
         uuid: String?,
         fileSystem: String? = "vfat",
@@ -144,11 +152,11 @@ class VolumeRepositoryTest {
     )
 
     private fun TestScope.device(
-        source: FakeSource,
+        source: VolumeSource,
         probe: VolumeProbe = FakeProbe(),
         store: VolumeStore = TestVolumeStore(),
-        sourceOverride: VolumeSource = source,
         dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(testScheduler),
+        grants: Grants = Grants(),
     ): VolumeRepository =
         DeviceVolumeRepository(
             base =
@@ -158,7 +166,7 @@ class VolumeRepositoryTest {
                     storageAccess = GrantedAccess,
                     ioDispatcher = dispatcher,
                 ),
-            device = DeviceStorage(sourceOverride, GrantedAccess, probe, sdkInt = 34),
+            device = DeviceStorage(source, grants.access, probe, sdkInt = 34, saf = grants.saf),
             volumeStore = store,
             ioDispatcher = dispatcher,
             scope = backgroundScope,
@@ -276,7 +284,7 @@ class VolumeRepositoryTest {
             val first = CompletableDeferred<List<MountedVolume>>()
             val source = VolumeSource { flow { emit(first.await()) } }
             // Resolving waits for the scheduler, so a no-op await would return before the card is known.
-            val repo = device(FakeSource(), sourceOverride = source, dispatcher = StandardTestDispatcher(testScheduler))
+            val repo = device(source, dispatcher = StandardTestDispatcher(testScheduler))
             val sd = VolumeId("1234-ABCD")
             repo.awaitVolume(PrimaryVolume) // internal storage never waits for removable volumes
             val waiting = async { repo.awaitVolume(sd) }
@@ -352,7 +360,7 @@ class VolumeRepositoryTest {
                         emit(listOf(card("1234-ABCD")))
                     }
                 }
-            val repo = device(FakeSource(), sourceOverride = source)
+            val repo = device(source)
 
             repo.awaitVolume(VolumeId("1234-ABCD"))
             advanceTimeBy(1_500)
@@ -401,5 +409,147 @@ class VolumeRepositoryTest {
 
             assertEquals(before, idOf(a))
             assertEquals(false, idOf(b) == before)
+        }
+
+    /** Grants the system honours, each served by a [SafProvider] on its own fake tree. */
+    private class FakeSaf : SafVolumes {
+        val persisted = mutableSetOf<String>()
+        val stores = mutableMapOf<String, FakeDocumentStore>()
+
+        override fun persisted(): Set<String> = persisted.toSet()
+
+        @Suppress("InjectDispatcher")
+        override fun provider(
+            volume: VolumeId,
+            grant: TreeGrant,
+            limits: VolumeLimits,
+            onAccessDenied: () -> Unit,
+        ): FileSystemProvider {
+            val store = stores.getOrPut(grant.uri) { FakeDocumentStore() }
+            return SafProvider(
+                volume,
+                store,
+                SafRoot(store.rootId),
+                limits,
+                kotlinx.coroutines.Dispatchers.Unconfined,
+                onAccessDenied = onAccessDenied,
+            )
+        }
+
+        override fun label(grant: TreeGrant): String = fallbackLabel(grant)
+    }
+
+    private fun tree(id: String) =
+        "content://$EXTERNAL_STORAGE_AUTHORITY/tree/" + id.replace(":", "%3A").replace("/", "%2F")
+
+    @Test
+    fun `a card that needs SAF is served through its root grant`() =
+        runTest {
+            val source = FakeSource()
+            val probe = FakeProbe()
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val repo = device(source, probe, store, grants = Grants(saf))
+            val mounted = card("1234-ABCD")
+            probe.unwritable += mounted.path!!
+            source.volumes.value = listOf(mounted)
+            val sd = VolumeId("1234-ABCD")
+
+            assertEquals(
+                Volume.Access.NeedsGrant,
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id == sd }
+                    .access,
+            )
+
+            saf.persisted += tree("1234-ABCD:")
+            store.saveGrant(sd, TreeGrant(tree("1234-ABCD:")))
+            val volume = repo.observeVolumes().first().single { it.id == sd }
+            assertEquals(Volume.Access.Ready, volume.access)
+            assertEquals(Capabilities(move = true), volume.capabilities)
+            assertEquals(VolumeLimits.FAT32, volume.limits)
+            val provider = (repo.providerFor(sd) as FsResult.Ok).value
+            assertEquals("Games", (provider.createDirectory(FsPath.root(sd).child("Games")) as FsResult.Ok).value.name)
+        }
+
+    @Test
+    fun `a grant of a subfolder saved for a card does not serve it as the card`() =
+        runTest {
+            val source = FakeSource()
+            val probe = FakeProbe()
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val repo = device(source, probe, store, grants = Grants(saf))
+            val mounted = card("1234-ABCD")
+            probe.unreadable += mounted.path!!
+            saf.persisted += tree("1234-ABCD:Music")
+            store.saveGrant(VolumeId("1234-ABCD"), TreeGrant(tree("1234-ABCD:Music")))
+
+            source.volumes.value = listOf(mounted)
+
+            assertEquals(
+                Volume.Access.NeedsGrant,
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id.value == "1234-ABCD" }
+                    .access,
+            )
+        }
+
+    @Test
+    fun `a folder granted by hand is a volume of its own, and home while access is denied`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val access = TestStorageAccess(StorageAccessState.Denied)
+            val repo = device(FakeSource(), store = store, grants = Grants(saf, access))
+            val uri = tree("primary:Documents/Notes")
+            val id = VolumeId(uri)
+            assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
+
+            saf.persisted += uri
+            store.saveGrant(id, TreeGrant(uri))
+
+            val volume = repo.observeVolumes().first().single { it.id == id }
+            assertEquals(
+                Volume(id, "Notes", Volume.Kind.GrantedFolder, VolumeLimits.EXFAT, Capabilities(move = true)),
+                volume,
+            )
+            assertEquals(FsPath.root(id, caseInsensitive = true), repo.homeFolder())
+            assertTrue(repo.providerFor(id) is FsResult.Ok)
+
+            access.set(StorageAccessState.Granted)
+            assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
+        }
+
+    @Test
+    fun `a revoked grant turns its volume back to NeedsGrant`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val repo = device(FakeSource(), store = store, grants = Grants(saf))
+            val uri = tree("primary:Documents")
+            val id = VolumeId(uri)
+            saf.persisted += uri
+            store.saveGrant(id, TreeGrant(uri))
+            val provider = (repo.providerFor(id) as FsResult.Ok).value
+
+            // The user takes the grant back in the system settings: the next call meets SecurityException.
+            saf.persisted -= uri
+            saf.stores.getValue(uri).revoked = true
+            assertEquals(FsResult.Err(FsError.AccessDenied), provider.stat(FsPath.root(id)))
+
+            assertEquals(
+                Volume.Access.NeedsGrant,
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id == id }
+                    .access,
+            )
+            assertEquals(FsResult.Err(FsError.AccessDenied), repo.providerFor(id))
         }
 }
