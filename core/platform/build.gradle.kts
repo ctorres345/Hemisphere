@@ -5,6 +5,5 @@ plugins {
 
 dependencies {
     api(project(":core:model"))
-    // ActivityResultContract for the SAF tree picker (TreePickerContract).
     implementation(libs.androidx.activity)
 }

@@ -29,7 +29,7 @@ class GrantActivity : Activity() {
         resultCode: Int,
         data: Intent?,
     ) {
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION") // the framework result callback that startActivityForResult answers
         super.onActivityResult(requestCode, resultCode, data)
         val uri: Uri? = data?.data
         if (resultCode == RESULT_OK && uri != null) {

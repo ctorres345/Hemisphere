@@ -34,6 +34,20 @@ class TreeGrantsTest {
         }
 
     @Test
+    fun `the root of a card takes over a folder granted by hand inside it`() =
+        runTest {
+            mountCard(Volume.Access.NeedsGrant)
+            val music = tree("1234-ABCD:Music")
+            grants.accept(music)
+            volumes.mount(Volume(VolumeId(music), "Music", Volume.Kind.GrantedFolder), InMemoryProvider())
+
+            assertEquals(GrantOutcome.VolumeRoot(card), grants.accept(tree("1234-ABCD:")))
+
+            assertEquals(mapOf(card to TreeGrant(tree("1234-ABCD:"))), store.grants.value)
+            assertEquals(setOf(tree("1234-ABCD:")), permissions.held)
+        }
+
+    @Test
     fun `a subfolder of a card that needs a grant becomes a folder granted by hand`() =
         runTest {
             mountCard(Volume.Access.NeedsGrant)
@@ -53,7 +67,6 @@ class TreeGrantsTest {
             assertEquals(GrantOutcome.Extended(card), grants.accept(uri))
             assertEquals(mapOf(card to TreeGrant(uri)), store.grants.value)
 
-            // A second one inside it changes nothing and its permission goes back.
             assertEquals(GrantOutcome.Extended(card), grants.accept(tree("1234-ABCD:Photos")))
             assertEquals(mapOf(card to TreeGrant(uri)), store.grants.value)
             assertEquals(setOf(uri), permissions.held)

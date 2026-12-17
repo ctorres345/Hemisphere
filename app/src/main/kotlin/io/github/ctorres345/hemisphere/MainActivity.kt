@@ -36,7 +36,7 @@ import javax.inject.Inject
  * (touch, gamepad or keyboard), which it provides to the UI as [LocalInputMode]. The theme follows the
  * saved settings live ([HemisphereAppTheme]), with no Activity recreate.
  *
- * It also owns the SAF tree picker (HEM-41): while started it launches the picker for each
+ * It also owns the SAF tree picker: while started it launches the picker for each
  * [GrantRequests] request, one at a time, and hands the picked tree to [TreeGrants]. A result that
  * comes back to a recreated Activity is still accepted, because the launcher is registered again in
  * `onCreate` under the same key.
@@ -51,12 +51,11 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var rootGrantPrompts: RootGrantPrompts
 
-    // Completed when the picker returns, so the next request waits for it.
-    private var picking: CompletableDeferred<Unit>? = null
+    private var pickerClosed: CompletableDeferred<Unit>? = null
 
     private val treePicker =
         registerForActivityResult(TreePickerContract()) { uri ->
-            picking?.complete(Unit)
+            pickerClosed?.complete(Unit)
             if (uri != null) lifecycleScope.launch { treeGrants.accept(uri.toString()) }
         }
 
@@ -72,14 +71,14 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { rootGrantPrompts.run() }
                 grantRequests.requests.collect { request ->
-                    val done = CompletableDeferred<Unit>().also { picking = it }
+                    val done = CompletableDeferred<Unit>().also { pickerClosed = it }
                     try {
                         treePicker.launch(request.toPickerInput())
                         done.await()
                     } catch (
                         @Suppress("SwallowedException") e: ActivityNotFoundException, // no picker on this device
                     ) {
-                        picking = null
+                        pickerClosed = null
                     }
                 }
             }

@@ -35,6 +35,13 @@ internal class FakeDocumentStore(
     /** When true, a rename that would put a name back (an undo) fails. */
     var failRenames = false
 
+    /** The rename call (counted from 1) that throws, as a provider that fails half-way does. */
+    var throwOnRename: Int? = null
+
+    /** Every move throws. */
+    var throwOnMove = false
+    private var renameCalls = 0
+
     /** How many times each call ran, for tests that check what the provider did. */
     val calls = mutableListOf<String>()
 
@@ -75,6 +82,8 @@ internal class FakeDocumentStore(
     ): String {
         record("rename")
         check(!failRenames) { "rename refused" }
+        renameCalls++
+        check(renameCalls != throwOnRename) { "rename failed" }
         val node = nodes[id] ?: throw FileNotFoundException(id)
         // Like Android's storage provider on FAT, the entry's own name counts as taken, so a case-only
         // rename picks `name (1)`.
@@ -89,6 +98,7 @@ internal class FakeDocumentStore(
         toParentId: String,
     ): String {
         record("move")
+        check(!throwOnMove) { "move failed" }
         val node = nodes[id] ?: throw FileNotFoundException(id)
         require(node.parent == fromParentId && nodes[toParentId]?.folder == true) { "bad move" }
         node.name = unique(toParentId, node.name, except = id)
@@ -135,7 +145,9 @@ internal class FakeDocumentStore(
         }
     }
 
-    override fun freeBytes(): Long? = 1_000_000L
+    var free: Long? = 1_000_000L
+
+    override fun freeBytes(): Long? = free
 
     /** Removes [id] behind the provider's back, as another app would. */
     fun removeOutside(id: String) {

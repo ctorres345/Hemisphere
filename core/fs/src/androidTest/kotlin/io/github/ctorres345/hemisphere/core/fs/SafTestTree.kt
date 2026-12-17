@@ -58,7 +58,6 @@ object SafTestTree {
         val allow = device.wait(Until.findObject(By.text(Pattern.compile("(?i)allow"))), WAIT_MS)
         assertNotNull("The picker did not ask to allow access", allow)
         allow.click()
-        // GrantActivity keeps the grant and finishes.
         device.wait(Until.gone(By.text(Pattern.compile("(?i)allow"))), WAIT_MS)
     }
 

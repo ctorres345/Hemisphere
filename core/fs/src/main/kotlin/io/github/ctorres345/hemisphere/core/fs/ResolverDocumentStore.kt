@@ -7,12 +7,14 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.io.SyncFailedException
 
 /** [DocumentStore] over `DocumentsContract` on the tree [treeUri], through [resolver]. */
 internal class ResolverDocumentStore(
@@ -47,8 +49,8 @@ internal class ResolverDocumentStore(
         id: String,
         name: String,
     ): String =
-        // A null answer means the id did not change.
-        DocumentsContract.renameDocument(resolver, uriOf(id), name)?.let(DocumentsContract::getDocumentId) ?: id
+        DocumentsContract.renameDocument(resolver, uriOf(id), name)?.let(DocumentsContract::getDocumentId)
+            ?: throw IOException("rename refused")
 
     override fun move(
         id: String,
@@ -78,7 +80,18 @@ internal class ResolverDocumentStore(
         return SyncedSink(fd)
     }
 
-    override fun freeBytes(): Long? {
+    // The roots list needs MANAGE_DOCUMENTS, which a tree grant does not give, so ask the file system
+    // under the granted folder first.
+    override fun freeBytes(): Long? = statFree() ?: rootsFree()
+
+    private fun statFree(): Long? =
+        runCatching {
+            resolver.openFileDescriptor(uriOf(DocumentsContract.getTreeDocumentId(treeUri)), "r")?.use { fd ->
+                Os.fstatvfs(fd.fileDescriptor).let { it.f_bavail * it.f_frsize }
+            }
+        }.getOrNull()
+
+    private fun rootsFree(): Long? {
         val tree = DocumentsContract.getTreeDocumentId(treeUri)
         val roots = DocumentsContract.buildRootsUri(treeUri.authority ?: return null)
         return runCatching {
@@ -88,7 +101,7 @@ internal class ResolverDocumentStore(
                 generateSequence { if (cursor.moveToNext()) cursor else null }
                     .filter { idColumn >= 0 && freeColumn >= 0 && !it.isNull(freeColumn) }
                     .map { it.getString(idColumn).orEmpty() to it.getLong(freeColumn) }
-                    .filter { (rootId, _) -> rootId.isNotEmpty() && (tree == rootId || tree.startsWith(rootId)) }
+                    .filter { (rootId, _) -> rootId.isNotEmpty() && within(tree, rootId) }
                     .maxByOrNull { (rootId, _) -> rootId.length }
                     ?.second
             }
@@ -97,14 +110,15 @@ internal class ResolverDocumentStore(
 
     private fun rowOf(cursor: Cursor): DocumentRow {
         val mime = cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_MIME_TYPE))
-        val sizeColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_SIZE)
-        val modifiedColumn = cursor.getColumnIndexOrThrow(Document.COLUMN_LAST_MODIFIED)
+        // Size and modified time are optional columns: some providers leave them out of the cursor.
+        val sizeColumn = cursor.getColumnIndex(Document.COLUMN_SIZE)
+        val modifiedColumn = cursor.getColumnIndex(Document.COLUMN_LAST_MODIFIED)
         return DocumentRow(
             id = cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_DOCUMENT_ID)),
             name = cursor.getString(cursor.getColumnIndexOrThrow(Document.COLUMN_DISPLAY_NAME)).orEmpty(),
             isFolder = mime == Document.MIME_TYPE_DIR,
-            size = if (cursor.isNull(sizeColumn)) null else cursor.getLong(sizeColumn),
-            modifiedMs = if (cursor.isNull(modifiedColumn)) null else cursor.getLong(modifiedColumn),
+            size = cursor.longOrNull(sizeColumn),
+            modifiedMs = cursor.longOrNull(modifiedColumn),
         )
     }
 
@@ -136,20 +150,33 @@ internal class ResolverDocumentStore(
             try {
                 out.flush()
                 try {
-                    fd.fileDescriptor.sync()
-                } catch (
-                    @Suppress("SwallowedException") e: SyncFailedException, // a pipe: see the class comment
-                ) {
-                    Unit
+                    Os.fsync(fd.fileDescriptor)
+                } catch (e: ErrnoException) {
+                    // EINVAL is a pipe (see the class comment); any other errno is a real write failure.
+                    if (e.errno != OsConstants.EINVAL) throw IOException("sync failed", e)
                 }
             } finally {
-                out.close()
-                fd.close()
+                try {
+                    out.close()
+                } finally {
+                    fd.close()
+                }
             }
         }
     }
 
+    private fun Cursor.longOrNull(column: Int): Long? = if (column < 0 || isNull(column)) null else getLong(column)
+
+    /** [tree] is [rootId] or a document under it (`root:a`, `root/a`), not a root with a longer name. */
+    private fun within(
+        tree: String,
+        rootId: String,
+    ): Boolean =
+        tree == rootId ||
+            (tree.startsWith(rootId) && (rootId.last() in SEPARATORS || tree[rootId.length] in SEPARATORS))
+
     private companion object {
+        const val SEPARATORS = ":/"
         val COLUMNS =
             arrayOf(
                 Document.COLUMN_DOCUMENT_ID,

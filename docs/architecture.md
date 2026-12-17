@@ -184,8 +184,9 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
 - **Overlapping volumes**: a folder granted by hand that lies inside a volume the app already
   has and can read (a folder on an SD card read by path on Android 8 to 10) does not become a
   second volume. It extends that volume's write access to the granted subtree, which still has no
-  Trash. A folder inside another folder granted by hand adds nothing, and a folder that holds
-  folders granted by hand replaces them. A grant outside every volume the app can read becomes its
+  Trash. A folder inside another readable folder granted by hand adds nothing, and a folder (or
+  a card's root) that holds folders granted by hand replaces them; a revoked folder picked again is
+  saved anew. A grant outside every volume the app can read becomes its
   own volume, so a folder picked in internal storage while all-files access is denied, or on a card
   that still needs a grant, can be browsed. One set of files never has two `VolumeId`s, so the
   per-volume job lock holds. Only Android's storage provider has document ids that show where a
@@ -254,12 +255,14 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
     pick is a folder granted by hand. Until `LegacyRemovableProvider` exists (HEM-42), a card with
     a root grant on Android 8 to 10 is served wholly by `SafProvider`.
 
-    **`SafProvider`** is name-addressed: a document id is a hint, trusted only when the document
-    still has that exact name; on Android's storage provider the id built from the path is tried
-    next, then the folders are walked by name. After every create, rename and move it reads the
+    **`SafProvider`** is name-addressed: a saved document id is never trusted, since a document
+    moved to another folder can keep its id and a renamed folder changes the ids under it on
+    Android's storage provider. There the id built from the path is tried first; otherwise the
+    folders are walked by name. A case-only rename on a case-folding volume goes through a temporary
+    name, since the provider counts the entry's own name as taken. After every create, rename and move it reads the
     display name back; a provider that saved another name (`" (1)"`, an added extension, a FAT
     character swapped) has the step undone and the call returns `AlreadyExists`. Files are created
-    as `application/octet-stream`, so no extension is added. Capabilities: `move` only. SAF volumes
+    as `application/octet-stream`, so no extension is added. Capabilities: `move` on Android's storage provider, none elsewhere (other providers may not move). SAF volumes
     take the FAT name rules (the storage provider swaps the characters FAT refuses) and fold case.
     A `SecurityException` (grant revoked) is `AccessDenied`, and the volume list then checks its
     grants again: the volume turns `NeedsGrant`. Without all-files access, the app leaves the access

@@ -20,8 +20,11 @@ internal interface SafVolumes {
         onAccessDenied: () -> Unit,
     ): FileSystemProvider?
 
-    /** The name to show for a folder granted by hand: the folder's own name. */
-    fun label(grant: TreeGrant): String
+    /**
+     * The granted folder's own name, or `null` when the folder cannot be read now: the grant was
+     * taken back, or the card it is on was ejected (a persisted grant outlives both).
+     */
+    fun rootName(grant: TreeGrant): String?
 
     /** No SAF at all: every grant is gone. For tests that do not touch grants. */
     object None : SafVolumes {
@@ -34,7 +37,7 @@ internal interface SafVolumes {
             onAccessDenied: () -> Unit,
         ): FileSystemProvider? = null
 
-        override fun label(grant: TreeGrant): String = fallbackLabel(grant)
+        override fun rootName(grant: TreeGrant): String? = null
     }
 }
 
@@ -104,13 +107,10 @@ internal class AndroidSafVolumes(
         )
     }
 
-    override fun label(grant: TreeGrant): String {
-        val tree = TreeRef.parse(grant.uri) ?: return grant.uri
-        // A revoked grant cannot be read: the name from the id is enough then.
-        val name =
-            runCatching {
-                ResolverDocumentStore(resolver, grant.uri.toUri()).query(tree.documentId)?.name
-            }.getOrNull()
-        return name?.takeIf { it.isNotBlank() } ?: fallbackLabel(grant)
+    override fun rootName(grant: TreeGrant): String? {
+        val tree = TreeRef.parse(grant.uri) ?: return null
+        return runCatching {
+            ResolverDocumentStore(resolver, grant.uri.toUri()).query(tree.documentId)?.name
+        }.getOrNull()?.let { name -> name.ifBlank { fallbackLabel(grant) } }
     }
 }

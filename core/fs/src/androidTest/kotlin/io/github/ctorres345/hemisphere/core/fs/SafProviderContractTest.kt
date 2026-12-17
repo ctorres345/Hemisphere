@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,10 +56,16 @@ class SafProviderContractTest : FileSystemProviderContract() {
     }
 
     @Test
+    fun freeSpaceIsReportedOnTheCard() =
+        runTest {
+            val free = provider.freeSpace(volume).value()
+            assertTrue("free space on the card: $free", free != null && free > 0)
+        }
+
+    @Test
     fun namesAreExact() =
         runTest {
-            // Not `.nomedia`: the media scanner writes the folder path into it.
-            val names = listOf(".hidden", "README", "a.weird-ext")
+            val names = listOf(".nomedia", "README", "a.weird-ext")
             names.forEach { write(root.child(it), it) }
             names.forEach { provider.rename(root.child(it), "$it-2").value() }
             val target = root.at(provider.createDirectory(root.child("new folder")).value())
@@ -66,7 +73,9 @@ class SafProviderContractTest : FileSystemProviderContract() {
 
             assertEquals(listOf("new folder"), names(root))
             assertEquals(names.sorted(), names(target))
-            names.forEach { assertEquals(it, read(target.child(it))) }
+            // Android's media scanner writes its folder path into a `.nomedia` file, so only the others
+            // still hold what was written.
+            names.filter { it != ".nomedia" }.forEach { assertEquals(it, read(target.child(it))) }
 
             // The storage provider swaps characters FAT refuses (`a:b` becomes `a_b`). With no name
             // rules of our own, that changed name must be undone and reported, leaving nothing.
@@ -94,6 +103,10 @@ class SafProviderContractTest : FileSystemProviderContract() {
             assertEquals("second", read(root.child("a.txt", ref)))
             assertEquals("inside", read(root.child("e", folderRef).child("b.txt", ProviderRef("$folderRef/b.txt"))))
             assertEquals("second", read(root.child("a.txt", ProviderRef("no-such-id"))))
+            // A live document elsewhere: the old `d/b.txt` id now names a new file, not `e/b.txt`.
+            write(root.at(provider.createDirectory(root.child("d")).value()).child("b.txt"), "new")
+            assertEquals("inside", read(root.child("e").child("b.txt", ProviderRef("$folderRef/b.txt"))))
+            assertEquals("second", read(root.child("a.txt", provider.stat(root.child("e")).value().ref)))
         }
 
     companion object {

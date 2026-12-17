@@ -66,7 +66,6 @@ internal interface DocumentStore {
     fun freeBytes(): Long?
 
     companion object {
-        /** `DocumentsContract.Document.MIME_TYPE_DIR`. */
         const val MIME_FOLDER = "vnd.android.document/directory"
 
         /**

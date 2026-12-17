@@ -37,7 +37,7 @@ internal class DeviceStorage(
     val sdkInt: Int,
     /** Told about writes on removable volumes served by path, so other apps see them. */
     val mediaScanner: MediaScanner = MediaScanner.None,
-    /** SAF grants: which still hold, and a provider for each (HEM-41). */
+    /** SAF grants: which still hold, and a provider for each. */
     val saf: SafVolumes = SafVolumes.None,
 )
 
@@ -127,7 +127,8 @@ internal class DeviceVolumeRepository(
     override fun homeFolder(): FsPath {
         if (device.storageAccess.state.value == StorageAccessState.Granted) return base.homeFolder()
         return removable
-            .firstOrNull { it.volume.kind == Volume.Kind.GrantedFolder && it.provider != null }
+            .sortedBy { it.volume.kind != Volume.Kind.GrantedFolder }
+            .firstOrNull { it.provider != null }
             ?.volume
             ?.root()
             ?: base.homeFolder()
@@ -180,12 +181,15 @@ internal class DeviceVolumeRepository(
                 }
         }
         lastIds = ids
-        list += grantedFolders(held, list.map { it.volume.id }.toSet(), live)
+        val readable =
+            (base.observeVolumes().first() + list.map { it.volume })
+                .filter { it.access == Volume.Access.Ready }
+                .mapNotNull { it.storageTree() }
+        list += grantedFolders(held, list.map { it.volume.id }.toSet(), readable, live)
         synchronized(providers) { providers.keys.retainAll(live) }
         return list
     }
 
-    /** The saved grants and the tree URIs the system still honours. */
     private class Grants(
         val saved: Map<VolumeId, TreeGrant>,
         val persisted: Set<String>,
@@ -193,21 +197,32 @@ internal class DeviceVolumeRepository(
         fun live(volume: VolumeId): TreeGrant? = saved[volume]?.takeIf { it.uri in persisted }
     }
 
-    /** Every grant saved under its own tree URI: a folder granted by hand. */
+    /**
+     * Every grant saved under its own tree URI: a folder granted by hand. One inside a volume the app
+     * can now read (all-files access granted after the pick) is left out while it is, so one set of
+     * files never has two volume ids; its grant stays for when that volume cannot be read again.
+     */
     private fun grantedFolders(
         held: Grants,
         taken: Set<VolumeId>,
+        readable: List<TreeRef>,
         live: MutableSet<ProviderKey>,
     ): List<Resolved> =
         held.saved
             .filter { (id, grant) -> id.value == grant.uri && id !in taken }
-            .mapNotNull { (id, grant) ->
+            .filterNot { (_, grant) ->
+                TreeRef.parse(grant.uri)?.let { tree -> readable.any { contains(it, tree) } } ==
+                    true
+            }.mapNotNull { (id, grant) ->
                 safely {
-                    val provider = held.live(id)?.let { safProvider(id, it, GRANTED_FOLDER_LIMITS, live) }
+                    val name = device.saf.rootName(grant)
+                    // Served only while its folder can be read, so the access screen comes back for a gone card.
+                    val provider =
+                        held.live(id)?.takeIf { name != null }?.let { safProvider(id, it, GRANTED_FOLDER_LIMITS, live) }
                     Resolved(
                         Volume(
                             id = id,
-                            label = device.saf.label(grant),
+                            label = name ?: fallbackLabel(grant),
                             kind = Volume.Kind.GrantedFolder,
                             limits = GRANTED_FOLDER_LIMITS,
                             capabilities = provider?.capabilities ?: Capabilities.NONE,
@@ -361,13 +376,7 @@ internal class DeviceVolumeRepository(
         val GRANTED_FOLDER_LIMITS = VolumeLimits.EXFAT
 
         fun safLimits(fileLimits: VolumeLimits): VolumeLimits =
-            if (fileLimits ==
-                VolumeLimits.FAT32
-            ) {
-                fileLimits
-            } else {
-                VolumeLimits.EXFAT
-            }
+            if (fileLimits == VolumeLimits.FAT32) fileLimits else VolumeLimits.EXFAT
 
         /** A grant saved for a removable volume serves it only when it is that volume's whole root. */
         fun isRootOf(

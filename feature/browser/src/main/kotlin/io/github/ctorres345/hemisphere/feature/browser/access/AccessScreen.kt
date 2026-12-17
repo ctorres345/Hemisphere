@@ -129,7 +129,6 @@ fun AccessScreen(
                 Text(stringResource(if (needsSettings) R.string.access_open_settings else R.string.access_grant))
             }
             OutlinedButton(
-                // A placeholder: the SAF fallback (HEM-41) gives this its folder picker.
                 onClick = { onIntent(AccessIntent.PickFolderClicked) },
                 modifier = Modifier.focusRing(placement = FocusRingPlacement.Outside),
                 shape = HemisphereShapes.row,

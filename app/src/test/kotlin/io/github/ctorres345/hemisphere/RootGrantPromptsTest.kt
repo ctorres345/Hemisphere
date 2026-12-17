@@ -32,7 +32,7 @@ class RootGrantPromptsTest {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { prompts.run() }
 
             volumes.mount(card, InMemoryProvider())
-            volumes.mount(card.copy(label = "Renamed"), InMemoryProvider()) // the list emits again: no second ask
+            volumes.mount(card.copy(label = "Renamed"), InMemoryProvider())
             volumes.unmount(card.id)
             volumes.mount(card, InMemoryProvider())
 

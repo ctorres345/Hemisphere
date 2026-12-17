@@ -163,7 +163,7 @@ class VolumeRepositoryTest {
                 appHomeVolumes(
                     appFilesDir = temp.newFolder("files"),
                     primaryRoot = File(temp.root, "storage").also { it.mkdirs() },
-                    storageAccess = GrantedAccess,
+                    storageAccess = grants.access,
                     ioDispatcher = dispatcher,
                 ),
             device = DeviceStorage(source, grants.access, probe, sdkInt = 34, saf = grants.saf),
@@ -418,7 +418,7 @@ class VolumeRepositoryTest {
 
         override fun persisted(): Set<String> = persisted.toSet()
 
-        @Suppress("InjectDispatcher")
+        @Suppress("InjectDispatcher") // the fake tree runs its calls inline, like the tests
         override fun provider(
             volume: VolumeId,
             grant: TreeGrant,
@@ -429,14 +429,17 @@ class VolumeRepositoryTest {
             return SafProvider(
                 volume,
                 store,
-                SafRoot(store.rootId),
+                SafRoot(store.rootId, move = true),
                 limits,
                 kotlinx.coroutines.Dispatchers.Unconfined,
                 onAccessDenied = onAccessDenied,
             )
         }
 
-        override fun label(grant: TreeGrant): String = fallbackLabel(grant)
+        /** Tree URIs whose folder is gone, as on an ejected card: the grant is still persisted. */
+        val gone = mutableSetOf<String>()
+
+        override fun rootName(grant: TreeGrant): String? = fallbackLabel(grant).takeIf { grant.uri !in gone }
     }
 
     private fun tree(id: String) =
@@ -449,7 +452,8 @@ class VolumeRepositoryTest {
             val probe = FakeProbe()
             val store = TestVolumeStore()
             val saf = FakeSaf()
-            val repo = device(source, probe, store, grants = Grants(saf))
+            val access = TestStorageAccess(StorageAccessState.Denied)
+            val repo = device(source, probe, store, grants = Grants(saf, access))
             val mounted = card("1234-ABCD")
             probe.unwritable += mounted.path!!
             source.volumes.value = listOf(mounted)
@@ -472,6 +476,8 @@ class VolumeRepositoryTest {
             assertEquals(VolumeLimits.FAT32, volume.limits)
             val provider = (repo.providerFor(sd) as FsResult.Ok).value
             assertEquals("Games", (provider.createDirectory(FsPath.root(sd).child("Games")) as FsResult.Ok).value.name)
+            // Picked while all-files access is denied, the card is where browsing starts.
+            assertEquals(sd, repo.homeFolder().volume)
         }
 
     @Test
@@ -523,6 +529,27 @@ class VolumeRepositoryTest {
 
             access.set(StorageAccessState.Granted)
             assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
+            // Internal storage now serves those files: the folder is left out, so they have one id.
+            assertTrue(repo.observeVolumes().first().none { it.id == id })
+        }
+
+    @Test
+    fun `a granted folder whose card was ejected needs a grant again and is not home`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val access = TestStorageAccess(StorageAccessState.Denied)
+            val repo = device(FakeSource(), store = store, grants = Grants(saf, access))
+            val uri = tree("1234-ABCD:Music")
+            val id = VolumeId(uri)
+            saf.persisted += uri
+            saf.gone += uri
+            store.saveGrant(id, TreeGrant(uri))
+
+            val volume = repo.observeVolumes().first().single { it.id == id }
+            assertEquals(Volume.Access.NeedsGrant, volume.access)
+            assertEquals("Music", volume.label)
+            assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
         }
 
     @Test
@@ -530,7 +557,9 @@ class VolumeRepositoryTest {
         runTest {
             val store = TestVolumeStore()
             val saf = FakeSaf()
-            val repo = device(FakeSource(), store = store, grants = Grants(saf))
+            // Denied, so internal storage does not already serve the folder.
+            val access = TestStorageAccess(StorageAccessState.Denied)
+            val repo = device(FakeSource(), store = store, grants = Grants(saf, access))
             val uri = tree("primary:Documents")
             val id = VolumeId(uri)
             saf.persisted += uri

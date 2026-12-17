@@ -29,7 +29,7 @@ class SafProviderTest : FileSystemProviderContract() {
         SafProvider(
             volume = volume,
             store = store,
-            root = SafRoot(store.rootId),
+            root = SafRoot(store.rootId, move = true),
             limits = VolumeLimits.EXFAT,
             ioDispatcher = Dispatchers.Unconfined,
             onAccessDenied = { denied++ },
@@ -100,7 +100,7 @@ class SafProviderTest : FileSystemProviderContract() {
                 SafProvider(
                     volume,
                     FailingUndoStore(store),
-                    SafRoot(store.rootId),
+                    SafRoot(store.rootId, move = true),
                     VolumeLimits.EXFAT,
                     Dispatchers.Unconfined,
                 )
@@ -109,6 +109,40 @@ class SafProviderTest : FileSystemProviderContract() {
 
             assertTrue("expected Io, got $result", (result as FsResult.Err).error is FsError.Io)
             assertEquals(listOf("c (1)"), store.allNames())
+        }
+
+    @Test
+    fun `a case-only rename whose second step throws puts the name back`() =
+        runTest {
+            write(root.child("a.txt"), "x")
+            store.throwOnRename = 2
+
+            assertTrue(provider.rename(root.child("a.txt"), "A.txt") is FsResult.Err)
+            assertEquals(listOf("a.txt"), store.allNames())
+        }
+
+    @Test
+    fun `a move whose move step throws after the rename puts the name back`() =
+        runTest {
+            write(root.child("a"), "moving")
+            val target = root.at(provider.createDirectory(root.child("target")).value())
+            write(target.child("a"), "staying")
+            store.throwOnMove = true
+
+            assertTrue(provider.move(root.child("a"), target.child("b")) is FsResult.Err)
+            assertEquals(listOf("a", "target"), names(root))
+            assertEquals(listOf("a"), names(target))
+            assertEquals("moving", read(root.child("a")))
+        }
+
+    @Test
+    fun `a provider not known to move documents has no move`() =
+        runTest {
+            val plain = SafProvider(volume, store, SafRoot(store.rootId), VolumeLimits.EXFAT, Dispatchers.Unconfined)
+            write(root.child("a"), "x")
+
+            assertEquals(Capabilities(), plain.capabilities)
+            assertError(FsError.Unsupported, plain.move(root.child("a"), root.child("b")))
         }
 
     @Test
@@ -161,6 +195,14 @@ class SafProviderTest : FileSystemProviderContract() {
         }
 
     @Test
+    fun `a negative free size is unknown, not a full volume`() =
+        runTest {
+            store.free = -1L
+
+            assertEquals(null, provider.freeSpace(volume).value())
+        }
+
+    @Test
     fun `the volume root cannot be deleted or renamed`() =
         runTest {
             assertError(FsError.Unsupported, provider.delete(root))
@@ -182,7 +224,7 @@ class SafProviderTest : FileSystemProviderContract() {
             pathStore.queried.clear()
 
             assertEquals("deep", saf.stat(root.child("Music").child("deep")).value().name)
-            assertEquals(listOf("card:", "card:Music/deep"), pathStore.queried)
+            assertEquals(listOf("card:Music/deep"), pathStore.queried)
         }
 
     /** A store whose rename back (to a name that was there before) always fails. */

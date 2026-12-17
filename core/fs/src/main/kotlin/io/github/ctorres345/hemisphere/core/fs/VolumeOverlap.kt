@@ -17,14 +17,18 @@ internal data class KnownRoot(
 
 /** Where a picked tree goes (architecture §3, "Volume-root grant" and "Overlapping volumes"). */
 internal sealed interface GrantPlacement {
-    /** The tree is the root of this removable volume: it becomes the volume's grant. */
+    /**
+     * The tree is the root of this removable volume: it becomes the volume's grant, and replaces the
+     * folders granted by hand inside it.
+     */
     data class VolumeRoot(
         val volume: VolumeId,
+        val replaces: List<VolumeId> = emptyList(),
     ) : GrantPlacement
 
     /**
-     * The tree is inside a volume the app can read, or inside (or equal to) a folder granted by hand.
-     * It extends that volume and adds none, so one set of files never has two volume ids.
+     * The tree is inside a volume the app can read, or inside (or equal to) a readable folder granted
+     * by hand. It extends that volume and adds none, so one set of files never has two volume ids.
      */
     data class Inside(
         val volume: VolumeId,
@@ -48,14 +52,20 @@ internal fun placeGrant(
 ): GrantPlacement =
     known
         .firstOrNull { it.removable && it.tree.storagePath.isEmpty() && sameTree(it.tree, picked) }
-        ?.let { GrantPlacement.VolumeRoot(it.volume) }
+        ?.let { GrantPlacement.VolumeRoot(it.volume, foldersInside(picked, known)) }
         ?: known
-            .firstOrNull { it.grantedFolder && contains(it.tree, picked) }
+            .firstOrNull { it.readable && it.grantedFolder && contains(it.tree, picked) }
             ?.let { GrantPlacement.Inside(it.volume) }
         ?: known
             .firstOrNull { it.readable && !it.grantedFolder && contains(it.tree, picked) }
             ?.let { GrantPlacement.Inside(it.volume) }
-        ?: GrantPlacement.Own(known.filter { it.grantedFolder && contains(picked, it.tree) }.map { it.volume })
+        ?: GrantPlacement.Own(foldersInside(picked, known))
+
+/** The folders granted by hand that lie in [picked] (a revoked one included), which [picked] replaces. */
+private fun foldersInside(
+    picked: TreeRef,
+    known: List<KnownRoot>,
+): List<VolumeId> = known.filter { it.grantedFolder && contains(picked, it.tree) }.map { it.volume }
 
 /** The SAF tree a [Volume]'s root stands for on Android's storage provider, or `null` when it has none. */
 internal fun Volume.storageTree(): TreeRef? =
@@ -78,7 +88,7 @@ private fun sameTree(
  * True when [inner] is [outer] or lies under it. Storage-provider ids are compared without case: FAT
  * and the emulated storage both fold case, and the UUID part is upper-case hex either way.
  */
-private fun contains(
+internal fun contains(
     outer: TreeRef,
     inner: TreeRef,
 ): Boolean {

@@ -2,12 +2,14 @@ package io.github.ctorres345.hemisphere.core.fs
 
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** A SAF tree the app wants the user to pick. `app` turns it into the system picker. */
 sealed interface GrantRequest {
@@ -21,7 +23,7 @@ sealed interface GrantRequest {
 }
 
 /**
- * Where grant requests meet the picker (ticket HEM-41). A use case calls [request]; `app` collects
+ * Where grant requests meet the picker. A use case calls [request]; `app` collects
  * [requests] while its Activity is started and launches the picker for each, one at a time.
  */
 interface GrantRequests {
@@ -88,26 +90,29 @@ internal class StoreTreeGrants(
 ) : TreeGrants {
     private val lock = Mutex()
 
+    // Not cancellable: the permission is taken first, so a caller cancelled half-way (an Activity
+    // recreated on rotation) would leave a held permission that no volume uses.
     override suspend fun accept(treeUri: String): GrantOutcome =
-        lock.withLock {
+        withContext(NonCancellable) { lock.withLock { place(treeUri) } }
+
+    private suspend fun place(treeUri: String): GrantOutcome =
+        run {
             val picked = TreeRef.parse(treeUri)
-            if (picked == null || !permissions.take(treeUri)) return@withLock GrantOutcome.Failed
+            if (picked == null || !permissions.take(treeUri)) return@run GrantOutcome.Failed
             val grant = TreeGrant(treeUri)
-            when (val placement = placeGrant(picked, known())) {
+            val known = known()
+            when (val placement = placeGrant(picked, known)) {
                 is GrantPlacement.VolumeRoot -> {
                     val old = store.grantFor(placement.volume)
                     store.saveGrant(placement.volume, grant)
                     old?.let { releaseIfUnused(it) }
+                    removeFolders(placement.replaces)
                     GrantOutcome.VolumeRoot(placement.volume)
                 }
 
                 is GrantPlacement.Inside -> {
                     // A readable volume keeps the grant for writes that need SAF (HEM-42) if it has none.
-                    val folder =
-                        volumes.observeVolumes().first().any {
-                            it.id == placement.volume &&
-                                it.kind == Volume.Kind.GrantedFolder
-                        }
+                    val folder = known.any { it.volume == placement.volume && it.grantedFolder }
                     if (!folder && store.grantFor(placement.volume) == null) store.saveGrant(placement.volume, grant)
                     releaseIfUnused(grant)
                     GrantOutcome.Extended(placement.volume)
@@ -116,14 +121,17 @@ internal class StoreTreeGrants(
                 is GrantPlacement.Own -> {
                     val id = VolumeId(treeUri)
                     store.saveGrant(id, grant)
-                    placement.replaces.filter { it != id }.forEach { inner ->
-                        val old = store.grantFor(inner)
-                        store.removeGrant(inner)
-                        old?.let { releaseIfUnused(it) }
-                    }
+                    removeFolders(placement.replaces.filter { it != id })
                     GrantOutcome.Added(id)
                 }
             }
+        }
+
+    private suspend fun removeFolders(folders: List<VolumeId>) =
+        folders.forEach { folder ->
+            val old = store.grantFor(folder)
+            store.removeGrant(folder)
+            old?.let { releaseIfUnused(it) }
         }
 
     private suspend fun known(): List<KnownRoot> =

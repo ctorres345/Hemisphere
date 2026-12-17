@@ -25,4 +25,16 @@ class ObserveFolderReadyUseCaseTest {
             repository.mount(folder, InMemoryProvider())
             assertTrue(ready().first())
         }
+
+    @Test
+    fun `a card served through its root grant is ready too, internal storage is not`() =
+        runTest {
+            val repository = FakeVolumeRepository()
+            val ready = ObserveFolderReadyUseCase(repository)
+            repository.mount(Volume(VolumeId("primary"), "Internal", Volume.Kind.Internal), InMemoryProvider())
+            assertFalse(ready().first())
+
+            repository.mount(Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard), InMemoryProvider())
+            assertTrue(ready().first())
+        }
 }

@@ -24,6 +24,8 @@ import kotlin.coroutines.cancellation.CancellationException
 internal data class SafRoot(
     val documentId: String,
     val pathIds: Boolean = false,
+    /** The provider moves documents (`moveDocument`); only Android's storage provider is known to. */
+    val move: Boolean = pathIds,
 )
 
 /**
@@ -33,10 +35,10 @@ internal data class SafRoot(
  *
  * **Name-addressed.** A path is found by its segments. When [SafRoot.pathIds] (Android's storage provider,
  * ids like `uuid:Music/a.mp3`), the id built from the segments names the place exactly and is tried
- * first; a saved [FsPath.ref] is not used there, since a renamed folder changes the ids under it.
- * Elsewhere the ref (a document id) is a hint, trusted when the document it names still has that
- * exact name. Then the folders are walked by name, folding case on a [VolumeLimits.caseInsensitive]
- * volume.
+ * first. A saved [FsPath.ref] is never trusted: on Android's provider a renamed folder changes the
+ * ids under it, and elsewhere a document moved to another folder keeps its id, so a ref with the
+ * right name may still be a document in another folder. Otherwise the folders are walked by name,
+ * folding case on a [VolumeLimits.caseInsensitive] volume.
  *
  * **Names are exact.** A provider may save a document under another name than the one asked for: it
  * adds `" (1)"` on a clash that raced our check, an extension for a type, or swaps characters FAT
@@ -63,7 +65,7 @@ internal class SafProvider(
     private val rootId = root.documentId
     private val pathIds = root.pathIds
 
-    override val capabilities: Capabilities = Capabilities(move = true)
+    override val capabilities: Capabilities = Capabilities(move = root.move)
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> =
         flow {
@@ -150,11 +152,10 @@ internal class SafProvider(
         val name = path.name
         val refused = name?.let { limits.check(it) }
         return when {
-            name == null -> {
+            name == null -> { // the volume root, which always exists
                 FsResult.Err(FsError.AlreadyExists)
             }
 
-            // the root is always there
             refused != null -> {
                 FsResult.Err(refused)
             }
@@ -194,7 +195,7 @@ internal class SafProvider(
     ): FsResult<Entry> {
         val newName = to.name
         return when {
-            to.volume != volume || from.volume != volume -> FsResult.Err(FsError.Unsupported)
+            !capabilities.move || to.volume != volume || from.volume != volume -> FsResult.Err(FsError.Unsupported)
             from.segments.isEmpty() || newName == null -> FsResult.Err(FsError.InvalidName)
             isInside(to.segments, from.segments) -> FsResult.Err(FsError.InvalidName)
             else -> limits.check(newName)?.let { FsResult.Err(it) } ?: io { moveResolved(from, to, newName) }
@@ -211,7 +212,7 @@ internal class SafProvider(
         val toParent = resolveFolder(to.parent())
         val result =
             when {
-                fromParent.id == toParent.id -> renameExact(fromParent.id, row, newName)
+                sameFolder(fromParent.id, toParent.id) -> renameExact(fromParent.id, row, newName)
                 taken(toParent.id, newName) != null -> FsResult.Err(FsError.AlreadyExists)
                 else -> moveAcross(row, fromParent.id, toParent.id, newName)
             }
@@ -232,13 +233,13 @@ internal class SafProvider(
         when {
             newName == row.name || taken(toParentId, row.name) == null -> {
                 moveExact(row, fromParentId, toParentId).andThen { moved ->
-                    renameExact(toParentId, moved, newName).undoneOnError { moveBack(moved, toParentId, fromParentId) }
+                    undoable({ renameExact(toParentId, moved, newName) }) { moveBack(moved, toParentId, fromParentId) }
                 }
             }
 
             taken(fromParentId, newName) == null -> {
                 renameExact(fromParentId, row, newName).andThen { renamed ->
-                    moveExact(renamed, fromParentId, toParentId).undoneOnError { renameBack(renamed, row.name) }
+                    undoable({ moveExact(renamed, fromParentId, toParentId) }) { renameBack(renamed, row.name) }
                 }
             }
 
@@ -259,7 +260,7 @@ internal class SafProvider(
     ): FsResult<Unit> = FsResult.Err(FsError.Unsupported)
 
     override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> =
-        if (volume != this.volume) FsResult.Ok(null) else io { FsResult.Ok(store.freeBytes()?.coerceAtLeast(0L)) }
+        if (volume != this.volume) FsResult.Ok(null) else io { FsResult.Ok(store.freeBytes()?.takeIf { it >= 0 }) }
 
     override suspend fun delete(path: FsPath): FsResult<Unit> {
         if (path.segments.isEmpty()) return FsResult.Err(FsError.Unsupported) // the volume root stays
@@ -271,8 +272,6 @@ internal class SafProvider(
 
     override fun observe(dir: FsPath): Flow<Unit> = emptyFlow()
 
-    // --- Exact names --------------------------------------------------------------------------------
-
     /** Creates [name] in [parentId] and checks the name it got; a changed name is deleted again. */
     private fun createExact(
         parentId: String,
@@ -283,7 +282,7 @@ internal class SafProvider(
         val made = store.query(id)
         return when {
             made != null && made.name == name -> FsResult.Ok(made)
-            made == null -> FsResult.Err(FsError.Io("created document is missing"))
+            made == null -> FsResult.Err(FsError.Io("created document is missing")).also { deleteQuietly(id) }
             else -> undo(FsError.AlreadyExists) { store.delete(id) }
         }
     }
@@ -347,7 +346,7 @@ internal class SafProvider(
         return when {
             step == null -> FsResult.Err(FsError.Io("renamed document is missing"))
             step.name != temp -> undo(FsError.AlreadyExists) { renameBack(step, row.name) }
-            else -> renameExact(parentId, step, newName).undoneOnError { renameBack(step, row.name) }
+            else -> undoable({ renameExact(parentId, step, newName) }) { renameBack(step, row.name) }
         }
     }
 
@@ -386,11 +385,32 @@ internal class SafProvider(
             FsResult.Err(FsError.Io("undo failed: ${e.javaClass.simpleName}"))
         }
 
-    /** On an error, runs [step] to undo the step before, keeping the error (or `Io` if the undo fails). */
-    private inline fun <T> FsResult<T>.undoneOnError(step: () -> Unit): FsResult<T> =
-        if (this is FsResult.Err) undo(error, step) else this
-
-    // --- Lookups ------------------------------------------------------------------------------------
+    /**
+     * Runs [forward], the second step of a two-step change, and runs [back] to undo the first when it
+     * fails, whether it returns an error or the provider throws. A thrown failure is passed on once
+     * undone, so it maps as any other; if the undo fails too, the call is `Io`.
+     */
+    private inline fun <T> undoable(
+        forward: () -> FsResult<T>,
+        back: () -> Unit,
+    ): FsResult<T> =
+        try {
+            when (val result = forward()) {
+                is FsResult.Err -> undo(result.error, back)
+                else -> result
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            // A revoked grant stays AccessDenied, so the volume list hears of it even if the undo failed.
+            quietly { back() }
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception, // passed on below once undone
+        ) {
+            if (quietly { back() } != null) throw e
+            FsResult.Err(FsError.Io("undo failed after: ${e.message}"))
+        }
 
     /** The entry in [parentId] whose name is [name] under the volume's case rule, other than [except]. */
     private fun taken(
@@ -408,28 +428,15 @@ internal class SafProvider(
 
     private fun resolveFolder(path: FsPath): DocumentRow {
         val row = resolve(path)
-        if (!row.isFolder) throw NotAFolder()
+        if (!row.isFolder) throw FileNotFoundException("not a folder")
         return row
     }
 
     /** The document at [path]; throws `FileNotFoundException` when there is none. */
     private fun resolve(path: FsPath): DocumentRow {
-        val root = store.query(rootId) ?: throw FileNotFoundException("volume root")
-        val name = path.name ?: return root
-        val quick = if (pathIds) byBuiltId(path.segments, name) else byRef(path.ref, name)
-        return quick ?: walk(root, path.segments)
-    }
-
-    /**
-     * The ref, when it names a document with exactly this name; any failure only means "not this way".
-     * Only for providers whose ids do not show the path: there a moved document keeps its id.
-     */
-    private fun byRef(
-        ref: ProviderRef?,
-        name: String,
-    ): DocumentRow? {
-        val id = ref?.value ?: return null
-        return quietly { store.query(id) }?.takeIf { it.name == name }
+        val name = path.name
+        val quick = name?.takeIf { pathIds }?.let { byBuiltId(path.segments, it) }
+        return quick ?: walk(store.query(rootId) ?: throw FileNotFoundException("volume root"), path.segments)
     }
 
     /**
@@ -445,6 +452,15 @@ internal class SafProvider(
             it.name ==
                 name
         }
+
+    /**
+     * Path-built ids keep the caller's case, so on a case-folding volume `uuid:Music` and `uuid:music`
+     * can name one folder.
+     */
+    private fun sameFolder(
+        a: String,
+        b: String,
+    ): Boolean = a == b || (pathIds && sameName(a, b))
 
     /** The storage provider's id of [name] in folder [parentId] (`uuid:` + `a`, or `uuid:a` + `/b`). */
     private fun childId(
@@ -482,8 +498,6 @@ internal class SafProvider(
             ref = ProviderRef(row.id),
         )
 
-    // --- Errors ---------------------------------------------------------------------------------------
-
     private suspend fun <T> io(block: () -> FsResult<T>): FsResult<T> = withContext(ioDispatcher) { call(block) }
 
     /** Runs [block], mapping what a document provider throws to an [FsError]. */
@@ -493,21 +507,16 @@ internal class SafProvider(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("SwallowedException") e: NotAFolder,
+            @Suppress("SwallowedException") e: FileNotFoundException, // the error value is NotFound
         ) {
             FsResult.Err(FsError.NotFound)
         } catch (
-            @Suppress("SwallowedException") e: FileNotFoundException,
-        ) {
-            FsResult.Err(FsError.NotFound)
-        } catch (
-            @Suppress("SwallowedException") e: SecurityException,
+            @Suppress("SwallowedException") e: SecurityException, // the grant is gone: AccessDenied
         ) {
             onAccessDenied()
             FsResult.Err(FsError.AccessDenied)
         } catch (
-            // Providers throw IllegalState, IllegalArgument and IOException for their failures.
-            @Suppress("TooGenericExceptionCaught") e: Exception,
+            @Suppress("TooGenericExceptionCaught") e: Exception, // providers throw IllegalState, IllegalArgument, IO
         ) {
             FsResult.Err(fsErrorOf(e))
         }
@@ -530,13 +539,10 @@ internal class SafProvider(
         } catch (e: CancellationException) {
             throw e
         } catch (
-            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception, // failure means not found here
         ) {
             null
         }
-
-    /** A path whose parent is a file: the parent folder is not there. */
-    private class NotAFolder : Exception()
 
     /** True when [path] lies strictly below [ancestor], under the volume's case rule. */
     private fun isInside(

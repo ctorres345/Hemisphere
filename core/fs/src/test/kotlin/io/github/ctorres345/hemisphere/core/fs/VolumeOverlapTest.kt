@@ -43,6 +43,28 @@ class VolumeOverlapTest {
     }
 
     @Test
+    fun `the root of a card replaces the folders granted by hand inside it`() {
+        val music = folder("1234-ABCD:Music")
+        val other = folder("5678-0000:Music")
+
+        assertEquals(
+            GrantPlacement.VolumeRoot(card, replaces = listOf(music.volume)),
+            placeGrant(storage("1234-ABCD:"), listOf(cardRoot, music, other)),
+        )
+    }
+
+    @Test
+    fun `a revoked folder picked again is placed anew, not extended`() {
+        val music = folder("1234-ABCD:Music").copy(readable = false)
+
+        assertEquals(
+            GrantPlacement.Own(replaces = listOf(music.volume)),
+            placeGrant(storage("1234-ABCD:Music"), listOf(music)),
+        )
+        assertEquals(GrantPlacement.Own(), placeGrant(storage("1234-ABCD:Music/A"), listOf(music)))
+    }
+
+    @Test
     fun `a subfolder of a volume the app cannot read becomes its own volume`() {
         assertEquals(GrantPlacement.Own(), placeGrant(storage("1234-ABCD:Music"), listOf(cardRoot)))
         // Internal storage is not listed while all-files access is denied: a folder there stands alone.
