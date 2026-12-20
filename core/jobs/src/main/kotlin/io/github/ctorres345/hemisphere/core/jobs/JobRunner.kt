@@ -9,7 +9,8 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
  * Runs one kind of job (copy, move, and so on). Later tickets bind one per `JobKind` into the
  * `Map<JobKind, JobRunner>` multibinding with [JobKindKey].
  *
- * Returning means the job is Done; throwing [JobFailedException] means Failed. Pause and cancel
+ * Returning means the job is Done; throwing [JobFailedException] means Failed, and throwing
+ * [JobPausedException] means Paused, for the user to resume. Pause and cancel
  * arrive as coroutine cancellation: stop at the next chunk boundary and rethrow it. A job is never
  * resumed on its own after process death.
  */
@@ -113,6 +114,14 @@ data class JobRecord(
 )
 
 enum class RecordType { Failure, Skip, Replace, UndoStep, SourceKept, SourceFolderRemoved }
+
+/**
+ * A runner's way to pause its own job with a message for the user, when only the user can clear what
+ * stops it (a full destination). The runner saves its place first, as for any other pause.
+ */
+class JobPausedException(
+    message: String,
+) : Exception(message)
 
 /** A runner's way to fail its job with a message for the user. */
 class JobFailedException(

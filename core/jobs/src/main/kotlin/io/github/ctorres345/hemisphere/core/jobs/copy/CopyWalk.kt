@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.encode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -30,11 +31,16 @@ import kotlinx.coroutines.withContext
  * A move ([move]) walks the same way and adds its own steps: a root on the destination's volume goes
  * in one provider `move`, and every other file's source is deleted once it landed and checked out
  * (architecture §4 "Move across volumes").
+ *
+ * An entry the destination's [limits] refuse is recorded as failed without writing anything. A full
+ * destination is no item's failure: it pauses the job, at the item it stopped in ([space]).
  */
 internal class CopyWalk(
     private val job: JobContext,
     private val target: FileSystemProvider,
     private val files: FileCopy,
+    private val space: CopySpace,
+    private val limits: VolumeLimits,
     private val move: MoveSteps? = null,
 ) : CopyProgress {
     private val resumeAfter = WalkPosition.decode(job.cursor.lastItem)
@@ -67,7 +73,7 @@ internal class CopyWalk(
         source: suspend () -> FsResult<FileSystemProvider>,
     ) {
         val position = WalkPosition(index, listOf(root.name.orEmpty()))
-        if (skipped(position)) return
+        if (position.finishedBy(resumeAfter)) return
         val name = root.name ?: return fail(position, root, FsError.InvalidName)
         when (val found = source()) {
             is FsResult.Err -> {
@@ -93,7 +99,10 @@ internal class CopyWalk(
      * run cannot tell what earlier runs copied, so it ends Done, with its failures recorded.
      */
     suspend fun end() {
-        discardPending()
+        if (pending != null) {
+            discardPending()
+            job.checkpoint(cursor, progress)
+        }
         val error = firstError
         if (succeeded == 0 && error != null && resumeAfter == null) {
             val verb = if (move == null) "copied" else "moved"
@@ -107,7 +116,15 @@ internal class CopyWalk(
     ) {
         progress = progress.copy(bytesDone = (progress.bytesDone + delta).coerceAtLeast(0))
         job.progress(progress, item)
+        space.wrote(delta)
+        if (delta > 0) showTotalsOrPauseForSpace(item)
     }
+
+    private suspend fun showTotalsOrPauseForSpace(item: FsPath) =
+        space.whenCounted(progress) { totals ->
+            progress = totals
+            job.progress(totals, item)
+        }
 
     override suspend fun checkpoint(cursor: JobCursor) {
         job.checkpoint(cursor, progress)
@@ -116,16 +133,6 @@ internal class CopyWalk(
     override fun nextTempCounter(): Long {
         cursor = cursor.copy(tempCounter = cursor.tempCounter + 1)
         return cursor.tempCounter
-    }
-
-    /**
-     * Whether [position] and everything inside it were finished by an earlier run: it comes before
-     * the saved position and does not lead to it. The saved position itself may be a folder whose
-     * contents come after it, so [visit] decides that one.
-     */
-    private fun skipped(position: WalkPosition): Boolean {
-        val after = resumeAfter ?: return false
-        return position < after && !position.holds(after)
     }
 
     private suspend fun visit(
@@ -137,17 +144,32 @@ internal class CopyWalk(
     ) {
         val after = resumeAfter
         val passedThrough = after != null && position <= after
+        val refused = limits.check(entry.name, entry.size ?: 0)
+        val recordedByEarlierRun = position == after
         when {
-            passedThrough && entry.kind == Entry.Kind.Folder -> {
-                when (val folder = folder(destinationParent, entry.name)) {
-                    is FsResult.Ok -> children(provider, source, folder.value, position)
-                    is FsResult.Err -> fail(position, source, folder.error)
+            passedThrough && entry.kind != Entry.Kind.Folder -> {
+                if (sourceDue != null && position.encode() == sourceDue) {
+                    moveFile(provider, source, destinationParent.child(entry.name), position, resumed = true)
                 }
             }
 
+            refused != null -> {
+                if (recordedByEarlierRun) return
+                discardPending()
+                showTotalsOrPauseForSpace(source)
+                fail(position, source, refused)
+            }
+
             passedThrough -> {
-                if (sourceDue != null && position.encode() == sourceDue) {
-                    moveFile(provider, source, destinationParent.child(entry.name), position, resumed = true)
+                when (val folder = folder(destinationParent, entry.name)) {
+                    is FsResult.Ok -> {
+                        children(provider, source, folder.value, position)
+                    }
+
+                    is FsResult.Err -> {
+                        progress = space.folderFailed(folder.error, progress, provider, source, position)
+                        fail(position, source, folder.error)
+                    }
                 }
             }
 
@@ -177,6 +199,7 @@ internal class CopyWalk(
             }
 
             is FsResult.Err -> {
+                progress = space.folderFailed(folder.error, progress, provider, source, position)
                 fail(position, source, folder.error)
             }
         }
@@ -191,7 +214,12 @@ internal class CopyWalk(
     ) {
         val resume = pending?.takeIf { it.currentItem == position.encode() }
         discardPending(deleteTemp = resume == null)
-        when (val outcome = files.copy(provider, source, entry, destinationParent, position, resume, this)) {
+        val startsFresh = resume == null
+        if (startsFresh) showTotalsOrPauseForSpace(source)
+        val outcome = files.copy(provider, source, entry, destinationParent, position, resume, this)
+        val pausesHere = outcome == FsError.NoSpace
+        if (!pausesHere) space.settled(position, entry.size ?: 0)
+        when (outcome) {
             null -> {
                 if (move == null) {
                     succeeded++
@@ -201,7 +229,12 @@ internal class CopyWalk(
                 }
             }
 
+            FsError.NoSpace -> {
+                fail(position, source, outcome)
+            }
+
             else -> {
+                progress = progress.copy(bytesTotal = progress.bytesTotal?.minus(entry.size ?: 0))
                 fail(position, source, outcome)
             }
         }
@@ -231,7 +264,12 @@ internal class CopyWalk(
         entries.sortWith { a, b -> compareCodePoints(a.name, b.name) }
         for (child in entries) {
             val at = position.child(child.name)
-            if (!skipped(at)) visit(provider, source.child(child.name, child.ref), child, destination, at)
+            if (!at.finishedBy(
+                    resumeAfter,
+                )
+            ) {
+                visit(provider, source.child(child.name, child.ref), child, destination, at)
+            }
         }
     }
 
@@ -276,13 +314,17 @@ internal class CopyWalk(
             lastFinished = position
             cursor = cursor.copy(lastItem = position.encode())
         }
-        if (itemDone) progress = progress.copy(itemsDone = progress.itemsDone + 1)
+        if (itemDone) {
+            space.settled(position)
+            progress = progress.copy(itemsDone = progress.itemsDone + 1)
+        }
         job.itemFinished(cursor, progress, records)
     }
 
     /**
      * Records [source] as failed. With [goneAfterMove], a root a move finished in an earlier run and
-     * that is gone now ([FsError.NotFound]) is no failure: that move deleted it.
+     * that is gone now ([FsError.NotFound]) is no failure: that move deleted it. A full destination
+     * ([FsError.NoSpace]) pauses the job instead, with [source] still to do.
      */
     private suspend fun fail(
         position: WalkPosition,
@@ -292,6 +334,10 @@ internal class CopyWalk(
     ) {
         val movedBefore = move != null && resumeAfter?.let { position <= it } == true
         if (goneAfterMove && movedBefore && error == FsError.NotFound) return
+        if (error == FsError.NoSpace) {
+            job.checkpoint(cursor, progress)
+            pauseForSpace()
+        }
         if (firstError == null) firstError = error
         finished(position, itemDone = true, records = listOf(failure(source, error)))
     }
@@ -320,6 +366,7 @@ internal class CopyWalk(
         val marker = position.encode()
         val diedHere = job.cursor.currentItem == marker && job.cursor.tempPath == null
         discardPending()
+        showTotalsOrPauseForSpace(root)
         cursor = cursor.copy(currentItem = marker)
         job.checkpoint(cursor, progress)
         // A cancel waits until the move and its Undo step are saved: a cancelled job is never resumed.
@@ -401,7 +448,10 @@ internal class CopyWalk(
      */
     private suspend fun discardPending(deleteTemp: Boolean = true) {
         val stale = pending ?: return
-        if (deleteTemp) stale.tempPath?.let { target.deleteTemp(it) }
+        if (deleteTemp) {
+            stale.tempPath?.let { target.deleteTemp(it) }
+            progress = progress.copy(bytesDone = (progress.bytesDone - stale.bytesDone).coerceAtLeast(0))
+        }
         pending = null
         cursor =
             cursor.copy(
@@ -420,7 +470,10 @@ internal interface CopyProgress {
     /** The cursor of the last finished item; [FileCopy] adds its own temp fields to checkpoints. */
     val cursor: JobCursor
 
-    /** Live byte progress: [delta] more bytes of [item] (negative when an attempt is thrown away). */
+    /**
+     * Live byte progress: [delta] more bytes of [item], negative when an attempt is thrown away. Only a
+     * positive [delta] may pause the job, so cleanup that takes bytes back always runs to its end.
+     */
     suspend fun bytes(
         delta: Long,
         item: FsPath,

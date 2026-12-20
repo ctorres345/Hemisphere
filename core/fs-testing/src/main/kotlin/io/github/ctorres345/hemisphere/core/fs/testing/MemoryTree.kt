@@ -18,6 +18,8 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.time.Instant
 
+private const val ENOSPC_STRERROR = "No space left on device"
+
 /** One entry of a [MemoryTree]. Only touched while the provider holds its lock. */
 internal class MemoryNode(
     var name: String,
@@ -460,7 +462,7 @@ internal class MemoryTree(
         if (limit != null &&
             used() - node.size + bytes.size > limit
         ) {
-            throw IOException("no space left for ${node.name}")
+            throw IOException(ENOSPC_STRERROR)
         }
         node.data = bytes
         node.declaredSize = null

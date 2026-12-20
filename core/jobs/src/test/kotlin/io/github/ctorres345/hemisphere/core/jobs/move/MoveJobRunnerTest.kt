@@ -6,9 +6,11 @@ import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.OLD
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.TIMEOUT_MS
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.bytes
+import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.internal
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.moveRequest
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.sd
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.undo
+import io.github.ctorres345.hemisphere.core.jobs.onlyJob
 import io.github.ctorres345.hemisphere.core.jobs.waitFor
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -76,6 +78,60 @@ class MoveJobRunnerTest {
             assertNull(kit.entry(roms))
             assertEquals(listOf(undo(games.child("ROMs").child("a.bin"), roms.child("a.bin"))), kit.undoSteps(id))
             assertEquals(listOf(roms.encode() to games.child("ROMs").encode()), kit.removedFolders(id))
+        }
+
+    @Test
+    fun `a copy-and-delete move inside one volume needs room for one file, not for all`() =
+        runBlocking<Unit> {
+            kit.memory.capabilities = kit.memory.capabilities.copy(move = false)
+            listOf("a.bin", "b.bin", "c.bin").forEach { kit.memory.putFile(roms.child(it), bytes(200), OLD) }
+            kit.memory.addFolder(games)
+            kit.memory.setCapacity(sd.volume, 600 + 250)
+            kit.provider.beforeFlush = {
+                if (kit.queue
+                        .onlyJob()
+                        .progress.bytesTotal == null
+                ) {
+                    Thread.sleep(20)
+                }
+            }
+
+            val (_, status) = kit.moveAndWait(moveRequest(games, roms))
+
+            assertEquals(JobStatus.Done, status)
+            assertEquals(listOf("a.bin", "b.bin", "c.bin"), kit.names(games.child("ROMs")))
+            assertEquals(
+                600L,
+                kit.queue
+                    .onlyJob()
+                    .progress.bytesTotal,
+            )
+        }
+
+    @Test
+    fun `roots from another volume must fit even when one root frees its own space`() =
+        runBlocking<Unit> {
+            kit.memory.capabilities = kit.memory.capabilities.copy(move = false)
+            val far = internal.child("far")
+            kit.memory.putFile(roms.child("a.bin"), bytes(400), OLD)
+            listOf("b.bin", "c.bin").forEach { kit.memory.putFile(far.child(it), bytes(400), OLD) }
+            kit.memory.addFolder(games)
+            kit.memory.setCapacity(sd.volume, 400 + 600)
+            kit.provider.beforeFlush = {
+                val counted =
+                    kit.queue
+                        .onlyJob()
+                        .progress.bytesTotal != null
+                if (!counted) Thread.sleep(20)
+            }
+
+            val id = kit.enqueue(moveRequest(games, roms, far))
+            kit.awaitStatus(id, JobStatus.Paused)
+
+            val state = kit.queue.onlyJob()
+            assertEquals("NoSpace" to 1200L, state.error to state.progress.bytesTotal)
+            assertEquals(listOf("b.bin", "c.bin"), kit.names(far))
+            assertEquals(listOf("a.bin"), kit.names(roms))
         }
 
     @Test

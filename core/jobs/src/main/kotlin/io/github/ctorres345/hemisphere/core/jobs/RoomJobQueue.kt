@@ -259,6 +259,8 @@ internal class RoomJobQueue(
                 status = JobStatus.Failed
                 error = e.message ?: STOPPED
             }
+        } catch (e: JobPausedException) {
+            error = e.message
         } catch (e: Throwable) {
             // Any Throwable, so a runner's Error (a TODO() stub) fails its job instead of the app.
             status = JobStatus.Failed
@@ -269,8 +271,8 @@ internal class RoomJobQueue(
     }
 
     /**
-     * Frees the job's slot and writes how it ended: [status], or when it was stopped, what was
-     * asked (Paused when nothing was, as when the app shuts down). The in-memory state is updated
+     * Frees the job's slot and writes how it ended: [status], or when it was stopped or paused itself,
+     * what was asked (Paused when nothing was, as when the app shuts down). The in-memory state is updated
      * even when the write fails, so a full disk never leaves a job shown as running, and the status
      * is kept to write on the next change. A failed progress flush never skips the status write.
      */
@@ -293,7 +295,7 @@ internal class RoomJobQueue(
             context.flushWhileRunning()
         } catch (ignored: SQLiteException) {
         }
-        setStatusOrKeep(id, ended, error)
+        setStatusOrKeep(id, ended, error.takeIf { ended != JobStatus.Cancelled })
         if (ended == JobStatus.Cancelled) cleanup.after(id, requests[id])
         schedule()
     }

@@ -13,18 +13,18 @@ import javax.inject.Inject
 
 /**
  * Copies the request's roots into its destination (architecture §4 "Copy", "Temp files", "Pause").
- * The walk is in [CopyWalk], one file in [FileCopy]. A destination volume that cannot be reached
- * fails the job; a source volume that cannot be reached fails only its roots.
- *
- * [chunkSize] is the buffer of one read and write; every [checkpointBytes] of one file the sink is
- * flushed and `bytesDone` saved, so a killed copy resumes close to where it was.
+ * The walk is in [CopyWalk], one file in [FileCopy], the totals and space check in [CountedCopy]. A
+ * destination volume that cannot be reached fails the job; a source volume that cannot be reached
+ * fails only its roots.
  */
 internal class CopyJobRunner(
     private val volumes: VolumeRepository,
-    private val ioDispatcher: CoroutineDispatcher,
-    private val chunkSize: Int,
-    private val checkpointBytes: Long,
+    ioDispatcher: CoroutineDispatcher,
+    chunkSize: Int,
+    checkpointBytes: Long,
 ) : JobRunner {
+    private val copy = CountedCopy(volumes, ioDispatcher, chunkSize, checkpointBytes)
+
     @Inject
     constructor(
         volumes: VolumeRepository,
@@ -34,12 +34,7 @@ internal class CopyJobRunner(
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(NO_DESTINATION)
         val target = volumes.awaitProvider(destination.volume).orFail()
-        val files = FileCopy(job.id, target, ioDispatcher, chunkSize, checkpointBytes)
-        val walk = CopyWalk(job, target, files)
-        job.request.roots.forEachIndexed { index, root ->
-            walk.root(index, root, destination) { volumes.awaitProvider(root.volume) }
-        }
-        walk.end()
+        copy.run(job, destination, target).end()
     }
 
     /** Deletes the temp file a cancelled copy left, as its cursor saved it. */
