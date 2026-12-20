@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.CompletableDeferred
@@ -149,6 +150,9 @@ internal suspend fun JobQueue.awaitStatus(
 ) = withTimeout(TIMEOUT_MS) { observe().first { list -> list.any { it.id == id && it.status == status } } }
 
 internal fun JobQueue.statusOf(id: JobId): JobStatus? = observe().value.firstOrNull { it.id == id }?.status
+
+/** The queue's one job, for tests that enqueue a single one. */
+internal fun JobQueue.onlyJob(): JobState = observe().value.single()
 
 internal fun EnqueueResult.id(): JobId =
     when (this) {

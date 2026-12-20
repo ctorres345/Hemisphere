@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
+import io.github.ctorres345.hemisphere.core.jobs.onlyJob
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -18,8 +19,10 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -36,12 +39,14 @@ import java.util.concurrent.atomic.AtomicLong
  * in-memory `state.db`. Chunks are [CHUNK] bytes and a checkpoint lands every [CHECKPOINT] bytes,
  * so a few dozen bytes exercise every boundary.
  */
-internal class CopyTestKit {
-    val memory = InMemoryProvider(clock = { NOW })
+internal class CopyTestKit(
+    limits: VolumeLimits = VolumeLimits.NONE,
+) {
+    val memory = InMemoryProvider(clock = { NOW }, caseInsensitive = limits.caseInsensitive)
     val provider = TestProvider(memory)
     val jobs = JobsTestKit()
     val runner =
-        CopyJobRunner(FakeVolumeRepository(provider, root), Dispatchers.IO, CHUNK, CHECKPOINT)
+        CopyJobRunner(FakeVolumeRepository(provider, root, limits), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
     val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Copy to runner)) }
@@ -68,6 +73,14 @@ internal class CopyTestKit {
         status: JobStatus,
     ) = queue.awaitStatus(id, status)
 
+    /** The one job of this kit as the queue shows it. */
+    fun state(): JobState = queue.onlyJob()
+
+    /** Slows the copy at its checkpoints until the totals show, so the count ends while bytes still move. */
+    fun slowUntilCounted() {
+        provider.beforeFlush = { if (state().progress.bytesTotal == null) Thread.sleep(SLOW_MS) }
+    }
+
     suspend fun records(id: JobId): List<RecordEntity> = jobs.database.jobs().records(id.value)
 
     /** Every name left in [folder], to check that no temp file stayed behind. */
@@ -85,6 +98,7 @@ internal class CopyTestKit {
         const val CHUNK = 4
         const val CHECKPOINT = 8L
         const val TIMEOUT_MS = 10_000L
+        private const val SLOW_MS = 20L
         val NOW: Instant = Instant.parse("2026-12-17T00:00:00Z")
         val OLD: Instant = Instant.parse("2020-01-02T03:04:05Z")
         val root: FsPath = FsPath.root(VolumeId("v"))
@@ -111,7 +125,8 @@ internal class CopyTestKit {
  * last flushed (`-1` before any flush), and [beforeFlush] runs at each flush before that is updated;
  * [beforeRename] runs once before the next rename; [growOnStat] makes one path's `stat` lie;
  * [beforeStat] runs before every `stat`, and [beforeMove] once before the next `move`;
- * [errorAfterMove] is what the next `move` returns although it moved the entry.
+ * [errorAfterMove] is what the next `move` returns although it moved the entry; with
+ * [claimsFreeSpace] the volume reports endless space, so only a write finds out it is full.
  */
 internal class TestProvider(
     private val inner: InMemoryProvider,
@@ -138,6 +153,21 @@ internal class TestProvider(
     @Volatile var beforeMove: (suspend () -> Unit)? = null
 
     @Volatile var errorAfterMove: FsError? = null
+
+    /**
+     * Holds the counting pass at the root [path] until the returned hold is released. Only the count
+     * looks at a later root while the walk is in an earlier one, so [path] must not be the first root.
+     */
+    fun holdCountAt(path: FsPath): StatHold {
+        val hold = StatHold()
+        beforeStat = { if (it == path && hold.reached.complete(Unit)) hold.released.await() }
+        return hold
+    }
+
+    @Volatile var claimsFreeSpace = false
+
+    override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> =
+        if (claimsFreeSpace) FsResult.Ok(Long.MAX_VALUE) else inner.freeSpace(volume)
 
     override suspend fun move(
         from: FsPath,
@@ -179,7 +209,7 @@ internal class TestProvider(
         mode: WriteMode,
         sizeHint: Long?,
     ): FsResult<Sink> =
-        when (val opened = inner.openWrite(path, mode, sizeHint)) {
+        when (val opened = inner.openWrite(path, mode, sizeHint.takeUnless { claimsFreeSpace })) {
             is FsResult.Err -> {
                 opened
             }
@@ -248,6 +278,12 @@ internal class TestProvider(
             out.write(b, off, (len - 1).coerceAtLeast(0))
         }
     }
+}
+
+/** A `stat` held in place: [reached] completes once it is held, and completing [released] lets it go. */
+internal class StatHold {
+    val reached = CompletableDeferred<Unit>()
+    val released = CompletableDeferred<Unit>()
 }
 
 /** Holds a source's read once [after] bytes were read, until [release]. */

@@ -381,7 +381,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   Undo covers delete, move, rename and new folder (section 5), not copy, so a copy writes records only for
   failures, skips and each Replace (the target it sent to Trash).
 - **Counting**: a counting pass runs beside the copy and fills in the totals for the progress
-  bar. It does not hold back the first byte.
+  bar. It does not hold back the first byte, and a count still going when the copy is over is
+  dropped. A resumed job counts only what is left and adds what earlier runs finished. Entries the
+  destination refuses count as items without bytes.
 - **States**: `Queued → Running → (Paused | WaitingForConflict) → Done | Failed | Cancelled`.
 - **Volume removed** (SD card or USB drive pulled): jobs that touch it move to `Paused` with a
   `VolumeUnavailable` error and resume only if the same volume comes back. Its temp files are
@@ -436,7 +438,13 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   inside one volume uses `copy` when the provider has `serverCopy` (network shares, v1.x).
 - **Space check**: when the counting pass ends, the job compares the bytes still to copy with
   `freeSpace` and pauses with `NoSpace` if they cannot fit. Before each file it checks that file
-  alone. A `NoSpace` error from a write is the backstop. `null` (unknown) skips the checks.
+  alone. A `NoSpace` error from a write is the backstop. `null` (unknown) skips the checks. A pause
+  for space records no failure and keeps the temp file, except after a failed write, whose bytes
+  cannot be trusted. A runner pauses its own job by throwing `JobPausedException`; a cancel asked
+  for meanwhile wins. The check of the whole job leaves out what needs no lasting room: files whose
+  name is taken at the destination (their copy fails), and roots a move copies inside the
+  destination's own volume (no `move` capability), since each of their files is deleted before the
+  next one is copied.
 - **Move across volumes** deletes each source file right after its copy is complete and renamed
   into place, not at the end, so a stopped move never leaves two full copies to clean up. A move
   walks like a copy (same cursor, same temp files), and saves each file's place right before its

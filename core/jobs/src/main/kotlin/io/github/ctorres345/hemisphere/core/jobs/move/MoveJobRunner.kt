@@ -8,8 +8,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTuning
-import io.github.ctorres345.hemisphere.core.jobs.copy.CopyWalk
-import io.github.ctorres345.hemisphere.core.jobs.copy.FileCopy
+import io.github.ctorres345.hemisphere.core.jobs.copy.CountedCopy
 import io.github.ctorres345.hemisphere.core.jobs.copy.awaitProvider
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -29,10 +28,12 @@ import javax.inject.Inject
  */
 internal class MoveJobRunner(
     private val volumes: VolumeRepository,
-    private val ioDispatcher: CoroutineDispatcher,
-    private val chunkSize: Int,
-    private val checkpointBytes: Long,
+    ioDispatcher: CoroutineDispatcher,
+    chunkSize: Int,
+    checkpointBytes: Long,
 ) : JobRunner {
+    private val copy = CountedCopy(volumes, ioDispatcher, chunkSize, checkpointBytes)
+
     @Inject
     constructor(
         volumes: VolumeRepository,
@@ -42,12 +43,8 @@ internal class MoveJobRunner(
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(NO_DESTINATION)
         val target = volumes.awaitProvider(destination.volume).orFail()
-        val files = FileCopy(job.id, target, ioDispatcher, chunkSize, checkpointBytes)
         val steps = SourceMoves(target)
-        val walk = CopyWalk(job, target, files, steps)
-        job.request.roots.forEachIndexed { index, root ->
-            walk.root(index, root, destination) { volumes.awaitProvider(root.volume) }
-        }
+        val walk = copy.run(job, destination, target, steps)
         // Only roots the walk copied left folders behind; a whole move left none.
         val folders = SourceFolders(target, walk::record)
         for (root in job.request.roots) {

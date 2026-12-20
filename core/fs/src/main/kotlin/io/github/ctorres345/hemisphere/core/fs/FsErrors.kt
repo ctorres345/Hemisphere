@@ -36,8 +36,10 @@ internal inline fun <T> catching(block: () -> T): FsResult<T> =
  * a bare `No space left on device`, as a failed channel write throws it.
  * Only then does the exception type decide. File paths in messages are never matched on their own,
  * so a file named `ENOSPC` is not taken for an errno.
+ *
+ * Public for callers that stream bytes themselves: a [Source] or [Sink] throws the raw `IOException`.
  */
-internal fun fsErrorOf(error: Throwable?): FsError =
+fun fsErrorOf(error: Throwable?): FsError =
     errnoOf(error)
         ?: when (error) {
             is FileAlreadyExistsException -> FsError.AlreadyExists

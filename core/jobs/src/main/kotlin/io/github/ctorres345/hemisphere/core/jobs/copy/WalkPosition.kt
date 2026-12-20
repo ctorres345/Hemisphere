@@ -28,6 +28,13 @@ internal data class WalkPosition(
         other.root == root && other.segments.size > segments.size &&
             other.segments.subList(0, segments.size) == segments
 
+    /**
+     * Whether this position and everything inside it were finished by a run that stopped after
+     * [last]: it comes before [last] and does not lead to it. [last] itself may be a folder whose
+     * contents come after it, so it is not finished here.
+     */
+    fun finishedBy(last: WalkPosition?): Boolean = last != null && this < last && !holds(last)
+
     /** `<root>/<segment>/<segment>`: names never hold `/` on the volumes we serve. */
     fun encode(): String = (listOf(root.toString()) + segments).joinToString(SEPARATOR)
 
