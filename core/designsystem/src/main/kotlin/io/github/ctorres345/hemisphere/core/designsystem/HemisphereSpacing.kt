@@ -72,6 +72,12 @@ object HemisphereSizes {
     /** An icon inside a text button (prototype `.btn svg`). */
     val buttonIcon: Dp = ThemeTokens.sizeButtonIcon
 
+    /** The lock on a folder Android keeps private, where the item count would be (prototype `.lock`). */
+    val lockIcon: Dp = ThemeTokens.sizeLockIcon
+
+    /** The snackbar's least height (prototype `.snack`). */
+    val snackbar: Dp = ThemeTokens.sizeSnackbar
+
     /** One action in the phone's selection action bar (prototype `.act`). */
     val actionMinWidth: Dp = ThemeTokens.sizeActionMinWidth
 

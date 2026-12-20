@@ -65,6 +65,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionCheck
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionMenu
 import io.github.ctorres345.hemisphere.feature.browser.selection.dividerStart
+import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.secondaryClick
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
@@ -193,7 +194,6 @@ internal fun LazyListScope.entryRows(
     }
     val anchored = tab.anchor?.focusedRow
     itemsIndexed(tab.listing.entries, key = { index, _ -> keys[index] }) { index, entry ->
-        val locked = entry.kind == Entry.Kind.Folder && tab.lock.isChildLocked(entry.name)
         val focus =
             if (focusAnchor != null &&
                 keys[index] == anchored
@@ -204,7 +204,7 @@ internal fun LazyListScope.entryRows(
             }
         val look =
             RowLook(
-                locked = locked,
+                locked = tab.isLocked(entry),
                 showDivider = index > 0,
                 selecting = selecting,
                 selected = selecting && tab.keyOf(entry) in tab.selection,
@@ -283,7 +283,8 @@ private fun EntryRowContent(
                 }.combinedClickable(
                     onClick = handlers.onClick,
                     onLongClick = handlers.onLongClick,
-                    onLongClickLabel = stringResource(R.string.selection_select),
+                    // A locked folder is never selected; a long-press only says why.
+                    onLongClickLabel = if (look.locked) null else stringResource(R.string.selection_select),
                 )
                 // One screen-reader stop per row (name, then size or kind), as the prototype's aria-label.
                 .semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
@@ -303,9 +304,10 @@ private fun EntryRowContent(
         )
         if (look.locked) {
             Icon(
-                painter = painterResource(R.drawable.ic_lock),
+                painter = painterResource(R.drawable.ic_lock_row),
                 contentDescription = stringResource(R.string.browser_locked_row),
                 tint = colors.textSecondary,
+                modifier = Modifier.size(HemisphereSizes.lockIcon),
             )
         } else {
             Text(

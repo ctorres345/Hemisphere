@@ -10,10 +10,15 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 /**
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
  * active pane only; Dual shows both, side by side.
+ *
+ * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
+ * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
 data class BrowserUiState(
     val shell: ShellState = ShellState(),
     val panes: Map<PaneId, PaneState> = emptyMap(),
+    val message: BrowserMessage? = null,
+    val lastMessageId: Int = 0,
 ) {
     /** The pane that takes input and system back. */
     val activePane: PaneState? get() = panes[shell.activePane]
@@ -28,6 +33,17 @@ data class ShellState(
     val activePane: PaneId = PaneId.Left,
     val layout: PaneLayout = PaneLayout.Single,
 )
+
+/** A one-off message. A new [id] each time, so a repeated one shows again for its full time. */
+data class BrowserMessage(
+    val id: Int,
+    val kind: Kind,
+) {
+    enum class Kind {
+        /** The user tried to select a folder Android keeps private. */
+        FolderIsPrivate,
+    }
+}
 
 /** Everything the user can do on the Browser screen. */
 sealed interface BrowserIntent {
@@ -52,6 +68,11 @@ sealed interface BrowserIntent {
 
     /** The screen came back to the foreground; a folder its provider cannot watch is read again. */
     data object Resumed : BrowserIntent
+
+    /** The snackbar finished showing the message [id]. */
+    data class MessageShown(
+        val id: Int,
+    ) : BrowserIntent
 }
 
 /** Everything that can change [BrowserUiState]. */
@@ -65,6 +86,11 @@ sealed interface BrowserResult {
     /** The layout shown changed. Both panes keep their state; Single shows the active one. */
     data class LayoutChanged(
         val layout: PaneLayout,
+    ) : BrowserResult
+
+    /** The message [id] was shown. */
+    data class MessageCleared(
+        val id: Int,
     ) : BrowserResult
 
     /** [pane] is now the active pane. */

@@ -99,6 +99,10 @@ class BrowserViewModel
                     toggleLayout()
                 }
 
+                is BrowserIntent.MessageShown -> {
+                    emit(BrowserResult.MessageCleared(intent.id))
+                }
+
                 BrowserIntent.Resumed -> {
                     if (openingResumeSeen) resumes.tryEmit(Unit) else openingResumeSeen = true
                 }

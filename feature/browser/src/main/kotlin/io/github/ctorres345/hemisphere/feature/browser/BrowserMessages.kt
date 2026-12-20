@@ -1,0 +1,31 @@
+package io.github.ctorres345.hemisphere.feature.browser
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
+
+/** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
+@Composable
+internal fun ShowMessage(
+    message: BrowserMessage?,
+    snackbars: SnackbarHostState,
+    onIntent: (BrowserIntent) -> Unit,
+) {
+    val shown = message ?: return
+    val text =
+        when (shown.kind) {
+            BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
+        }
+    val currentOnIntent by rememberUpdatedState(onIntent)
+    LaunchedEffect(shown.id) {
+        try {
+            snackbars.showSnackbar(text)
+        } finally {
+            // Also when the screen leaves before the time is up: the message must not show again on return.
+            currentOnIntent(BrowserIntent.MessageShown(shown.id))
+        }
+    }
+}
