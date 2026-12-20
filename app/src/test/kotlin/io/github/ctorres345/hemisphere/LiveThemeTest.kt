@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
@@ -20,10 +21,12 @@ import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.feature.settings.token
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.time.Duration.Companion.seconds
 import io.github.ctorres345.hemisphere.core.designsystem.Accent as AccentToken
 
 /**
@@ -80,7 +84,7 @@ class LiveThemeTest {
                 accent = AccentToken.Teal,
             ) { amoledTeal = HemisphereTheme.colors }
             HemisphereTheme(style = ThemeStyle.Light) { light = HemisphereTheme.colors }
-            HemisphereAppTheme(settings = ObserveSettingsUseCase(repository)()) {
+            HemisphereAppTheme(settings = ObserveSettingsUseCase(repository)(), onThemed = {}) {
                 shown = HemisphereTheme.colors
                 compositions++
             }
@@ -116,14 +120,55 @@ class LiveThemeTest {
     }
 
     @Test
+    fun `the splash waits for the gate, which the themed content opens`() {
+        val activity = Konsist.scopeFromProduction().classes().single { it.name == "MainActivity" }
+        assertTrue(activity.text.contains("installSplashScreen().setKeepOnScreenCondition { !splashGate.isOpen }"))
+        assertTrue(activity.text.contains("splashGate.settingsOrDefaults(observeSettings())"))
+        assertTrue(activity.text.contains("onThemed = splashGate::open"))
+    }
+
+    @Test
+    fun `settings that never load open the gate from the app theme after the timeout`() {
+        val gate = SplashGate(timeout = 2.seconds)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val settings = remember { gate.settingsOrDefaults(MutableSharedFlow()) }
+            HemisphereAppTheme(settings = settings, onThemed = gate::open) {}
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertFalse(gate.isOpen)
+
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertTrue(gate.isOpen)
+    }
+
+    @Test
     fun `nothing is drawn until the settings are read`() {
+        var themed = false
         var shown: HemisphereColors? = null
         compose.setContent {
-            HemisphereAppTheme(settings = emptyFlow()) { shown = HemisphereTheme.colors }
+            HemisphereAppTheme(settings = emptyFlow(), onThemed = { themed = true }) { shown = HemisphereTheme.colors }
         }
         compose.waitForIdle()
 
         assertNull(shown)
+        assertFalse(themed)
+    }
+
+    @Test
+    fun `onThemed runs once the content is composed with the saved theme`() {
+        var shown: HemisphereColors? = null
+        var shownWhenThemed: HemisphereColors? = null
+        compose.setContent {
+            HemisphereAppTheme(
+                settings = ObserveSettingsUseCase(FakeSettingsRepository(Settings()))(),
+                onThemed = { shownWhenThemed = shown },
+            ) { shown = HemisphereTheme.colors }
+        }
+        compose.waitForIdle()
+
+        assertNotNull(shownWhenThemed)
     }
 
     @Test
