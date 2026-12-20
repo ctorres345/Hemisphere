@@ -11,6 +11,8 @@ android-targetSdk = "36"
 androidx-activity = "1.13.0"
 # 1.19+ needs compileSdk 37.
 androidx-core = "1.18.0"
+# Apache-2.0. The system splash, with a compat version before Android 12.
+androidx-core-splashscreen = "1.2.0"
 # 2026.08.00+ (Compose 1.12) needs compileSdk 37; we stay on 36 until the targetSdk bump.
 compose-bom = "2026.06.01"
 # Navigation 3 needs 2.10; 2.10.0 still builds on compileSdk 36 (checkAarMetadata passes).
@@ -49,6 +51,7 @@ roborazzi = "1.78.0"
 [libraries]
 androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
+androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "androidx-core-splashscreen" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }

@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:trash"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -27,10 +27,12 @@ import io.github.ctorres345.hemisphere.core.model.Accent as AccentSetting
  * in Settings shows at once, with no Activity recreate. Until the settings are read (a few
  * milliseconds at start) it draws nothing, so a saved AMOLED or Light theme never flashes the default
  * first. After a recreate (rotation) it draws the last theme it showed while they are read again.
+ * [onThemed] runs when a theme is known and [content] is composed, before that frame draws.
  */
 @Composable
 fun HemisphereAppTheme(
     settings: Flow<Settings>,
+    onThemed: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val current = settings.collectAsStateWithLifecycle(initialValue = null).value
@@ -51,6 +53,7 @@ fun HemisphereAppTheme(
         accent = accent.token(),
         content = content,
     )
+    SideEffect(onThemed)
 }
 
 /**
