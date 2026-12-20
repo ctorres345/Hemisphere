@@ -17,6 +17,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 
@@ -176,6 +177,23 @@ class LocalProviderTest {
             val entries = provider().list(FsPath.root(volume)).toList().flatMap { (it as FsResult.Ok).value }
 
             assertEquals(Entry.Kind.Folder, entries.single { it.name == "link" }.kind)
+        }
+
+    @Test
+    fun `deleting a link removes the link and never its target, also inside a deleted folder`() =
+        test {
+            val music = temp.newFolder("Music")
+            File(music, "song.mp3").writeText("la")
+            val box = temp.newFolder("Box")
+            Files.createSymbolicLink(temp.root.toPath().resolve("link"), music.toPath())
+            Files.createSymbolicLink(box.toPath().resolve("inner"), music.toPath())
+
+            assertEquals(FsResult.Ok(Unit), provider().delete(FsPath.root(volume).child("link")))
+            assertEquals(FsResult.Ok(Unit), provider().delete(FsPath.root(volume).child("Box")))
+
+            assertEquals(false, Files.exists(temp.root.toPath().resolve("link"), LinkOption.NOFOLLOW_LINKS))
+            assertEquals(false, box.exists())
+            assertEquals("la", File(music, "song.mp3").readText())
         }
 
     @Test

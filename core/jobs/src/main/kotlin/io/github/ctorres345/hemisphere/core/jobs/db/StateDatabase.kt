@@ -7,6 +7,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -68,8 +69,11 @@ internal data class ConflictEntity(
     val choice: String?,
 )
 
-/** One entry in a volume's Trash folder (HEM-47). Outlives the job that trashed it. */
-@Entity(tableName = "trash_index", indices = [Index("volume_id")])
+/**
+ * One entry in a volume's Trash folder (HEM-47), keyed by its id ([trashName]). A cache of the
+ * volume's `info/` files, rebuilt by the mount scan; it outlives the job that trashed the entry.
+ */
+@Entity(tableName = "trash_index", indices = [Index(value = ["volume_id", "trash_name"], unique = true)])
 internal data class TrashIndexEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "volume_id") val volumeId: String,
@@ -77,6 +81,29 @@ internal data class TrashIndexEntity(
     @ColumnInfo(name = "original_path") val originalPath: String,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long,
 )
+
+@Dao
+internal interface TrashDao {
+    /** Adds or replaces the row of each entry, by volume and id. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(rows: List<TrashIndexEntity>)
+
+    @Query("SELECT * FROM trash_index WHERE volume_id = :volume ORDER BY trash_name")
+    suspend fun onVolume(volume: String): List<TrashIndexEntity>
+
+    @Query("DELETE FROM trash_index WHERE volume_id = :volume AND trash_name NOT IN (:keep)")
+    suspend fun deleteOnVolumeExcept(
+        volume: String,
+        keep: List<String>,
+    )
+
+    @Query("DELETE FROM trash_index")
+    suspend fun clear()
+
+    /** Trash jobs that are not finished: their cursors claim ids the mount scan leaves alone. */
+    @Query("SELECT * FROM jobs WHERE kind = 'Trash' AND status NOT IN (:finished) ORDER BY id")
+    suspend fun unfinishedTrashJobs(finished: List<String>): List<JobEntity>
+}
 
 /** One Undo action (HEM-52). Not tied to the jobs table, so clearing finished jobs keeps it. */
 @Entity(tableName = "undo")
@@ -189,6 +216,8 @@ internal interface JobsDao {
 )
 internal abstract class StateDatabase : RoomDatabase() {
     abstract fun jobs(): JobsDao
+
+    abstract fun trash(): TrashDao
 
     companion object {
         const val FILE_NAME = "state.db"
