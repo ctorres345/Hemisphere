@@ -389,6 +389,26 @@ internal class MemoryTree(
             }
         }
 
+    /** Deletes [path] only when it is a folder with no children: `Ok(false)` keeps it. */
+    fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> =
+        found(path).andThen { node ->
+            when {
+                node.parent == null -> {
+                    FsResult.Err(FsError.InvalidName)
+                }
+
+                !node.isFolder || node.children.isNotEmpty() -> {
+                    FsResult.Ok(false)
+                }
+
+                else -> {
+                    detach(node)
+                    forget(node)
+                    FsResult.Ok(true)
+                }
+            }
+        }
+
     /** Makes [path] a folder, with any missing parents, and gives it exactly [entries] as children. */
     fun seedFolder(
         path: FsPath,

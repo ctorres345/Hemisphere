@@ -114,9 +114,10 @@ internal class FailingDao(
         item: String?,
         sourceSize: Long?,
         sourceModified: Long?,
+        renameDue: Boolean,
     ): Int {
         if (cursorSaves.incrementAndGet() == failCursorSave) throw SQLiteFullException("database or disk is full")
-        return real.saveCursor(id, lastItem, bytes, tempCounter, tempPath, item, sourceSize, sourceModified)
+        return real.saveCursor(id, lastItem, bytes, tempCounter, tempPath, item, sourceSize, sourceModified, renameDue)
     }
 }
 

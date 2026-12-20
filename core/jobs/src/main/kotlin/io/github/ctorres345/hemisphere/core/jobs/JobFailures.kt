@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
 import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 
 /** A short text for a record's detail or a failed job's message; never a path (ADR 0008). */
@@ -19,3 +20,9 @@ internal fun <T> FsResult<T>.orFail(): T =
         is FsResult.Ok -> value
         is FsResult.Err -> error.fail()
     }
+
+/** A failed item's record: [source] and [error], described. */
+internal fun failure(
+    source: FsPath,
+    error: FsError,
+) = JobRecord(RecordType.Failure, source, describe(error))

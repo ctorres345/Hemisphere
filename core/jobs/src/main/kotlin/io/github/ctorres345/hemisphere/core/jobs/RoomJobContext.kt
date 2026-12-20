@@ -70,6 +70,7 @@ internal class RoomJobContext(
                         cursor.currentItem,
                         cursor.sourceSize,
                         cursor.sourceModified,
+                        cursor.renameDue,
                     )
                 if (saved > 0) {
                     saveProgress()

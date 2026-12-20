@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.fs
 
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -121,6 +122,17 @@ interface FileSystemProvider {
      * `NotFound` when it is already gone.
      */
     suspend fun delete(path: FsPath): FsResult<Unit>
+
+    /**
+     * Deletes the folder at [path] only while it holds nothing, never what is inside: `Ok(true)` when
+     * it was deleted, `Ok(false)` when it was kept (it holds an entry, or it is not a folder). A move
+     * removes its emptied source folders with this (HEM-46). `NotFound` when it is already gone.
+     *
+     * Only a backend with an atomic call implements it (Local: `rmdir`). The default is `Unsupported`:
+     * a list followed by a delete would lose an entry that arrives in between, and SAF's
+     * `deleteDocument` is recursive, so a SAF folder is kept.
+     */
+    suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> = FsResult.Err(FsError.Unsupported)
 
     /**
      * A signal that something directly in [dir] changed; the caller relists. May emit nothing on a
