@@ -37,4 +37,17 @@ class ObserveFolderReadyUseCaseTest {
             repository.mount(Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard), InMemoryProvider())
             assertTrue(ready().first())
         }
+
+    @Test
+    fun `a read-only card is ready, its folders can be read`() =
+        runTest {
+            val repository = FakeVolumeRepository()
+            val ready = ObserveFolderReadyUseCase(repository)
+            repository.mount(
+                Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard, access = Volume.Access.ReadOnly),
+                InMemoryProvider(),
+            )
+
+            assertTrue(ready().first())
+        }
 }

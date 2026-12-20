@@ -229,15 +229,19 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   - `LegacyRemovableProvider` (Android 8 to 10 only): reads an SD card or USB drive by path,
     which the legacy permission allows and which lists several times faster than SAF, and
     writes through its SAF volume-root grant, which the legacy permission cannot. On AOSP the SAF
-    document id of a file on such a volume is `<uuid>:<relative path>`, so writes try that id
-    first. It is not a documented contract: if it gives `NotFound`, the provider looks the
-    document up by name from the root.
+    document id of a file on such a volume is `<uuid>:<relative path>`, so its `SafProvider`
+    tries that id first. It is not a documented contract: if the id is missing or names another
+    file, the provider looks the document up by name from the root. Before changing an entry that
+    exists, the path view and SAF must agree on it (name, kind, file size); if they do not, the
+    change fails with `Io` and nothing is written. Its capabilities are SAF's (move only), and it
+    does not watch folders. Without a root grant the volume is `ReadOnly`: browsable, every change
+    `ReadOnly`, and the app asks for the root as it does for a volume that needs a grant.
   - **One provider object owns each volume**. `VolumeRepository` picks it when the volume mounts:
 
     | Volume | Android 8 to 10 | Android 11+ |
     | --- | --- | --- |
     | Internal storage | Local | Local |
-    | SD card | `LegacyRemovableProvider` with a volume-root grant; read-only (no grant) until the user grants the root or a subfolder; SAF if its path is not readable | Local if its path is readable, else SAF, volume-root grant |
+    | SD card | `LegacyRemovableProvider` with a volume-root grant; read-only (no grant) until the user grants its root; SAF if its path is not readable | Local if its path is readable, else SAF, volume-root grant |
     | USB OTG drive | Same as SD card | Local if its path is readable, else SAF, volume-root grant |
     | A folder the user granted by hand | SAF | SAF |
 
@@ -253,8 +257,7 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
     is granted, so backing out of the picker does not bring it back until the card is mounted again
     or its grant is revoked. The tree is that volume's root when it comes from Android's storage
     provider and its document id is `<uuid>:`; a volume without a UUID cannot be confirmed, so its
-    pick is a folder granted by hand. Until `LegacyRemovableProvider` exists (HEM-42), a card with
-    a root grant on Android 8 to 10 is served wholly by `SafProvider`.
+    pick is a folder granted by hand, and such a card on Android 8 to 10 stays read-only.
 
     **`SafProvider`** is name-addressed: a saved document id is never trusted, since a document
     moved to another folder can keep its id and a renamed folder changes the ids under it on
@@ -340,7 +343,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   name right after it.
 
 Known limit: Android 11+ blocks `Android/data` and `Android/obb` for every app, even with
-all-files access. The browser shows these folders as locked, with a short explanation.
+all-files access, at a real storage root: internal storage, an SD card or a USB drive (also when a
+SAF volume-root grant serves it). The browser shows these folders as locked, with a short
+explanation. The rule goes by the volume's kind, not the path text: a folder granted by hand
+(`GrantedFolder`) that holds its own `Android/data` lists it normally.
 
 ## 4. `core:jobs`: the job queue
 
@@ -527,6 +533,12 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
 - **Order**: write the info file, create the id folder, then move the entry into it. When a
   volume mounts, the scan repairs a crash between steps: an info file whose id folder is missing
   or empty is deleted with that folder. There is nothing to match by name.
+  The id (12 lowercase letters and digits) is saved in the job's cursor before the info file is
+  written, and each item runs under the volume's job lock: the scan takes the same lock and skips
+  ids an unfinished Trash job claims. An item whose info file cannot be written fails and stays
+  where it was; a later step that fails takes back the info file and the id folder.
+- `Path=` is UTF-8 percent-encoded per segment (`/` stays the separator); `DeletionDate=` is local
+  time to the second, as the spec writes it. An info file of another version is left alone.
 - Room keeps an index of every volume's trash for the Trash screen. It is a cache and can be
   rebuilt by scanning `info/` when a volume mounts.
 - A `.nomedia` file in the trash folder keeps trashed media out of galleries.
@@ -539,7 +551,8 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   (`DocumentsContract.moveDocument`, API 24+), so they keep Trash as the design spec promises.
   `core:jobs` also scans each volume's `info/` folder when `VolumeRepository` reports it mounted.
 - Volumes without Trash (read-only, providers that cannot move, folders granted by hand, later
-  network) delete permanently, with the `danger` dialog and no Undo.
+  network) delete permanently, with the `danger` dialog and no Undo. The permanent delete refuses the volume
+  root and the Trash folder, and is one `provider.delete` per root, which never follows a link.
 - Undo for delete, move, rename and new folder is a reverse job queued in `core:jobs`.
 - **Restore** is a job too. It recreates missing parent folders, and if the original path is
   taken, it shows the conflict sheet (Skip, Replace, Keep both).

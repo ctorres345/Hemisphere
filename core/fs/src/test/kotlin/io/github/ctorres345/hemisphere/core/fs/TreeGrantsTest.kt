@@ -59,6 +59,23 @@ class TreeGrantsTest {
         }
 
     @Test
+    fun `a subfolder of a read-only card adds no second volume for the same files`() =
+        runTest {
+            mountCard(Volume.Access.ReadOnly)
+            val uri = tree("1234-ABCD:Music")
+
+            assertEquals(GrantOutcome.Extended(card), grants.accept(uri))
+        }
+
+    @Test
+    fun `the root of a read-only card becomes its grant`() =
+        runTest {
+            mountCard(Volume.Access.ReadOnly)
+
+            assertEquals(GrantOutcome.VolumeRoot(card), grants.accept(tree("1234-ABCD:")))
+        }
+
+    @Test
     fun `a folder inside a readable card adds no volume and keeps the grant for writes`() =
         runTest {
             mountCard(Volume.Access.Ready)

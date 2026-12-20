@@ -9,7 +9,16 @@ data class Volume(
     val capabilities: Capabilities = Capabilities.NONE,
     val access: Access = Access.Ready,
 ) {
-    enum class Kind { Internal, SdCard, Usb, GrantedFolder }
+    enum class Kind {
+        Internal,
+        SdCard,
+        Usb,
+        GrantedFolder,
+        ;
+
+        /** An SD card or USB drive: a volume that mounts and unmounts. */
+        val removable: Boolean get() = this == SdCard || this == Usb
+    }
 
     /** Whether the app can browse the volume now (architecture §3, "Providers in the MVP"). */
     enum class Access {
@@ -17,11 +26,21 @@ data class Volume(
         Ready,
 
         /**
-         * Mounted, but no provider serves it yet: on Android 11+ its path is not both readable
-         * and writable, so it needs a SAF grant; on Android 8 to 10 it waits for the legacy
-         * provider. Until then its provider is `AccessDenied`, and the UI offers "Grant access".
+         * Mounted, but no provider serves it yet: its path is not readable (or, on Android 11+,
+         * not writable), so it needs a SAF grant. Until then its provider is `AccessDenied`, and
+         * the UI offers "Grant access".
          */
         NeedsGrant,
+
+        /**
+         * Android 8 to 10: browsable by path, but every change is `ReadOnly` until its volume-root
+         * SAF grant arrives, so the UI offers "Grant access" too.
+         */
+        ReadOnly,
+        ;
+
+        /** The app can list it now: [Ready] or [ReadOnly]. */
+        val browsable: Boolean get() = this != NeedsGrant
     }
 }
 

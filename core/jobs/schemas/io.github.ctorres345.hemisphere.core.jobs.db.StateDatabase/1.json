@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "d4595b0501ea207fc75151867b7e4921",
+    "identityHash": "7fd08e04588759113243661ce72f0c1b",
     "entities": [
       {
         "tableName": "jobs",
@@ -305,13 +305,14 @@
         },
         "indices": [
           {
-            "name": "index_trash_index_volume_id",
-            "unique": false,
+            "name": "index_trash_index_volume_id_trash_name",
+            "unique": true,
             "columnNames": [
-              "volume_id"
+              "volume_id",
+              "trash_name"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_trash_index_volume_id` ON `${TABLE_NAME}` (`volume_id`)"
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_trash_index_volume_id_trash_name` ON `${TABLE_NAME}` (`volume_id`, `trash_name`)"
           }
         ]
       },
@@ -360,7 +361,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd4595b0501ea207fc75151867b7e4921')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7fd08e04588759113243661ce72f0c1b')"
     ]
   }
 }
