@@ -298,6 +298,13 @@
       },
       "$description": "The lock on a folder Android keeps private, where the item count would be (prototype .lock, HEM-73)."
     },
+    "snackbar": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "The snackbar's least height (prototype .snack)."
+    },
     "actionMinWidth": {
       "$value": {
         "value": 64,

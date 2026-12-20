@@ -49,6 +49,9 @@ data class SelectionSummary(
 /** The key that [entry], a row of the open folder, is selected by. */
 fun TabState.keyOf(entry: Entry): EntryKey = folder.child(entry.name, entry.ref).key
 
+/** Whether Android keeps [entry], a row of the open folder, private: it opens, but is never selected. */
+fun TabState.isLocked(entry: Entry): Boolean = entry.kind == Entry.Kind.Folder && lock.isChildLocked(entry.name)
+
 /** True while any row is selected: taps toggle rows and Back clears the selection. */
 val TabState.selecting: Boolean get() = selection.isNotEmpty()
 

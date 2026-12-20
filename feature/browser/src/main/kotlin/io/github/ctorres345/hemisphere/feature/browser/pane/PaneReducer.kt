@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.feature.browser.selection.prunedTo
 import io.github.ctorres345.hemisphere.feature.browser.selection.reduceSelection
+import io.github.ctorres345.hemisphere.feature.browser.selection.withoutLocked
 
 /**
  * The one reducer for a pane, shared by both panes (architecture §6.1). Pure: no I/O, no coroutines,
@@ -66,14 +67,20 @@ private fun reduceTab(
 
                 // A retry keeps the rows already shown, so the list does not flash empty.
                 else -> {
-                    tab.copy(lock = result.lock, listing = tab.listing.copy(complete = false, error = null))
+                    tab
+                        .copy(lock = result.lock, listing = tab.listing.copy(complete = false, error = null))
+                        .withoutLocked()
                 }
             }
         }
 
         is PaneResult.ListingChanged -> {
             // A late emission from a folder already left never wins (templates/screen.md).
-            if (result.folder != tab.folder) tab else tab.prunedTo(result.listing).copy(listing = result.listing)
+            if (result.folder != tab.folder) {
+                tab
+            } else {
+                tab.prunedTo(result.listing).copy(listing = result.listing).withoutLocked()
+            }
         }
 
         is PaneResult.Selection -> {

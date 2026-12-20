@@ -347,7 +347,7 @@ empty state · loading skeleton · error state · locked folder row · locked fo
 HEM-73):
 
 - *Row*: the normal folder row (folder icon, name in the row's usual colors). A stroked lock icon
-  (`lock`, same 1.75 stroke as the other icons) stands where the item count would be, at
+  (`lock`) stands where the item count would be, at
   `size.lockIcon` = 18dp (tokens/base.json). Its line is as heavy as the folder icon's on the same row:
   stroke 1.94 beside the 20dp icon, 1.75 in compact (gamepad) rows where the folder icon is 18dp too. It takes the
   meta's color: `text.secondary`, and `text.tertiary` in the inactive pane. TalkBack reads "data,
@@ -368,6 +368,10 @@ HEM-73):
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
+
+**Snackbar** (`HemisphereSnackbarHost`): text in `surface.canvas` on `text.primary`, row radius, at least
+`size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,
+longer when the user's accessibility settings ask for it. A new message replaces the one showing.
 
 **Forms and sheets**: context menu · properties sheet · rename dialog · new file/folder dialog ·
 sort and view sheet · search field + scope chip · settings rows · accent picker · theme picker

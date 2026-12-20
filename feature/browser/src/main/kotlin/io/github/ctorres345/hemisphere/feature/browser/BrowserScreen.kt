@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,12 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -85,6 +92,8 @@ fun BrowserScreen(
     // Single shows the selection in the app bar and the action bar; Dual in the active pane's header.
     val singleSelection =
         remember(tab?.listing, tab?.selection, dual) { tab?.takeIf { !dual && it.selecting }?.selectionSummary() }
+    val snackbars = remember { SnackbarHostState() }
+    ShowMessage(state.message, snackbars, onIntent)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
@@ -96,6 +105,7 @@ fun BrowserScreen(
                 BrowserTopBar(tab, dual, onIntent, onOpenSettings)
             }
         },
+        snackbarHost = { HemisphereSnackbarHost(snackbars) },
         bottomBar = {
             val folder = tab?.folder
             if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
@@ -143,7 +153,12 @@ internal fun TabContent(
     val error = listing.error
     when {
         tab.lock.locked -> {
-            CenteredText(stringResource(R.string.browser_locked_folder), modifier)
+            CenteredText(
+                text = stringResource(R.string.browser_locked_folder),
+                modifier = modifier,
+                icon = R.drawable.ic_lock,
+                body = stringResource(R.string.browser_locked_folder_reason),
+            )
         }
 
         listing.entries.isEmpty() && !listing.complete -> {
@@ -167,25 +182,40 @@ internal fun TabContent(
     }
 }
 
-/** The prototype's .empty: a centred block at the top of the list. */
+/** The prototype's .empty: a centred block at the top of the list, with an optional [icon] above and [body] below. */
 @Composable
 private fun CenteredText(
     text: String,
     modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    body: String? = null,
 ) {
     Column(
         modifier =
             modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = HemisphereSpacing.xxl, horizontal = HemisphereSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
     ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = HemisphereTheme.colors.textSecondary)
+        }
         Text(
             text = text,
             style = HemisphereTheme.typography.heading,
             color = HemisphereTheme.colors.textPrimary,
             textAlign = TextAlign.Center,
         )
+        if (body != null) {
+            Text(
+                text = body,
+                style = HemisphereTheme.typography.body,
+                color = HemisphereTheme.colors.textSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

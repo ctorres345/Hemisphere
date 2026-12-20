@@ -1,26 +1,28 @@
 package io.github.ctorres345.hemisphere.feature.browser.selection
 
+import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
-/** Pure: no I/O, no coroutines, no clock. A key the open folder does not list is ignored. */
+/**
+ * Pure: no I/O, no coroutines, no clock. A key the open folder does not list is ignored, and a row
+ * Android keeps private is never selected ([meetsLocked] says when to tell the user).
+ */
 fun reduceSelection(
     tab: TabState,
     result: SelectionResult,
 ): TabState {
     val listed = tab.listing.entries.map(tab::keyOf)
+    val locked = tab.lockedRows()
     return when (result) {
         is SelectionResult.LongPressed -> {
-            if (result.key !in listed) return tab
-            val from = listed.indexOf(tab.selectionAnchor)
-            val to = listed.indexOf(result.key)
-            val added = if (tab.selecting && from >= 0) listed.between(from, to) else listOf(result.key)
-            tab.copy(selection = tab.selection + added, selectionAnchor = result.key)
+            if (result.key !in listed || result.key in locked) return tab
+            tab.copy(selection = tab.selection + (tab.rangeTo(result.key) - locked), selectionAnchor = result.key)
         }
 
         is SelectionResult.Toggled -> {
             when (result.key) {
-                !in listed -> tab
+                !in listed, in locked -> tab
                 in tab.selection -> tab.copy(selection = tab.selection - result.key).withoutStaleAnchor()
                 else -> tab.copy(selection = tab.selection + result.key, selectionAnchor = result.key)
             }
@@ -28,7 +30,7 @@ fun reduceSelection(
 
         SelectionResult.SelectedAll -> {
             // Rows a refresh has not read yet stay selected.
-            tab.copy(selection = tab.selection + listed)
+            tab.copy(selection = tab.selection + (listed - locked))
         }
 
         SelectionResult.Cleared -> {
@@ -48,11 +50,41 @@ fun TabState.prunedTo(listing: Listing): TabState {
     return copy(selection = selection.filterTo(HashSet()) { it in listed }).withoutStaleAnchor()
 }
 
-/** The rows from [a] to [b], both included, whichever comes first. */
-private fun <T> List<T>.between(
-    a: Int,
-    b: Int,
-): List<T> = subList(minOf(a, b), maxOf(a, b) + 1)
+/**
+ * Whether [result], a press on this tab, reaches a row Android keeps private: the row pressed, or one
+ * inside the range it selects. Select all leaves those rows out without a message (design-system §13).
+ */
+fun TabState.meetsLocked(result: SelectionResult): Boolean {
+    val pressed =
+        when (result) {
+            is SelectionResult.LongPressed -> rangeTo(result.key)
+            is SelectionResult.Toggled -> listOf(result.key)
+            SelectionResult.SelectedAll, SelectionResult.Cleared -> return false
+        }
+    val locked = lockedRows()
+    return pressed.any { it in locked }
+}
+
+/** This tab without the selected rows Android now keeps private, after a refresh changed the lock or the rows. */
+fun TabState.withoutLocked(): TabState =
+    if (selecting) copy(selection = selection - lockedRows()).withoutStaleAnchor() else this
+
+/** The listed rows Android keeps private. */
+private fun TabState.lockedRows(): Set<EntryKey> =
+    if (lock.lockedChildren.isEmpty()) {
+        emptySet()
+    } else {
+        listing.entries.filter(::isLocked).mapTo(HashSet(), ::keyOf)
+    }
+
+/** The rows a long-press on [key] takes in: from the anchor to it, whichever comes first, or only itself. */
+private fun TabState.rangeTo(key: EntryKey): List<EntryKey> {
+    val listed = listing.entries.map(::keyOf)
+    val from = listed.indexOf(selectionAnchor)
+    val to = listed.indexOf(key)
+    if (!selecting || from < 0 || to < 0) return listOf(key)
+    return listed.subList(minOf(from, to), maxOf(from, to) + 1)
+}
 
 /** The anchor only names a selected row; with nothing selected there is none. */
 private fun TabState.withoutStaleAnchor(): TabState =

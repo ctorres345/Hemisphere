@@ -7,13 +7,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -89,6 +94,22 @@ class EntryRowsTest : BrowserViewModelFixture() {
 
         assertEquals(3, keys.size)
         assertEquals(3, keys.filterNotNull().toSet().size)
+    }
+
+    @Test
+    fun `a locked row reads as a private folder`() {
+        val tab =
+            TabState(
+                backStack = listOf(home),
+                listing = Listing(listOf(folder("data"), folder("media")), complete = true),
+                lock = FolderLock(lockedChildren = setOf("data")),
+            )
+        compose.setContent { HemisphereTheme { EntryList(tab, onIntent = {}) } }
+
+        // One stop for TalkBack, the name then the lock: "data, folder, private".
+        compose.onNode(hasText("data") and hasClickAction()).assertContentDescriptionEquals("folder, private")
+        compose.onNode(hasText("media") and hasClickAction()).assertTextEquals("media", "Folder")
+        compose.onAllNodesWithContentDescription("folder, private").assertCountEquals(1)
     }
 
     @Test
