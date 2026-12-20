@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
@@ -109,7 +110,8 @@ internal class CopyTestKit {
  * returned its first chunk; [flushedBytes] is how many bytes the last sink had written when it was
  * last flushed (`-1` before any flush), and [beforeFlush] runs at each flush before that is updated;
  * [beforeRename] runs once before the next rename; [growOnStat] makes one path's `stat` lie;
- * [beforeStat] runs before every `stat`, and [beforeMove] once before the next `move`.
+ * [beforeStat] runs before every `stat`, and [beforeMove] once before the next `move`;
+ * [errorAfterMove] is what the next `move` returns although it moved the entry.
  */
 internal class TestProvider(
     private val inner: InMemoryProvider,
@@ -135,12 +137,15 @@ internal class TestProvider(
 
     @Volatile var beforeMove: (suspend () -> Unit)? = null
 
+    @Volatile var errorAfterMove: FsError? = null
+
     override suspend fun move(
         from: FsPath,
         to: FsPath,
     ): FsResult<Entry> {
         beforeMove?.also { beforeMove = null }?.invoke()
-        return inner.move(from, to)
+        val moved = inner.move(from, to)
+        return errorAfterMove?.also { errorAfterMove = null }?.let { FsResult.Err(it) } ?: moved
     }
 
     override suspend fun stat(path: FsPath): FsResult<Entry> {

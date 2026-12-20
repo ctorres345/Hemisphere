@@ -395,6 +395,39 @@ class MoveCrossVolumeTest {
             assertArrayEquals(first, kit.memory.bytesOf(moved.child("a.bin")))
         }
 
+    @Test
+    fun `a source delete that answers not found while the file is still there records it as kept`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(roms.child("a.bin"), first, OLD)
+            kit.memory.addFolder(games)
+            kit.memory.failNext(FsCall.Delete, FsError.NotFound)
+
+            val (id, _) = kit.moveAndWait(moveRequest(games, roms))
+
+            assertArrayEquals(first, kit.memory.bytesOf(roms.child("a.bin")))
+            assertTrue(
+                kit.records(id).any {
+                    it.type == RecordType.SourceKept.name && it.path == roms.child("a.bin").encode()
+                },
+            )
+        }
+
+    @Test
+    fun `cancelling a run with its source due while the card is out saves the source as kept`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(roms.child("a.bin"), first, OLD)
+            kit.memory.putFile(moved.child("a.bin"), first, OLD)
+            val id = kit.killed(moveRequest(games, roms), sourceDue)
+            kit.volumes.unmount(sd.volume)
+
+            kit.queue.cancel(id)
+
+            kit.jobs.waitFor { kit.records(id).isNotEmpty() }
+            val record = kit.records(id).single()
+            assertEquals(RecordType.SourceKept.name, record.type)
+            assertEquals(roms.child("a.bin").encode(), record.path)
+        }
+
     private val rewritten = bytes(first.size, seed = 5)
 
     /** The mark a run saves with a file's Undo step, with its source as it was then. */

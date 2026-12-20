@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.copy.MoveSteps
 import io.github.ctorres345.hemisphere.core.jobs.describe
+import io.github.ctorres345.hemisphere.core.jobs.trash.entries
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -25,6 +26,17 @@ internal class SourceMoves(
         to: FsPath,
     ): Boolean = root.volume == to.volume && provider.capabilities.move
 
+    override suspend fun moveWhole(
+        provider: FileSystemProvider,
+        root: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> {
+        val wasFree = target.stat(to) == FsResult.Err(FsError.NotFound)
+        val moved = provider.move(root, to)
+        val landed = if (moved is FsResult.Err && wasFree) target.stat(to) as? FsResult.Ok else null
+        return landed?.takeIf { provider.surelyGone(root) } ?: moved
+    }
+
     override suspend fun check(
         provider: FileSystemProvider,
         source: FsPath,
@@ -38,7 +50,7 @@ internal class SourceMoves(
             copy?.kind != Entry.Kind.File || copy.size == null -> COPY_UNREADABLE
 
             // Gone already: the copy is the file now, and its Undo step is what is left to save.
-            found == FsResult.Err(FsError.NotFound) -> null
+            found == FsResult.Err(FsError.NotFound) && provider.surelyGone(source) -> null
 
             original?.kind != Entry.Kind.File -> SOURCE_UNREADABLE
 
@@ -68,9 +80,23 @@ internal class SourceMoves(
         source: FsPath,
     ): JobRecord? =
         when (val deleted = provider.delete(source)) {
-            is FsResult.Ok -> null
-            is FsResult.Err -> deleted.error.takeIf { it != FsError.NotFound }?.let { kept(source, it) }
+            is FsResult.Ok -> {
+                null
+            }
+
+            is FsResult.Err -> {
+                val gone = deleted.error == FsError.NotFound && provider.surelyGone(source)
+                if (gone) null else kept(source, deleted.error)
+            }
         }
+
+    /**
+     * Whether [path] is really gone: its folder can be listed and does not hold it. `NotFound` alone
+     * is no proof, as a card that was pulled out, or a SAF query that failed, answers the same.
+     */
+    private suspend fun FileSystemProvider.surelyGone(path: FsPath): Boolean =
+        entries(path.parent(), missingIsEmpty = false)
+            ?.none { it.name.equals(path.name, ignoreCase = path.caseInsensitive) } == true
 
     private fun kept(
         source: FsPath,

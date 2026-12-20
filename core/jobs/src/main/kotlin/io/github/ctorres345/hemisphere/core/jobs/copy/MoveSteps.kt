@@ -3,7 +3,9 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
 
 /**
  * What a move adds to the copy walk (architecture §4 "Fast paths", "Move across volumes"); a copy
@@ -16,6 +18,17 @@ internal interface MoveSteps {
         root: FsPath,
         to: FsPath,
     ): Boolean
+
+    /**
+     * Moves [root] to [to] in one provider `move`. A provider may move the entry and still answer with
+     * an error (SAF, when it cannot read the moved document back), so after an error the root counts
+     * as moved when it is surely gone and [to], free before the call, is there.
+     */
+    suspend fun moveWhole(
+        provider: FileSystemProvider,
+        root: FsPath,
+        to: FsPath,
+    ): FsResult<Entry>
 
     /**
      * Why the file at [landed] cannot stand in for [source], from a fresh `stat` of each (both files,

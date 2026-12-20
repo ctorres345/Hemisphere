@@ -34,7 +34,7 @@ internal class MoveTestKit {
     val memory = InMemoryProvider(clock = { NOW })
     val provider = TestProvider(memory)
     val jobs = JobsTestKit()
-    private val volumes =
+    val volumes =
         FakeVolumeRepository(provider, internal).also {
             it.mount(Volume(sd.volume, "SD card", Volume.Kind.SdCard), provider)
         }

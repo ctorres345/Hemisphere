@@ -455,7 +455,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   (`JobRunner.cancelled`, whose records the queue saves) from the saved cursor: a due source is
   deleted once the copy checks out and the source is unchanged, else kept and recorded; a file
   renamed into place (rename-due) with no Undo step saved is deleted from the destination, as the
-  source still holds it; a root moved whole with no Undo step saved is moved back. A check that fails keeps the source and
+  source still holds it; a root moved whole with no Undo step saved is moved back. When a volume
+  is missing at that moment, the item is recorded as possibly in both places. `NotFound` counts as
+  gone only when the folder can be listed without the entry (a pulled card answers `NotFound` too). A check that fails keeps the source and
   records a failure; a copy of the wrong size is this job's own and is deleted. A source that cannot be deleted (a
   read-only card) is recorded as "copied, source kept" (`SourceKept`); the copy stays and the job
   still ends Done. Source folders are removed after the walk, deepest first, each with

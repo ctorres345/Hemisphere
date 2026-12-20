@@ -23,7 +23,8 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
  * - the file was renamed into place (marked rename-due) but no Undo step was saved: the copy is
  *   deleted, as the source still holds the file, so the cancel leaves it where it was;
  * - a whole root was moved but no Undo step was saved: the root is moved back.
- * Otherwise only a temp file is left, and it is deleted. Every step is best effort.
+ * Otherwise only a temp file is left, and it is deleted. Every step is best effort. When a volume is
+ * not there (its card is out), nothing can be settled, so the item is recorded instead.
  */
 internal class CancelledMove(
     private val volumes: VolumeRepository,
@@ -33,12 +34,23 @@ internal class CancelledMove(
         cursor: JobCursor,
     ): List<JobRecord> {
         val item = item(request, cursor)
-        val steps = item?.let { SourceMoves(it.target) }
-        when {
-            item == null || steps == null -> {
+        val record =
+            if (item == null) {
                 volumes.discardTemp(cursor)
+                unsettled(request, cursor)
+            } else {
+                settle(item, cursor)
             }
+        return listOfNotNull(record)
+    }
 
+    private suspend fun settle(
+        item: Item,
+        cursor: JobCursor,
+    ): JobRecord? {
+        val steps = SourceMoves(item.target)
+        var record: JobRecord? = null
+        when {
             cursor.tempPath != null -> {
                 undoRename(item, cursor)
             }
@@ -47,15 +59,34 @@ internal class CancelledMove(
                 // As a resumed run does: the Undo step is saved, so a kept source is recorded.
                 val problem = steps.check(item.source, item.from, item.to, due = cursor)
                 val kept = problem?.let { JobRecord(RecordType.SourceKept, item.from, it) }
-                return listOfNotNull(kept ?: steps.deleteSource(item.source, item.from))
+                record = kept ?: steps.deleteSource(item.source, item.from)
             }
 
             item.whole && steps.movesWhole(item.source, item.from, item.to) -> {
                 moveBack(item.source, item.from, item.to)
             }
         }
-        return emptyList()
+        return record
     }
+
+    /**
+     * The record of an item that may be in both places, or moved with no Undo step, and cannot be
+     * settled now: a kept source after its Undo step, else a failure. `null` when nothing landed.
+     */
+    private fun unsettled(
+        request: JobRequest,
+        cursor: JobCursor,
+    ): JobRecord? {
+        val position = WalkPosition.decode(cursor.currentItem)
+        val source = position?.let { at -> request.roots.getOrNull(at.root)?.let { at.under(it) } }
+        val type = if (cursor.currentItem == cursor.lastItem) RecordType.SourceKept else RecordType.Failure
+        val mayHaveLanded = cursor.tempPath == null || cursor.renameDue
+        return source?.takeIf { mayHaveLanded }?.let { JobRecord(type, it, UNSETTLED) }
+    }
+
+    /** The source path at this position, whose first segment is [root] itself. */
+    private fun WalkPosition.under(root: FsPath): FsPath =
+        segments.drop(1).fold(root) { path, name -> path.child(name) }
 
     /** The item the cursor stopped in: its source and destination paths and their providers. */
     private class Item(
@@ -79,7 +110,7 @@ internal class CancelledMove(
         return Item(
             source = source,
             target = target,
-            from = position.segments.drop(1).fold(checkNotNull(root)) { path, name -> path.child(name) },
+            from = position.under(checkNotNull(root)),
             to = position.segments.fold(checkNotNull(destination)) { path, name -> path.child(name) },
             whole = position.segments.size == 1,
         )
@@ -121,4 +152,8 @@ internal class CancelledMove(
 
     private fun Entry?.isFileOf(size: Long?): Boolean =
         this?.kind == Entry.Kind.File && size != null && this.size == size
+
+    private companion object {
+        const val UNSETTLED = "The move was cancelled while a volume was missing; the file may be in both places"
+    }
 }

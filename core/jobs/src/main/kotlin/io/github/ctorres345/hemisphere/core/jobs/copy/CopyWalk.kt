@@ -315,8 +315,8 @@ internal class CopyWalk(
         to: FsPath,
         position: WalkPosition,
     ) {
-        val after = resumeAfter
-        if (after != null && position <= after) return
+        val steps = move
+        if (steps == null || resumeAfter?.let { position <= it } == true) return
         val marker = position.encode()
         val diedHere = job.cursor.currentItem == marker && job.cursor.tempPath == null
         discardPending()
@@ -327,7 +327,7 @@ internal class CopyWalk(
             val gone = diedHere && provider.stat(root) == FsResult.Err(FsError.NotFound)
             // The earlier run's move landed when the root is gone and [to] is there.
             val landedBefore = if (gone) (target.stat(to) as? FsResult.Ok)?.value else null
-            val moved = landedBefore?.let { FsResult.Ok(it) } ?: provider.move(root, to)
+            val moved = landedBefore?.let { FsResult.Ok(it) } ?: steps.moveWhole(provider, root, to)
             cursor = cursor.copy(currentItem = null)
             val landed =
                 when (moved) {

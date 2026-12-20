@@ -155,4 +155,18 @@ class MoveJobRunnerTest {
             assertEquals(listOf("a.bin"), kit.names(roms))
             assertNull(kit.entry(games.child("ROMs")))
         }
+
+    @Test
+    fun `a root the provider moved and then answered with an error counts as moved`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(roms.child("a.bin"), bytes(5))
+            kit.memory.addFolder(games)
+            kit.provider.errorAfterMove = FsError.Io("moved document is missing")
+
+            val (id, status) = kit.moveAndWait(moveRequest(games, roms))
+
+            assertEquals(JobStatus.Done, status)
+            assertEquals(listOf(undo(games.child("ROMs"), roms)), kit.undoSteps(id))
+            assertEquals(listOf(RecordType.UndoStep.name), kit.records(id).map { it.type })
+        }
 }
