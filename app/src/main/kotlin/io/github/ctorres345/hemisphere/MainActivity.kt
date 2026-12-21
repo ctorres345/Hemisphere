@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import io.github.ctorres345.hemisphere.core.fs.TreeGrants
 import io.github.ctorres345.hemisphere.core.input.InputModeTracker
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
 import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
+import io.github.ctorres345.hemisphere.jobs.NotificationPermission
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var rootGrantPrompts: RootGrantPrompts
 
+    @Inject lateinit var notificationPermission: NotificationPermission
+
     private var pickerClosed: CompletableDeferred<Unit>? = null
 
     private val treePicker =
@@ -60,6 +64,8 @@ class MainActivity : ComponentActivity() {
             pickerClosed?.complete(Unit)
             if (uri != null) lifecycleScope.launch { treeGrants.accept(uri.toString()) }
         }
+
+    private val notificationPrompt = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     private val splashGate = SplashGate()
 
@@ -75,6 +81,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { rootGrantPrompts.run() }
+                launch { notificationPermission.askOnFirstJob(this@MainActivity, notificationPrompt) }
                 grantRequests.requests.collect { request ->
                     val done = CompletableDeferred<Unit>().also { pickerClosed = it }
                     try {

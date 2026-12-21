@@ -510,16 +510,24 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Process death**: on start, jobs that were `Running` become `Paused` and show in the progress
   chip with a Resume action. Nothing resumes silently, except an unfinished case-only rename
   (see Rename), and a 7z creation job fails instead (section 3).
-- **Notifications**: on Android 13+ the app asks for `POST_NOTIFICATIONS` when the first job is
-  queued. If it is denied, the job still runs. The progress chip and the queue sheet offer every
+- **The job service**: the queue does not know about it. `JobServiceHost` (`app`) watches the queue
+  and starts `JobService` when a long job is queued or running. The service stops itself when no
+  long job is queued, running or waiting for an answer. A waiting job alone never starts it: after
+  the process died it has no runner. It also holds a wake lock while a job works, because a foreground
+  service alone does not keep the CPU awake with the screen off. When Android refuses the service
+  (a start from the background), the long jobs are paused and a notification says why.
+- **Notifications**: on Android 13+ the app asks for `POST_NOTIFICATIONS` when the first long job is
+  queued, and not again after a denial. If it is denied, the job still runs. The progress chip and the queue sheet offer every
   action the notification has (pause, cancel, answer a conflict, resume), so nothing depends on
   the notification.
 - **Android 14+** needs the `dataSync` service type and its permission (and a Play Console
   declaration, ADR [0003](adr/0003-distribution.md)).
-- **Android 15+** caps `dataSync` at 6 hours a day. The service overrides `onTimeout`: it marks
-  running jobs `Paused`, posts a notification and calls `stopSelf()` at once (a late stop crashes
-  the app). Resuming catches `ForegroundServiceStartNotAllowedException` and keeps the job
-  `Paused` until the app is in the foreground.
+- **Android 15+** caps `dataSync` at 6 hours a day. The service overrides `onTimeout`: it posts a
+  notification, has the long jobs paused and calls `stopSelf()` at once, without waiting for them (a
+  late stop crashes the app). `ForegroundServiceStartNotAllowedException` is caught at every start,
+  and the jobs go back to `Paused` until the user resumes them with the app in the foreground.
+- **By hand**: debug builds have `DebugJobReceiver`, which queues a copy from adb (the command is in
+  its KDoc). Release builds do not contain it.
 
 ## 5. Trash
 

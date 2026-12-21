@@ -13,6 +13,12 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
+    <!-- Long jobs (architecture §4): the job service, its notification, and the CPU while the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- Backup stays off until the persistence ticket adds the allowlist rules in
          docs/architecture.md §8 (dataExtractionRules and fullBackupContent). -->
     <application
@@ -33,6 +39,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".jobs.JobService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".jobs.JobActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
