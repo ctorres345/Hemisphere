@@ -51,13 +51,14 @@ internal class Incoming(
 /**
  * Finds names that are taken in the destination and asks what to do (architecture §4 "Conflicts"). One
  * per run of a job; [target] serves the destination and [limits] are its volume's. A folder onto a folder
- * is no conflict: they merge. [oldFiles] is `null` for a rename, which never replaces and never merges.
+ * is no conflict where the job [merges] them. [oldFiles] is `null` for a rename, which never replaces.
  */
 internal class NameConflicts(
     private val job: JobContext,
     private val target: FileSystemProvider,
     val limits: VolumeLimits,
     private val oldFiles: OldFiles?,
+    private val merges: Boolean = oldFiles != null,
 ) {
     private var hasTrash: Boolean? = null
 
@@ -161,7 +162,7 @@ internal class NameConflicts(
         ): FsPath? =
             path
                 .withRefOf(there)
-                .takeIf { oldFiles != null && there.kind == Entry.Kind.Folder && entry.side.kind == Entry.Kind.Folder }
+                .takeIf { merges && there.kind == Entry.Kind.Folder && entry.side.kind == Entry.Kind.Folder }
                 ?.takeUnless { it.isSamePlaceAs(entry.source) }
 
         private suspend fun mayBeTaken(): Boolean {

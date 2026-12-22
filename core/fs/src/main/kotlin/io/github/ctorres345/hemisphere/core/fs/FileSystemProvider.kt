@@ -134,6 +134,9 @@ interface FileSystemProvider {
      */
     suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> = FsResult.Err(FsError.Unsupported)
 
+    /** Whether [path] itself is a symbolic link; `false` when it is missing or the backend has no links. */
+    suspend fun isLink(path: FsPath): Boolean
+
     /**
      * A signal that something directly in [dir] changed; the caller relists. May emit nothing on a
      * backend that cannot watch (`capabilities.watch` is false). It cannot carry an error: a

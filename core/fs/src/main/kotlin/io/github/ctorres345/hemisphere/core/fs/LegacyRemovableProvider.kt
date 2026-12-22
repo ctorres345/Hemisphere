@@ -77,6 +77,8 @@ internal class LegacyRemovableProvider(
     override suspend fun delete(path: FsPath): FsResult<Unit> =
         writable { saf -> agreed(saf, path) { saf.delete(path) } }
 
+    override suspend fun isLink(path: FsPath): Boolean = paths.isLink(path)
+
     override fun observe(dir: FsPath): Flow<Unit> = emptyFlow()
 
     private inline fun <T> writable(block: (FileSystemProvider) -> FsResult<T>): FsResult<T> =

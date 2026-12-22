@@ -195,6 +195,20 @@ class ObserveFolderRefreshTest {
         }
 
     @Test
+    fun `a restore touches every folder on its volume, and none on another`() {
+        val item =
+            FsPath
+                .root(VolumeId("sd"))
+                .child(".Trash-hemisphere")
+                .child("files")
+                .child("aaaaaaaaaaa1")
+        val restore = JobState(JobId(1), JobKind.Restore, JobStatus.Done, roots = listOf(item))
+
+        assertTrue(restore.touches(FsPath.root(VolumeId("sd")).child("Docs")))
+        assertFalse(restore.touches(FsPath.root(VolumeId("primary")).child("Docs")))
+    }
+
+    @Test
     fun `on an id-addressed volume a job touches the open folder whether or not the paths carry refs`() {
         val root = FsPath.root(VolumeId("tree"), idAddressed = true)
         val open = root.child("DCIM", ProviderRef("doc:1"))

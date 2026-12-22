@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs.trash
 
 import io.github.ctorres345.hemisphere.core.jobs.db.TrashDao
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -30,8 +31,8 @@ internal class TrashMover(
     ): FsResult<String>? =
         when (val moved = trash.provider.stat(trash.idFolder(id).child(root.name.orEmpty()))) {
             is FsResult.Ok -> {
-                val info = trash.provider.readInfo(trash.infoFile(id))?.getOrNull()
-                FsResult.Ok(id).also { trash.remember(id, info?.path ?: root.segments, info?.deletedAt ?: now()) }
+                val info = (trash.provider.readInfo(trash.infoFile(id)) as? InfoFile.Known)?.info
+                FsResult.Ok(id).also { trash.remember(id, info ?: TrashInfo(root.segments, now()), moved.value) }
             }
 
             is FsResult.Err -> {
@@ -55,42 +56,43 @@ internal class TrashMover(
         with(trash) {
             val id = freeId() ?: return@with FsResult.Err(FsError.Io("no free id"))
             claim(id)
-            val deletedAt = now().truncatedTo(ChronoUnit.SECONDS)
-            val info = TrashInfo(root.segments, deletedAt).text().toByteArray(Charsets.UTF_8)
-            val written = provider.writeNew(infoFile(id), info)
+            val info = TrashInfo(root.segments, now().truncatedTo(ChronoUnit.SECONDS))
+            val written = provider.writeNew(infoFile(id), info.text().toByteArray(Charsets.UTF_8))
             val moved = if (written is FsResult.Err) written else moveInto(id, root)
-            // A failed move may still have left the entry in its id folder: then it is trashed. When
-            // the folder cannot be read, its files stay for the mount scan.
-            val held = if (moved is FsResult.Err) provider.entries(idFolder(id)) else null
-            when {
-                moved !is FsResult.Err || held?.isNotEmpty() == true -> {
-                    FsResult.Ok(id).also { remember(id, root.segments, deletedAt) }
-                }
-
-                held == null -> {
-                    moved
-                }
-
-                else -> {
-                    moved.also { takeBack(id) }
-                }
+            when (moved) {
+                is FsResult.Ok -> FsResult.Ok(id).also { remember(id, info, moved.value) }
+                is FsResult.Err -> settleFailed(id, info, moved)
             }
         }
+
+    /**
+     * A failed move may still have left the entry in its id folder: then it is trashed. When the folder
+     * cannot be read, its files stay for the mount scan.
+     */
+    private suspend fun TrashFolder.settleFailed(
+        id: String,
+        info: TrashInfo,
+        failed: FsResult.Err,
+    ): FsResult<String> {
+        val held = provider.entries(idFolder(id)) ?: return failed
+        return if (held.isEmpty()) {
+            failed.also { takeBack(id) }
+        } else {
+            FsResult.Ok(id).also { remember(id, info, held.first()) }
+        }
+    }
 
     private suspend fun TrashFolder.moveInto(
         id: String,
         root: FsPath,
-    ): FsResult<Unit> =
+    ): FsResult<Entry> =
         when (val folder = provider.createDirectory(idFolder(id))) {
             is FsResult.Err -> {
                 folder
             }
 
             is FsResult.Ok -> {
-                when (val moved = provider.move(root, idFolder(id).child(root.name.orEmpty()))) {
-                    is FsResult.Err -> moved
-                    is FsResult.Ok -> FsResult.Ok(Unit)
-                }
+                provider.move(root, idFolder(id).child(root.name.orEmpty()))
             }
         }
 
@@ -104,10 +106,10 @@ internal class TrashMover(
 
     private suspend fun TrashFolder.remember(
         id: String,
-        path: List<String>,
-        at: LocalDateTime,
+        info: TrashInfo,
+        entry: Entry,
     ) {
-        index.upsert(listOf(trashRow(root, id, TrashInfo(path, at))))
+        index.upsert(listOfNotNull(row(id, InfoFile.Known(info), listOf(entry))))
     }
 
     private companion object {

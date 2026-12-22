@@ -79,6 +79,17 @@ class LegacyRemovableProviderTest : FileSystemProviderContract() {
             assertEquals("made", read(root.child("new.txt")))
         }
 
+    @Test
+    fun `a link is seen by path, where it is followed`() =
+        runTest {
+            val linked =
+                object : FileSystemProvider by files {
+                    override suspend fun isLink(path: FsPath) = path == root.child("link")
+                }
+
+            assertTrue(LegacyRemovableProvider(linked, InMemoryProvider()).isLink(root.child("link")))
+        }
+
     private fun assertIo(result: FsResult<*>) {
         assertTrue("expected Io, got $result", result is FsResult.Err && result.error is FsError.Io)
     }

@@ -197,6 +197,18 @@ class LocalProviderTest {
         }
 
     @Test
+    fun `a link is told apart from what it leads to, and from nothing`() =
+        test {
+            temp.newFolder("Music")
+            Files.createSymbolicLink(temp.root.toPath().resolve("link"), temp.root.toPath().resolve("Music"))
+            val root = FsPath.root(volume)
+
+            assertEquals(true, provider().isLink(root.child("link")))
+            assertEquals(false, provider().isLink(root.child("Music")))
+            assertEquals(false, provider().isLink(root.child("missing")))
+        }
+
+    @Test
     fun `a link whose target is gone is still listed`() =
         test {
             Files.createSymbolicLink(temp.root.toPath().resolve("link"), temp.root.toPath().resolve("missing"))
