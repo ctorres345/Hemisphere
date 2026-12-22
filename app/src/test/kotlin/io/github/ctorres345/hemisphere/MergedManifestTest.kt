@@ -11,8 +11,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Reads the merged manifest of the debug and release variants (the build merges them before this
- * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002 and the no-INTERNET
- * rule of ADR 0008, including anything a library merges in.
+ * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002, the no-INTERNET
+ * rule of ADR 0008 and the job service, including anything a library merges in.
  */
 class MergedManifestTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -36,6 +36,11 @@ class MergedManifestTest {
         (0 until getElementsByTagName("uses-permission").length)
             .map { getElementsByTagName("uses-permission").item(it) as Element }
             .associateBy { it.getAttributeNS(android, "name") }
+
+    private fun Element.components(tag: String): Map<String, Element> =
+        (0 until getElementsByTagName(tag).length)
+            .map { getElementsByTagName(tag).item(it) as Element }
+            .associateBy { it.getAttributeNS(android, "name").substringAfterLast('.') }
 
     private fun forEachVariant(check: (variant: String, manifest: Element) -> Unit) {
         listOf("debug", "release").forEach { check(it, manifest(it)) }
@@ -69,6 +74,26 @@ class MergedManifestTest {
                 application.getAttributeNS(android, "requestLegacyExternalStorage"),
             )
         }
+
+    @Test
+    fun `the job service is private and may run as dataSync`() =
+        forEachVariant { variant, manifest ->
+            listOf("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK").forEach {
+                assertTrue("$variant manifest lacks $it", "android.permission.$it" in manifest.permissions())
+            }
+            val service = manifest.components("service").getValue("JobService")
+            assertEquals("dataSync", service.getAttributeNS(android, "foregroundServiceType"))
+            assertEquals("false", service.getAttributeNS(android, "exported"))
+            val receiver = manifest.components("receiver").getValue("JobActionReceiver")
+            assertEquals("false", receiver.getAttributeNS(android, "exported"))
+        }
+
+    @Test
+    fun `the debug receiver is in debug builds only, for the adb shell`() {
+        val receiver = manifest("debug").components("receiver").getValue("DebugJobReceiver")
+        assertEquals("android.permission.DUMP", receiver.getAttributeNS(android, "permission"))
+        assertFalse("DebugJobReceiver" in manifest("release").components("receiver"))
+    }
 
     @Test
     fun `never requests INTERNET`() =

@@ -4,15 +4,27 @@ import android.app.Application
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import io.github.ctorres345.hemisphere.core.jobs.MountScan
+import io.github.ctorres345.hemisphere.jobs.JobServiceHost
 import javax.inject.Inject
 
-/** The Hilt root (architecture §9): the only `@HiltAndroidApp`. It starts the mount scan. */
+/**
+ * The Hilt root (architecture §9): the only `@HiltAndroidApp`. It starts the mount scan and the watch
+ * that runs the job service.
+ */
 @HiltAndroidApp
-class HemisphereApplication : Application() {
+open class HemisphereApplication : Application() {
     @Inject lateinit var mountScan: Lazy<MountScan>
+
+    @Inject lateinit var jobServiceHost: Lazy<JobServiceHost>
 
     override fun onCreate() {
         super.onCreate()
+        startWatches()
+    }
+
+    /** Open for tests, which have no shared storage for the real queue. */
+    protected open fun startWatches() {
         mountScan.get().start()
+        jobServiceHost.get().start()
     }
 }
