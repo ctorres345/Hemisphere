@@ -332,6 +332,7 @@ internal class DeviceVolumeRepository(
                         readOnly -> Volume.Access.ReadOnly
                         else -> Volume.Access.Ready
                     },
+                matchedByCapacity = mounted.uuid.isNullOrBlank(),
             )
         return Resolved(volume, provider)
     }

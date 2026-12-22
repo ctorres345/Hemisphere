@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTuning
 import io.github.ctorres345.hemisphere.core.jobs.copy.CountedCopy
 import io.github.ctorres345.hemisphere.core.jobs.copy.awaitProvider
@@ -46,7 +47,7 @@ internal class MoveJobRunner(
         val steps = SourceMoves(target)
         val walk = copy.run(job, destination, target, steps)
         // Only roots the walk copied left folders behind; a whole move left none.
-        val folders = SourceFolders(target, walk::record)
+        val folders = SourceFolders(target, JobVolumes(volumes, job.request), walk::record)
         for (root in job.request.roots) {
             val name = root.name
             val source = (volumes.awaitProvider(root.volume) as? FsResult.Ok)?.value

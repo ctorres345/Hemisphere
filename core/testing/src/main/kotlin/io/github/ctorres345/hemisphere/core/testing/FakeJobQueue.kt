@@ -45,7 +45,10 @@ class FakeJobQueue : JobQueue {
                 it == JobStatus.WaitingForConflict
         }
 
-    override suspend fun resume(id: JobId) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    override suspend fun resume(
+        id: JobId,
+        sameVolume: Boolean,
+    ) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
 
     override suspend fun cancel(id: JobId) = move(id, JobStatus.Cancelled) { !it.isFinished }
 

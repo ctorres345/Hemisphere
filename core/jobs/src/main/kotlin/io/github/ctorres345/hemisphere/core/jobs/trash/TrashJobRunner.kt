@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
@@ -62,6 +63,7 @@ internal class TrashJobRunner(
         val roots = job.request.roots
         val start = job.cursor.lastItem?.toIntOrNull() ?: 0
         var progress = job.savedProgress.copy(itemsTotal = roots.size.toLong())
+        val jobVolumes = JobVolumes(volumes, job.request)
         var trashed = 0
         var firstError: FsError? = null
         for (index in start until roots.size) {
@@ -69,6 +71,7 @@ internal class TrashJobRunner(
             job.progress(progress, root)
             val pending = job.cursor.tempPath.takeIf { index == start }
             val result = trashOne(Item(job, index, root, progress), pending, folders)
+            if (result is FsResult.Err) jobVolumes.pauseIfGone(result.error)
             progress = progress.copy(itemsDone = progress.itemsDone + 1)
             val records =
                 when (result) {

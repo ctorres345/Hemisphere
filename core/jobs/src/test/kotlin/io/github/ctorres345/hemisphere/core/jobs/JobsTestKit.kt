@@ -2,18 +2,24 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -41,14 +49,19 @@ internal class JobsTestKit {
     /** The DAO every queue of this kit writes through; it fails writes on demand. */
     val dao = FailingDao(database.jobs())
     private val scopes = mutableListOf<CoroutineScope>()
+    val locks = VolumeLocks()
 
     fun queue(
         runners: Map<JobKind, JobRunner> = JobKind.entries.associateWith { runner },
+        volumes: VolumeRepository = EveryVolume,
+        leftovers: LeftoverTemps = leftovers(volumes),
         clock: () -> Long = { 0L },
     ): RoomJobQueue {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also(scopes::add)
-        return RoomJobQueue(database, runners, scope, clock, dao)
+        return RoomJobQueue(database, runners, scope, clock, QueueCards(volumes, leftovers), dao)
     }
+
+    fun leftovers(volumes: VolumeRepository) = LeftoverTemps(database, volumes, locks)
 
     /** Saves a row as an earlier run of the app left it. */
     suspend fun saved(
@@ -120,6 +133,19 @@ internal class FailingDao(
         if (cursorSaves.incrementAndGet() == failCursorSave) throw SQLiteFullException("database or disk is full")
         return real.saveCursor(id, lastItem, bytes, tempCounter, tempPath, item, sourceSize, sourceModified, renameDue)
     }
+}
+
+/** Every volume id is mounted, for tests whose runners touch no files. */
+internal object EveryVolume : VolumeRepository {
+    private val provider = InMemoryProvider()
+
+    override fun homeFolder(): FsPath = FsPath.root(VolumeId("v"))
+
+    override fun providerFor(volume: VolumeId): FsResult<FileSystemProvider> = FsResult.Ok(provider)
+
+    override fun observeVolumes(): Flow<List<Volume>> = MutableStateFlow(emptyList())
+
+    override fun limitsFor(volume: VolumeId): FsResult<VolumeLimits> = FsResult.Ok(VolumeLimits.NONE)
 }
 
 /** A runner that reports each start and then waits until [release] (or forever). */

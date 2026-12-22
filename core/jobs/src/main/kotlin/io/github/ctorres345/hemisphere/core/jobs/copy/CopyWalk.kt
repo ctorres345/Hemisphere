@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.describe
 import io.github.ctorres345.hemisphere.core.jobs.failure
@@ -13,7 +14,6 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
-import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.encode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -32,15 +32,16 @@ import kotlinx.coroutines.withContext
  * in one provider `move`, and every other file's source is deleted once it landed and checked out
  * (architecture §4 "Move across volumes").
  *
- * An entry the destination's [limits] refuse is recorded as failed without writing anything. A full
- * destination is no item's failure: it pauses the job, at the item it stopped in ([space]).
+ * An entry the destination's limits refuse is recorded as failed without writing anything. A full
+ * destination is no item's failure: it pauses the job, at the item it stopped in ([space]). Nor is a
+ * card that was pulled: before a failure is recorded, [volumes] pauses the job with the cursor as saved.
  */
 internal class CopyWalk(
     private val job: JobContext,
     private val target: FileSystemProvider,
     private val files: FileCopy,
     private val space: CopySpace,
-    private val limits: VolumeLimits,
+    private val volumes: JobVolumes,
     private val move: MoveSteps? = null,
 ) : CopyProgress {
     private val resumeAfter = WalkPosition.decode(job.cursor.lastItem)
@@ -144,7 +145,7 @@ internal class CopyWalk(
     ) {
         val after = resumeAfter
         val passedThrough = after != null && position <= after
-        val refused = limits.check(entry.name, entry.size ?: 0)
+        val refused = space.limits.check(entry.name, entry.size ?: 0)
         val recordedByEarlierRun = position == after
         when {
             passedThrough && entry.kind != Entry.Kind.Folder -> {
@@ -167,6 +168,7 @@ internal class CopyWalk(
                     }
 
                     is FsResult.Err -> {
+                        volumes.pauseIfGone(folder.error)
                         progress = space.folderFailed(folder.error, progress, provider, source, position)
                         fail(position, source, folder.error)
                     }
@@ -199,6 +201,7 @@ internal class CopyWalk(
             }
 
             is FsResult.Err -> {
+                volumes.pauseIfGone(folder.error)
                 progress = space.folderFailed(folder.error, progress, provider, source, position)
                 fail(position, source, folder.error)
             }
@@ -259,7 +262,10 @@ internal class CopyWalk(
                 is FsResult.Err -> error = batch.error
             }
         }
-        error?.let { return record(listOf(failure(source, it))) }
+        error?.let {
+            volumes.pauseIfGone(it)
+            return record(listOf(failure(source, it)))
+        }
         entries.removeAll { InternalEntries.isInternal(it.name) }
         entries.sortWith { a, b -> compareCodePoints(a.name, b.name) }
         for (child in entries) {
@@ -332,6 +338,7 @@ internal class CopyWalk(
         error: FsError,
         goneAfterMove: Boolean = false,
     ) {
+        volumes.pauseIfGone(error)
         val movedBefore = move != null && resumeAfter?.let { position <= it } == true
         if (goneAfterMove && movedBefore && error == FsError.NotFound) return
         if (error == FsError.NoSpace) {
@@ -405,6 +412,7 @@ internal class CopyWalk(
         // cancel between the rename and the delete would leave the file complete in both places.
         withContext(NonCancellable) {
             val problem = steps.check(provider, source, landed, due = job.cursor.takeIf { resumed })
+            if (problem != null) volumes.pauseIfGone(FsError.Io(problem))
             val records =
                 when {
                     problem == null && !resumed -> {
@@ -436,6 +444,8 @@ internal class CopyWalk(
                         return@withContext finished(position, itemDone = true, records = listOf(failure))
                     }
                 }
+            val kept = records.firstOrNull()
+            if (kept != null) volumes.pauseIfGone(FsError.Io(kept.detail))
             pending = null
             cursor = cursor.copy(currentItem = null, sourceSize = null, sourceModified = null)
             job.itemFinished(cursor, progress, records)

@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -261,6 +262,25 @@ class VolumeRepositoryTest {
             assertEquals(VolumeId("saved-1"), first)
             assertEquals(first, second)
             assertEquals(1, store.removables.size)
+        }
+
+    @Test
+    fun `only a card without a UUID is marked as matched by capacity`() =
+        runTest {
+            val source = FakeSource()
+            val repo = device(source)
+
+            source.volumes.value = listOf(card(uuid = null))
+            assertTrue(
+                repo
+                    .observeVolumes()
+                    .first()
+                    .last()
+                    .matchedByCapacity,
+            )
+
+            source.volumes.value = listOf(card(uuid = "1234-5678"))
+            assertFalse(repo.observeVolumes().first().any { it.matchedByCapacity })
         }
 
     @Test

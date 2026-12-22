@@ -1,5 +1,8 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.JobRequest
+
 /**
  * Where an entry sits in a copy's walk (architecture §4 "What is stored"): the index of its root in
  * the request, then its path from the root's parent, the root's own name first. Positions sort in
@@ -20,6 +23,13 @@ internal data class WalkPosition(
             else -> segments.size.compareTo(other.segments.size)
         }
     }
+
+    /** The source entry at this position, or `null` when [request] has no such root. */
+    fun sourceIn(request: JobRequest): FsPath? =
+        request.roots.getOrNull(root)?.let { segments.drop(1).fold(it) { path, name -> path.child(name) } }
+
+    /** Where the entry at this position goes in [destination]. */
+    fun targetIn(destination: FsPath): FsPath = segments.fold(destination) { path, name -> path.child(name) }
 
     fun child(name: String): WalkPosition = copy(segments = segments + name)
 

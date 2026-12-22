@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
+import android.database.sqlite.SQLiteException
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
@@ -12,19 +13,28 @@ import kotlinx.coroutines.launch
 
 /**
  * Runs [JobRunner.cancelled] for a job that just ended `Cancelled`, from the cursor its row saved,
- * and saves the records it returns.
+ * and saves the records it returns. The job's temp file is held back from the mount scan until then
+ * ([LeftoverTemps.hold]). A job that `Failed` only gets its leftover temp file deleted.
  * It runs in the queue's scope, off the queue's lock, so a slow delete never holds other changes.
  */
 internal class CancelCleanup(
     private val dao: JobsDao,
     private val runners: Map<JobKind, JobRunner>,
+    private val leftovers: LeftoverTemps,
     private val scope: CoroutineScope,
 ) {
-    fun after(
+    /**
+     * Ends [id] as cancelled: [save] writes the status, then the runner cleans up. The temp file is held
+     * before the write, so the mount scan never deletes it first.
+     */
+    suspend fun cancelled(
         id: JobId,
         request: JobRequest?,
+        save: suspend () -> Unit,
     ) {
-        val runner = request?.let { runners[it.kind] } ?: return
+        leftovers.hold(id)
+        save()
+        val runner = request?.let { runners[it.kind] } ?: return releaseLater(id)
         scope.launch {
             @Suppress("TooGenericExceptionCaught", "SwallowedException") // Best effort, see JobRunner.discard.
             try {
@@ -35,6 +45,20 @@ internal class CancelCleanup(
                 throw e
             } catch (ignored: Exception) {
             }
+            release(id)
+        }
+    }
+
+    /** Deletes the temp file a job that ended left behind. */
+    fun releaseLater(id: JobId) {
+        scope.launch { release(id) }
+    }
+
+    @Suppress("SwallowedException") // Best effort: the temp file goes at the volume's next mount.
+    private suspend fun release(id: JobId) {
+        try {
+            leftovers.release(id)
+        } catch (ignored: SQLiteException) {
         }
     }
 }

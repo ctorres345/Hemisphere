@@ -41,7 +41,7 @@ internal class CopyJobRunner(
     override suspend fun discard(
         request: JobRequest,
         cursor: JobCursor,
-    ) = volumes.discardTemp(cursor)
+    ) = volumes.discardTempIfMounted(cursor)
 
     private companion object {
         const val NO_DESTINATION = "A copy needs a destination folder"

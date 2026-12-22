@@ -29,7 +29,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 internal class CopySpace(
     private val target: FileSystemProvider,
     private val volume: VolumeId,
-    private val limits: VolumeLimits,
+    val limits: VolumeLimits,
     private val resumeAfter: WalkPosition?,
     private val freedRoots: Set<Int>,
 ) {

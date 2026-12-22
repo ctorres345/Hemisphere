@@ -29,8 +29,16 @@ interface JobQueue {
     /** Stops a running job at its next chunk boundary, or holds a queued one. */
     suspend fun pause(id: JobId)
 
-    /** Puts a paused job back in the queue. */
-    suspend fun resume(id: JobId)
+    /**
+     * Puts a paused job back in the queue. One paused with `VolumeUnavailable` goes on only when its
+     * volumes are mounted and the item it stopped in looks as recorded; else it is `Paused` again.
+     * When a volume was only matched by capacity the job is `Paused` with
+     * [JobState.needsVolumeConfirmation], until the user confirms the card: then pass [sameVolume].
+     */
+    suspend fun resume(
+        id: JobId,
+        sameVolume: Boolean = false,
+    )
 
     /** Stops a job for good. A finished job is left as it is. */
     suspend fun cancel(id: JobId)
@@ -38,7 +46,8 @@ interface JobQueue {
     /**
      * Removes Done, Failed and Cancelled jobs and their records. Undo rows are kept, and so is a
      * finished rename whose temp path is still saved: it is the only record of a hidden file, so it
-     * stays until the mount scan settles it.
+     * stays until the mount scan settles it. So does a finished copy or move whose temp file is still
+     * on a card that is out: without its row nothing would ever delete that file.
      */
     suspend fun clearFinished()
 }

@@ -57,7 +57,7 @@ class MountScan
         private suspend fun watch() {
             mounted = emptySet()
             volumes.get().observeVolumes().collect { list ->
-                val now = list.mapTo(mutableSetOf()) { it.id }
+                val now = list.filter { it.isReachable }.mapTo(mutableSetOf()) { it.id }
                 val added = now - mounted
                 mounted = now
                 added.forEach(::launchTasks)
