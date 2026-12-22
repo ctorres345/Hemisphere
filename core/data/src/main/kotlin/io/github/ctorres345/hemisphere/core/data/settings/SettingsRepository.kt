@@ -16,6 +16,12 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
     val settings: Flow<Settings>
 
+    /**
+     * The saved settings now. Unlike [settings] it throws [java.io.IOException] when they cannot be read, for
+     * a caller that must not act on a default: a shorter Trash retention than the user chose deletes files.
+     */
+    suspend fun saved(): Settings
+
     suspend fun setTheme(theme: ThemeSetting)
 
     suspend fun setAccent(accent: Accent)

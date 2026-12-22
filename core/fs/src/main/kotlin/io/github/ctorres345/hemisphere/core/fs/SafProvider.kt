@@ -273,6 +273,8 @@ internal class SafProvider(
         }
     }
 
+    override suspend fun isLink(path: FsPath): Boolean = false
+
     override fun observe(dir: FsPath): Flow<Unit> = emptyFlow()
 
     /** Creates [name] in [parentId] and checks the name it got; a changed name is deleted again. */

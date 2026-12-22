@@ -20,6 +20,9 @@ enum class JobKind(
     Trash(isShort = false),
     Delete(isShort = false),
     Restore(isShort = false),
+
+    /** Deletes Trash items for good; [Delete] never touches the Trash folder. */
+    DeleteFromTrash(isShort = false),
     Rename(isShort = true),
     CreateFolder(isShort = true),
 
@@ -32,6 +35,9 @@ enum class JobKind(
 
     /** Whether a job of this kind can be undone while it still runs. Of a copy only what it replaced comes back. */
     val isUndoable: Boolean get() = this == Move || this == Trash || this == Rename || this == CreateFolder
+
+    /** Whether everything it does is a delete that nothing can undo. */
+    val isPermanentDelete: Boolean get() = this == Delete || this == DeleteFromTrash
 }
 
 /** `Queued → Running → (Paused | WaitingForConflict) → Done | Failed | Cancelled` (architecture §4). */

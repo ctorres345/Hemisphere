@@ -397,8 +397,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   kill the app that has a file open on a pulled card, so after a restart every job is checked. The
   check looks at the removable side of that item: the destination folder is there and the source has
   its recorded size and modified time. If not, the job is `Paused` again. When only the temp file (or
-  the file it became) is missing, which a pull can cause, or when the job is a permanent delete, which
-  records nothing to compare, the user is asked to confirm the card, as below. Trash, rename, and a
+  the file it became) is missing, which a pull can cause, or when the job is a permanent delete (also from Trash), which
+  records nothing to compare, the user is asked to confirm the card, as below. Trash, restore, rename, and a
   copy or move that stopped between items also record nothing; they destroy nothing, so they go on by
   the volume id alone, and a cloned card with the same id is not noticed. A temp file on a
   destination that may have been out is not continued, as its last bytes may never have reached the
@@ -596,12 +596,28 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   ids an unfinished Trash job claims. An item whose info file cannot be written fails and stays
   where it was; a later step that fails takes back the info file and the id folder.
 - `Path=` is UTF-8 percent-encoded per segment (`/` stays the separator); `DeletionDate=` is local
-  time to the second, as the spec writes it. An info file of another version is left alone.
+  time to the second, as the spec writes it. An info file of a later version is left alone.
+- **Unknown origin**: a card may come from anywhere, so its info files are not trusted. A `Path=` that is
+  absolute, has an empty, `.` or `..` segment, or holds one of the app's own names (`.Trash-hemisphere`, the
+  temp names), a broken info file, and an id folder with several entries, none of the name in the info file,
+  make the item "Unknown origin": it is listed without a path (`TrashItem.origin` is `null`), can be deleted forever and is
+  never restored.
 - Room keeps an index of every volume's trash for the Trash screen. It is a cache and can be
   rebuilt by scanning `info/` when a volume mounts.
 - A `.nomedia` file in the trash folder keeps trashed media out of galleries.
-- Retention (30 days by default, adjustable) is enforced when a volume mounts and once a day
-  while the app runs. No background job wakes the device for it.
+- **Retention** (30 days by default, adjustable) is enforced when a volume mounts and once a day
+  while the app runs (`TrashRetention`, a daily task of the mount scan). No background job wakes the device
+  for it. It goes by the info files, not the index. One `DeletionDate=` in the future means that the clock is
+  or was wrong, so the whole run is skipped and the log says why; an info file or a setting that cannot be
+  read stops the run too. A corrupt settings file falls back to the longest choice (90 days). Items an unfinished job claims, and items without a readable
+  date or with one from before the app existed (a reset clock), stay. A clock that is wrong but ahead of every
+  date cannot be told from a device that was off for long.
+- **Empty Trash and delete forever** are one job kind, `DeleteFromTrash`. Its roots are items' id folders, or
+  the Trash folder itself with the ids to delete as options, so only what the user saw goes. It builds every
+  path from an id and refuses any root that is not `.Trash-hemisphere/files/<id>` or the Trash folder. The id
+  folder goes before the info file, and the provider's `delete` never follows a link. When the Trash folder,
+  `files/` or `info/` is itself a link, the volume has no Trash and nothing in it is touched. Emptying every volume
+  queues one job per volume.
 - **Who decides**: Trash is a property of a volume, owned by `core:jobs` (`TrashSupport`), not a
   provider capability. A volume has Trash when its provider has `move`, the volume is a whole
   volume (not a folder granted by hand), and the app can create the trash folder at its root.
@@ -623,7 +639,8 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   - A rename is reversed by a rename, a new folder by `UndoNewFolder` (a short job), all else by `Undo`, a
     long job that goes through the steps backwards. It puts moved entries back (across volumes as a checked
     copy, then delete), restores trashed ones, sends a copy that replaced a file to Trash and restores that
-    file, makes removed source folders again and removes the folders the move made while they are empty (on SAF they stay, as a move's source folders do).
+    file, makes removed source folders again and removes the folders the move made while they are empty (on SAF
+    they stay, as a move's source folders do).
   - Before its first change it looks at every step. An entry that is not there as the job left it (kind, size,
     time; a folder only by kind), a taken old name, or a file no longer in Trash fails the job with nothing
     touched. What changes only later is left as it is: that step is a `Failure` record, the rest goes on, and
@@ -632,8 +649,12 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   - Paths are looked up by name, not by a saved ref, which would follow an entry moved again.
   - Undo of a new folder removes it with `deleteEmptyFolder`, so a file that just arrived in it is safe: a folder
     with anything in it is kept, and the job says so. SAF has no such call, so there the empty folder goes to Trash.
-- **Restore** is a job too. It recreates missing parent folders, and if the original path is
-  taken, it shows the conflict sheet (Skip, Replace, Keep both).
+- **Restore** is a job too. Its roots are the items' id folders. It reads the info file again, recreates
+  missing parent folders, and moves the entry back in one `move`. If the original path is taken, it shows the
+  conflict sheet (Skip, Replace, Keep both); a folder never merges into one that has its name, so that is a
+  conflict with Skip and Keep both. The final path is saved right before the move, so a run that died after it
+  knows that the item is back. The original path is not a claim of the job, since only the info file knows it:
+  a name another job takes meanwhile is a conflict. A finished restore relists every open folder on its volume.
 
 ## 6. State, UI and domain layer
 

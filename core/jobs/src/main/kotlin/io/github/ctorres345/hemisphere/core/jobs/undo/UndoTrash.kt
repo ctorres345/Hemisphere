@@ -8,7 +8,7 @@ import io.github.ctorres345.hemisphere.core.jobs.trash.TrashFolder
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashMover
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
 import io.github.ctorres345.hemisphere.core.jobs.trash.randomId
-import io.github.ctorres345.hemisphere.core.jobs.trash.takeBack
+import io.github.ctorres345.hemisphere.core.jobs.trash.tidy
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -52,10 +52,7 @@ internal class UndoTrash(
                     ?: provider.problemMaking(step.path.parent())
                     ?: SourceMoves(provider).moveWhole(provider, held, step.path).problem()
             }
-        if (problem == null) {
-            takeBack(step.trashId)
-            index.deleteOne(step.path.volume.value, step.trashId)
-        }
+        if (problem == null) tidy(step.trashId, index)
         return problem
     }
 
@@ -86,7 +83,11 @@ internal class UndoTrash(
     private suspend fun TrashFolder.problemWith(step: UndoStep.Restore): UndoProblem? =
         when (val held = provider.stat(heldBy(step))) {
             is FsResult.Ok -> {
-                if (step.isNameFreed) null else provider.problemTaking(step.path)
+                when {
+                    provider.isLink(idFolder(step.trashId)) -> UndoProblem(UndoProblem.NOT_IN_TRASH)
+                    step.isNameFreed -> null
+                    else -> provider.problemTaking(step.path)
+                }
             }
 
             is FsResult.Err -> {

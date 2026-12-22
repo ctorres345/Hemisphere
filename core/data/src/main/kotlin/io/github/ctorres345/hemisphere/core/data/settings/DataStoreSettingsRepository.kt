@@ -15,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.retryWhen
 import java.io.IOException
@@ -53,6 +54,8 @@ internal class DataStoreSettingsRepository(
     override suspend fun setFaceButtons(faceButtons: FaceButtons) = write { it[FACE_BUTTONS] = faceButtons.name }
 
     override suspend fun setTrashRetentionDays(days: Int) = write { it[TRASH_RETENTION_DAYS] = days.coerceAtLeast(1) }
+
+    override suspend fun saved(): Settings = store.data.first().toSettings()
 
     override suspend fun setLayoutPin(
         orientation: Orientation,

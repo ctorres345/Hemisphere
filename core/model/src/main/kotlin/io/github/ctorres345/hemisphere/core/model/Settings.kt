@@ -35,6 +35,9 @@ data class Settings(
 
     companion object {
         const val DEFAULT_TRASH_RETENTION_DAYS = 30
+
+        /** The longest choice: what a lost setting falls back to, since a shorter one would delete files. */
+        const val LONGEST_TRASH_RETENTION_DAYS = 90
         val DEFAULT = Settings()
     }
 }

@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
+import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
@@ -21,10 +22,12 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.encode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -44,11 +47,21 @@ internal class TrashTestKit(
     val trashRunner = TrashJobRunner(volumes, locks, support, jobs.database, { NOW }) { ids.removeFirst() }
     val scan = TrashScan(jobs.database, support, locks)
 
+    val restoreRunner =
+        RestoreJobRunner(volumes, locks, support, OldFiles(volumes, locks, support, jobs.database), jobs.database)
+    val deleteRunner = DeleteFromTrashJobRunner(volumes, locks, support, jobs.database)
+    val repository = RoomTrashRepository(volumes, jobs.database, Dispatchers.IO)
+
     val queue by lazy {
         jobs.queue(
             runners =
                 JobKind.entries.associateWith { jobs.runner } +
-                    mapOf(JobKind.Trash to trashRunner, JobKind.Delete to PermanentDeleteJobRunner(volumes, locks)),
+                    mapOf(
+                        JobKind.Trash to trashRunner,
+                        JobKind.Delete to PermanentDeleteJobRunner(volumes, locks),
+                        JobKind.Restore to restoreRunner,
+                        JobKind.DeleteFromTrash to deleteRunner,
+                    ),
         )
     }
 
@@ -64,6 +77,27 @@ internal class TrashTestKit(
     suspend fun folder(path: FsPath) {
         memory.createDirectory(path)
     }
+
+    /** Puts an item in Trash as an earlier run of the app left it, with [info] as its info file's text. */
+    suspend fun trashed(
+        id: String,
+        name: String,
+        info: String,
+        text: String = "x",
+    ) {
+        support.hasTrash(root.volume)
+        file(trash.infoFile(id), info)
+        folder(trash.idFolder(id))
+        file(trash.idFolder(id).child(name), text)
+    }
+
+    /** As the other [trashed], deleted from [path] at [deletedAt]. */
+    suspend fun trashed(
+        id: String,
+        vararg path: String,
+        deletedAt: LocalDateTime = NOW,
+        text: String = "x",
+    ) = trashed(id, path.last(), TrashInfo(path.toList(), deletedAt).text(), text)
 
     suspend fun run(request: JobRequest): JobStatus {
         val id = (queue.enqueue(request) as EnqueueResult.Accepted).id
@@ -111,6 +145,12 @@ internal class TrashTestKit(
         return awaitEnd(JobId(id))
     }
 
+    /** Trash holds these items and no other, each with its info file. */
+    suspend fun assertInTrash(vararg ids: String) {
+        assertEquals(ids.toList(), names(trash.files))
+        assertEquals(ids.map { it + TrashInfo.EXTENSION }, names(trash.info))
+    }
+
     suspend fun exists(path: FsPath): Boolean = memory.stat(path) is FsResult.Ok
 
     suspend fun text(path: FsPath): String = (memory.openRead(path) as FsResult.Ok).value.use { String(it.readBytes()) }
@@ -140,8 +180,17 @@ internal class WatchedProvider(
 
     @Volatile var failMoves = false
 
+    val links = CopyOnWriteArrayList<FsPath>()
+
+    override suspend fun isLink(path: FsPath): Boolean = path in links
+
     /** The move happens, then reports an error, as a SAF move whose rename and undo both fail. */
     @Volatile var failAfterMove = false
+
+    /** The entry is renamed in its folder and `move` fails, as a SAF move whose second step and undo both fail. */
+    @Volatile var failAfterRename = false
+
+    @Volatile var onRename: suspend () -> Unit = {}
 
     @Volatile var failCreateDirectory = false
 
@@ -185,9 +234,22 @@ internal class WatchedProvider(
         to: FsPath,
     ): FsResult<Entry> {
         log += "move ${from.segments.joinToString("/")} -> ${to.segments.joinToString("/")}"
-        if (failMoves) return FsResult.Err(FsError.Io("injected"))
-        val moved = inner.move(from, to)
-        return if (failAfterMove) FsResult.Err(FsError.Io("injected after the move")) else moved
+        return when {
+            failMoves -> {
+                FsResult.Err(FsError.Io("injected"))
+            }
+
+            failAfterRename -> {
+                inner.rename(from, checkNotNull(to.name))
+                onRename()
+                FsResult.Err(FsError.Io("injected after the rename"))
+            }
+
+            else -> {
+                val moved = inner.move(from, to)
+                if (failAfterMove) FsResult.Err(FsError.Io("injected after the move")) else moved
+            }
+        }
     }
 
     override suspend fun delete(path: FsPath): FsResult<Unit> {

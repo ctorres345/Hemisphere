@@ -65,7 +65,10 @@ internal suspend fun FileSystemProvider.problemHoldingFolder(path: FsPath): Undo
         is FsResult.Err -> if (found.error == FsError.NotFound) null else UndoProblem(found.error)
     }
 
-/** Makes the folder [path] with its missing parents; why it cannot, or `null` when the folder is there. */
+/**
+ * Makes the folder [path] with its missing parents; why it cannot, or `null` when the folder is there. A link in
+ * its place is refused: it could lead anywhere.
+ */
 internal suspend fun FileSystemProvider.problemMaking(path: FsPath): UndoProblem? {
     val error = makeFolders(path)
     return if (error == null) null else UndoProblem(error)
@@ -74,7 +77,11 @@ internal suspend fun FileSystemProvider.problemMaking(path: FsPath): UndoProblem
 private suspend fun FileSystemProvider.makeFolders(path: FsPath): FsError? =
     when (val found = stat(path)) {
         is FsResult.Ok -> {
-            FsError.AlreadyExists.takeIf { found.value.kind != Entry.Kind.Folder }
+            when {
+                isLink(path) -> FsError.Unsupported
+                found.value.kind != Entry.Kind.Folder -> FsError.AlreadyExists
+                else -> null
+            }
         }
 
         is FsResult.Err -> {

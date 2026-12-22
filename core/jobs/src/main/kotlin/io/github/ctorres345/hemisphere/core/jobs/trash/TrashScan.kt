@@ -1,7 +1,6 @@
 package io.github.ctorres345.hemisphere.core.jobs.trash
 
 import androidx.room.withTransaction
-import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.MountTask
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
 import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
@@ -9,8 +8,6 @@ import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.TrashIndexEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.model.Entry
-import io.github.ctorres345.hemisphere.core.model.FsPath
-import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import javax.inject.Inject
 
@@ -21,8 +18,8 @@ import javax.inject.Inject
  *
  * - an id an unfinished Trash job claims (saved in its cursor) is left as it is;
  * - an info file whose id folder is missing or empty is deleted with that folder;
- * - an info file this app cannot read (another version, a broken line) is left alone, unindexed;
- * - every other one becomes a row.
+ * - an info file of a later version is left alone, unindexed;
+ * - every other one becomes a row, without its original path when that is broken or not trusted.
  *
  * The volume's other rows are dropped. Any I/O error has the scan try again later.
  */
@@ -46,12 +43,7 @@ internal class TrashScan
             trash: TrashFolder,
         ): Boolean {
             val claimed = claimedIds(volume)
-            val ids =
-                trash.provider
-                    .names(
-                        trash.info,
-                    )?.mapNotNull { idOf(trash.info.child(it)) }
-                    ?.minus(claimed.toSet())
+            val ids = trash.ids()?.minus(claimed.toSet())
             val looks = ids?.map { look(trash, it) }
             val rows = looks?.takeIf { Look.Failed !in it }?.mapNotNull { (it as? Look.Row)?.row }
             if (rows != null) {
@@ -69,13 +61,12 @@ internal class TrashScan
             id: String,
         ): Look {
             val read = trash.provider.readInfo(trash.infoFile(id))
-            val info = read?.getOrNull()
-            val held = info?.let { trash.provider.hasEntry(trash.idFolder(id)) }
+            val held = trash.provider.entries(trash.idFolder(id))
             return when {
                 read == null -> Look.Failed
-                info == null -> Look.Skip
+                read is InfoFile.LaterVersion -> Look.Skip
                 held == null -> Look.Failed
-                held -> Look.Row(trashRow(trash.root, id, info))
+                held.isNotEmpty() -> trash.row(id, read, held)?.let(Look::Row) ?: Look.Skip
                 else -> if (trash.takeBack(id)) Look.Skip else Look.Failed
             }
         }
@@ -93,18 +84,9 @@ internal class TrashScan
         private suspend fun claimedIds(volume: VolumeId): List<String> =
             index
                 .unfinishedTrashJobs(FINISHED)
-                .mapNotNull {
-                    it
-                        .savedCursor()
-                        .tempPath
-                        ?.takeIf { path -> path.volume == volume }
-                        ?.let(::idOf)
-                }
+                .mapNotNull { it.savedCursor().trashingId(volume) }
     }
 
-/** The file names in [folder]; empty when it is missing, `null` on another error. */
-private suspend fun FileSystemProvider.names(folder: FsPath): List<String>? =
-    entries(folder)?.filter { it.kind == Entry.Kind.File }?.map { it.name }
-
-/** `true` when [folder] holds an entry, `false` when it is empty or missing, `null` on another error. */
-private suspend fun FileSystemProvider.hasEntry(folder: FsPath): Boolean? = entries(folder)?.isNotEmpty()
+/** The ids the info files name; empty when there is no Trash folder yet, `null` on another error. */
+internal suspend fun TrashFolder.ids(): List<String>? =
+    provider.entries(info)?.filter { it.kind == Entry.Kind.File }?.mapNotNull { idOf(info.child(it.name)) }

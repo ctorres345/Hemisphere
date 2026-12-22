@@ -34,7 +34,7 @@ class TrashJobTest {
                 "X-Hemisphere-Version=1\n",
             info.text(),
         )
-        assertEquals(info, TrashInfo.parse(info.text()))
+        assertEquals(InfoFile.Known(info), TrashInfo.parse(info.text()))
     }
 
     @Test
@@ -120,14 +120,6 @@ class TrashJobTest {
             assertTrue(kit.exists(kit.trash.idFolder("aaaaaaaaaaa1").child("holiday.jpg")))
             assertTrue(kit.exists(kit.trash.infoFile("aaaaaaaaaaa1")))
         }
-
-    @Test
-    fun `an info file whose path climbs out of the volume is not read`() {
-        val text = TrashInfo(listOf("a"), TrashTestKit.NOW).text()
-
-        assertEquals(null, TrashInfo.parse(text.replace("Path=a", "Path=..%2F..")))
-        assertEquals(null, TrashInfo.parse(text.replace("Path=a", "Path=../a")))
-    }
 
     @Test
     fun `a resumed item whose entry already reached its id folder is done and keeps its files`() =

@@ -29,6 +29,8 @@ class FakeSettingsRepository(
             it.copy(trashRetentionDays = days.coerceAtLeast(1))
         }
 
+    override suspend fun saved(): Settings = state.value
+
     override suspend fun setLayoutPin(
         orientation: Orientation,
         pin: LayoutPin,

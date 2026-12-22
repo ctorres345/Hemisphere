@@ -11,6 +11,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
 
 // Paths are stored in their v1 text form (`FsPath.encode()`), never as keys (PathCodec.kt).
 // Statuses, kinds and record types are stored by enum name.
@@ -140,8 +141,16 @@ internal data class TrashIndexEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "volume_id") val volumeId: String,
     @ColumnInfo(name = "trash_name") val trashName: String,
-    @ColumnInfo(name = "original_path") val originalPath: String,
-    @ColumnInfo(name = "deleted_at") val deletedAt: Long,
+    /** The entry's own name. */
+    val name: String,
+    /** Its [io.github.ctorres345.hemisphere.core.model.Entry.Kind], by name. */
+    val kind: String,
+    /** A file's bytes. */
+    val size: Long?,
+    /** `null` for an item of unknown origin, which cannot be restored. */
+    @ColumnInfo(name = "original_path") val originalPath: String?,
+    /** `null` when its info file has no readable date. */
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long?,
 )
 
 @Dao
@@ -153,16 +162,19 @@ internal interface TrashDao {
     @Query("SELECT * FROM trash_index WHERE volume_id = :volume ORDER BY trash_name")
     suspend fun onVolume(volume: String): List<TrashIndexEntity>
 
+    @Query("SELECT * FROM trash_index ORDER BY deleted_at DESC, id")
+    fun observe(): Flow<List<TrashIndexEntity>>
+
+    @Query("DELETE FROM trash_index WHERE volume_id = :volume AND trash_name = :trashName")
+    suspend fun deleteOne(
+        volume: String,
+        trashName: String,
+    )
+
     @Query("DELETE FROM trash_index WHERE volume_id = :volume AND trash_name NOT IN (:keep)")
     suspend fun deleteOnVolumeExcept(
         volume: String,
         keep: List<String>,
-    )
-
-    @Query("DELETE FROM trash_index WHERE volume_id = :volume AND trash_name = :id")
-    suspend fun deleteOne(
-        volume: String,
-        id: String,
     )
 
     @Query("DELETE FROM trash_index")

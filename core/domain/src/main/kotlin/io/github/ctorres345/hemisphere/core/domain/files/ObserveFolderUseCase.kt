@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.Listing
 import kotlinx.coroutines.CoroutineDispatcher
@@ -154,8 +155,11 @@ class ObserveFolderUseCase
 /**
  * Whether this job changed [dir]'s entries: [dir] is its destination, holds one of its roots (a rename,
  * a new folder, an entry moved or deleted), or is a root or inside one (a folder moved away).
+ * A restore's roots are in Trash and do not say where its items went, so it counts for every folder on
+ * their volume.
  */
 internal fun JobState.touches(dir: FsPath): Boolean {
+    if (kind == JobKind.Restore) return roots.any { it.volume == dir.volume }
     val open = dir.nameKey()
     val target = destination
     return (target != null && open == target.nameKey()) ||
