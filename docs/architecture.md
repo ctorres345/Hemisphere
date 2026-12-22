@@ -809,7 +809,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   `core:platform`.
 - Each tab keeps its own back stack of `FsPath` in `TabState`, saved across process death
   (section 6.1). History is capped at 50 folders per tab, so saved state stays small.
-- When a volume goes away, its folders leave every pane's history. A pane showing one opens the home
+- When a volume goes away, or can no longer be read, its folders leave every pane's history. A pane showing one opens the home
   folder with a short message; a pane showing another volume keeps its folder, listing and selection.
 - Back restores the scroll anchor, so a gamepad user lands on the folder they left, not the
   first row.

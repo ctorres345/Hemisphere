@@ -1,12 +1,16 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.fs.AppHomeVolume
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -15,6 +19,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -61,6 +66,28 @@ class ObservePlacesUseCaseTest {
 
             assertEquals(null, places.cardFree())
             assertEquals(70L, places.first { it.volume.id == usb.id }.freeBytes)
+        }
+
+    @Test
+    fun `a card that hangs and cannot be cancelled still leaves the list when removed`() =
+        runTest {
+            val hung = CompletableDeferred<Unit>()
+            val stuck =
+                object : FileSystemProvider by cardProvider {
+                    override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> =
+                        withContext(NonCancellable) {
+                            hung.await()
+                            cardProvider.freeSpace(volume)
+                        }
+                }
+            repository.mount(card, stuck)
+            val seen = collectEmissions()
+
+            repository.unmount(card.id)
+            runCurrent()
+
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), seen.last().ids())
+            hung.complete(Unit)
         }
 
     @Test

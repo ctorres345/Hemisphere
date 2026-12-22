@@ -27,10 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -106,9 +104,8 @@ private fun DrawerSheet(
     val title = stringResource(R.string.places_title)
     val mode = LocalInputMode.current
     val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    // The focused row can go: its card is pulled out, or was granted and needs no "Grant access" now.
-    LaunchedEffect(mode.showsFocus, focused) { if (mode.showsFocus && !focused) focus.requestFocus() }
+    val focusInside = remember { mutableStateOf(false) }
+    KeepFocusInside(focusInside.value, focus)
     val style = PlaceRowStyle(height = mode.rowHeight, icon = HemisphereSizes.placeIcon)
     Column(
         modifier =
@@ -120,7 +117,7 @@ private fun DrawerSheet(
                 .semantics {
                     paneTitle = title
                     isTraversalGroup = true
-                }.onFocusChanged { focused = it.hasFocus }
+                }.onFocusChanged { focusInside.value = it.hasFocus }
                 .focusRequester(focus)
                 .focusProperties { onExit = { if (ui.drawerOpen) cancelFocusChange() } }
                 .focusGroup()
@@ -136,6 +133,16 @@ private fun DrawerSheet(
         TrashRow(style, onChoice)
         SettingsRow(style, onChoice)
     }
+}
+
+/** Asks for focus when it is not [inside] on a gamepad or keyboard, as after its row left the list. */
+@Composable
+private fun KeepFocusInside(
+    inside: Boolean,
+    focus: FocusRequester,
+) {
+    val showsFocus = LocalInputMode.current.showsFocus
+    LaunchedEffect(showsFocus, inside) { if (showsFocus && !inside) focus.requestFocus() }
 }
 
 private fun Modifier.consumeTaps() = pointerInput(Unit) { detectTapGestures {} }

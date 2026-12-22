@@ -155,13 +155,18 @@ private fun RowScope.Pane(
                 }
             }
         }
-        // Without rows a Dual pane takes focus itself, or the D-pad could not reach it.
-        val rows = if (look.dual && tab.hasNoRows) Modifier.focusRing().focusable() else Modifier.focusGroup()
         SteppedDownText(enabled = !look.active) {
-            TabContent(tab, onPaneIntent, handle, Modifier.weight(1f).focusRequester(handle.focus).then(rows))
+            TabContent(
+                tab,
+                onPaneIntent,
+                handle,
+                Modifier.weight(1f).focusRequester(handle.focus).focusableAsWhole(look.dual && tab.hasNoRows),
+            )
         }
     }
 }
+
+private fun Modifier.focusableAsWhole(whole: Boolean) = if (whole) focusRing().focusable() else focusGroup()
 
 /**
  * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the

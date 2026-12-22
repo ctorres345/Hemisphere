@@ -94,9 +94,9 @@ private fun reduceTab(
 
 /** The tab without the folders on volumes that are gone. The open folder stays as it is, or home opens. */
 private fun TabState.keptOn(volumes: PaneResult.VolumesChanged): TabState {
-    val left = backStack.keptOn(volumes.mounted)
+    val left = backStack.keptOn(volumes.readable)
     if (left == backStack) return this
-    val stays = folder.volume in volumes.mounted
+    val stays = folder.volume in volumes.readable
     val next = if (stays || left.lastOrNull() == volumes.home) left else left.pushed(volumes.home)
     val anchors = anchors.keptFor(next)
     return if (stays) copy(backStack = next, anchors = anchors) else TabState(backStack = next, anchors = anchors)

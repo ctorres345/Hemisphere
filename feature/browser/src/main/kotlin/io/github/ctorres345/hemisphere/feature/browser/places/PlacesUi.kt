@@ -95,8 +95,10 @@ internal fun FocusWhenListed(
     val listed = tab.listing.complete || tab.listing.entries.isNotEmpty()
     LaunchedEffect(pane.focusWhenListed, listed) {
         if (!pane.focusWhenListed || !listed) return@LaunchedEffect
-        withFrameNanos {} // the list composes its rows as it is laid out
+        awaitLayout()
         pane.focusWhenListed = false
         if (showsFocus && !pane.focus.requestFocus()) ifNoRows?.requestFocus()
     }
 }
+
+private suspend fun awaitLayout() = withFrameNanos {}

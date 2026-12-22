@@ -13,7 +13,7 @@
     <string name="places_close">Close Places</string>
     <!-- Read by TalkBack as what a tap on the collapsed rail does. -->
     <string name="places_expand">Show names</string>
-    <string name="places_volume_removed">That storage was removed. Showing the home folder.</string>
+    <string name="places_volume_removed">That storage isn\'t available any more. Showing the home folder.</string>
     <string name="browser_pane_left">Left pane</string>
     <string name="browser_pane_right">Right pane</string>
     <string name="browser_pane_active">%1$s, active</string>

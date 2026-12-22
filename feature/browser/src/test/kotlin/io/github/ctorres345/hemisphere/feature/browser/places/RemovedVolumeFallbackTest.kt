@@ -58,6 +58,21 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
         }
 
     @Test
+    fun `a folder granted by hand falls back when its card is pulled and it only asks for a grant`() =
+        runTest(main.dispatcher) {
+            val viewModel = dualWithCardOnTheRight()
+
+            volumes.mount(card.copy(kind = Volume.Kind.GrantedFolder, access = Volume.Access.NeedsGrant), cardProvider)
+
+            assertEquals(listOf(home), viewModel.pane(PaneId.Right).tab.backStack)
+            assertEquals(
+                BrowserMessage.Kind.VolumeRemoved,
+                viewModel.state.value.message
+                    ?.kind,
+            )
+        }
+
+    @Test
     fun `the other pane is untouched`() =
         runTest(main.dispatcher) {
             val viewModel = dualWithCardOnTheRight()

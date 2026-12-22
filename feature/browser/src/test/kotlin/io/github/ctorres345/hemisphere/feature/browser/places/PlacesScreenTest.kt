@@ -89,7 +89,7 @@ class PlacesScreenTest {
                 HemisphereTheme {
                     BrowserScreen(
                         state = state,
-                        onIntent = ::onIntent,
+                        onIntent = ::recordAndOpenPlace,
                         onOpenTrash = { trash++ },
                         onOpenSettings = { settings++ },
                     )
@@ -100,8 +100,7 @@ class PlacesScreenTest {
         intents.clear()
     }
 
-    /** Opens the place as the ViewModel does; its listing comes later, with [list]. */
-    private fun onIntent(intent: BrowserIntent) {
+    private fun recordAndOpenPlace(intent: BrowserIntent) {
         intents += intent
         if (intent !is BrowserIntent.OpenPlace) return
         val root =
@@ -290,6 +289,20 @@ class PlacesScreenTest {
 
         assertEquals(listOf(sdCard), opened())
         clickableRow("SD card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the D-pad reaches an empty pane in Dual`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        state = state.copy(shell = state.shell.copy(activePane = PaneId.Right))
+        list()
+        state = state.copy(shell = state.shell.copy(activePane = PaneId.Left))
+        compose.onNodeWithText("Albums").requestFocus()
+        intents.clear()
+
+        press(Key.DirectionRight)
+
+        assertEquals(listOf<BrowserIntent>(BrowserIntent.Activate(PaneId.Right)), intents)
     }
 
     @Test

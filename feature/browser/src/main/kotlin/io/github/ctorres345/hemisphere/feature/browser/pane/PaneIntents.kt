@@ -61,11 +61,11 @@ sealed interface PaneResult {
     data object WentBack : PaneResult
 
     /**
-     * Only [mounted] volumes are left: folders on any other leave the history, and [home] opens if the
+     * Only [readable] volumes are left: folders on any other leave the history, and [home] opens if the
      * open folder was one of them.
      */
     data class VolumesChanged(
-        val mounted: Set<VolumeId>,
+        val readable: Set<VolumeId>,
         val home: FsPath,
     ) : PaneResult
 

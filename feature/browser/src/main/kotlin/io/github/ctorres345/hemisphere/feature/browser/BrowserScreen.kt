@@ -211,7 +211,6 @@ internal fun TabContent(
 
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
-            // Not keyed on the history's size: a removed volume shortens it under a folder that stays open.
             key(tab.folder.key) {
                 EntryList(tab, onIntent = onIntent, modifier = modifier, handle = handle)
             }
