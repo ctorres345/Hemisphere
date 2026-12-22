@@ -118,6 +118,14 @@ class UndoTest {
         }
 
     @Test
+    fun `undo of an empty folder merged into another makes it again`() =
+        runBlocking {
+            kit.memory.addFolder(roms)
+            kit.memory.addFolder(games.child("ROMs"))
+            assertUndoRestores(move(games, roms))
+        }
+
+    @Test
     fun `undo of a move with Keep both gives the old names back`() =
         runBlocking {
             seed()

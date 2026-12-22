@@ -198,6 +198,43 @@ class UndoStopTest {
         }
 
     @Test
+    fun `old Trash items a waiting undo needs are not cleared`() =
+        runBlocking<Unit> {
+            seed()
+            val before = kit.tree()
+            val job = kit.run(trash(first))
+            val undo = killedInFirstStep(job)
+
+            assertTrue(kit.clearTrashAfterAMonth().isEmpty())
+
+            val restarted = kit.newQueue()
+            restarted.resume(undo)
+            assertEquals(JobStatus.Done, kit.awaitEnd(undo, on = restarted).status)
+            assertEquals(before, kit.tree())
+        }
+
+    @Test
+    fun `an undo whose steps are gone fails instead of doing nothing`() =
+        runBlocking<Unit> {
+            seed()
+            val undo = killedInFirstStep(kit.run(trash(first)))
+            val row =
+                kit.jobs.database
+                    .undo()
+                    .claimed()
+                    .single()
+            val restarted = kit.newQueue()
+            restarted.undoable()
+            kit.jobs.database
+                .undo()
+                .delete(row)
+
+            restarted.resume(undo)
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(undo, on = restarted).status)
+        }
+
+    @Test
     fun `the cleanup of a cancelled job never replaces the undo of a job that ended after it`() =
         runBlocking<Unit> {
             seed()

@@ -645,6 +645,7 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
     time; a folder only by kind), a taken old name, or a file no longer in Trash fails the job with nothing
     touched. What changes only later is left as it is: that step is a `Failure` record, the rest goes on, and
     the job ends `Failed` and says so. Nothing is overwritten.
+  - The daily clean-up of old Trash items skips those a queued or paused reverse job still needs.
   - After a restart or a swapped card it goes on by the volume id alone, as it checks each entry itself.
   - Paths are looked up by name, not by a saved ref, which would follow an entry moved again.
   - Undo of a new folder removes it with `deleteEmptyFolder`, so a file that just arrived in it is safe: a folder

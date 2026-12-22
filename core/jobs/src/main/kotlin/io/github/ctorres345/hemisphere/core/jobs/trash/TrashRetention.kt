@@ -91,7 +91,7 @@ internal class TrashRetention(
 
 /**
  * The items on [volume] that unfinished jobs are about: the one a Trash job or a Replace is putting there,
- * and those a restore or a delete is taking out.
+ * and those a restore, a delete or an Undo is taking out.
  */
 internal suspend fun StateDatabase.claimedTrashIds(volume: VolumeId): Set<String> =
     jobs()
@@ -105,7 +105,7 @@ internal suspend fun StateDatabase.claimedTrashIds(volume: VolumeId): Set<String
                 }
             val taken = request?.let(TrashRequests::places).orEmpty().filter { it.volume == volume }
             taken.mapNotNull { it.trashId() } + listOfNotNull(cursor.trashingId(volume), replacing)
-        }.toSet()
+        }.toSet() + undo().claimedTrashIds()
 
 /** The item on [volume] that this place of a Trash job is putting there. */
 internal fun JobCursor.trashingId(volume: VolumeId): String? = tempPath?.takeIf { it.volume == volume }?.let(::idOf)

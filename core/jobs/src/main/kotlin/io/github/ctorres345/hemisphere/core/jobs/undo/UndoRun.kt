@@ -209,7 +209,7 @@ internal class UndoRun(
     ): UndoProblem? =
         withContext(NonCancellable) {
             trash.setAside(path, stopped?.replacing) { id ->
-                checkpoint(cursor.copy(currentItem = at.encode(), replacing = id))
+                checkpoint(cursor.copy(currentItem = at.encode(), target = path, replacing = id))
             }
         }
 

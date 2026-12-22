@@ -59,6 +59,7 @@ internal class UndoJobRunner(
     override suspend fun run(job: JobContext) {
         val steps = stepsOf(job.request) ?: throw JobFailedException(NOTHING_SAVED)
         val count = steps.count()
+        if (count == 0) throw JobFailedException(NOTHING_SAVED)
         job.request.volumes.forEach { volumes.awaitVolume(it) }
         val jobVolumes = JobVolumes(volumes, job.request)
         val files = FileReturn(job, volumes, FileReturn.Copying(oldFiles, jobVolumes, ioDispatcher, sizes))

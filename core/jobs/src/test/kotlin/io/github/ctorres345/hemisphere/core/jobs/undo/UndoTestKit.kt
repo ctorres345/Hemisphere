@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRetention
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
+import java.time.LocalDateTime
 
 /**
  * Every undoable job and its reverse over two volumes, internal storage and an SD card, held by one
@@ -133,6 +135,20 @@ internal class UndoTestKit(
                 .onVolume(it.volume.value)
                 .size
         }
+
+    /** Runs the clean-up of old Trash items as if a month had passed; the ids it deleted. */
+    suspend fun clearTrashAfterAMonth(): Set<String> {
+        val before = trashIds()
+        val nextMonth = LocalDateTime.now().plusDays(31)
+        TrashRetention(jobs.database, support, jobs.locks, { 30 }) { nextMonth }.onMount(sd.volume)
+        return before - trashIds()
+    }
+
+    private suspend fun trashIds(): Set<String> =
+        jobs.database
+            .trash()
+            .onVolume(sd.volume.value)
+            .mapTo(mutableSetOf()) { it.trashName }
 
     fun close() = jobs.close()
 

@@ -71,8 +71,11 @@ internal interface UndoDao {
         jobId: Long,
     )
 
-    /** How many entries the job changed: moved, trashed, renamed or made. */
-    @Query("SELECT COUNT(*) FROM records WHERE job_id = :jobId AND type IN ('UndoStep', 'FolderMade')")
+    /** How many entries the job changed: moved, trashed, renamed, made or, as an emptied folder, removed. */
+    @Query(
+        "SELECT COUNT(*) FROM records WHERE job_id = :jobId " +
+            "AND type IN ('UndoStep', 'FolderMade', 'SourceFolderRemoved')",
+    )
     suspend fun changes(jobId: Long): Int
 
     /** How many files the job sent to Trash for a Replace. */
@@ -97,6 +100,13 @@ internal interface UndoDao {
     /** The newest undo nobody took yet, without its paths. */
     @Query("SELECT job_id, created_at FROM undo WHERE claimed = 0 ORDER BY id DESC LIMIT 1")
     suspend fun lastJob(): UndoableRow?
+
+    /** The Trash ids (12 characters) reverse jobs still need; a detail that only looks like one does no harm. */
+    @Query(
+        "SELECT detail FROM undo_steps JOIN undo ON undo.id = undo_steps.undo_id " +
+            "WHERE claimed = 1 AND LENGTH(detail) = 12",
+    )
+    suspend fun claimedTrashIds(): List<String>
 
     @Query("SELECT MAX(id) FROM undo")
     suspend fun newest(): Long?
