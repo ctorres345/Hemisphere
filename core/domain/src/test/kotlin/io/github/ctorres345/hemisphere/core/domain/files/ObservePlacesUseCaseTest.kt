@@ -25,8 +25,7 @@ class ObservePlacesUseCaseTest {
     private val repository = FakeVolumeRepository()
     private val observe = ObservePlacesUseCase(ObserveVolumesUseCase(repository), repository)
 
-    /** Every list the use case emits, in order, while the test runs. */
-    private fun TestScope.collect(refresh: Flow<Unit> = emptyFlow()): List<List<Place>> {
+    private fun TestScope.collectEmissions(refresh: Flow<Unit> = emptyFlow()): List<List<Place>> {
         val seen = mutableListOf<List<Place>>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe(refresh).collect { seen += it } }
         return seen
@@ -41,7 +40,7 @@ class ObservePlacesUseCaseTest {
         runTest {
             repository.mount(card, cardProvider)
             val stall = cardProvider.stallNext(FsCall.FreeSpace)
-            val seen = collect()
+            val seen = collectEmissions()
 
             assertEquals(listOf(null), seen.map { it.cardFree() })
 
@@ -51,11 +50,25 @@ class ObservePlacesUseCaseTest {
         }
 
     @Test
+    fun `a slow card does not hold back another card's free space`() =
+        runTest {
+            val usb = Volume(VolumeId("usb"), "USB drive", Volume.Kind.Usb)
+            repository.mount(card, cardProvider)
+            repository.mount(usb, InMemoryProvider().apply { setCapacity(usb.id, 70) })
+            cardProvider.stallNext(FsCall.FreeSpace)
+
+            val places = collectEmissions().last()
+
+            assertEquals(null, places.cardFree())
+            assertEquals(70L, places.first { it.volume.id == usb.id }.freeBytes)
+        }
+
+    @Test
     fun `a refresh reads the free space again, and keeps the old value until then`() =
         runTest {
             repository.mount(card, cardProvider)
             val refresh = MutableSharedFlow<Unit>()
-            val seen = collect(refresh)
+            val seen = collectEmissions(refresh)
 
             cardProvider.setCapacity(card.id, 40)
             refresh.emit(Unit)
@@ -67,7 +80,7 @@ class ObservePlacesUseCaseTest {
     @Test
     fun `a card appears when mounted and goes when removed`() =
         runTest {
-            val seen = collect()
+            val seen = collectEmissions()
             assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), seen.last().ids())
 
             repository.mount(card, cardProvider)
@@ -85,6 +98,6 @@ class ObservePlacesUseCaseTest {
         runTest {
             repository.mount(Volume(AppHomeVolume, "App files", Volume.Kind.Internal), InMemoryProvider())
 
-            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), collect().last().ids())
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), collectEmissions().last().ids())
         }
 }

@@ -23,6 +23,8 @@ class PlacesReducerTest : BrowserViewModelFixture() {
 
     private val BrowserViewModel.placeIds get() = state.value.places.map { it.volume.id }
 
+    private fun BrowserViewModel.resumeOnOpening() = onIntent(BrowserIntent.Resumed)
+
     private fun BrowserViewModel.folderOf(pane: PaneId) =
         state.value.panes
             .getValue(pane)
@@ -104,7 +106,7 @@ class PlacesReducerTest : BrowserViewModelFixture() {
             cardProvider.setCapacity(card.id, 100)
             volumes.mount(card, cardProvider)
             val viewModel = viewModel()
-            viewModel.onIntent(BrowserIntent.Resumed) // the resume that opens the screen
+            viewModel.resumeOnOpening()
 
             fun free() =
                 viewModel.state.value.places

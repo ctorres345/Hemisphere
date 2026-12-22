@@ -20,6 +20,8 @@ internal object PlacesSamples {
     private val SD = Volume(VolumeId("sd"), "SD card", Volume.Kind.SdCard)
     private val USB = Volume(VolumeId("usb"), "USB drive", Volume.Kind.Usb)
 
+    val home = INTERNAL.root()
+
     fun state(
         layout: PaneLayout,
         sdAccess: Volume.Access = Volume.Access.Ready,
@@ -27,7 +29,7 @@ internal object PlacesSamples {
         shell = ShellState(layout = layout),
         panes =
             mapOf(
-                PaneId.Left to pane(INTERNAL.root(), "Albums", "Download"),
+                PaneId.Left to pane(home, "Albums", "Download"),
                 PaneId.Right to pane(USB.root(), "ROMs", "Saves"),
             ),
         places =

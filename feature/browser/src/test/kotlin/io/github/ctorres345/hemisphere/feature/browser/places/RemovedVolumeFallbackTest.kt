@@ -30,8 +30,7 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
 
     private fun BrowserViewModel.pane(id: PaneId) = state.value.panes.getValue(id)
 
-    /** Dual, with the card open on the right and home on the left. */
-    private fun onCard(): BrowserViewModel {
+    private fun dualWithCardOnTheRight(): BrowserViewModel {
         provider.addFolder(home, folder("Music"))
         volumes.mount(card, cardProvider)
         return viewModel().apply {
@@ -44,7 +43,7 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
     @Test
     fun `the pane opens home, listed, with the message`() =
         runTest(main.dispatcher) {
-            val viewModel = onCard()
+            val viewModel = dualWithCardOnTheRight()
 
             volumes.unmount(card.id)
 
@@ -61,7 +60,7 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
     @Test
     fun `the other pane is untouched`() =
         runTest(main.dispatcher) {
-            val viewModel = onCard()
+            val viewModel = dualWithCardOnTheRight()
             val left = viewModel.pane(PaneId.Left)
 
             volumes.unmount(card.id)

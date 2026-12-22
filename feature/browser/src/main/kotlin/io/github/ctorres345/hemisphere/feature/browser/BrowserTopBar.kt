@@ -53,7 +53,7 @@ internal fun BrowserTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = { if (!dual) PlacesButton(onOpenPlaces, Modifier.focusRequester(placesFocus)) },
+            navigationIcon = { if (!dual) OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesFocus)) },
             actions = { LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) }) },
             expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
@@ -67,9 +67,8 @@ internal fun BrowserTopBar(
     }
 }
 
-/** Opens the Places drawer (prototype `.ib` with `data-act="drawer"`). */
 @Composable
-private fun PlacesButton(
+private fun OpenPlacesButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

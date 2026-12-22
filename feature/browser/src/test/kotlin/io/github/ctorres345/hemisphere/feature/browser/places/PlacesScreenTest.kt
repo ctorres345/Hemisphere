@@ -3,6 +3,9 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
@@ -12,8 +15,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -28,11 +34,21 @@ import androidx.compose.ui.test.requestFocus
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.domain.files.Place
+import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
+import io.github.ctorres345.hemisphere.feature.browser.BrowserResult
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.reduce
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,22 +71,25 @@ class PlacesScreenTest {
     private var settings = 0
     private val sdCard = VolumeId("sd")
 
+    private var state by mutableStateOf(PlacesSamples.state(PaneLayout.Single))
+    private var mode by mutableStateOf(InputMode.Touch)
+
     private fun show(
         layout: PaneLayout,
         mode: InputMode = InputMode.Touch,
         access: Volume.Access = Volume.Access.Ready,
     ) {
-        val state = PlacesSamples.state(layout, access)
+        state = PlacesSamples.state(layout, access)
+        this.mode = mode
         compose.setContent {
-            CompositionLocalProvider(LocalInputMode provides mode) {
-                if (mode.showsFocus) {
-                    val modes = LocalInputModeManager.current
-                    LaunchedEffect(modes) { modes.requestInputMode(Keyboard) }
-                }
+            CompositionLocalProvider(LocalInputMode provides this.mode) {
+                val modes = LocalInputModeManager.current
+                val showsFocus = LocalInputMode.current.showsFocus
+                LaunchedEffect(modes, showsFocus) { if (showsFocus) modes.requestInputMode(Keyboard) }
                 HemisphereTheme {
                     BrowserScreen(
                         state = state,
-                        onIntent = { intents += it },
+                        onIntent = ::onIntent,
                         onOpenTrash = { trash++ },
                         onOpenSettings = { settings++ },
                     )
@@ -79,6 +98,34 @@ class PlacesScreenTest {
         }
         compose.waitForIdle()
         intents.clear()
+    }
+
+    /** Opens the place as the ViewModel does; its listing comes later, with [list]. */
+    private fun onIntent(intent: BrowserIntent) {
+        intents += intent
+        if (intent !is BrowserIntent.OpenPlace) return
+        val root =
+            state.places
+                .first { it.volume.id == intent.volume }
+                .volume
+                .root()
+        state = reduce(state, BrowserResult.Pane(state.shell.activePane, PaneResult.Opened(root, intent.leaving)))
+    }
+
+    private fun list(vararg folders: String) {
+        val pane = state.shell.activePane
+        val folder =
+            state.panes
+                .getValue(pane)
+                .tab.folder
+        val listing = Listing(folders.map { Entry(it, Entry.Kind.Folder) }, complete = true)
+        state = reduce(state, BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, listing)))
+        compose.waitForIdle()
+    }
+
+    private fun setPlaces(places: List<Place>) {
+        state = state.copy(places = places)
+        compose.waitForIdle()
     }
 
     private fun press(key: Key) {
@@ -91,8 +138,7 @@ class PlacesScreenTest {
         compose.waitForIdle()
     }
 
-    /** Presses the button without a touch, which would take the window out of keyboard focus mode. */
-    private fun openDrawerByKey() {
+    private fun openDrawerWithoutTouch() {
         compose.onNodeWithContentDescription("Places").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
@@ -102,8 +148,7 @@ class PlacesScreenTest {
         compose.waitForIdle()
     }
 
-    /** A row of Places by its label; the pane's own title can carry the same text. */
-    private fun row(label: String) = compose.onNode(hasText(label) and hasClickAction())
+    private fun clickableRow(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
     private fun opened() = intents.filterIsInstance<BrowserIntent.OpenPlace>().map { it.volume }
 
@@ -113,17 +158,17 @@ class PlacesScreenTest {
         tap("Places")
         assertTrue(BrowserIntent.PlacesShown in intents)
 
-        row("SD card").performClick()
+        clickableRow("SD card").performClick()
 
         assertEquals(listOf(sdCard), opened())
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
     }
 
     @Test
     fun `a place remembers where the list was`() {
         show(PaneLayout.Single)
         tap("Places")
-        row("SD card").performClick()
+        clickableRow("SD card").performClick()
 
         val leaving = intents.filterIsInstance<BrowserIntent.OpenPlace>().single().leaving
         assertEquals("entry:Folder:name:Albums", leaving?.firstVisibleRow)
@@ -136,7 +181,7 @@ class PlacesScreenTest {
 
         systemBack()
 
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
         assertTrue(intents.none { it is BrowserIntent.Pane })
     }
 
@@ -144,9 +189,9 @@ class PlacesScreenTest {
     fun `Trash and Settings open from the drawer`() {
         show(PaneLayout.Single)
         tap("Places")
-        row("Trash").performClick()
+        clickableRow("Trash").performClick()
         tap("Places")
-        row("Settings").performClick()
+        clickableRow("Settings").performClick()
 
         assertEquals(1 to 1, trash to settings)
     }
@@ -154,19 +199,19 @@ class PlacesScreenTest {
     @Test
     fun `the D-pad stays in the open drawer`() {
         show(PaneLayout.Single, InputMode.Gamepad)
-        openDrawerByKey()
-        row("Internal storage").assertIsFocused()
+        openDrawerWithoutTouch()
+        clickableRow("Internal storage").assertIsFocused()
 
         repeat(6) { press(Key.DirectionDown) }
-        row("Settings").assertIsFocused()
+        clickableRow("Settings").assertIsFocused()
         press(Key.DirectionRight)
-        row("Settings").assertIsFocused()
+        clickableRow("Settings").assertIsFocused()
     }
 
     @Test
     fun `closing the drawer gives focus back to its button`() {
         show(PaneLayout.Single, InputMode.Gamepad)
-        openDrawerByKey()
+        openDrawerWithoutTouch()
 
         systemBack()
 
@@ -180,10 +225,10 @@ class PlacesScreenTest {
         assertEquals(emptyList<VolumeId>(), opened())
         assertTrue(BrowserIntent.PlacesShown in intents)
 
-        row("SD card").assertIsDisplayed().performClick()
+        clickableRow("SD card").assertIsDisplayed().performClick()
 
         assertEquals(listOf(sdCard), opened())
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
     }
 
     @Test
@@ -194,23 +239,153 @@ class PlacesScreenTest {
 
         compose.onRoot().performTouchInput { click(Offset(width * 0.75f, height * 0.4f)) }
 
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
         assertEquals(emptyList<BrowserIntent>(), intents)
     }
 
     @Test
-    fun `the D-pad reaches the rail from a pane, opens a place and lands back in the pane`() {
+    fun `the D-pad reaches the rail from a pane, and a place opens with focus on its first row`() {
         show(PaneLayout.Dual, InputMode.Gamepad)
         compose.onNodeWithText("Albums").requestFocus()
 
         press(Key.DirectionLeft)
-        row("SD card").assertIsDisplayed()
-        row("SD card").requestFocus()
+        clickableRow("SD card").assertIsDisplayed()
+        clickableRow("SD card").requestFocus()
         press(Key.DirectionCenter)
+        list("Bios", "Games")
 
         assertEquals(listOf(sdCard), opened())
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
+        compose.onNodeWithText("Bios").assertIsFocused()
+    }
+
+    @Test
+    fun `a place opened from the drawer has focus on its first row`() {
+        show(PaneLayout.Single, InputMode.Gamepad)
+        openDrawerWithoutTouch()
+        clickableRow("SD card").requestFocus()
+        press(Key.DirectionCenter)
+        list("Bios", "Games")
+
+        compose.onNodeWithText("Bios").assertIsFocused()
+    }
+
+    @Test
+    fun `an empty place opened from the drawer has focus on the Places button`() {
+        show(PaneLayout.Single, InputMode.Gamepad)
+        openDrawerWithoutTouch()
+        clickableRow("SD card").requestFocus()
+        press(Key.DirectionCenter)
+        list()
+
+        compose.onNodeWithContentDescription("Places").assertIsFocused()
+    }
+
+    @Test
+    fun `an empty place opened from the rail leaves the rail collapsed`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithContentDescription("SD card").requestFocus()
+        press(Key.DirectionCenter)
+        list()
+
+        assertEquals(listOf(sdCard), opened())
+        clickableRow("SD card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `focus goes from the rail to the left pane, then the right one`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        clickableRow("Settings").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").requestFocus()
+
+        press(Key.Tab)
         compose.onNodeWithText("Albums").assertIsFocused()
+        repeat(2) { press(Key.Tab) }
+        compose.onNodeWithText("ROMs").assertIsFocused()
+    }
+
+    @Test
+    fun `focus stays in the drawer when its card is granted, then pulled out`() {
+        show(PaneLayout.Single, InputMode.Gamepad, Volume.Access.NeedsGrant)
+        openDrawerWithoutTouch()
+        clickableRow("Grant access to SD card").requestFocus()
+        press(Key.DirectionCenter)
+
+        setPlaces(PlacesSamples.state(PaneLayout.Single).places)
+        clickableRow("Internal storage").assertIsFocused()
+
+        clickableRow("SD card").requestFocus()
+        setPlaces(state.places.filter { it.volume.id != sdCard })
+        clickableRow("Internal storage").assertIsFocused()
+    }
+
+    @Test
+    fun `a gamepad that takes over from touch gets focus in the open drawer`() {
+        show(PaneLayout.Single)
+        openDrawerWithoutTouch()
+
+        mode = InputMode.Gamepad
+        compose.waitForIdle()
+
+        clickableRow("Internal storage").assertIsFocused()
+    }
+
+    @Test
+    fun `a drawer open when the layout switches to Dual is closed on the way back`() {
+        show(PaneLayout.Single)
+        tap("Places")
+
+        listOf(PaneLayout.Dual, PaneLayout.Single).forEach {
+            state = state.copy(shell = state.shell.copy(layout = it))
+            compose.waitForIdle()
+        }
+
+        clickableRow("SD card").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h300dp-land-hdpi")
+    fun `Settings stays in reach on a small handheld with many volumes`() {
+        show(PaneLayout.Dual)
+        val usb = state.places.last()
+        setPlaces(List(12) { usb.copy(volume = usb.volume.copy(id = VolumeId("usb$it"))) })
+
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the place the active pane shows is selected`() {
+        show(PaneLayout.Single)
+        tap("Places")
+
+        clickableRow("Internal storage").assertIsSelected()
+    }
+
+    @Test
+    fun `a pane keeps its scroll position when a removed card leaves its history`() {
+        show(PaneLayout.Single)
+        val card = state.places.first { it.volume.id == sdCard }
+        val home = PlacesSamples.home
+        val names = List(60) { "Folder $it" }
+        val tab =
+            TabState(
+                backStack = listOf(home, card.volume.root(), home.child("Music")),
+                listing = Listing(names.map { Entry(it, Entry.Kind.Folder) }, complete = true),
+            )
+        state = state.copy(panes = state.panes + (PaneId.Left to PaneState(listOf(tab))))
+        compose.waitForIdle()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(40)
+
+        state = reduce(state, BrowserResult.PlacesChanged(state.places - card, home))
+        compose.waitForIdle()
+
+        assertEquals(
+            listOf(home, home.child("Music")),
+            state.panes
+                .getValue(PaneId.Left)
+                .tab.backStack,
+        )
+        compose.onNodeWithText("Folder 40").assertIsDisplayed()
     }
 
     @Test
@@ -221,16 +396,16 @@ class PlacesScreenTest {
 
         press(Key.DirectionRight)
 
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
     }
 
     @Test
     fun `a card without a grant offers only Grant access`() {
         show(PaneLayout.Single, access = Volume.Access.NeedsGrant)
         tap("Places")
-        row("SD card").assertDoesNotExist()
+        clickableRow("SD card").assertDoesNotExist()
 
-        row("Grant access to SD card").performClick()
+        clickableRow("Grant access to SD card").performClick()
 
         assertEquals(
             sdCard,
@@ -239,6 +414,7 @@ class PlacesScreenTest {
                 .single()
                 .volume.id,
         )
+        clickableRow("Grant access to SD card").assertIsDisplayed()
     }
 
     @Test
@@ -246,7 +422,7 @@ class PlacesScreenTest {
         show(PaneLayout.Single, access = Volume.Access.ReadOnly)
         tap("Places")
 
-        row("SD card").assertIsDisplayed()
-        row("Grant access to SD card").assertIsDisplayed()
+        clickableRow("SD card").assertIsDisplayed()
+        clickableRow("Grant access to SD card").assertIsDisplayed()
     }
 }

@@ -85,7 +85,7 @@ internal fun EntryList(
     handle: PaneHandle = remember { PaneHandle() },
 ) {
     val listState = rememberLazyListState()
-    ReportPosition(handle, listState)
+    ExposePositionWhileShown(handle, listState)
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focusAnchor = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focusAnchor)
@@ -97,7 +97,7 @@ internal fun EntryList(
                     PaneIntent.OpenEntry(
                         entry = tab.listing.entries[index],
                         from = tab.folder,
-                        leaving = listState.anchor(focusedRow = keys[index]),
+                        leaving = listState.currentAnchor(rowToFocusOnReturn = keys[index]),
                     ),
                 )
             }
@@ -130,25 +130,23 @@ internal fun EntryList(
     }
 }
 
-/** Lets [handle] read where the user is in this list, for as long as the list is on screen. */
 @Composable
-private fun ReportPosition(
+private fun ExposePositionWhileShown(
     handle: PaneHandle,
     listState: LazyListState,
 ) {
     DisposableEffect(handle, listState) {
-        val read = { listState.anchor(focusedRow = null) }
+        val read = { listState.currentAnchor(rowToFocusOnReturn = null) }
         handle.position = read
         onDispose { if (handle.position === read) handle.position = null }
     }
 }
 
-/** Where the list is now, with [focusedRow] as the row to focus on return. */
-private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+private fun LazyListState.currentAnchor(rowToFocusOnReturn: String?): ScrollAnchor {
     // The first visible entry row; the error row above the entries is not one.
     val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
     return ScrollAnchor(
-        focusedRow = focusedRow,
+        focusedRow = rowToFocusOnReturn,
         firstVisibleRow = first?.key as? String,
         firstVisibleOffset = if (first?.index == firstVisibleItemIndex) firstVisibleItemScrollOffset else 0,
     )

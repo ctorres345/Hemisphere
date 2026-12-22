@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
@@ -53,6 +54,7 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
@@ -110,6 +112,7 @@ fun BrowserScreen(
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, onOpenTrash, onOpenSettings)
+    if (tab != null) FocusWhenListed(tab, placesUi.panes.getValue(paneId), ifNoRows = placesUi.button.takeIf { !dual })
     val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
     val volume = tab?.folder?.volume
     Box(modifier.fillMaxSize()) {
@@ -135,10 +138,12 @@ fun BrowserScreen(
             },
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-                // First in both layouts, so the panes keep their state on a switch.
-                val beside = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
-                Panes(state, onIntent, placesUi.panes, beside)
-                if (dual) PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown)
+                if (dual) {
+                    val overPanes = Modifier.zIndex(1f)
+                    PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown, modifier = overPanes)
+                }
+                val besideRail = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
+                Panes(state, onIntent, placesUi.panes, besideRail)
             }
         }
         if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
@@ -206,7 +211,8 @@ internal fun TabContent(
 
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
-            key(tab.backStack.size, tab.folder.key) {
+            // Not keyed on the history's size: a removed volume shortens it under a folder that stays open.
+            key(tab.folder.key) {
                 EntryList(tab, onIntent = onIntent, modifier = modifier, handle = handle)
             }
         }

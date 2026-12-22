@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
+import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.R
@@ -90,13 +92,13 @@ internal fun Panes(
 
 /**
  * How a pane is drawn: with a header in Dual, and stepped down when it is not the active one. While the
- * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [name] is its folder's.
+ * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`).
  */
 private data class PaneLook(
     val dual: Boolean,
     val active: Boolean,
     val selectionRow: Boolean,
-    val name: String?,
+    val folderName: String?,
 )
 
 /** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
@@ -127,7 +129,6 @@ private fun RowScope.Pane(
                         activate()
                     }
                 }.onFocusChanged { if (it.hasFocus) activate() }
-                .focusRequester(handle.focus)
                 .focusGroup()
                 .semantics {
                     if (look.dual) {
@@ -139,7 +140,7 @@ private fun RowScope.Pane(
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
         // The selection row sits above the folder name, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
-            PaneHeader(look.name, look.active) {
+            PaneHeader(look.folderName, look.active) {
                 when {
                     !look.selectionRow -> {}
 
@@ -154,7 +155,11 @@ private fun RowScope.Pane(
                 }
             }
         }
-        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, handle, Modifier.weight(1f)) }
+        // Without rows a Dual pane takes focus itself, or the D-pad could not reach it.
+        val rows = if (look.dual && tab.hasNoRows) Modifier.focusRing().focusable() else Modifier.focusGroup()
+        SteppedDownText(enabled = !look.active) {
+            TabContent(tab, onPaneIntent, handle, Modifier.weight(1f).focusRequester(handle.focus).then(rows))
+        }
     }
 }
 

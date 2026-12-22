@@ -6,14 +6,13 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
 import javax.inject.Inject
@@ -26,7 +25,7 @@ data class Place(
 
 /**
  * Streams the volumes Places lists, each with its free space, and emits again when one mounts or goes
- * away. The list comes first and the free space after it, so a slow card never holds the list back.
+ * away. The list comes first, then each free space as it is read, so a slow card holds nothing else back.
  * The free space is read again on each [refresh][invoke]; until then the last value stays.
  *
  * The app's own folder is left out: Android deletes it with the app, so it is no place to keep files.
@@ -48,18 +47,14 @@ class ObservePlacesUseCase
                 emitAll(
                     listed.transformLatest<List<Volume>, List<Place>> { list ->
                         emit(list.map { Place(it, free[it.id]) })
-                        free = freeSpaces(list)
-                        emit(list.map { Place(it, free[it.id]) })
+                        val reads = list.map { volume -> flow { emit(volume.id to freeSpace(volume.id)) } }
+                        reads.merge().collect { read ->
+                            free = free + read
+                            emit(list.map { Place(it, free[it.id]) })
+                        }
                     },
                 )
             }.distinctUntilChanged()
-
-        /** All at once, so the wait is the slowest volume's and not the sum. */
-        private suspend fun freeSpaces(list: List<Volume>): Map<VolumeId, Long?> =
-            coroutineScope {
-                val reads = list.associate { volume -> volume.id to async { freeSpace(volume.id) } }
-                reads.mapValues { (_, read) -> read.await() }
-            }
 
         private suspend fun freeSpace(volume: VolumeId): Long? {
             val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value ?: return null

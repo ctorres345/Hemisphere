@@ -90,10 +90,6 @@ internal fun ThemeStyle.palette(): ThemePalette =
         ThemeStyle.Amoled -> ThemeTokens.amoled
     }
 
-/**
- * What dims the screen behind a drawer or sheet (prototype `--scrim`), read as
- * `MaterialTheme.colorScheme.scrim`. The alphas are provisional (design-system.md, Prototype).
- */
 private fun ThemeStyle.scrim(): Color =
     when (this) {
         ThemeStyle.Light -> {

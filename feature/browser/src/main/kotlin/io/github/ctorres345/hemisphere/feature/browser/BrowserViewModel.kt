@@ -77,16 +77,15 @@ class BrowserViewModel
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private var openingResumeSeen = false
 
-        /** Each time the free space in Places should be read again. */
-        private val placeRefreshes =
+        private val freeSpaceRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(::list)
-            observePlaces(placeRefreshes)
-                .onEach { onPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
+            observePlaces(freeSpaceRefreshes)
+                .onEach { applyPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
                 .launchIn(viewModelScope)
             observeSettings()
                 .onEach {
@@ -123,7 +122,7 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.PlacesShown -> {
-                    placeRefreshes.tryEmit(Unit)
+                    freeSpaceRefreshes.tryEmit(Unit)
                 }
 
                 is BrowserIntent.MessageShown -> {
@@ -133,7 +132,7 @@ class BrowserViewModel
                 BrowserIntent.Resumed -> {
                     if (openingResumeSeen) {
                         resumes.tryEmit(Unit)
-                        placeRefreshes.tryEmit(Unit)
+                        freeSpaceRefreshes.tryEmit(Unit)
                     } else {
                         openingResumeSeen = true
                     }
@@ -141,14 +140,12 @@ class BrowserViewModel
             }
         }
 
-        /** Takes the new places, then lists each pane on screen that a removed volume sent home. */
-        private fun onPlaces(result: BrowserResult.PlacesChanged) {
+        private fun applyPlaces(result: BrowserResult.PlacesChanged) {
             val before = state.value.panes
             emit(result)
             val after = state.value
-            after.shownPanes
-                .filter { after.panes[it]?.tab?.folder != before[it]?.tab?.folder }
-                .forEach(::list)
+            val sentHome = after.shownPanes.filter { after.panes[it]?.tab?.folder != before[it]?.tab?.folder }
+            sentHome.forEach(::list)
         }
 
         /** Opens a place's root in the active pane. Does nothing for a volume removed since, or already open there. */

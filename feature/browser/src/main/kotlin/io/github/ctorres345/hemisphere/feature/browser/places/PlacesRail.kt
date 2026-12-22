@@ -52,6 +52,7 @@ internal fun PlacesRail(
     current: VolumeId?,
     onChoice: (PlaceChoice) -> Unit,
     onExpanded: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var tapped by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -62,9 +63,8 @@ internal fun PlacesRail(
     val title = stringResource(R.string.places_title)
     val colors = HemisphereTheme.colors
     BackHandler(enabled = tapped) { tapped = false }
-    Box(Modifier.fillMaxSize()) {
-        // Takes the tap outside, so it only closes the rail and does not open the row under it.
-        if (tapped) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { tapped = false } })
+    Box(modifier.fillMaxSize()) {
+        if (tapped) DismissOnOutsideTap { tapped = false }
         Box(
             Modifier
                 .width(width)
@@ -104,6 +104,12 @@ internal fun PlacesRail(
 }
 
 @Composable
+private fun DismissOnOutsideTap(onDismiss: () -> Unit) {
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { currentOnDismiss() } })
+}
+
+@Composable
 private fun RailRows(
     places: List<Place>,
     current: VolumeId?,
@@ -114,7 +120,6 @@ private fun RailRows(
         modifier = Modifier.fillMaxSize().padding(horizontal = HemisphereSpacing.xs, vertical = HemisphereSpacing.s),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
     ) {
-        // Scrolls when a small handheld has more volumes than fit, so Settings stays in reach.
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),

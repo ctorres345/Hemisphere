@@ -16,6 +16,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +40,9 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 
 /** What the user chose in Places. */
 internal sealed interface PlaceChoice {
+    /** False when the user comes back to Places after it, as from the system's grant screen. */
+    val leavesPlaces: Boolean get() = this !is Grant
+
     data class Open(
         val volume: VolumeId,
     ) : PlaceChoice
@@ -76,25 +80,27 @@ internal fun VolumeRows(
     onChoice: (PlaceChoice) -> Unit,
 ) {
     places.forEach { place ->
-        val volume = place.volume
-        if (volume.access.browsable) {
-            PlaceRow(
-                PlaceItem(
-                    icon = volume.kind.icon(),
-                    label = volume.label,
-                    meta = place.freeBytes?.let { freeText(it) },
-                    current = volume.id == current,
-                ),
-                style,
-                onClick = { onChoice(PlaceChoice.Open(volume.id)) },
-            )
-        }
-        if (volume.access != Volume.Access.Ready) {
-            PlaceRow(
-                PlaceItem(R.drawable.ic_lock, stringResource(R.string.places_grant, volume.label)),
-                style,
-                onClick = { onChoice(PlaceChoice.Grant(volume)) },
-            )
+        key(place.volume.id) {
+            val volume = place.volume
+            if (volume.access.browsable) {
+                PlaceRow(
+                    PlaceItem(
+                        icon = volume.kind.icon(),
+                        label = volume.label,
+                        meta = place.freeBytes?.let { freeText(it) },
+                        shownInActivePane = volume.id == current,
+                    ),
+                    style,
+                    onClick = { onChoice(PlaceChoice.Open(volume.id)) },
+                )
+            }
+            if (volume.access != Volume.Access.Ready) {
+                PlaceRow(
+                    PlaceItem(R.drawable.ic_lock, stringResource(R.string.places_grant, volume.label)),
+                    style,
+                    onClick = { onChoice(PlaceChoice.Grant(volume)) },
+                )
+            }
         }
     }
 }
@@ -123,18 +129,13 @@ internal fun SettingsRow(
     })
 }
 
-/** What a row shows. The place the active pane shows is [current]. */
 private data class PlaceItem(
     @DrawableRes val icon: Int,
     val label: String,
     val meta: String? = null,
-    val current: Boolean = false,
+    val shownInActivePane: Boolean = false,
 )
 
-/**
- * One row (prototype `.drawer .menu-i`, and `.rail-i` when collapsed): icon, label, then the meta text.
- * The current place is tinted, and told to screen readers as selected.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlaceRow(
@@ -150,12 +151,12 @@ private fun PlaceRow(
                     .fillMaxWidth()
                     .focusRing(fill = true)
                     .clip(HemisphereShapes.row)
-                    .then(if (item.current) Modifier.background(colors.accent.tint) else Modifier)
+                    .then(if (item.shownInActivePane) Modifier.background(colors.accent.tint) else Modifier)
                     .clickable(
                         onClickLabel = if (style.expanded) null else stringResource(R.string.places_expand),
                         role = Role.Button,
                         onClick = if (style.expanded) onClick else style.onExpand,
-                    ).semantics(mergeDescendants = true) { if (item.current) selected = true }
+                    ).semantics(mergeDescendants = true) { if (item.shownInActivePane) selected = true }
                     .heightIn(min = style.height)
                     .padding(horizontal = HemisphereSpacing.m),
             verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +165,7 @@ private fun PlaceRow(
             Icon(
                 painter = painterResource(item.icon),
                 contentDescription = if (style.expanded) null else item.label,
-                tint = if (item.current && !style.expanded) colors.textPrimary else colors.textSecondary,
+                tint = if (item.shownInActivePane && !style.expanded) colors.textPrimary else colors.textSecondary,
                 modifier = Modifier.size(style.icon),
             )
             if (style.expanded) {

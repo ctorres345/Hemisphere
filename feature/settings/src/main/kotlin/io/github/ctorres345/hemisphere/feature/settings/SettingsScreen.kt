@@ -115,7 +115,7 @@ fun SettingsScreen(
 
 /**
  * Single: the app bar with Back (prototype `.appbar`). Wide: the Dual layout's lower top bar, with a
- * border under it (prototype `.topbar`); Back stays there, since the Places rail belongs to the Browser.
+ * border under it (prototype `.topbar`) and Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

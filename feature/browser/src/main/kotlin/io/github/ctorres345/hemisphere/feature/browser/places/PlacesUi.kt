@@ -8,11 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
  * What Places keeps on the screen and not in the state: whether the drawer is open, focus for the
@@ -34,7 +37,6 @@ internal class PlacesUi(
 @Composable
 internal fun rememberPlacesUi(dual: Boolean): PlacesUi {
     val drawerOpen = rememberSaveable { mutableStateOf(false) }
-    // The layout can switch under an open drawer (rotation); it must not come back on the way back.
     LaunchedEffect(dual) { if (dual) drawerOpen.value = false }
     return remember { PlacesUi(drawerOpen) }
 }
@@ -54,14 +56,13 @@ internal fun rememberOnChoice(
     val focusManager = LocalFocusManager.current
     return remember(ui, pane, onIntent, onOpenTrash, onOpenSettings, focusManager) {
         { choice ->
-            // Closed first, so focus can leave the drawer. It stays open behind the system's grant screen.
-            if (choice !is PlaceChoice.Grant) ui.drawerOpen = false
+            if (choice.leavesPlaces) ui.drawerOpen = false
             when (choice) {
                 is PlaceChoice.Open -> {
-                    val handle = ui.panes.getValue(pane)
-                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = handle.position?.invoke()))
-                    // Out of Places and into the pane; a pane with nothing to focus just drops the focus.
-                    if (!handle.focus.requestFocus()) focusManager.clearFocus()
+                    val opened = ui.panes.getValue(pane)
+                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = opened.position?.invoke()))
+                    focusManager.clearFocus()
+                    opened.focusWhenListed = true
                 }
 
                 is PlaceChoice.Grant -> {
@@ -77,5 +78,25 @@ internal fun rememberOnChoice(
                 }
             }
         }
+    }
+}
+
+/**
+ * On a gamepad or keyboard, moves focus to the first row of a place opened from Places, once it is
+ * listed, or to [ifNoRows] when there is none (design-system §14).
+ */
+@Composable
+internal fun FocusWhenListed(
+    tab: TabState,
+    pane: PaneHandle,
+    ifNoRows: FocusRequester?,
+) {
+    val showsFocus = LocalInputMode.current.showsFocus
+    val listed = tab.listing.complete || tab.listing.entries.isNotEmpty()
+    LaunchedEffect(pane.focusWhenListed, listed) {
+        if (!pane.focusWhenListed || !listed) return@LaunchedEffect
+        withFrameNanos {} // the list composes its rows as it is laid out
+        pane.focusWhenListed = false
+        if (showsFocus && !pane.focus.requestFocus()) ifNoRows?.requestFocus()
     }
 }

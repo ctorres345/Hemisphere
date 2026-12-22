@@ -27,11 +27,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -81,12 +85,11 @@ internal fun PlacesDrawer(
                     },
             )
         }
-        // Off the start edge: the left in LTR, the right in RTL.
-        val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
+        val towardStartEdge = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
         AnimatedVisibility(
             ui.drawerOpen,
-            enter = slideInHorizontally { it * side },
-            exit = slideOutHorizontally { it * side },
+            enter = slideInHorizontally { it * towardStartEdge },
+            exit = slideOutHorizontally { it * towardStartEdge },
         ) {
             DrawerSheet(ui, places, current, onChoice)
         }
@@ -103,8 +106,9 @@ private fun DrawerSheet(
     val title = stringResource(R.string.places_title)
     val mode = LocalInputMode.current
     val focus = remember { FocusRequester() }
-    // Also when a gamepad or keyboard takes over from touch while the drawer is open.
-    LaunchedEffect(mode.showsFocus) { if (mode.showsFocus) focus.requestFocus() }
+    var focused by remember { mutableStateOf(false) }
+    // The focused row can go: its card is pulled out, or was granted and needs no "Grant access" now.
+    LaunchedEffect(mode.showsFocus, focused) { if (mode.showsFocus && !focused) focus.requestFocus() }
     val style = PlaceRowStyle(height = mode.rowHeight, icon = HemisphereSizes.placeIcon)
     Column(
         modifier =
@@ -112,12 +116,12 @@ private fun DrawerSheet(
                 .width(HemisphereSizes.drawer)
                 .fillMaxHeight()
                 .background(HemisphereTheme.colors.surfaceOverlay)
-                // A tap between the rows must not reach the scrim or the screen below.
-                .pointerInput(Unit) { detectTapGestures {} }
+                .consumeTaps()
                 .semantics {
                     paneTitle = title
                     isTraversalGroup = true
-                }.focusRequester(focus)
+                }.onFocusChanged { focused = it.hasFocus }
+                .focusRequester(focus)
                 .focusProperties { onExit = { if (ui.drawerOpen) cancelFocusChange() } }
                 .focusGroup()
                 .verticalScroll(rememberScrollState())
@@ -134,7 +138,8 @@ private fun DrawerSheet(
     }
 }
 
-/** A section's name (prototype `.drawer h4`). */
+private fun Modifier.consumeTaps() = pointerInput(Unit) { detectTapGestures {} }
+
 @Composable
 private fun SectionLabel(text: String) {
     Text(

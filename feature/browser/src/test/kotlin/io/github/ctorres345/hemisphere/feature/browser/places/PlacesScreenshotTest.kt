@@ -49,21 +49,21 @@ class PlacesScreenshotTest(
     @Test
     fun drawerPhone() {
         show(PaneLayout.Single)
-        openDrawer()
+        openDrawerWithoutTouch()
         capture("drawer_phone")
     }
 
     @Test
     fun drawerPhoneGamepad() {
         show(PaneLayout.Single, InputMode.Gamepad)
-        openDrawer()
+        openDrawerWithoutTouch()
         capture("drawer_phone_gamepad")
     }
 
     @Test
     fun needsGrantPhone() {
         show(PaneLayout.Single, access = Volume.Access.NeedsGrant)
-        openDrawer()
+        openDrawerWithoutTouch()
         capture("needs_grant_phone")
     }
 
@@ -98,8 +98,7 @@ class PlacesScreenshotTest(
         capture("needs_grant_handheld")
     }
 
-    // Not a touch, which would hide the focus in the gamepad golden.
-    private fun openDrawer() =
+    private fun openDrawerWithoutTouch() =
         compose.onNodeWithContentDescription("Places").performSemanticsAction(SemanticsActions.OnClick)
 
     private fun show(
@@ -120,7 +119,6 @@ class PlacesScreenshotTest(
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
             filePath = "src/test/screenshots/Places_${name}_${style.name.lowercase()}.png",
-            // Exact match, as BrowserScreenshotTest. Built here because RoborazziOptions needs the sandbox.
             roborazziOptions =
                 RoborazziOptions(
                     compareOptions =
