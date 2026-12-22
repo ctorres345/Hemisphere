@@ -1,12 +1,14 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import android.content.Context
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -238,6 +240,27 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `focus goes from the chip to the screen when the last job ends, also from the sheet`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        val ended = JobSamples.state(JobSamples.done).copy(sheetOpen = false)
+        state = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        showFrame()
+        compose.onNodeWithContentDescription(CHIP).requestFocus()
+        state = ended
+        compose.onNodeWithText(SCREEN).assertIsFocused()
+
+        state = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        compose.onNodeWithContentDescription(CHIP).requestFocus()
+        state = state.copy(sheetOpen = true)
+        compose.waitForIdle()
+        state = ended.copy(sheetOpen = true)
+        compose.waitForIdle()
+        state = ended
+        compose.onNodeWithText(SCREEN).assertIsFocused()
+    }
+
+    @Test
     fun `an empty sheet starts on Close`() {
         mode = InputMode.Gamepad
         showSheet()
@@ -286,7 +309,9 @@ class QueueScreenTest {
     private fun showFrame() =
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {
-                HemisphereTheme(style = ThemeStyle.Dark) { QueueFrame(state, intents::add) { Text(SCREEN) } }
+                HemisphereTheme(style = ThemeStyle.Dark) {
+                    QueueFrame(state, intents::add) { Text(SCREEN, Modifier.focusable()) }
+                }
             }
         }
 
@@ -299,5 +324,6 @@ class QueueScreenTest {
 
     private companion object {
         const val SCREEN = "the screen below"
+        const val CHIP = "1 operation, 46 percent. Open queue"
     }
 }

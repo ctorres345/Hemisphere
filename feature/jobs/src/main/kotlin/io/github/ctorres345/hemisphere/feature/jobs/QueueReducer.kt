@@ -23,36 +23,29 @@ private fun QueueUiState.withJobs(jobs: List<ObservedJob>): QueueUiState {
         active = active,
         finished = finished.asReversed(),
         chip = if (active.isEmpty()) null else ChipState(active.size, percent),
-        announced = news(jobs) ?: announced?.takeIf { said -> jobs.any { it.state.id == said.state.id } },
+        announced = news(jobs) ?: announced?.takeIf { said -> jobs.any { it.isStillAt(said) } },
+        loaded = true,
     )
 }
 
-/**
- * The job whose step TalkBack should say, one that failed or needs the user first; null when there is none.
- * A job first seen paused or ended is an old one that the queue has just loaded, so it is not news.
- */
+/** The job whose step TalkBack should say, one that failed or needs the user first; null when there is none. */
 private fun QueueUiState.news(jobs: List<ObservedJob>): ObservedJob? {
+    if (!loaded) return null
     val before = (active + finished).associate { it.state.id to it.announcedStep }
     val news =
         jobs.filter {
             val known = before[it.state.id]
             when (it.announcedStep) {
-                AnnouncedStep.Start -> {
-                    known == null && it.state.status != JobStatus.Paused
-                }
-
-                AnnouncedStep.NeedsUser, AnnouncedStep.Done, AnnouncedStep.Failed -> {
-                    known != null &&
-                        it.announcedStep != known
-                }
-
-                AnnouncedStep.None -> {
-                    false
-                }
+                AnnouncedStep.Start -> known == null
+                AnnouncedStep.NeedsUser, AnnouncedStep.Done, AnnouncedStep.Failed -> it.announcedStep != known
+                AnnouncedStep.None -> false
             }
         }
     return news.lastOrNull { it.announcedStep.isUrgent } ?: news.lastOrNull()
 }
+
+private fun ObservedJob.isStillAt(said: ObservedJob): Boolean =
+    state.id == said.state.id && announcedStep == said.announcedStep
 
 private enum class AnnouncedStep(
     val isUrgent: Boolean = false,

@@ -20,7 +20,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * Streams every saved job, oldest first, with its speed and time left. A copy reports each chunk, so
+ * Streams every saved job, oldest first, with its speed and time left. The first list holds the jobs of earlier
+ * runs of the app. A copy reports each chunk, so
  * updates are sampled to 4 per second; the last one of a run always arrives. A copy that stalls reports
  * nothing, so its speed is worked out again every second until there is none. An unchanged job stays the same
  * instance, so its row is not drawn again. A job that ends sooner than
@@ -36,6 +37,7 @@ class ObserveJobsUseCase internal constructor(
 
     operator fun invoke(): Flow<List<ObservedJob>> =
         flow {
+            jobs.awaitSavedJobs()
             val speeds = JobSpeeds(time)
             emitAll(
                 latestAfterEachSample()

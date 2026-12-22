@@ -16,7 +16,10 @@ enum class JobNeed {
     Space,
 }
 
-/** One job as the queue sheet shows it. [failure] is the known error it failed with, if any; [bytesPerSecond] and [timeLeft] are `null` until they can be told. */
+/**
+ * One job as the queue sheet shows it. [failure] is the known error it failed with, if any; [bytesPerSecond]
+ * and [timeLeft] are `null` until they can be told.
+ */
 data class ObservedJob(
     val state: JobState,
     val need: JobNeed? = null,

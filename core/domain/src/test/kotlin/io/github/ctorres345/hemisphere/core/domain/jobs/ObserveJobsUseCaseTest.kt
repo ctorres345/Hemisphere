@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -45,6 +46,22 @@ class ObserveJobsUseCaseTest {
                 last()
                     .state.progress.bytesDone,
             )
+        }
+
+    @Test
+    fun `nothing is shown until the saved jobs are loaded, however long it takes`() =
+        runTest {
+            val loading = Job()
+            jobs.loading = loading
+            observe()
+            delay(5.seconds)
+            assertEquals(emptyList<List<ObservedJob>>(), seen)
+
+            runningJob()
+            loading.complete()
+            delay(1_000)
+
+            assertEquals(1, seen.first().size)
         }
 
     @Test

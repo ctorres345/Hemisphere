@@ -74,18 +74,20 @@ class QueueReducerTest {
         val asks = further.withStatus(JobStatus.WaitingForConflict)
         val done = further.withStatus(JobStatus.Done)
 
-        val steps = listOf(running, further, asks, further, done).map { listOf(it) }
+        val steps = listOf(running, further, asks, further, asks, done).map { listOf(it) }
 
-        assertEquals(listOf(running, running, asks, asks, done), announcedAfterEach(steps))
+        assertEquals(listOf(running, running, asks, null, asks, done), announcedAfterEach(steps))
         val cancelled = running.withStatus(JobStatus.Cancelled)
-        assertEquals(listOf(running, running), announcedAfterEach(listOf(listOf(running), listOf(cancelled))))
+        assertEquals(listOf(running, null), announcedAfterEach(listOf(listOf(running), listOf(cancelled))))
     }
 
     @Test
-    fun `old jobs that load after the app opened are not announced`() {
-        val old = with(JobSamples) { listOf(done, failed, paused, needsCard) }
+    fun `the jobs of an earlier run are not announced, and one that fails at once is`() {
+        val old = with(JobSamples) { state(done, paused, needsCard) }
+        assertNull(old.announced)
 
-        assertEquals(listOf(null, null), announcedAfterEach(listOf(emptyList(), old)))
+        val more = with(JobSamples) { listOf(done, paused, needsCard, failed) }
+        assertEquals(JobSamples.failed, reduce(old, QueueResult.JobsLoaded(more)).announced)
     }
 
     @Test

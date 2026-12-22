@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.UndoableJob
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,11 @@ class FakeJobQueue : JobQueue {
         states.update { it + request.queuedState(id) }
         return EnqueueResult.Accepted(id)
     }
+
+    /** Set it to hold [awaitSavedJobs] until it completes, as a queue that still reads its database. */
+    var loading: Job = Job().apply { complete() }
+
+    override suspend fun awaitSavedJobs() = loading.join()
 
     override fun observe(): StateFlow<List<JobState>> = states.asStateFlow()
 

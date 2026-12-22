@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.model.JobId
  * @param active the jobs that are queued, running, paused or waiting, oldest first.
  * @param finished the ones that ended, newest first, until the user clears them.
  * @param announced the last job that started, ended or came to need the user, for TalkBack to say.
+ * @param loaded whether the queue was read once: the jobs it held by then are old, so they are not announced.
  * @param changeFailed whether the user's last change could not be saved.
  * @param chip null while no job is active: the chip is hidden.
  */
@@ -19,6 +20,7 @@ data class QueueUiState(
     val sheetOpen: Boolean = false,
     val changeFailed: Boolean = false,
     val announced: ObservedJob? = null,
+    val loaded: Boolean = false,
 )
 
 /** The progress chip: how many jobs are active and how far they are together, null until that is known. */
