@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.jobs.db.savedRequest
 import io.github.ctorres345.hemisphere.core.jobs.db.savedStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.toState
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoLog
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.ConflictId
@@ -19,6 +20,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.UndoableJob
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -67,6 +70,7 @@ internal class RoomJobQueue(
     private val cards: QueueCards,
     private val dao: JobsDao = database.jobs(),
 ) : JobQueue {
+    private val undoLog = UndoLog(database)
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private val requests = mutableMapOf<JobId, JobRequest>()
@@ -75,7 +79,7 @@ internal class RoomJobQueue(
     private val guard = VolumeGuard(cards.volumes)
     private val pausingForMissingVolume = mutableSetOf<JobId>()
     private val knownCards = KnownCards()
-    private val cleanup = CancelCleanup(dao, runners, cards.leftovers, scope)
+    private val cleanup = CancelCleanup(dao, runners, cards.leftovers, undoLog, scope)
     private val desk = ConflictDesk(database, dao)
     private val unsaved = UnsavedStatuses(dao) { id, status, error -> states.show(id, status, error) }
 
@@ -85,28 +89,63 @@ internal class RoomJobQueue(
         scope.launch { cards.volumes.removals().collect { pauseJobsOnMissingVolumes(it) } }
     }
 
-    override suspend fun enqueue(request: JobRequest): EnqueueResult =
-        locked {
-            val saved =
-                database.withTransaction {
-                    val busy =
-                        dao.unfinished(FINISHED).any { row ->
-                            row.savedRequest()?.let { PathOverlap.clashes(request, it) } ==
-                                true
-                        }
-                    if (busy) null else dao.insert(request.toEntity())
-                }
-            if (saved == null) {
-                EnqueueResult.InUse
-            } else {
-                val id = JobId(saved)
-                requests[id] = request
-                knownCards.queued(id)
-                states.update { it + request.queuedState(id) }
-                schedule()
-                EnqueueResult.Accepted(id)
+    override suspend fun enqueue(request: JobRequest): EnqueueResult = locked { admit(request) }
+
+    /** Queues [request] unless its paths are in use; [onSaved] runs in the transaction that saves it. */
+    private suspend fun admit(
+        request: JobRequest,
+        onSaved: suspend () -> Unit = {},
+    ): EnqueueResult {
+        val saved =
+            database.withTransaction {
+                val busy =
+                    dao.unfinished(FINISHED).any { row ->
+                        row.savedRequest()?.let { PathOverlap.clashes(request, it) } ==
+                            true
+                    }
+                if (busy) null else dao.insert(request.toEntity()).also { onSaved() }
             }
+        return if (saved == null) {
+            EnqueueResult.InUse
+        } else {
+            val id = JobId(saved)
+            requests[id] = request
+            knownCards.queued(id)
+            states.update { it + request.queuedState(id) }
+            schedule()
+            EnqueueResult.Accepted(id)
         }
+    }
+
+    override suspend fun undoable(): UndoableJob? {
+        awaitCleanup()
+        return locked { undoLog.last() }
+    }
+
+    override suspend fun undo(id: JobId): EnqueueResult? =
+        // In the queue's scope: a caller that goes away must not leave the job cancelled but not undone.
+        scope
+            .async {
+                stopForUndo(id)
+                awaitCleanup()
+                locked { undoLog.reverseOf(id)?.let { reverse -> admit(reverse) { undoLog.claim(reverse) } } }
+            }.await()
+
+    private suspend fun awaitCleanup() {
+        // A job is shown as Cancelled just before its cleanup starts, both under the lock.
+        locked { }
+        cleanup.await()
+    }
+
+    /** Cancels job [id] if it is not finished and waits for its end, when its kind has Undo. */
+    private suspend fun stopForUndo(id: JobId) {
+        val canStop =
+            locked { states.statusOf(id)?.isFinished == false && requests[id]?.kind?.isUndoable == true }
+        if (canStop) {
+            cancel(id)
+            states.first { list -> list.firstOrNull { it.id == id }?.status?.isFinished != false }
+        }
+    }
 
     override fun observe(): StateFlow<List<JobState>> = states.asStateFlow()
 
@@ -259,6 +298,7 @@ internal class RoomJobQueue(
     private suspend fun load() {
         requests.clear()
         dao.pauseRunning()
+        undoLog.dropLeftovers()
         val conflicts = desk.unanswered()
         states.value =
             dao.all().map { row ->
@@ -415,7 +455,7 @@ internal class RoomJobQueue(
             }
 
             else -> {
-                unsaved.writeOrKeep(id, ended, error)
+                undoLog.ending(id, context.request) { unsaved.writeOrKeep(id, ended, error) }
                 if (ended == JobStatus.Failed) cleanup.releaseLater(id)
             }
         }
