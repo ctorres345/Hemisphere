@@ -75,6 +75,14 @@ internal fun JobEntity.toState(request: JobRequest?): JobState =
     )
 
 internal fun JobRecord.toEntity(job: JobId): RecordEntity =
-    RecordEntity(jobId = job.value, type = type.name, path = path.encode(), detail = detail)
+    RecordEntity(
+        jobId = job.value,
+        type = type.name,
+        path = path.encode(),
+        detail = detail,
+        entryKind = left?.kind?.name,
+        entrySize = left?.size,
+        entryModified = left?.modified?.toEpochMilli(),
+    )
 
 internal fun pathOrNull(text: String): FsPath? = (decodeFsPath(text) as? FsResult.Ok)?.value

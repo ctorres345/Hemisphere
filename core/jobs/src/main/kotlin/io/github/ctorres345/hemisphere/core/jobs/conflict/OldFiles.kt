@@ -194,10 +194,6 @@ internal class OldFiles
                 }
             }
 
-        /** `NotFound` alone is no proof: a card that was pulled out answers the same for every path. */
-        private suspend fun FileSystemProvider.surelyGone(path: FsPath): Boolean =
-            stat(path).isNotFound() && stat(path.parent()) is FsResult.Ok
-
         private fun FsError.orVolumeGone(): FsError = if (this == FsError.NotFound) FsError.VolumeUnavailable else this
 
         private fun removed(
@@ -221,3 +217,12 @@ internal class OldFiles
             const val LOST = "The old file was deleted, but the new one did not take its place"
         }
     }
+
+/**
+ * Whether [path] is gone while [folder] is there. `NotFound` alone is no proof: a card that was pulled out
+ * answers the same for every path.
+ */
+internal suspend fun FileSystemProvider.surelyGone(
+    path: FsPath,
+    folder: FsPath = path.parent(),
+): Boolean = stat(path).isNotFound() && stat(folder) is FsResult.Ok

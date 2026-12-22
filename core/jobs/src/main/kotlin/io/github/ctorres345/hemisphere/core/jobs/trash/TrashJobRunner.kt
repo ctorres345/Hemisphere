@@ -88,20 +88,33 @@ internal class TrashJobRunner(
         }
     }
 
-    /** A cancelled job's half-done item: whatever it made is taken back, unless its entry is already in Trash. */
-    override suspend fun discard(
+    /**
+     * A cancelled job's half-done item: whatever it made is taken back, unless its entry is already in Trash.
+     * Then the Undo step it did not get to save is returned.
+     */
+    override suspend fun cancelled(
         request: JobRequest,
         cursor: JobCursor,
-    ) {
+    ): List<JobRecord> {
+        val root = cursor.lastItem?.toIntOrNull()?.let(request.roots::getOrNull)
+        val id = settle(cursor)
+        return if (root == null || id == null) emptyList() else listOf(JobRecord(RecordType.UndoStep, root, id))
+    }
+
+    /** The id of the item [cursor] claims when its entry is in Trash; else what was made for it is taken back. */
+    private suspend fun settle(cursor: JobCursor): String? {
         val info = cursor.tempPath
         val id = info?.let(::idOf)
         val trash = info?.let { support.existingFor(it.volume) }
-        if (id != null && trash != null) {
+        return if (id == null || trash == null) {
+            null
+        } else {
             locks.withVolumes(setOf(info.volume)) {
                 // A cancel that lands as the move returns leaves the entry trashed: index it.
                 val kept = !trash.takeBack(id)
                 val read = if (kept) trash.provider.readInfo(info)?.getOrNull() else null
                 if (read != null) index.upsert(listOf(trashRow(trash.root, id, read)))
+                id.takeIf { read != null }
             }
         }
     }

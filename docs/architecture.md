@@ -378,8 +378,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Records** that must outlive the job (failures, skips, what Undo needs) grow by one row per
   file they cover. They are written in the same Room transaction that advances the cursor, so a
   crash never leaves finished files without their records and Undo is never silently partial.
-  Undo covers delete, move, rename and new folder (section 5), not copy, so a copy writes records only for
-  failures, skips and each Replace. A `Skip` row has the source that was left out. A `Replace` row has
+  Undo covers delete, move, rename and new folder (section 5), and of a copy only what it replaced, so a copy
+  writes records only for failures, skips and each Replace, with an Undo step for the new file (no detail). A `Skip` row has the source that was left out. A `Replace` row has
   the removed target and, as its detail, its Trash id (none: deleted for good). It is written before
   the new file takes the name, so a `Failure` after it means the new file never did.
 - **Counting**: a counting pass runs beside the copy and fills in the totals for the progress
@@ -446,7 +446,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **New folder**: the job's one root is the new folder, so a copy into its parent never blocks
   it. A taken name is shown as an error in the name dialog, before the job is
   queued; `AlreadyExists` from the provider is the backstop. Undo deletes the folder only if it
-  is still empty.
+  is still empty (section 5).
 - **Names**: the use cases check a new name against the volume's limits and refuse the app's own
   names (`.Trash-hemisphere`, `.hemisphere-part-*`, `.hemisphere-rename-*`) with `InvalidName`;
   the runners check again as a backstop. Each short job writes one Undo step: the renamed entry's
@@ -497,7 +497,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   and, as its detail, its old path (`FsPath.encode`). A removed source folder gets a
   `SourceFolderRemoved` row (the folder, and the folder its files went to, which may have existed
   before: folders merge), so Undo recreates it and never moves a merged folder back. A
-  `SourceKept` row after an Undo step for the same source means that file was only copied.
+  `SourceKept` row after an Undo step for the same source means that file was only copied. A folder the
+  move made in the destination gets a `FolderMade` row, saved with the cursor, so Undo removes only those.
+  An Undo step also keeps the entry's kind, size and modified time as the job left it.
 - **Copy** streams in chunks through `openRead`/`openWrite`, writes to a temp name, then renames.
   A failed or cancelled item leaves no half-written file under the final name.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
@@ -609,7 +611,27 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
 - Volumes without Trash (read-only, providers that cannot move, folders granted by hand, later
   network) delete permanently, with the `danger` dialog and no Undo. The permanent delete refuses the volume
   root and the Trash folder, and is one `provider.delete` per root, which never follows a link.
-- Undo for delete, move, rename and new folder is a reverse job queued in `core:jobs`.
+- **Undo** for delete, move, rename and new folder, and for what a copy or move replaced, is a reverse job
+  queued in `core:jobs`:
+  - Right before a job's end (done, failed or cancelled) is saved, the queue writes one `undo` row if it changed
+    something, with the reverse job's kind, roots and new name, and copies the records it needs to `undo_steps`.
+    For more than 1000 roots the reverse claims the folders they are in, so the row stays readable. The row
+    before it is deleted, so only the last undoable job is offered. "Clear finished" does not touch it.
+  - `UndoLastUseCase` offers it for 10 minutes. Undo of a job that still runs cancels it first, waits for its
+    cancel cleanup, and reverses only what it finished. The row is claimed in the transaction that queues the
+    reverse job, so a double tap undoes once; it is deleted when that job ends. A reverse job has no Undo.
+  - A rename is reversed by a rename, a new folder by `UndoNewFolder` (a short job), all else by `Undo`, a
+    long job that goes through the steps backwards. It puts moved entries back (across volumes as a checked
+    copy, then delete), restores trashed ones, sends a copy that replaced a file to Trash and restores that
+    file, makes removed source folders again and removes the folders the move made while they are empty (on SAF they stay, as a move's source folders do).
+  - Before its first change it looks at every step. An entry that is not there as the job left it (kind, size,
+    time; a folder only by kind), a taken old name, or a file no longer in Trash fails the job with nothing
+    touched. What changes only later is left as it is: that step is a `Failure` record, the rest goes on, and
+    the job ends `Failed` and says so. Nothing is overwritten.
+  - After a restart or a swapped card it goes on by the volume id alone, as it checks each entry itself.
+  - Paths are looked up by name, not by a saved ref, which would follow an entry moved again.
+  - Undo of a new folder removes it with `deleteEmptyFolder`, so a file that just arrived in it is safe: a folder
+    with anything in it is kept, and the job says so. SAF has no such call, so there the empty folder goes to Trash.
 - **Restore** is a job too. It recreates missing parent folders, and if the original path is
   taken, it shows the conflict sheet (Skip, Replace, Keep both).
 
@@ -781,7 +803,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Settings: theme, accent, Face buttons, density, Trash retention | Preferences DataStore | Small key-value data, observed as `Flow` |
 | Layout pin per orientation | Preferences DataStore, key includes a device-class id | One backup restores correctly on a phone and a handheld |
 | Per-folder view and sort | Room, `user.db` | Many rows, queried by path |
-| Job queue (jobs, cursors, records) | Room, `state.db` | Must survive process death |
+| Job queue (jobs, cursors, records, Undo) | Room, `state.db` | Must survive process death |
 | Trash index | Room, `state.db` (cache only) | Rebuilt from `.trashinfo` files |
 | Bookmarks (rest of v1) | Room, `user.db` | |
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |

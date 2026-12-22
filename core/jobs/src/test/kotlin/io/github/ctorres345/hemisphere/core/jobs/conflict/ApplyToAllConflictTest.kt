@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.conflict
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
+import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.awaitConflict
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit
@@ -58,8 +59,9 @@ class ApplyToAllConflictTest {
 
             assertEquals(dst.child("c") to true, again.target to again.permanent)
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
-            assertEquals(listOf("Replace", "Skip", "Replace", "Replace"), kit.records(id).map { it.type })
-            assertEquals(listOf(true, false, false, false), kit.records(id).map { it.detail != null })
+            val decided = kit.records(id).filter { it.type != RecordType.UndoStep.name }
+            assertEquals(listOf("Replace", "Skip", "Replace", "Replace"), decided.map { it.type })
+            assertEquals(listOf(true, false, false, false), decided.map { it.detail != null })
             kit.close()
         }
 

@@ -56,8 +56,9 @@ class ConflictReplaceTest {
             assertFalse("no warning about losing the file", asked.permanent)
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertArrayEquals(bytes(20), kit.memory.bytesOf(old))
-            val record = kit.records(id).single()
+            val (record, undo) = kit.records(id)
             assertEquals("Replace" to old.encode(), record.type to record.path)
+            assertEquals("UndoStep" to old.encode(), undo.type to undo.path)
             assertArrayEquals(bytes(5, seed = 2), kit.memory.bytesOf(trashed(record)))
             assertEquals(
                 listOf(record.detail),
