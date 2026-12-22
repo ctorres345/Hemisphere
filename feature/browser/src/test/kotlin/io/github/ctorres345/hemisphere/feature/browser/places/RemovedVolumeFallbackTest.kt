@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModel
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.reduce
@@ -76,11 +77,17 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
     fun `the other pane is untouched`() =
         runTest(main.dispatcher) {
             val viewModel = dualWithCardOnTheRight()
+            provider.addFolder(music, folder("Live"))
+            viewModel.onIntent(BrowserIntent.Activate(PaneId.Left))
+            viewModel.send(PaneIntent.OpenEntry(folder("Music"), from = home, leaving = null))
+            viewModel.send(PaneIntent.LongPress(folder("Live"), from = music))
             val left = viewModel.pane(PaneId.Left)
+            assertEquals(music to 1, left.tab.folder to left.tab.selection.size)
 
             volumes.unmount(card.id)
 
             assertEquals(left, viewModel.pane(PaneId.Left))
+            assertEquals(home, viewModel.pane(PaneId.Right).tab.folder)
         }
 
     @Test

@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -59,7 +62,8 @@ internal fun PlacesRail(
 ) {
     var tapped by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    val expanded = tapped || (focused && LocalInputMode.current.showsFocus)
+    val showsFocus by rememberUpdatedState(LocalInputMode.current.showsFocus)
+    val expanded by rememberUpdatedState(tapped || (focused && showsFocus))
     val currentOnExpanded by rememberUpdatedState(onExpanded)
     LaunchedEffect(expanded) { if (expanded) currentOnExpanded() }
     val width by animateDpAsState(if (expanded) HemisphereSizes.drawer else HemisphereSizes.rail, label = "rail")
@@ -76,8 +80,9 @@ internal fun PlacesRail(
                 .fillMaxHeight()
                 .background(if (expanded) colors.surfaceOverlay else colors.surfaceCanvas)
                 .pointerInput(Unit) { detectTapGestures { tapped = true } }
+                .onTouchDown { if (expanded) tapped = true }
                 .onFocusChanged {
-                    if (focused && !it.hasFocus) tapped = false
+                    if (focused && !it.hasFocus && showsFocus) tapped = false
                     focused = it.hasFocus
                 }.semantics {
                     paneTitle = title
@@ -120,6 +125,18 @@ private fun KeepFocusAsRowsChange(
     val focusedBefore = remember(volumes) { focused }
     LaunchedEffect(volumes) { if (focusedBefore && !currentFocused) focus.requestFocus() }
 }
+
+/**
+ * Runs [action] before a row sees the touch. A touch ends the gamepad's focus mode, which would collapse
+ * the rail under the finger.
+ */
+private fun Modifier.onTouchDown(action: () -> Unit) =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            action()
+        }
+    }
 
 @Composable
 private fun DismissOnOutsideTap(onDismiss: () -> Unit) {

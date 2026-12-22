@@ -240,6 +240,20 @@ class PlacesScreenTest {
     }
 
     @Test
+    fun `a touch on the rail the gamepad expanded opens the place`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithContentDescription("SD card").requestFocus()
+
+        clickableRow("SD card").performTouchInput { down(center) }
+        mode = InputMode.Touch
+        compose.waitForIdle()
+        clickableRow("SD card").performTouchInput { up() }
+        compose.waitForIdle()
+
+        assertEquals(listOf(sdCard), opened())
+    }
+
+    @Test
     fun `a tap outside only closes the expanded rail`() {
         show(PaneLayout.Dual)
         tap("SD card")
