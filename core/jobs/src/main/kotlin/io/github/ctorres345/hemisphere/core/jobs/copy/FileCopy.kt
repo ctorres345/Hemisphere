@@ -5,14 +5,16 @@ import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.fs.fsErrorOf
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
+import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobPausedException
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.describe
+import io.github.ctorres345.hemisphere.core.jobs.pauseForVolume
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
-import io.github.ctorres345.hemisphere.core.model.JobId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -29,15 +31,16 @@ import java.io.IOException
  *
  * A stop (pause or cancel, or the job's own pause when [space] runs out) lands at a chunk boundary:
  * the sink is closed and the temp file's length saved in the cursor, so a resume can continue it
- * and a cancel can delete it.
+ * and a cancel can delete it. A card pulled in the middle of a file pauses the job the same way
+ * ([JobVolumes]), and its temp file is continued only with [mayAppend].
  */
 internal class FileCopy(
-    private val job: JobId,
+    private val job: JobContext,
     private val target: FileSystemProvider,
     private val space: CopySpace,
+    private val volumes: JobVolumes,
     private val ioDispatcher: CoroutineDispatcher,
-    private val chunkSize: Int,
-    private val checkpointBytes: Long,
+    private val sizes: CopySizes,
 ) {
     private class Item(
         val provider: FileSystemProvider,
@@ -67,7 +70,7 @@ internal class FileCopy(
         val bytesInSavedProgress: Long = 0,
     )
 
-    private val buffer = ByteArray(chunkSize)
+    private val buffer = ByteArray(sizes.chunk)
 
     /** Copies [entry] into [parent]; `null` when it landed, else why it failed. */
     @Suppress("LongParameterList") // One file's place in the walk; grouped into Item right away.
@@ -192,7 +195,7 @@ internal class FileCopy(
     ): Boolean {
         val length = temp.size
         val size = source.size
-        return length != null && size != null && item.provider.capabilities.resume &&
+        return length != null && size != null && job.mayAppend && item.provider.capabilities.resume &&
             target.capabilities.resume && length in saved.bytesDone..size
     }
 
@@ -252,7 +255,7 @@ internal class FileCopy(
     ): Attempt {
         if (source.size?.let { space.fits(it) } == false) return Attempt.Failed(FsError.NoSpace)
         val counter = item.progress.nextTempCounter()
-        val requested = item.parent.child("${InternalEntries.COPY_TEMP_PREFIX}${job.value}-$counter")
+        val requested = item.parent.child("${InternalEntries.COPY_TEMP_PREFIX}${job.id.value}-$counter")
         val (opened, path) =
             withContext(NonCancellable) {
                 val opened = openTemp(requested, source.size)
@@ -302,7 +305,7 @@ internal class FileCopy(
         space.fileStarted(offset, size ?: 0)
         val failed: Attempt? =
             try {
-                if (size == null || size - offset > checkpointBytes) item.progress.checkpoint(saved)
+                if (size == null || size - offset > sizes.checkpoint) item.progress.checkpoint(saved)
                 pump.run { length ->
                     saved = saved.copy(bytesDone = length)
                     item.progress.checkpoint(saved)
@@ -317,15 +320,21 @@ internal class FileCopy(
             } catch (e: IOException) {
                 withContext(NonCancellable) {
                     runCatching { output.close() }
+                    val error = fsErrorOf(e)
+                    if (volumes.areGone(error)) {
+                        val sinceLastSave = pump.length - saved.bytesDone
+                        item.takeBack(sinceLastSave)
+                        saveTempAndPauseForVolume(item, saved)
+                    }
                     item.takeBack(temp.bytesInSavedProgress + pump.length - offset)
-                    discard(path, fsErrorOf(e))
+                    discard(path, error)
                 }
             }
         return failed ?: withContext(NonCancellable) { finish(item, source, saved, pump.length, temp) }
     }
 
     /**
-     * Reads the source from [offset] into [output] and closes it. Every [checkpointBytes] the sink is
+     * Reads the source from [offset] into [output] and closes it. Every [CopySizes.checkpoint] bytes the sink is
      * flushed and `onFlush` saves the length. Stops at a chunk boundary when the job is stopped.
      * [length] is the temp file's length so far.
      */
@@ -354,7 +363,7 @@ internal class FileCopy(
                         length += read
                         sinceSave += read
                         item.progress.bytes(read.toLong(), item.source)
-                        if (sinceSave >= checkpointBytes) {
+                        if (sinceSave >= sizes.checkpoint) {
                             output.flush()
                             onFlush(length)
                             sinceSave = 0
@@ -386,22 +395,34 @@ internal class FileCopy(
         val whole = tempSize == written && (source.size == null || written == source.size)
         val bytesInProgress = temp.bytesInSavedProgress + written - temp.length
         if (!sourceSame || !whole) {
+            if (volumes.areGone()) saveTempAndPauseForVolume(item, saved.copy(bytesDone = written))
             item.takeBack(bytesInProgress)
             return restart(temp.path)
         }
         if (item.progress.savesBeforeRename) item.progress.checkpoint(saved.copy(bytesDone = written, renameDue = true))
-        return renameIntoPlace(item, source, temp.path, bytesInProgress)
+        return renameIntoPlace(item, source, saved.copy(bytesDone = written), bytesInProgress)
     }
 
-    /** Renames the checked [temp] file to the item's name and gives it the source's modified time. */
+    private suspend fun saveTempAndPauseForVolume(
+        item: Item,
+        saved: JobCursor,
+    ): Nothing {
+        item.progress.checkpoint(saved)
+        pauseForVolume()
+    }
+
     private suspend fun renameIntoPlace(
         item: Item,
         source: Entry,
-        temp: FsPath,
+        saved: JobCursor,
         bytesInProgress: Long,
-    ): Attempt =
-        when (val renamed = target.rename(temp, item.name)) {
+    ): Attempt {
+        val temp = checkNotNull(saved.tempPath)
+        return when (val renamed = target.rename(temp, item.name)) {
             is FsResult.Err -> {
+                if (volumes.areGone(renamed.error)) {
+                    saveTempAndPauseForVolume(item, saved.copy(renameDue = item.progress.savesBeforeRename))
+                }
                 if (item.progress.savesBeforeRename) item.progress.checkpoint(item.progress.cursor)
                 val alreadyThere =
                     renamed.error == FsError.AlreadyExists && item.progress.mayHaveLanded &&
@@ -423,6 +444,7 @@ internal class FileCopy(
                 Attempt.Done
             }
         }
+    }
 
     private suspend fun returnedPath(requested: FsPath): FsPath {
         val entry = if (target.capabilities.idAddressed) (target.stat(requested) as? FsResult.Ok)?.value else null

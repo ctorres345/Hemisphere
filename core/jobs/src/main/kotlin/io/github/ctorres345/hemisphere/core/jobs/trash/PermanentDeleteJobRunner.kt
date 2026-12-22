@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
 import io.github.ctorres345.hemisphere.core.jobs.describe
@@ -30,12 +31,13 @@ internal class PermanentDeleteJobRunner
             val roots = job.request.roots
             val start = job.cursor.lastItem?.toIntOrNull() ?: 0
             var progress = job.savedProgress.copy(itemsTotal = roots.size.toLong())
+            val jobVolumes = JobVolumes(volumes, job.request)
             var deleted = 0
             var firstError: FsError? = null
             for (index in start until roots.size) {
                 val root = roots[index]
                 job.progress(progress, root)
-                val result = deleteOne(root)
+                val result = deleteOne(root, jobVolumes)
                 progress = progress.copy(itemsDone = progress.itemsDone + 1)
                 val records =
                     if (result is FsResult.Err) {
@@ -53,7 +55,10 @@ internal class PermanentDeleteJobRunner
             }
         }
 
-        private suspend fun deleteOne(root: FsPath): FsResult<Unit> {
+        private suspend fun deleteOne(
+            root: FsPath,
+            jobVolumes: JobVolumes,
+        ): FsResult<Unit> {
             if (root.isRootOrTrash()) return FsResult.Err(FsError.Unsupported)
             volumes.awaitVolume(root.volume)
             val result =
@@ -61,6 +66,8 @@ internal class PermanentDeleteJobRunner
                     is FsResult.Ok -> locks.withVolumes(setOf(root.volume)) { found.value.delete(root) }
                     is FsResult.Err -> found
                 }
+            // A pulled card answers NotFound too, which must not count as deleted.
+            if (result is FsResult.Err) jobVolumes.pauseIfGone(result.error)
             return if (result.isNotFound()) FsResult.Ok(Unit) else result
         }
     }

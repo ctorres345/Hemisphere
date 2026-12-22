@@ -147,14 +147,14 @@ class CopyJobRunnerTest {
         }
 
     @Test
-    fun `a missing destination volume fails the job`() =
+    fun `a missing destination volume pauses the job`() =
         runBlocking<Unit> {
             kit.memory.putFile(src.child("a.bin"), bytes(4))
             val elsewhere = FsPath.root(VolumeId("gone"))
 
-            val (_, status) = kit.copyAndWait(copyRequest(src, to = elsewhere))
+            val id = kit.enqueue(copyRequest(src, to = elsewhere))
 
-            assertEquals(JobStatus.Failed, status)
+            kit.awaitStatus(id, JobStatus.Paused)
             assertEquals(
                 "VolumeUnavailable",
                 kit.queue

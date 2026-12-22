@@ -14,6 +14,7 @@ import dagger.multibindings.IntoMap
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
+import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
@@ -52,6 +53,10 @@ abstract class JobRunnersModule {
     @Binds
     @IntoSet
     internal abstract fun trashScan(task: TrashScan): MountTask
+
+    @Binds
+    @IntoSet
+    internal abstract fun leftoverTemps(task: LeftoverTemps): MountTask
 
     @Binds
     @IntoMap
@@ -107,11 +112,14 @@ object JobsModule {
     internal fun jobQueue(
         database: StateDatabase,
         runners: Map<JobKind, @JvmSuppressWildcards JobRunner>,
+        volumes: VolumeRepository,
+        leftovers: LeftoverTemps,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
     ): JobQueue =
         RoomJobQueue(
             database = database,
             runners = runners,
+            cards = QueueCards(volumes, leftovers),
             scope = CoroutineScope(SupervisorJob() + ioDispatcher),
             clock = SystemClock::elapsedRealtime,
         )

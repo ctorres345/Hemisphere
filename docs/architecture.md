@@ -385,9 +385,26 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   dropped. A resumed job counts only what is left and adds what earlier runs finished. Entries the
   destination refuses count as items without bytes.
 - **States**: `Queued → Running → (Paused | WaitingForConflict) → Done | Failed | Cancelled`.
-- **Volume removed** (SD card or USB drive pulled): jobs that touch it move to `Paused` with a
-  `VolumeUnavailable` error and resume only if the same volume comes back. Its temp files are
-  cleaned when it mounts again. A pane showing it falls back to internal storage.
+- **Volume removed** (SD card or USB drive pulled): every unfinished job that touches it moves to
+  `Paused` with a `VolumeUnavailable` error, and resumes only if the same volume comes back. The queue
+  watches the volume list for this. Reads and writes on a pulled card fail before the system reports
+  it, so a runner also looks at the volume before it records a failure, and pauses instead (an I/O
+  error on a removable volume waits up to 500 ms for that report); the saved cursor then stays as
+  after a kill. A job runs without a check only while the app saw its volumes stay mounted since it
+  was queued, or since a run replaced the temp file or finished the item it stopped in. Android may
+  kill the app that has a file open on a pulled card, so after a restart every job is checked. The
+  check looks at the removable side of that item: the destination folder is there and the source has
+  its recorded size and modified time. If not, the job is `Paused` again. When only the temp file (or
+  the file it became) is missing, which a pull can cause, or when the job is a permanent delete, which
+  records nothing to compare, the user is asked to confirm the card, as below. Trash, rename, and a
+  copy or move that stopped between items also record nothing; they destroy nothing, so they go on by
+  the volume id alone, and a cloned card with the same id is not noticed. A temp file on a
+  destination that may have been out is not continued, as its last bytes may never have reached the
+  card: that file starts over. A pane showing the volume falls back to internal storage.
+- **Volume matched by capacity** (no UUID, `Volume.matchedByCapacity`): a job on it that was paused
+  because the volume went away, or that comes from an earlier run of the app, is `Paused` with
+  `needsVolumeConfirmation` when it is resumed, until the user confirms the card
+  (`resume(id, sameVolume = true)`). An unfinished case-only rename never asks.
 - **One long job runs at a time per destination volume**; jobs on different volumes may run in
   parallel (at most 2).
 - **Short jobs**: rename and new folder are jobs too, so they share the queue's records, Undo
@@ -420,8 +437,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   is renamed to `Recovered <job>`, with a ` (n)` suffix while that name is taken. The record is
   kept while the volume cannot tell where the temp is, and "Clear finished" keeps such a job
   until the scan settles it. A failed rename tries its old name, then `Recovered <job>`, at once. A `.hemisphere-rename-*` entry with no job record at all (the app data was
-  cleared, or the card comes from another device) is found by the temp-file sweep (HEM-50),
-  which renames it the same way, so the file never stays hidden.
+  cleared, or the card comes from another device) is not found yet: that needs a walk of the whole
+  volume, so the file stays hidden.
   Until conflicts land (HEM-48) a name taken by another entry fails the rename job.
   A name taken by another entry shows the conflict sheet (Skip, Replace, Keep both); Replace
   sends that other entry to Trash first, as for copy.
@@ -484,8 +501,10 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field
   next to the cursor. They are deleted on cancel (also of a paused job, through the runner's
-  `discard`), when a resume restarts the item, and when the volume mounts for any job that is
-  not running and cannot resume (HEM-50).
+  `discard`), when a resume restarts the item, when a job fails, and when the volume mounts, for
+  any finished job (`LeftoverTemps`). Only paths saved in `state.db` are deleted, never one an
+  unfinished job names; a `.hemisphere-part-*` file no row names may belong to another device and is
+  left alone. "Clear finished" keeps a job until its temp file is deleted.
 - **Replace** (conflict choice) moves the existing target to Trash first, then renames the temp
   file into place, so Replace can be undone like a delete. On a volume without Trash the target is deleted permanently, and the conflict sheet says so with `danger`.
   The item records each step, so a crash between the two is reported, not hidden.

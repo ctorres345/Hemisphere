@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
+import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedRequest
@@ -13,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,12 +49,16 @@ import kotlinx.coroutines.withContext
  * A job's final status is shown even when its write fails (a full disk); it is kept in
  * [unsaved] and written on the queue's next change, so once writes succeed again a failed job
  * never comes back `Queued`. A process death before then loses it (see [UnsavedStatuses]).
+ *
+ * When a volume goes away, every unfinished job that touches it becomes `Paused` with [VOLUME_GONE]
+ * ([pauseJobsOnMissingVolumes]), and [VolumeGuard] checks the card before it runs again ([KnownCards]).
  */
 internal class RoomJobQueue(
     private val database: StateDatabase,
     private val runners: Map<JobKind, JobRunner>,
     private val scope: CoroutineScope,
     private val clock: () -> Long,
+    private val cards: QueueCards,
     private val dao: JobsDao = database.jobs(),
 ) : JobQueue {
     private val lock = Mutex()
@@ -59,13 +66,22 @@ internal class RoomJobQueue(
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
-    private val cleanup = CancelCleanup(dao, runners, scope)
+    private val guard = VolumeGuard(cards.volumes)
+
+    private val pausingForMissingVolume = mutableSetOf<JobId>()
+
+    private val knownCards = KnownCards()
+    private val cleanup = CancelCleanup(dao, runners, cards.leftovers, scope)
     private val unsaved =
         UnsavedStatuses(dao) { id, status, error ->
             states.patch(id) { it.copy(status = status, error = error) }
         }
 
     @Volatile private var ready: Deferred<Unit> = loadAsync()
+
+    init {
+        scope.launch { cards.volumes.removals().collect { pauseJobsOnMissingVolumes(it) } }
+    }
 
     override suspend fun enqueue(request: JobRequest): EnqueueResult =
         locked {
@@ -83,6 +99,7 @@ internal class RoomJobQueue(
             } else {
                 val id = JobId(saved)
                 requests[id] = request
+                knownCards.queued(id)
                 states.update { it + request.queuedState(id) }
                 schedule()
                 EnqueueResult.Accepted(id)
@@ -95,19 +112,24 @@ internal class RoomJobQueue(
 
     override suspend fun cancel(id: JobId) = stop(id, JobStatus.Cancelled)
 
-    override suspend fun resume(id: JobId) =
-        locked {
-            if (states.statusOf(id) == JobStatus.Paused) {
-                setStatus(id, JobStatus.Queued)
-                schedule()
-            }
+    override suspend fun resume(
+        id: JobId,
+        sameVolume: Boolean,
+    ) = locked {
+        val paused = states.value.firstOrNull { it.id == id && it.status == JobStatus.Paused }
+        if (paused != null) {
+            if (sameVolume) knownCards.proven(id)
+            setStatus(id, JobStatus.Queued)
+            schedule()
         }
+    }
 
     override suspend fun clearFinished() =
         locked {
             // By the ids shown as finished, so a job whose final status write failed goes too.
             // Records and conflicts are deleted explicitly, not left to the foreign-key cascade.
-            val hiding = dao.renamesWithTemp().mapTo(mutableSetOf()) { JobId(it.id) }
+            val hiding =
+                (dao.renamesWithTemp() + dao.finishedCopiesWithTemp(FINISHED)).mapTo(mutableSetOf()) { JobId(it.id) }
             val cleared =
                 states.value
                     .filter { it.status.isFinished && it.id !in hiding }
@@ -125,6 +147,7 @@ internal class RoomJobQueue(
             states.update { list -> list.filterNot { it.id in cleared } }
             cleared.forEach { id ->
                 requests.remove(id)
+                knownCards.forget(id)
                 unsaved.drop(id)
             }
         }
@@ -144,8 +167,41 @@ internal class RoomJobQueue(
             if (stopAs[id] != JobStatus.Cancelled) stopAs[id] = status
             job.cancel()
         } else if (current in idleStoppable || (status == JobStatus.Cancelled && current == JobStatus.Paused)) {
-            setStatus(id, status)
-            if (status == JobStatus.Cancelled) cleanup.after(id, requests[id])
+            if (status == JobStatus.Cancelled) {
+                cleanup.cancelled(id, requests[id]) { setStatus(id, status) }
+            } else {
+                setStatus(id, status)
+            }
+        }
+    }
+
+    @Suppress("SwallowedException") // A full disk: tried again after RETRY_MS.
+    private suspend fun pauseJobsOnMissingVolumes(removed: Set<VolumeId>) {
+        while (true) {
+            try {
+                return locked {
+                    states.value
+                        .filterNot { it.status.isFinished }
+                        .filter { job ->
+                            val touched = requests[job.id]?.volumes.orEmpty()
+                            touched.any { it in removed } || cards.volumes.anyMissing(touched)
+                        }.forEach { pauseForVolume(it) }
+                }
+            } catch (e: SQLiteException) {
+                delay(RETRY_MS)
+            }
+        }
+    }
+
+    private suspend fun pauseForVolume(job: JobState) {
+        knownCards.forget(job.id)
+        val runner = running[job.id]
+        if (runner != null) {
+            pausingForMissingVolume += job.id
+            stopAs.putIfAbsent(job.id, JobStatus.Paused)
+            runner.cancel()
+        } else if (job.status != JobStatus.Paused || job.error != VOLUME_GONE || job.needsVolumeConfirmation) {
+            setStatus(job.id, JobStatus.Paused, VOLUME_GONE)
         }
     }
 
@@ -229,7 +285,8 @@ internal class RoomJobQueue(
                     }
                 // ATOMIC: a pause or cancel that lands before the coroutine is dispatched still runs
                 // execute(), so its finish() frees the slot and writes the status.
-                running[id] = scope.launch(start = CoroutineStart.ATOMIC) { execute(context, runner) }
+                val card = knownCards.stateOf(id)
+                running[id] = scope.launch(start = CoroutineStart.ATOMIC) { execute(context, runner, card) }
                 true
             }
         } catch (e: SQLiteException) {
@@ -247,10 +304,15 @@ internal class RoomJobQueue(
     private suspend fun execute(
         context: RoomJobContext,
         runner: JobRunner,
+        card: CardState,
     ) {
         var status: JobStatus? = null
         var error: String? = null
+        var needsConfirmation = false
+        var cardPassed = false
         try {
+            context.mayAppend = guard.check(context.request, context.cursor, card)
+            cardPassed = true
             runner.run(context)
             status = JobStatus.Done
         } catch (e: CancellationException) {
@@ -261,12 +323,21 @@ internal class RoomJobQueue(
             }
         } catch (e: JobPausedException) {
             error = e.message
+            needsConfirmation = e.needsVolumeConfirmation
         } catch (e: Throwable) {
             // Any Throwable, so a runner's Error (a TODO() stub) fails its job instead of the app.
             status = JobStatus.Failed
             error = e.message ?: e::class.simpleName
         } finally {
-            withContext(NonCancellable) { finish(context, status, error) }
+            withContext(NonCancellable) {
+                val failedAsCardIsOut =
+                    status == JobStatus.Failed && JobVolumes(cards.volumes, context.request).areGone()
+                if (failedAsCardIsOut) {
+                    status = null
+                    error = VOLUME_GONE
+                }
+                finish(context, status, error, needsConfirmation, cardPassed)
+            }
         }
     }
 
@@ -281,9 +352,18 @@ internal class RoomJobQueue(
         context: RoomJobContext,
         status: JobStatus?,
         error: String?,
+        needsConfirmation: Boolean,
+        cardPassed: Boolean,
     ) = locked {
         val id = context.id
         running.remove(id)
+        val cardIsOut = pausingForMissingVolume.remove(id) || error == VOLUME_GONE
+        val reason = if (cardIsOut) VOLUME_GONE else error
+        if (cardIsOut) {
+            knownCards.forget(id)
+        } else if (cardPassed) {
+            knownCards.proven(id, movedOn = context.isPastStart)
+        }
         val asked = stopAs.remove(id)
         val ended =
             when {
@@ -295,8 +375,21 @@ internal class RoomJobQueue(
             context.flushWhileRunning()
         } catch (ignored: SQLiteException) {
         }
-        setStatusOrKeep(id, ended, error.takeIf { ended != JobStatus.Cancelled })
-        if (ended == JobStatus.Cancelled) cleanup.after(id, requests[id])
+        when (ended) {
+            JobStatus.Paused -> {
+                setStatusOrKeep(id, ended, reason)
+                if (needsConfirmation) states.patch(id) { it.copy(needsVolumeConfirmation = true) }
+            }
+
+            JobStatus.Cancelled -> {
+                cleanup.cancelled(id, requests[id]) { setStatusOrKeep(id, ended, null) }
+            }
+
+            else -> {
+                setStatusOrKeep(id, ended, error)
+                if (ended == JobStatus.Failed) cleanup.releaseLater(id)
+            }
+        }
         schedule()
     }
 
@@ -307,7 +400,7 @@ internal class RoomJobQueue(
     ) {
         dao.setStatus(id.value, status.name, error)
         unsaved.drop(id)
-        states.patch(id) { it.copy(status = status, error = error) }
+        states.patch(id) { it.copy(status = status, error = error, needsVolumeConfirmation = false) }
     }
 
     /** Like [setStatus], but a failed write is shown anyway and kept to write on the next change. */
@@ -325,11 +418,11 @@ internal class RoomJobQueue(
     }
 
     private companion object {
+        const val RETRY_MS = 5_000L
         const val DAMAGED = "This saved job could not be read"
         const val STOPPED = "The job stopped unexpectedly"
         const val MAX_SQL_VARIABLES = 999
         val idleStoppable = setOf(JobStatus.Queued, JobStatus.WaitingForConflict)
-        val FINISHED = JobStatus.entries.filter { it.isFinished }.map { it.name }
     }
 }
 

@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,8 +38,9 @@ internal class CountedCopy(
         val freedRoots = roots.indices.filter { move != null && roots[it].volume == destination.volume }.toSet()
         val space = CopySpace(target, destination.volume, limits, resumeAfter, freedRoots)
         val counter = SourceCounter(limits, resumeAfter, space::counted)
-        val files = FileCopy(job.id, target, space, ioDispatcher, chunkSize, checkpointBytes)
-        val walk = CopyWalk(job, target, files, space, limits, move)
+        val jobVolumes = JobVolumes(volumes, job.request)
+        val files = FileCopy(job, target, space, jobVolumes, ioDispatcher, CopySizes(chunkSize, checkpointBytes))
+        val walk = CopyWalk(job, target, files, space, jobVolumes, move)
         coroutineScope {
             val counting =
                 launch {

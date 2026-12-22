@@ -7,7 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
-import io.github.ctorres345.hemisphere.core.jobs.copy.discardTemp
+import io.github.ctorres345.hemisphere.core.jobs.copy.discardTempIfMounted
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -36,7 +36,7 @@ internal class CancelledMove(
         val item = item(request, cursor)
         val record =
             if (item == null) {
-                volumes.discardTemp(cursor)
+                volumes.discardTempIfMounted(cursor)
                 unsettled(request, cursor)
             } else {
                 settle(item, cursor)
@@ -78,15 +78,11 @@ internal class CancelledMove(
         cursor: JobCursor,
     ): JobRecord? {
         val position = WalkPosition.decode(cursor.currentItem)
-        val source = position?.let { at -> request.roots.getOrNull(at.root)?.let { at.under(it) } }
+        val source = position?.sourceIn(request)
         val type = if (cursor.currentItem == cursor.lastItem) RecordType.SourceKept else RecordType.Failure
         val mayHaveLanded = cursor.tempPath == null || cursor.renameDue
         return source?.takeIf { mayHaveLanded }?.let { JobRecord(type, it, UNSETTLED) }
     }
-
-    /** The source path at this position, whose first segment is [root] itself. */
-    private fun WalkPosition.under(root: FsPath): FsPath =
-        segments.drop(1).fold(root) { path, name -> path.child(name) }
 
     /** The item the cursor stopped in: its source and destination paths and their providers. */
     private class Item(
@@ -102,16 +98,16 @@ internal class CancelledMove(
         cursor: JobCursor,
     ): Item? {
         val position = WalkPosition.decode(cursor.currentItem)
-        val root = position?.let { request.roots.getOrNull(it.root) }
+        val from = position?.sourceIn(request)
         val destination = request.destination
-        val source = root?.let(::provider)
+        val source = from?.let(::provider)
         val target = destination?.let(::provider)
         if (position == null || source == null || target == null) return null
         return Item(
             source = source,
             target = target,
-            from = position.under(checkNotNull(root)),
-            to = position.segments.fold(checkNotNull(destination)) { path, name -> path.child(name) },
+            from = checkNotNull(from),
+            to = position.targetIn(checkNotNull(destination)),
             whole = position.segments.size == 1,
         )
     }
@@ -127,7 +123,7 @@ internal class CancelledMove(
         val tempEntry = item.target.stat(temp)
         val stillTemp = (tempEntry as? FsResult.Ok)?.value?.name?.startsWith(InternalEntries.COPY_TEMP_PREFIX) == true
         if (stillTemp || (tempEntry is FsResult.Err && tempEntry.error != FsError.NotFound)) {
-            return volumes.discardTemp(cursor)
+            return volumes.discardTempIfMounted(cursor)
         }
         val copy = (item.target.stat(item.to) as? FsResult.Ok)?.value
         val original = (item.source.stat(item.from) as? FsResult.Ok)?.value
