@@ -66,7 +66,7 @@ internal class UndoNewFolderJobRunner(
                 gone != null -> gone.text
                 inside == null -> UndoProblem.FOLDER_KEPT
                 inside.isNotEmpty() -> UndoProblem.NOT_EMPTY
-                trash.setAside(folder, null) {} != null -> UndoProblem.FOLDER_KEPT
+                trash.setAside(folder) {} != null -> UndoProblem.FOLDER_KEPT
                 else -> null
             }
         if (problem != null) throw JobFailedException(problem)

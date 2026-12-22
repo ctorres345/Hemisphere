@@ -105,9 +105,7 @@ internal class UndoRun(
             }
 
             is UndoStep.SetAside -> {
-                val isMoved = stopped?.replacing != null
-                val changed = if (isMoved) null else provider(step.path).problemAt(step.path, step.left)
-                changed ?: setAside(step.path, at, stopped)
+                setAside(step.path, at, stopped) { provider(step.path).problemAt(step.path, step.left) }
             }
 
             is UndoStep.Restore -> {
@@ -140,16 +138,12 @@ internal class UndoRun(
         val isBack = stopped != null && source.surelyGone(step.from) && target.problemAt(step.to, returned) == null
         val hasOriginal = step.isMaybeCopy && !isMidCopy && target.stat(step.to) is FsResult.Ok
         return when {
-            stopped?.replacing != null -> {
-                dropCopy(step.from, at, stopped)
+            stopped?.replacing != null || (hasOriginal && !isBack) -> {
+                dropCopy(step, at, stopped)
             }
 
             isBack -> {
                 null
-            }
-
-            hasOriginal -> {
-                source.problemAt(step.from, step.left) ?: dropCopy(step.from, at, stopped)
             }
 
             isMidCopy -> {
@@ -177,14 +171,18 @@ internal class UndoRun(
         return problem
     }
 
-    /** Sends the copy at [path] to Trash: its original was never removed. */
+    /** Sends the copy to Trash: its original was never removed, and must still be there. */
     private suspend fun dropCopy(
-        path: FsPath,
+        step: UndoStep.PutBack,
         at: WalkPosition,
         stopped: JobCursor?,
     ): UndoProblem? {
-        val problem = setAside(path, at, stopped)
-        return if (problem == null) null else UndoProblem(UndoProblem.COPY_KEPT, problem.error)
+        val problem =
+            setAside(step.from, at, stopped) {
+                provider(step.from).problemAt(step.from, step.left) ?: provider(step.to).problemAt(step.to, left = null)
+            }
+        val isExplained = problem == null || problem.text == UndoProblem.CHANGED
+        return if (isExplained) problem else UndoProblem(UndoProblem.COPY_KEPT, problem?.error)
     }
 
     private suspend fun move(
@@ -202,14 +200,24 @@ internal class UndoRun(
         }
     }
 
+    /**
+     * Sends [path] to Trash unless [check] finds a problem. A [stopped] run saved its claim before it moved
+     * anything, so the entry may still be here, and may have been changed since.
+     */
     private suspend fun setAside(
         path: FsPath,
         at: WalkPosition,
         stopped: JobCursor?,
+        check: suspend () -> UndoProblem?,
     ): UndoProblem? =
         withContext(NonCancellable) {
-            trash.setAside(path, stopped?.replacing) { id ->
-                checkpoint(cursor.copy(currentItem = at.encode(), target = path, replacing = id))
+            val settled = stopped?.replacing?.let { trash.settle(path, it) }
+            if (settled != null) {
+                settled.problem()
+            } else {
+                check() ?: trash.setAside(path) { id ->
+                    checkpoint(cursor.copy(currentItem = at.encode(), target = path, replacing = id))
+                }
             }
         }
 

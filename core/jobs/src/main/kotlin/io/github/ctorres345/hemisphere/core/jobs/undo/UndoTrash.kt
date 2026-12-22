@@ -57,27 +57,26 @@ internal class UndoTrash(
     }
 
     /**
-     * Sends [path] to Trash. [earlier] is the id an earlier run claimed for it, and [claim] saves a new one.
-     * [FsError.Unsupported] on a volume without Trash.
+     * Sends [path] to Trash. [claim] saves its id before anything is made. [FsError.Unsupported] on a volume
+     * without Trash.
      */
     suspend fun setAside(
         path: FsPath,
-        earlier: String?,
         claim: suspend (String) -> Unit,
     ): UndoProblem? {
         val trash = support.folderFor(path.volume) ?: return UndoProblem(FsError.Unsupported)
         return locks.withVolumes(setOf(path.volume)) {
-            (earlier?.let { mover.settle(trash, it, path) } ?: mover.trash(trash, path, claim)).problem()
+            mover.trash(trash, path, claim).problem()
         }
     }
 
-    /** Finishes or takes back what a stopped [setAside] of [path] made under [claim]. */
+    /** Settles a stopped [setAside] of [path] under [claim]; `null` when the entry did not go: it is taken back. */
     suspend fun settle(
         path: FsPath,
         claim: String,
-    ) {
-        val trash = support.existingFor(path.volume) ?: return
-        locks.withVolumes(setOf(path.volume)) { mover.settle(trash, claim, path) }
+    ): FsResult<String>? {
+        val trash = support.existingFor(path.volume) ?: return null
+        return locks.withVolumes(setOf(path.volume)) { mover.settle(trash, claim, path) }
     }
 
     private suspend fun TrashFolder.problemWith(step: UndoStep.Restore): UndoProblem? =

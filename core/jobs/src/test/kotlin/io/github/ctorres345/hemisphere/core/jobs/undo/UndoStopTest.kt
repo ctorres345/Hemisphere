@@ -7,9 +7,11 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashFolder
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.copy
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.move
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.newFolder
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.trash
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -198,6 +200,23 @@ class UndoStopTest {
         }
 
     @Test
+    fun `a copy edited after a kill between its Trash claim and its move is not taken away`() =
+        runBlocking<Unit> {
+            kit.file(first, "the new file")
+            kit.file(games.child("a.bin"), "the old file")
+            val job = kit.run(copy(games, first), ConflictChoice.Replace)
+            kit.file(games.child("a.bin"), "edited", UndoTestKit.NOW)
+            val edited = kit.tree()
+
+            val undo = killedInFirstStep(job, claim = "claimed00001")
+            val restarted = kit.newQueue()
+            restarted.resume(undo)
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(undo, on = restarted).status)
+            assertEquals(edited, kit.tree())
+        }
+
+    @Test
     fun `old Trash items a waiting undo needs are not cleared`() =
         runBlocking<Unit> {
             seed()
@@ -276,6 +295,7 @@ class UndoStopTest {
     private suspend fun killedInFirstStep(
         job: JobId,
         temp: FsPath? = null,
+        claim: String? = null,
     ): JobId {
         assertEquals(job, kit.queue.undoable()?.id)
         val log = UndoLog(kit.jobs.database)
@@ -287,6 +307,7 @@ class UndoStopTest {
                 cursorLastItem = "0",
                 tempPath = temp?.encode(),
                 cursorRenameDue = temp != null,
+                cursorReplacing = claim,
                 cursorItem = WalkPosition(0, listOf("a.bin")).encode(),
             )
         return JobId(

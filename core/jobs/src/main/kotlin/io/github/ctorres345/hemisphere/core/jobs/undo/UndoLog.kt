@@ -68,7 +68,7 @@ internal class UndoLog(
 
     /**
      * Writes or drops the undo of job [id]. Best effort: when the write fails (a full disk) the job is only not
-     * offered for Undo.
+     * offered for Undo, and neither is the one before it.
      */
     @Suppress("SwallowedException") // Without the row the job is only not offered for Undo.
     private suspend fun ended(
@@ -79,6 +79,15 @@ internal class UndoLog(
         try {
             val reversed = request.undoId
             if (reversed == null) record(id, request, mark) else dao.delete(reversed)
+        } catch (e: SQLiteException) {
+            if (request.kind.isUndoable && mark == null) dropOlder()
+        }
+    }
+
+    @Suppress("SwallowedException") // As for ended().
+    private suspend fun dropOlder() {
+        try {
+            dao.deleteUnclaimed()
         } catch (ignored: SQLiteException) {
         }
     }
