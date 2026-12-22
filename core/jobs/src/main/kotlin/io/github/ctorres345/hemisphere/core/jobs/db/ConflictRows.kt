@@ -42,7 +42,8 @@ internal fun ConflictEntity.savedDetails(): ConflictDetails? {
 
 internal fun conflictChoice(name: String?): ConflictChoice? = ConflictChoice.entries.firstOrNull { it.name == name }
 
-private fun side(
+/** What a row saved of an entry; `null` when it saved none. */
+internal fun side(
     kind: String?,
     size: Long?,
     modified: Long?,

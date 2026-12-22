@@ -11,6 +11,9 @@ import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobProgress
+import io.github.ctorres345.hemisphere.core.model.asConflictSide
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -31,8 +34,12 @@ internal class CreateFolderJobRunner
             val provider = volumes.providerFor(folder.volume).orFail()
             val refused = InternalEntries.checkName(name, volumes.limitsFor(folder.volume).orFail())
             refused?.fail()
-            val made = provider.createDirectory(folder).orFail()
-            val undo = JobRecord(RecordType.UndoStep, folder.parent().child(made.name, made.ref))
-            job.itemFinished(JobCursor(), JobProgress(itemsDone = 1, itemsTotal = 1), listOf(undo))
+            // A stop waits for this, so a folder that was made always has its Undo step.
+            withContext(NonCancellable) {
+                val made = provider.createDirectory(folder).orFail()
+                val path = folder.parent().child(made.name, made.ref)
+                val undo = JobRecord(RecordType.UndoStep, path, left = made.asConflictSide())
+                job.itemFinished(JobCursor(), JobProgress(itemsDone = 1, itemsTotal = 1), listOf(undo))
+            }
         }
     }

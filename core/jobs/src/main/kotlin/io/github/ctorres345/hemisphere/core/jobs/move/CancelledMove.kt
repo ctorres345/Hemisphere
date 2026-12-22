@@ -52,7 +52,7 @@ internal class CancelledMove(
         var record: JobRecord? = null
         when {
             cursor.tempPath != null -> {
-                undoRename(item, cursor)
+                volumes.dropStoppedCopy(item.source to item.from, item.target to item.to, cursor)
             }
 
             cursor.currentItem == cursor.lastItem -> {
@@ -112,27 +112,6 @@ internal class CancelledMove(
 
     private fun provider(path: FsPath): FileSystemProvider? = (volumes.providerFor(path.volume) as? FsResult.Ok)?.value
 
-    /** Deletes the temp file, or, when it was renamed into place, the copy that matches the source. */
-    private suspend fun undoRename(
-        item: Item,
-        cursor: JobCursor,
-    ) {
-        val temp = checkNotNull(cursor.tempPath)
-        val tempEntry = item.target.stat(temp)
-        val stillTemp = (tempEntry as? FsResult.Ok)?.value?.name?.startsWith(InternalEntries.COPY_TEMP_PREFIX) == true
-        if (stillTemp || (tempEntry is FsResult.Err && tempEntry.error != FsError.NotFound)) {
-            return volumes.discardTempIfMounted(cursor)
-        }
-        val copy = (item.target.stat(item.to) as? FsResult.Ok)?.value
-        val original = (item.source.stat(item.from) as? FsResult.Ok)?.value
-        // Only the place saved right before the rename is marked, so the file under the final name is
-        // this job's. Its time is not compared: SAF cannot set it, and FAT rounds it.
-        // The source still holds the file (changed or not), so this job's copy is the one to go.
-        if (cursor.renameDue && copy.isFileOf(cursor.sourceSize) && original?.kind == Entry.Kind.File) {
-            item.target.delete(item.to)
-        }
-    }
-
     /** Moves a root back when it is gone and its destination is there: the move landed unrecorded. */
     private suspend fun moveBack(
         provider: FileSystemProvider,
@@ -144,10 +123,36 @@ internal class CancelledMove(
         }
     }
 
-    private fun Entry?.isFileOf(size: Long?): Boolean =
-        this?.kind == Entry.Kind.File && size != null && this.size == size
-
     private companion object {
         const val UNSETTLED = "The move was cancelled while a volume was missing; the file may be in both places"
     }
 }
+
+/**
+ * Deletes the temp file of a stopped copy [from] one place [to] another, each with its provider, or, when it was
+ * renamed into place, the copy that matches the source.
+ */
+internal suspend fun VolumeRepository.dropStoppedCopy(
+    from: Pair<FileSystemProvider, FsPath>,
+    to: Pair<FileSystemProvider, FsPath>,
+    cursor: JobCursor,
+) {
+    val temp = cursor.tempPath ?: return
+    val (source, sourcePath) = from
+    val (target, finalPath) = to
+    val tempEntry = target.stat(temp)
+    val stillTemp = (tempEntry as? FsResult.Ok)?.value?.name?.startsWith(InternalEntries.COPY_TEMP_PREFIX) == true
+    if (stillTemp || (tempEntry is FsResult.Err && tempEntry.error != FsError.NotFound)) {
+        return discardTempIfMounted(cursor)
+    }
+    val copy = (target.stat(finalPath) as? FsResult.Ok)?.value
+    val original = (source.stat(sourcePath) as? FsResult.Ok)?.value
+    // Only the place saved right before the rename is marked, so the file under the final name is
+    // this job's. Its time is not compared: SAF cannot set it, and FAT rounds it.
+    // The source still holds the file (changed or not), so this job's copy is the one to go.
+    if (cursor.renameDue && copy.isFileOf(cursor.sourceSize) && original?.kind == Entry.Kind.File) {
+        target.delete(finalPath)
+    }
+}
+
+private fun Entry?.isFileOf(size: Long?): Boolean = this?.kind == Entry.Kind.File && size != null && this.size == size

@@ -4,8 +4,10 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
+import io.github.ctorres345.hemisphere.core.model.UndoableJob
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -58,6 +60,20 @@ interface JobQueue {
 
     /** Stops a job for good. A finished job is left as it is. */
     suspend fun cancel(id: JobId)
+
+    /**
+     * The last job that can be undone, if any: a delete to Trash, move, rename or new folder that changed
+     * something, or a copy or move whose Replace sent a file to Trash. How long it is offered is the caller's rule.
+     */
+    suspend fun undoable(): UndoableJob?
+
+    /**
+     * Queues the job that reverses job [id], which is the last one that can be undone, or one that is not
+     * finished ([JobKind.isUndoable]): that one is cancelled first, and only what it finished is reversed. Taken
+     * once: a second call returns `null`, as when there is nothing to undo. [EnqueueResult.InUse] leaves it to be
+     * tried again. The reverse job never overwrites: it fails when an entry was changed or moved since.
+     */
+    suspend fun undo(id: JobId): EnqueueResult?
 
     /**
      * Removes Done, Failed and Cancelled jobs and their records. Undo rows are kept, and so is a
