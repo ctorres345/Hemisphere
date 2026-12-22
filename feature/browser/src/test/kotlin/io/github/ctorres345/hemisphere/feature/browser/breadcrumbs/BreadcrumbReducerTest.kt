@@ -65,6 +65,16 @@ class BreadcrumbReducerTest {
     }
 
     @Test
+    fun `internal storage without the permission is not listed, and its refusal disables the crumbs`() {
+        assertTrue(crumbsOf(roms, volume = null, accessDenied = true).none { it.enabled })
+    }
+
+    @Test
+    fun `one refused folder on a volume the app can read leaves the way up open`() {
+        assertTrue(crumbsOf(roms, volume, accessDenied = true).all { it.enabled })
+    }
+
+    @Test
     fun `a volume that can only be read keeps its crumbs enabled`() {
         assertTrue(crumbsOf(roms, volume.copy(access = Volume.Access.ReadOnly)).all { it.enabled })
     }

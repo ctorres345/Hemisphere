@@ -18,13 +18,16 @@ internal data class Crumb(
 
 /**
  * The breadcrumbs of [folder]: its [volume] first, then each folder down to [folder] itself. [volume] is
- * null when it is not mounted, or not known yet. Those crumbs stay enabled: opening one says what is wrong.
+ * null when it is not listed: not mounted, not known yet, or internal storage without the storage
+ * permission. Only then does [accessDenied], the open folder's own refusal, disable the crumbs; on a listed
+ * volume the folders above a refused one can still be opened.
  */
 internal fun crumbsOf(
     folder: FsPath,
     volume: Volume?,
+    accessDenied: Boolean = false,
 ): List<Crumb> {
-    val enabled = volume?.access?.browsable != false
+    val enabled = volume?.access?.browsable ?: !accessDenied
     return generateSequence(folder) { if (it.segments.isEmpty()) null else it.parent() }
         .map { Crumb(it, label = it.name ?: volume?.label, enabled = enabled) }
         .toList()

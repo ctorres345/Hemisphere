@@ -298,6 +298,13 @@
       },
       "$description": "The lock on a folder Android keeps private, where the item count would be (prototype .lock, HEM-73)."
     },
+    "crumbBarGamepad": {
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      },
+      "$description": "Height of the breadcrumb row with a gamepad (prototype .crumbs); touch uses row.default, so each crumb keeps a 48dp target."
+    },
     "crumbGap": {
       "$value": {
         "value": 2,

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -46,46 +47,49 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.InputMode
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.FsPath
-import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.R
 import kotlinx.coroutines.launch
 
 /**
- * The path of [folder], one button per folder with its [volume] first (prototype `.crumbs`). A tap opens
- * that folder. A long path scrolls sideways and starts at its end, so the open folder shows. A
- * long-press anywhere on the row copies the path as shown, such as `Internal storage/Download/ROMs`.
+ * The path of a pane's open folder, one button for each of [crumbs] (prototype `.crumbs`). A tap opens that
+ * folder. A long path scrolls sideways and starts at its end, so the open folder shows. A long-press
+ * anywhere on the row copies the path as shown, such as `Internal storage/Download/ROMs`.
  *
  * [onPathCopied] is called only where the system does not confirm a copy itself (before Android 13).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Breadcrumbs(
-    folder: FsPath,
-    volume: Volume?,
+    crumbs: List<Crumb>,
     onOpen: (FsPath) -> Unit,
     onPathCopied: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val unnamed = stringResource(R.string.breadcrumb_volume)
-    val crumbs = remember(folder, volume) { crumbsOf(folder, volume) }
     val labels = crumbs.map { it.label ?: unnamed }
     val copyPath = rememberCopyPath(labels, onPathCopied)
     val currentCopyPath by rememberUpdatedState(copyPath)
+    val copyLabel = stringResource(R.string.breadcrumb_copy_path)
+    val gamepad = LocalInputMode.current == InputMode.Gamepad
     val path = stringResource(R.string.breadcrumb_path, labels.joinToString())
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(HemisphereRowHeight.default)
+                .height(if (gamepad) HemisphereSizes.crumbBarGamepad else HemisphereRowHeight.default)
                 .semantics {
                     isTraversalGroup = true
                     contentDescription = path
-                }
-                // The gaps, the space after the last crumb and disabled crumbs; the others take their own press.
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { currentCopyPath() }) }
-                .horizontalScroll(rememberScrollAtEnd(folder))
+                    onLongClick(copyLabel) {
+                        copyPath()
+                        true
+                    }
+                }.pointerInput(Unit) { detectTapGestures(onLongPress = { currentCopyPath() }) }
+                .horizontalScroll(rememberScrollAtEnd(crumbs.last().folder))
                 .padding(horizontal = HemisphereSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSizes.crumbGap),
@@ -105,16 +109,14 @@ internal fun Breadcrumbs(
     }
 }
 
-/** A scroll state that shows the end of the row on each new [folder], and when the row or its width changes. */
 @Composable
 private fun rememberScrollAtEnd(folder: FsPath): ScrollState {
-    // The first layout brings the start value down to the real end, so the row never flashes its start.
+    // Compose's ScrollState cuts a start value past the end down to it in the first layout: no flash of the start.
     val scroll = remember(folder) { ScrollState(initial = Int.MAX_VALUE) }
     LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
     return scroll
 }
 
-/** Puts [labels], joined as a path, on the system clipboard. */
 @Composable
 private fun rememberCopyPath(
     labels: List<String>,
@@ -137,7 +139,6 @@ private fun rememberCopyPath(
     }
 }
 
-/** One breadcrumb (prototype `.crumb`). The [current] one is the open folder. */
 @Composable
 private fun CrumbButton(
     label: String,
@@ -160,7 +161,7 @@ private fun CrumbButton(
                 onClick = onClick,
             )
         } else {
-            // Not a disabled clickable: that would take the long-press the row copies the path on.
+            // Compose's disabled combinedClickable still consumes the press, so the row would miss its long-press.
             Modifier.semantics {
                 role = Role.Button
                 disabled()
@@ -168,7 +169,6 @@ private fun CrumbButton(
         }
     Text(
         text = label,
-        // A name is user data: it reads in its own direction, also inside an RTL layout (design-system §15).
         style = typography.meta.copy(textDirection = TextDirection.ContentOrLtr),
         fontWeight = if (current) typography.heading.fontWeight else null,
         color =
@@ -189,7 +189,6 @@ private fun CrumbButton(
     )
 }
 
-/** The mark between two crumbs. It points to the end of the row, so it mirrors in RTL. */
 @Composable
 private fun Separator() {
     Text(

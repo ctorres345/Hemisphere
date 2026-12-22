@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
@@ -38,6 +39,7 @@ import io.github.ctorres345.hemisphere.feature.browser.ListPosition
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -94,10 +96,7 @@ private data class PaneLook(
     val volume: Volume?,
 )
 
-/**
- * One pane: in Dual its header, then the breadcrumbs and the folder. In Dual a touch or focus in it makes
- * it active.
- */
+/** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
 @Composable
 private fun Pane(
     id: PaneId,
@@ -132,7 +131,6 @@ private fun Pane(
                 },
     ) {
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
-        // The selection row sits above the breadcrumbs, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
             PaneAccentBar(look.active)
             when {
@@ -149,16 +147,16 @@ private fun Pane(
             }
         }
         val folder = tab.folder
+        val accessDenied = tab.listing.error == FsError.AccessDenied
+        val crumbs = remember(folder, look.volume, accessDenied) { crumbsOf(folder, look.volume, accessDenied) }
         val position = remember { ListPosition() }
-        // Holds the folder, not the tab, so rows loading or being selected do not redraw the breadcrumbs.
         val onOpenCrumb: (FsPath) -> Unit =
             remember(folder, position, onPaneIntent) {
                 { onPaneIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
             }
         SteppedDownText(enabled = !look.active) {
             Breadcrumbs(
-                folder = folder,
-                volume = look.volume,
+                crumbs = crumbs,
                 onOpen = onOpenCrumb,
                 onPathCopied = { onIntent(BrowserIntent.PathCopied) },
             )

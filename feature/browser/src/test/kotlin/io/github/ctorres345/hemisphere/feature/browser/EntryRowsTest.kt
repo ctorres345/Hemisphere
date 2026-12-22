@@ -126,11 +126,10 @@ class EntryRowsTest : BrowserViewModelFixture() {
             }
         }
 
-        // The top bar and the breadcrumbs show the folder name too; the row is the one that says "Folder".
-        val row = hasText("a") and hasText("Folder") and hasClickAction()
-        compose.onNode(row).performClick()
+        val folderRow = hasText("a") and hasText("Folder") and hasClickAction()
+        compose.onNode(folderRow).performClick()
         compose.runOnIdle { assertEquals(a, viewModel.tab.folder) }
-        compose.onNode(row).performClick()
+        compose.onNode(folderRow).performClick()
 
         compose.onNodeWithText("deep.txt").assertIsDisplayed()
         assertEquals(listOf(home, a, a.child("a")), viewModel.tab.backStack)

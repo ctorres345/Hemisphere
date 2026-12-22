@@ -30,6 +30,7 @@ class TokenWiringTest {
         assertEquals(ThemeTokens.sizeActivePaneBar, HemisphereSizes.activePaneBar)
         assertEquals(ThemeTokens.sizeBorder, HemisphereSizes.border)
         assertEquals(ThemeTokens.sizeLockIcon, HemisphereSizes.lockIcon)
+        assertEquals(ThemeTokens.sizeCrumbBarGamepad, HemisphereSizes.crumbBarGamepad)
         assertEquals(ThemeTokens.sizeCrumbGap, HemisphereSizes.crumbGap)
         assertEquals(ThemeTokens.sizeCrumbPadding, HemisphereSizes.crumbPadding)
         assertEquals(ThemeTokens.sizeSnackbar, HemisphereSizes.snackbar)

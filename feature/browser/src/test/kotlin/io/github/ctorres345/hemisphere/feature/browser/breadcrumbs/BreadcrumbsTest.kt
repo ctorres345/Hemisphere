@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -37,12 +39,18 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -81,7 +89,9 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
         folder: FsPath,
         volume: Volume?,
         modifier: Modifier = Modifier,
-    ) = Breadcrumbs(folder, volume, onOpen = { opened += it }, onPathCopied = { copies++ }, modifier = modifier)
+    ) = Breadcrumbs(crumbsOf(folder, volume), onOpen = {
+        opened += it
+    }, onPathCopied = { copies++ }, modifier = modifier)
 
     private fun clipboardText(): String? {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -199,6 +209,40 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
 
         assertEquals("SD card/ROMs/GBA", clipboardText())
         assertEquals(1, copies)
+    }
+
+    @Test
+    fun `on the Browser screen, storage the app may not read shows disabled crumbs`() {
+        val state =
+            BrowserUiState(
+                panes =
+                    mapOf(
+                        PaneId.Left to
+                            PaneState(
+                                listOf(
+                                    TabState(
+                                        backStack = listOf(roms),
+                                        listing = Listing(emptyList(), complete = true, FsError.AccessDenied),
+                                    ),
+                                ),
+                            ),
+                    ),
+            )
+        compose.setContent { HemisphereTheme { BrowserScreen(state = state, onIntent = {}) } }
+
+        compose.onNodeWithText("Storage").assertIsDisplayed().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `TalkBack can copy the path without a grant`() {
+        show(gba, card.copy(access = Volume.Access.NeedsGrant))
+
+        compose
+            .onNodeWithContentDescription("Path: SD card, ROMs, GBA")
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+
+        assertEquals("SD card/ROMs/GBA", clipboardText())
     }
 
     @Test

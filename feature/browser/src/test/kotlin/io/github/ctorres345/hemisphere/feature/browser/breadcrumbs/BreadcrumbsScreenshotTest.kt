@@ -78,7 +78,7 @@ class BreadcrumbsScreenshotTest(
                 LocalInputModeManager provides KeyboardMode,
             ) {
                 HemisphereTheme(style = style) {
-                    Surface { Breadcrumbs(SHORT, VOLUME, onOpen = {}, onPathCopied = {}) }
+                    Surface { Breadcrumbs(crumbsOf(SHORT, VOLUME), onOpen = {}, onPathCopied = {}) }
                 }
             }
         }
