@@ -122,7 +122,7 @@ fun BrowserScreen(
                     SelectionTopBar(singleSelection, name, onPaneIntent)
                 } else {
                     val onOpenPlaces = {
-                        placesUi.drawerOpen.value = true
+                        placesUi.drawerOpen = true
                         onPlacesShown()
                     }
                     BrowserTopBar(name, dual, onIntent, onOpenPlaces, placesUi.button)
@@ -141,7 +141,7 @@ fun BrowserScreen(
                 if (dual) PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown)
             }
         }
-        if (!dual) PlacesDrawer(placesUi.drawerOpen, state.places, volume, onChoice, placesUi::closeDrawer)
+        if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
     }
 }
 

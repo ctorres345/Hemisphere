@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,22 +51,22 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /**
- * Places in Single: a modal drawer over the whole screen (prototype `.drawer`), shown while [open].
- * Back or a tap outside does [onDismiss]. While it is open the D-pad stays in it: [open] is read as focus
+ * Places in Single: a modal drawer over the whole screen (prototype `.drawer`), shown while it is open in [ui].
+ * Back or a tap outside closes it. While it is open the D-pad stays in it: the open flag is read as focus
  * tries to leave, so closing it first lets focus go.
  */
 @Composable
 internal fun PlacesDrawer(
-    open: MutableState<Boolean>,
+    ui: PlacesUi,
     places: List<Place>,
     current: VolumeId?,
     onChoice: (PlaceChoice) -> Unit,
-    onDismiss: () -> Unit,
 ) {
+    val onDismiss = ui::closeDrawer
     val label = stringResource(R.string.places_close)
-    BackHandler(enabled = open.value, onBack = onDismiss)
+    BackHandler(enabled = ui.drawerOpen, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(open.value, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(ui.drawerOpen, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -85,18 +84,18 @@ internal fun PlacesDrawer(
         // Off the start edge: the left in LTR, the right in RTL.
         val side = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1 else 1
         AnimatedVisibility(
-            open.value,
+            ui.drawerOpen,
             enter = slideInHorizontally { it * side },
             exit = slideOutHorizontally { it * side },
         ) {
-            DrawerSheet(open, places, current, onChoice)
+            DrawerSheet(ui, places, current, onChoice)
         }
     }
 }
 
 @Composable
 private fun DrawerSheet(
-    open: MutableState<Boolean>,
+    ui: PlacesUi,
     places: List<Place>,
     current: VolumeId?,
     onChoice: (PlaceChoice) -> Unit,
@@ -119,7 +118,7 @@ private fun DrawerSheet(
                     paneTitle = title
                     isTraversalGroup = true
                 }.focusRequester(focus)
-                .focusProperties { onExit = { if (open.value) cancelFocusChange() } }
+                .focusProperties { onExit = { if (ui.drawerOpen) cancelFocusChange() } }
                 .focusGroup()
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(

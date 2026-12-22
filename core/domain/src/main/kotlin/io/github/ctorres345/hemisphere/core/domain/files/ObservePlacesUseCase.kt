@@ -5,10 +5,8 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
-import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -41,14 +39,14 @@ class ObservePlacesUseCase
     ) {
         @OptIn(ExperimentalCoroutinesApi::class)
         operator fun invoke(refresh: Flow<Unit> = emptyFlow()): Flow<List<Place>> =
-            flow {
+            flow<List<Place>> {
                 var free = emptyMap<VolumeId, Long?>()
                 val listed =
                     combine(observeVolumes(), refresh.onStart { emit(Unit) }) { list, _ ->
                         list.filter { it.id != AppHomeVolume }
                     }
                 emitAll(
-                    listed.transformLatest { list ->
+                    listed.transformLatest<List<Volume>, List<Place>> { list ->
                         emit(list.map { Place(it, free[it.id]) })
                         free = freeSpaces(list)
                         emit(list.map { Place(it, free[it.id]) })
@@ -58,8 +56,13 @@ class ObservePlacesUseCase
 
         /** All at once, so the wait is the slowest volume's and not the sum. */
         private suspend fun freeSpaces(list: List<Volume>): Map<VolumeId, Long?> =
-            coroutineScope { list.map { async { it.id to freeSpace(it.id) } }.awaitAll().toMap() }
+            coroutineScope {
+                val reads = list.associate { volume -> volume.id to async { freeSpace(volume.id) } }
+                reads.mapValues { (_, read) -> read.await() }
+            }
 
-        private suspend fun freeSpace(volume: VolumeId): Long? =
-            (volumes.providerFor(volume).andThen { it.freeSpace(volume) } as? FsResult.Ok)?.value
+        private suspend fun freeSpace(volume: VolumeId): Long? {
+            val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value ?: return null
+            return (provider.freeSpace(volume) as? FsResult.Ok)?.value
+        }
     }

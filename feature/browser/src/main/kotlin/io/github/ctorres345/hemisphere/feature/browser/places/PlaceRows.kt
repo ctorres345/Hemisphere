@@ -108,7 +108,9 @@ internal fun TrashRow(
     style: PlaceRowStyle,
     onChoice: (PlaceChoice) -> Unit,
 ) {
-    PlaceRow(PlaceItem(R.drawable.ic_delete, stringResource(R.string.places_trash)), style, onClick = { onChoice(PlaceChoice.Trash) })
+    PlaceRow(PlaceItem(R.drawable.ic_delete, stringResource(R.string.places_trash)), style, onClick = {
+        onChoice(PlaceChoice.Trash)
+    })
 }
 
 @Composable
@@ -116,7 +118,9 @@ internal fun SettingsRow(
     style: PlaceRowStyle,
     onChoice: (PlaceChoice) -> Unit,
 ) {
-    PlaceRow(PlaceItem(R.drawable.ic_settings, stringResource(R.string.places_settings)), style, onClick = { onChoice(PlaceChoice.Settings) })
+    PlaceRow(PlaceItem(R.drawable.ic_settings, stringResource(R.string.places_settings)), style, onClick = {
+        onChoice(PlaceChoice.Settings)
+    })
 }
 
 /** What a row shows. The place the active pane shows is [current]. */

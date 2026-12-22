@@ -3,9 +3,11 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
@@ -13,17 +15,18 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 
 /**
- * What Places keeps on the screen and not in the state: whether the [drawerOpen], focus for the button
- * that opens it, and a handle on each pane, so a choice can move focus there.
+ * What Places keeps on the screen and not in the state: whether the drawer is open, focus for the
+ * button that opens it, and a handle on each pane, so a choice can move focus there.
  */
 internal class PlacesUi(
-    val drawerOpen: MutableState<Boolean>,
+    drawerOpen: MutableState<Boolean>,
 ) {
+    var drawerOpen by drawerOpen
     val button = FocusRequester()
     val panes = PaneId.entries.associateWith { PaneHandle() }
 
     fun closeDrawer() {
-        drawerOpen.value = false
+        drawerOpen = false
         button.requestFocus()
     }
 }
@@ -52,7 +55,7 @@ internal fun rememberOnChoice(
     return remember(ui, pane, onIntent, onOpenTrash, onOpenSettings, focusManager) {
         { choice ->
             // Closed first, so focus can leave the drawer. It stays open behind the system's grant screen.
-            if (choice !is PlaceChoice.Grant) ui.drawerOpen.value = false
+            if (choice !is PlaceChoice.Grant) ui.drawerOpen = false
             when (choice) {
                 is PlaceChoice.Open -> {
                     val handle = ui.panes.getValue(pane)
