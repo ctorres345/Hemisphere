@@ -98,4 +98,28 @@ object HemisphereSizes {
 
     /** The ring around the selected accent swatch (prototype `.sw[aria-checked]::after`). */
     val swatchRing: Dp = ThemeTokens.sizeSwatchRing
+
+    /** Height of the job progress chip (prototype .chip). */
+    val queueChip: Dp = ThemeTokens.sizeQueueChip
+
+    /** Width of the progress bar in the job progress chip (prototype .qchip .bar). */
+    val queueChipBarWidth: Dp = ThemeTokens.sizeQueueChipBarWidth
+
+    /** Height of the progress bar in the job progress chip (prototype .qchip .bar). */
+    val queueChipBar: Dp = ThemeTokens.sizeQueueChipBar
+
+    /** Height of a job's progress bar in the queue sheet (prototype .prog). */
+    val queueProgress: Dp = ThemeTokens.sizeQueueProgress
+
+    /** Width of a sheet on a handheld, where it is a centered dialog (prototype .dev[data-d=handheld] .sheet). */
+    val sheetWidth: Dp = ThemeTokens.sizeSheetWidth
+
+    /** Width of the handle on top of a phone's bottom sheet (prototype .grab). */
+    val sheetGrabWidth: Dp = ThemeTokens.sizeSheetGrabWidth
+
+    /** Height of the handle on top of a phone's bottom sheet (prototype .grab). */
+    val sheetGrab: Dp = ThemeTokens.sizeSheetGrab
+
+    /** Height of a text button (prototype .btn). */
+    val button: Dp = ThemeTokens.sizeButton
 }

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="queue_title">Operations</string>
+    <string name="queue_in_progress">In progress</string>
+    <string name="queue_done">Done</string>
+    <string name="queue_empty">Nothing is running.</string>
+    <string name="queue_close">Close</string>
+    <string name="queue_clear">Clear</string>
+    <string name="queue_change_failed">That change could not be saved. Check the free space, then try again.</string>
+    <!-- The progress chip: how many operations, and how far they are. -->
+    <string name="queue_chip_percent">%1$d · %2$d%%</string>
+    <!-- Read by TalkBack on the progress chip. -->
+    <plurals name="queue_chip_label_percent">
+        <item quantity="one">%1$d operation, %2$d percent. Open queue</item>
+        <item quantity="other">%1$d operations, %2$d percent. Open queue</item>
+    </plurals>
+    <plurals name="queue_chip_label">
+        <item quantity="one">%1$d operation. Open queue</item>
+        <item quantity="other">%1$d operations. Open queue</item>
+    </plurals>
+    <plurals name="queue_copy">
+        <item quantity="one">Copying %1$d item</item>
+        <item quantity="other">Copying %1$d items</item>
+    </plurals>
+    <!-- %2$s is a folder name. -->
+    <plurals name="queue_copy_to">
+        <item quantity="one">Copying %1$d item to %2$s</item>
+        <item quantity="other">Copying %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="queue_copy_done">
+        <item quantity="one">Copied %1$d item</item>
+        <item quantity="other">Copied %1$d items</item>
+    </plurals>
+    <plurals name="queue_copy_done_to">
+        <item quantity="one">Copied %1$d item to %2$s</item>
+        <item quantity="other">Copied %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="queue_move">
+        <item quantity="one">Moving %1$d item</item>
+        <item quantity="other">Moving %1$d items</item>
+    </plurals>
+    <plurals name="queue_move_to">
+        <item quantity="one">Moving %1$d item to %2$s</item>
+        <item quantity="other">Moving %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="queue_move_done">
+        <item quantity="one">Moved %1$d item</item>
+        <item quantity="other">Moved %1$d items</item>
+    </plurals>
+    <plurals name="queue_move_done_to">
+        <item quantity="one">Moved %1$d item to %2$s</item>
+        <item quantity="other">Moved %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="queue_trash">
+        <item quantity="one">Moving %1$d item to Trash</item>
+        <item quantity="other">Moving %1$d items to Trash</item>
+    </plurals>
+    <plurals name="queue_trash_done">
+        <item quantity="one">Moved %1$d item to Trash</item>
+        <item quantity="other">Moved %1$d items to Trash</item>
+    </plurals>
+    <plurals name="queue_delete">
+        <item quantity="one">Deleting %1$d item</item>
+        <item quantity="other">Deleting %1$d items</item>
+    </plurals>
+    <plurals name="queue_delete_done">
+        <item quantity="one">Deleted %1$d item</item>
+        <item quantity="other">Deleted %1$d items</item>
+    </plurals>
+    <plurals name="queue_restore">
+        <item quantity="one">Restoring %1$d item</item>
+        <item quantity="other">Restoring %1$d items</item>
+    </plurals>
+    <plurals name="queue_restore_done">
+        <item quantity="one">Restored %1$d item</item>
+        <item quantity="other">Restored %1$d items</item>
+    </plurals>
+    <string name="queue_delete_trash">Deleting from Trash</string>
+    <string name="queue_delete_trash_done">Deleted from Trash</string>
+    <string name="queue_rename">Renaming %1$s</string>
+    <string name="queue_rename_done">Renamed %1$s</string>
+    <string name="queue_create">Creating folder %1$s</string>
+    <string name="queue_create_done">Created folder %1$s</string>
+    <!-- A saved operation that can no longer be read. -->
+    <string name="queue_unknown">File operation</string>
+    <!-- The folder it reads from and the folder it writes to. -->
+    <string name="queue_from_to">%1$s › %2$s</string>
+    <!-- Between the parts of a line: "1.2 GB of 3 GB · 40% · 18 MB/s". -->
+    <string name="queue_separator">" · "</string>
+    <string name="queue_bytes">%1$s of %2$s</string>
+    <plurals name="queue_items">
+        <item quantity="one">%1$d of %2$d item</item>
+        <item quantity="other">%1$d of %2$d items</item>
+    </plurals>
+    <string name="queue_percent">%1$d%%</string>
+    <string name="queue_speed">%1$s/s</string>
+    <string name="queue_left_seconds">%1$d s left</string>
+    <string name="queue_left_minutes">%1$d min left</string>
+    <string name="queue_left_hours">%1$d h %2$d min left</string>
+    <string name="queue_counting">Counting files</string>
+    <string name="queue_queued">Waiting</string>
+    <string name="queue_paused">Paused</string>
+    <string name="queue_finished">Finished</string>
+    <string name="queue_failed">Failed</string>
+    <string name="queue_error_not_found">The files are not there any more.</string>
+    <string name="queue_error_access_denied">Hemisphere can\'t change files in this folder.</string>
+    <string name="queue_error_no_space">There is not enough space.</string>
+    <string name="queue_error_already_exists">Something with that name is already there.</string>
+    <string name="queue_error_read_only">This storage is read-only.</string>
+    <string name="queue_error_volume_unavailable">The storage isn\'t available. Is it still connected?</string>
+    <string name="queue_error_file_too_large">A file is too large for this storage.</string>
+    <string name="queue_error_generic">Something went wrong.</string>
+    <string name="queue_cancelled">Cancelled</string>
+    <string name="queue_waiting_answer">Waiting for answer</string>
+    <string name="queue_needs_card">Needs this card</string>
+    <string name="queue_needs_card_hint">Put the card back, then resume.</string>
+    <string name="queue_confirm_card_hint">Is the card that is in now the one this operation was using?</string>
+    <string name="queue_confirm_card">Same card, resume</string>
+    <string name="queue_needs_space">Not enough space</string>
+    <!-- Read by TalkBack: "Copying 3 items to ROMs: Failed". -->
+    <string name="queue_announcement">%1$s: %2$s</string>
+    <!-- Read by TalkBack; %1$s is the operation, as "Copying 3 items to ROMs". -->
+    <string name="queue_pause">Pause: %1$s</string>
+    <string name="queue_resume">Resume: %1$s</string>
+    <string name="queue_cancel">Cancel: %1$s</string>
+</resources>

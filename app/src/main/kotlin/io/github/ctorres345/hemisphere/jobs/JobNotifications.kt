@@ -86,7 +86,7 @@ class JobNotifications
                     .addAction(0, context.getString(R.string.job_answer), openApp())
             } else {
                 val progress = job.progress
-                val done = progress.percent()
+                val done = progress.percent
                 builder.setContentText(progress.text(context)).setProgress(PERCENT, done ?: 0, done == null)
                 builder.addAction(0, context.getString(R.string.job_pause), action(JobAction.Pause, job.id))
             }
@@ -194,13 +194,6 @@ class JobNotifications
             private const val NOTICE_ID = 3
             private const val PERCENT = 100
             private val SHOWN_FIRST = listOf(JobStatus.WaitingForConflict, JobStatus.Running, JobStatus.Queued)
-
-            /** Percent done by bytes, or by items for a job without any; `null` until the total is known. */
-            internal fun JobProgress.percent(): Int? {
-                val bytes = bytesTotal ?: 0
-                val (done, total) = if (bytes > 0) bytesDone to bytes else itemsDone to (itemsTotal ?: 0)
-                return if (total > 0) (done.toDouble() / total * PERCENT).toInt().coerceIn(0, PERCENT) else null
-            }
 
             @StringRes
             private fun JobKind?.title(): Int =

@@ -28,6 +28,9 @@ class FakeJobQueue : JobQueue {
     /** Every conflict answer this queue took, oldest first. */
     val answers = mutableListOf<Answer>()
 
+    /** The jobs resumed with the user's word that the card is the same one, oldest first. */
+    val confirmedCards = mutableListOf<JobId>()
+
     var refuseNext = false
 
     override suspend fun enqueue(request: JobRequest): EnqueueResult {
@@ -53,7 +56,10 @@ class FakeJobQueue : JobQueue {
     override suspend fun resume(
         id: JobId,
         sameVolume: Boolean,
-    ) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    ) {
+        if (sameVolume) confirmedCards += id
+        move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    }
 
     /**
      * Takes the answer when the job's state (see [setState]) waits on [conflict] and offers [choice], keeps it

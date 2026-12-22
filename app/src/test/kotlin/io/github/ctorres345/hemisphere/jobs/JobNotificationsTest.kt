@@ -9,9 +9,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
-import io.github.ctorres345.hemisphere.jobs.JobNotifications.Companion.percent
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,13 +70,5 @@ class JobNotificationsTest {
         val answer = shadowOf(shown.actions.first().actionIntent)
         assertTrue(answer.isActivityIntent)
         assertEquals(ComponentName(app, MainActivity::class.java), answer.savedIntent.component)
-    }
-
-    @Test
-    fun `percent handles unknown, huge and stale totals`() {
-        assertNull(JobProgress().percent())
-        assertNull(JobProgress(itemsTotal = 0, bytesTotal = 0).percent())
-        assertEquals(50, JobProgress(bytesDone = Long.MAX_VALUE / 2, bytesTotal = Long.MAX_VALUE).percent())
-        assertEquals("the file grew", 100, JobProgress(bytesDone = 9, bytesTotal = 3).percent())
     }
 }
