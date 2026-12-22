@@ -5,7 +5,9 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
+import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,17 +21,19 @@ import javax.inject.Inject
  */
 internal class CopyJobRunner(
     private val volumes: VolumeRepository,
+    private val oldFiles: OldFiles,
     ioDispatcher: CoroutineDispatcher,
     chunkSize: Int,
     checkpointBytes: Long,
 ) : JobRunner {
-    private val copy = CountedCopy(volumes, ioDispatcher, chunkSize, checkpointBytes)
+    private val copy = CountedCopy(volumes, oldFiles, ioDispatcher, chunkSize, checkpointBytes)
 
     @Inject
     constructor(
         volumes: VolumeRepository,
+        oldFiles: OldFiles,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ) : this(volumes, ioDispatcher, CopyTuning.CHUNK_SIZE, CopyTuning.CHECKPOINT_BYTES)
+    ) : this(volumes, oldFiles, ioDispatcher, CopyTuning.CHUNK_SIZE, CopyTuning.CHECKPOINT_BYTES)
 
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(NO_DESTINATION)
@@ -42,6 +46,15 @@ internal class CopyJobRunner(
         request: JobRequest,
         cursor: JobCursor,
     ) = volumes.discardTemp(cursor)
+
+    /** As [discard], with the records of a Replace the job stopped in the middle of. */
+    override suspend fun cancelled(
+        request: JobRequest,
+        cursor: JobCursor,
+    ): List<JobRecord> {
+        discard(request, cursor)
+        return oldFiles.unfinished(cursor)
+    }
 
     private companion object {
         const val NO_DESTINATION = "A copy needs a destination folder"

@@ -1,12 +1,14 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
 import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.bytes
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.copyRequest
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.dst
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.root
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.src
 import io.github.ctorres345.hemisphere.core.jobs.waitFor
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobProgress
@@ -72,7 +74,7 @@ class CopySpaceCheckTest {
             seed("sub.bin" to 4, free = 10)
             kit.memory.putFile(root.child("big.bin"), bytes(20))
             kit.memory.setCapacity(root.volume, 24 + 10)
-            kit.memory.stallNext(FsCall.List)
+            kit.provider.holdCountAt(src)
 
             val id = kit.enqueue(copyRequest(root.child("big.bin"), src))
             kit.awaitStatus(id, JobStatus.Paused)
@@ -163,7 +165,7 @@ class CopySpaceCheckTest {
         }
 
     @Test
-    fun `files already at the destination need no room, so a copy can be run again to fill the gaps`() =
+    fun `skipped files need no room, so a copy can be run again to fill the gaps`() =
         runBlocking<Unit> {
             seed("a.bin" to 400, "sub/b.bin" to 400, "sub/c.bin" to 100, free = 0)
             kit.memory.putFile(copied.child("a.bin"), bytes(1))
@@ -171,10 +173,10 @@ class CopySpaceCheckTest {
             kit.memory.setCapacity(root.volume, 902 + 500)
             kit.slowUntilCounted()
 
-            val (id, status) = kit.copyAndWait(copyRequest(src))
+            val (id, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
-            assertEquals(listOf("AlreadyExists", "AlreadyExists"), kit.records(id).map { it.detail })
+            assertEquals(listOf("Skip", "Skip"), kit.records(id).map { it.type })
             assertEquals(listOf("b.bin", "c.bin"), kit.names(copied.child("sub")))
             assertEquals(JobProgress(3, 3, 100, 100), kit.state().progress)
         }
@@ -199,13 +201,13 @@ class CopySpaceCheckTest {
         }
 
     @Test
-    fun `a folder given up after the totals show is taken off them`() =
+    fun `a folder skipped after the totals show is taken off them`() =
         runBlocking<Unit> {
             seed("a.bin" to 400, "b/x.bin" to 50, "b/y.bin" to 50, free = 5000)
             kit.memory.putFile(copied.child("b"), bytes(1))
             kit.slowUntilCounted()
 
-            val (_, status) = kit.copyAndWait(copyRequest(src))
+            val (_, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
             assertEquals(JobProgress(2, 2, 400, 400), kit.state().progress)
@@ -232,16 +234,16 @@ class CopySpaceCheckTest {
         }
 
     @Test
-    fun `a taken name larger than the free space fails and the rest copies`() = assertTakenBigFileIsPassed()
+    fun `a taken name larger than the free space can be skipped and the rest copies`() = assertTakenBigFileIsPassed()
 
     @Test
-    fun `a taken name fails and the rest copies when only the write finds the volume full`() {
+    fun `a taken name can be skipped and the rest copies when only the write finds the volume full`() {
         kit.provider.claimsFreeSpace = true
         assertTakenBigFileIsPassed()
     }
 
     @Test
-    fun `a half copied file whose name was taken meanwhile fails instead of waiting for room`() =
+    fun `a half copied file whose name was taken meanwhile asks instead of waiting for room`() =
         runBlocking<Unit> {
             val id = pausedByCountInFirstOfTwoFilesThatOnlyFitAlone()
             val saved = kit.jobs.row(id).cursorBytes
@@ -249,15 +251,16 @@ class CopySpaceCheckTest {
             kit.memory.setCapacity(root.volume, 801 + saved + 10)
 
             kit.queue.resume(id)
+            kit.queue.answer(id, ConflictChoice.Skip)
             kit.jobs.waitFor { kit.state().let { it.status == JobStatus.Paused && it.progress.itemsDone == 1L } }
 
-            assertEquals(listOf("AlreadyExists"), kit.records(id).map { it.detail })
+            assertEquals(listOf("Skip"), kit.records(id).map { it.type })
             assertEquals(listOf("a.bin"), kit.names(dst))
             assertEquals(0L, kit.state().progress.bytesDone)
         }
 
     @Test
-    fun `what is inside a folder that could not be made needs no space`() =
+    fun `what is inside a skipped folder needs no space`() =
         runBlocking<Unit> {
             seed("z.bin" to 400, free = 1000)
             kit.memory.putFile(src.child("a").child("huge.bin"), bytes(5000))
@@ -265,10 +268,10 @@ class CopySpaceCheckTest {
             kit.memory.setCapacity(root.volume, 5401 + 600)
             kit.slowUntilCounted()
 
-            val (id, status) = kit.copyAndWait(copyRequest(src))
+            val (id, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
-            assertEquals("AlreadyExists", kit.records(id).single().detail)
+            assertEquals("Skip", kit.records(id).single().type)
             val progress = kit.state().progress
             assertEquals(2L to 2L, progress.itemsDone to progress.itemsTotal)
             assertEquals(400L, progress.bytesTotal)
@@ -307,10 +310,10 @@ class CopySpaceCheckTest {
             seed("a.bin" to 400, "b.bin" to 50, free = 100)
             kit.memory.putFile(copied.child("a.bin"), bytes(1))
 
-            val (id, status) = kit.copyAndWait(copyRequest(src))
+            val (id, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
-            assertEquals(listOf("AlreadyExists"), kit.records(id).map { it.detail })
+            assertEquals(listOf("Skip"), kit.records(id).map { it.type })
             assertEquals(listOf("a.bin", "b.bin"), kit.names(copied))
             assertArrayEquals(bytes(50), kit.memory.bytesOf(copied.child("b.bin")))
         }

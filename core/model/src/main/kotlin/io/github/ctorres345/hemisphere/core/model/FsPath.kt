@@ -119,3 +119,6 @@ fun FsPath.isAtOrInside(other: FsPath): Boolean {
             mine.segments.subList(0, theirs.segments.size) == theirs.segments
     return key == other.key || byName
 }
+
+/** Whether both paths name the same place: equal keys, or equal names on one volume (one may lack its ref). */
+fun FsPath.isSamePlaceAs(other: FsPath): Boolean = isAtOrInside(other) && other.isAtOrInside(this)

@@ -4,6 +4,7 @@ import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -36,3 +37,13 @@ internal object CopyTuning {
     const val CHUNK_SIZE = 256 * 1024
     const val CHECKPOINT_BYTES = 8L * 1024 * 1024
 }
+
+/** The folder [name] in [parent], with the ref its provider knows it by; `null` when it is none. */
+internal suspend fun FileSystemProvider.folderAt(
+    parent: FsPath,
+    name: String,
+): FsPath? =
+    (stat(parent.child(name)) as? FsResult.Ok)
+        ?.value
+        ?.takeIf { it.kind == Entry.Kind.Folder }
+        ?.let { parent.child(it.name, it.ref) }

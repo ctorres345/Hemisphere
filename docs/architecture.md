@@ -379,7 +379,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   file they cover. They are written in the same Room transaction that advances the cursor, so a
   crash never leaves finished files without their records and Undo is never silently partial.
   Undo covers delete, move, rename and new folder (section 5), not copy, so a copy writes records only for
-  failures, skips and each Replace (the target it sent to Trash).
+  failures, skips and each Replace. A `Skip` row has the source that was left out. A `Replace` row has
+  the removed target and, as its detail, its Trash id (none: deleted for good). It is written before
+  the new file takes the name, so a `Failure` after it means the new file never did.
 - **Counting**: a counting pass runs beside the copy and fills in the totals for the progress
   bar. It does not hold back the first byte, and a count still going when the copy is over is
   dropped. A resumed job counts only what is left and adds what earlier runs finished. Entries the
@@ -422,9 +424,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   until the scan settles it. A failed rename tries its old name, then `Recovered <job>`, at once. A `.hemisphere-rename-*` entry with no job record at all (the app data was
   cleared, or the card comes from another device) is found by the temp-file sweep (HEM-50),
   which renames it the same way, so the file never stays hidden.
-  Until conflicts land (HEM-48) a name taken by another entry fails the rename job.
-  A name taken by another entry shows the conflict sheet (Skip, Replace, Keep both); Replace
-  sends that other entry to Trash first, as for copy.
+  A name taken by another entry shows the conflict sheet with Skip and Keep both, never Replace. The
+  job asks without holding the volume's job lock.
 - **New folder**: the job's one root is the new folder, so a copy into its parent never blocks
   it. A taken name is shown as an error in the name dialog, before the job is
   queued; `AlreadyExists` from the provider is the backstop. Undo deletes the folder only if it
@@ -435,14 +436,16 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   new path with its old name, or the new folder.
 - **Fast paths**: a move inside one volume uses `move` when the provider has the `move`
   capability. Copy plus delete is used only across volumes or when `move` is missing. A copy
-  inside one volume uses `copy` when the provider has `serverCopy` (network shares, v1.x).
+  inside one volume uses `copy` when the provider has `serverCopy` (network shares, v1.x). A folder
+  moved onto a folder of the same name merges: its entries move one by one, each in one `move`.
 - **Space check**: when the counting pass ends, the job compares the bytes still to copy with
   `freeSpace` and pauses with `NoSpace` if they cannot fit. Before each file it checks that file
   alone. A `NoSpace` error from a write is the backstop. `null` (unknown) skips the checks. A pause
   for space records no failure and keeps the temp file, except after a failed write, whose bytes
   cannot be trusted. A runner pauses its own job by throwing `JobPausedException`; a cancel asked
   for meanwhile wins. The check of the whole job leaves out what needs no lasting room: files whose
-  name is taken at the destination (their copy fails), and roots a move copies inside the
+  name is taken at the destination (the user may skip them; each file is still checked alone before it is
+  written), and roots a move copies inside the
   destination's own volume (no `move` capability), since each of their files is deleted before the
   next one is copied.
 - **Move across volumes** deletes each source file right after its copy is complete and renamed
@@ -488,9 +491,14 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   not running and cannot resume (HEM-50).
 - **Replace** (conflict choice) moves the existing target to Trash first, then renames the temp
   file into place, so Replace can be undone like a delete. On a volume without Trash the target is deleted permanently, and the conflict sheet says so with `danger`.
-  The item records each step, so a crash between the two is reported, not hidden.
+  The target goes only once the temp file passed its check, and only if it still has the kind, size and
+  time the user saw; else the job asks again. If Trash was there when the user answered and is gone
+  since, the item fails and the target stays. The cursor claims the removal before it starts
+  (`cursor_replacing`: the Trash id, or `permanent`) and `cursor_replaced` marks it done, so a crash
+  between the two steps is settled and recorded by the next run or by the cancel, not hidden.
 - **Folder conflicts**: copying or moving a folder onto an existing folder merges them. Each file
-  inside that already exists is its own conflict. Replace never applies to a whole folder.
+  inside that already exists is its own conflict. Replace never applies to a whole folder: a file onto a
+  folder, or a folder onto a file, offers only Skip and Keep both, and so does an entry copied onto itself.
 - **Pause** stops at the next chunk boundary, flushes the sink and saves `bytesDone`.
   **Resume** continues the current file when both providers have the `resume` capability and
   the source's size and modified time have not changed. It continues from the temp file's
@@ -506,9 +514,20 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Modified times**: after a copy, the target gets the source's modified time when the
   destination has `setTimes`; a time that cannot be set is not a failure.
 - **Conflicts** pause the job in `WaitingForConflict`. The conflict sheet answers it, from the
-  progress chip, the queue sheet or the notification; "apply to all" is stored on the job.
-- **Process death**: on start, jobs that were `Running` become `Paused` and show in the progress
-  chip with a Resume action. Nothing resumes silently, except an unfinished case-only rename
+  progress chip, the queue sheet or the notification; "apply to all" is stored on the job. The job
+  looks at the name (by `EntryKey`) before it copies any bytes; a name taken only later, which the
+  provider answers with `AlreadyExists`, is asked about then and the finished temp file is kept. The
+  question is a `conflicts` row with the size, time and kind of both entries, written with the status
+  in one transaction. The answer stays there until the item is finished, and a folder's kept name as long
+  as the job, so a resumed walk finds it. A waiting job keeps its place as its volume's one long job; jobs
+  on other volumes and short jobs go on. "Apply to all" answers later conflicts it fits: Replace is not
+  carried to a conflict that does not offer it, nor to a permanent delete unless it was given for one.
+- **Keep both** has one naming rule (`KeepBothNames`): ` (n)`, from 2 up to the first free name, before
+  the last dot (`a (2).txt`, `archive.tar (2).gz`), or at the end of a folder's name, a name without a dot
+  and a dot file's (`Folder (2)`, `.bashrc (2)`). A name too long for the volume gets a shorter stem.
+  The place of a file with a kept name is saved right before its rename, so a crash leaves no second copy.
+- **Process death**: on start, jobs that were `Running` or `WaitingForConflict` become `Paused` and show in
+  the progress chip with a Resume action; one that was waiting asks the same question again. Nothing resumes silently, except an unfinished case-only rename
   (see Rename), and a 7z creation job fails instead (section 3).
 - **Notifications**: on Android 13+ the app asks for `POST_NOTIFICATIONS` when the first job is
   queued. If it is denied, the job still runs. The progress chip and the queue sheet offer every

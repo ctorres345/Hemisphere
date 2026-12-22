@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.dst
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.root
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.src
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.encode
@@ -142,7 +143,7 @@ class CopyLimitsTest {
         }
 
     @Test
-    fun `a name taken in another case needs no room either`() =
+    fun `a skipped name taken in another case needs no room either`() =
         runBlocking<Unit> {
             kit.memory.putFile(src.child("roms").child("A.bin"), bytes(400))
             kit.memory.putFile(src.child("roms").child("b.bin"), bytes(400))
@@ -150,10 +151,10 @@ class CopyLimitsTest {
             kit.memory.setCapacity(root.volume, 801 + 600)
             kit.slowUntilCounted()
 
-            val (id, status) = kit.copyAndWait(copyRequest(src))
+            val (id, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
-            assertEquals(listOf("AlreadyExists"), kit.records(id).map { it.detail })
+            assertEquals(listOf("Skip"), kit.records(id).map { it.type })
             assertEquals(listOf("a.bin", "b.bin"), kit.names(copied.child("ROMS")))
         }
 

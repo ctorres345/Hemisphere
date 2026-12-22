@@ -53,6 +53,9 @@ internal fun JobEntity.savedCursor(): JobCursor =
         cursorSourceSize,
         cursorSourceModified,
         cursorRenameDue,
+        cursorTarget?.let(::pathOrNull),
+        cursorReplacing,
+        cursorReplaced,
     )
 
 /** The row as a [JobState]; a damaged row ([request] `null`) reads as a Copy with no paths. */
@@ -71,4 +74,4 @@ internal fun JobEntity.toState(request: JobRequest?): JobState =
 internal fun JobRecord.toEntity(job: JobId): RecordEntity =
     RecordEntity(jobId = job.value, type = type.name, path = path.encode(), detail = detail)
 
-private fun pathOrNull(text: String): FsPath? = (decodeFsPath(text) as? FsResult.Ok)?.value
+internal fun pathOrNull(text: String): FsPath? = (decodeFsPath(text) as? FsResult.Ok)?.value

@@ -104,19 +104,6 @@ class RenameJobTest {
         }
 
     @Test
-    fun `a rename onto a taken name fails and changes nothing`() =
-        runBlocking<Unit> {
-            kit.memory.putFile(kit.root.child("a.txt"), DATA)
-            kit.memory.putFile(kit.root.child("b.txt"), DATA)
-
-            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "b.txt")).id()
-
-            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
-            assertEquals(listOf("a.txt", "b.txt"), kit.names())
-            assertTrue(kit.records(id).isEmpty())
-        }
-
-    @Test
     fun `a rename to an internal name fails in the runner too`() =
         runBlocking<Unit> {
             kit.memory.putFile(kit.root.child("a.txt"), DATA)

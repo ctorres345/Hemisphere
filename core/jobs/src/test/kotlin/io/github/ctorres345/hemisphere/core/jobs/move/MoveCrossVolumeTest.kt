@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.move
 import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadGate
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.OLD
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.TIMEOUT_MS
@@ -12,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.move
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.sd
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.undo
 import io.github.ctorres345.hemisphere.core.jobs.waitFor
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
@@ -253,7 +255,7 @@ class MoveCrossVolumeTest {
             val other = bytes(first.size, seed = 9)
             kit.memory.putFile(moved.child("a.bin"), other, OLD)
 
-            val (id, status) = kit.moveAndWait(moveRequest(games, roms))
+            val (id, status) = kit.moveAndWait(moveRequest(games, roms), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
             assertArrayEquals(first, kit.memory.bytesOf(roms.child("a.bin")))
@@ -337,6 +339,7 @@ class MoveCrossVolumeTest {
             val id = kit.killed(moveRequest(games, roms), cursor)
 
             kit.queue.resume(id)
+            kit.queue.answer(id, ConflictChoice.Skip)
             kit.awaitEnd(id)
 
             assertArrayEquals(first, kit.memory.bytesOf(roms.child("a.bin")))

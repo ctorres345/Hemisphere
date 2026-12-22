@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobProgress
@@ -68,15 +70,43 @@ interface JobContext {
     )
 
     /**
-     * Saves [cursor] and [progress] in the middle of an item (a temp file was made, or `bytesDone`
-     * moved on after a flush). Like [itemFinished], it completes even when the job is being stopped,
+     * Saves [cursor], [progress] and [records] in the middle of an item (a temp file was made, or
+     * `bytesDone` moved on after a flush). Like [itemFinished], it completes even when the job is being stopped,
      * so a runner calls it from its cancellation path to save where the pause landed.
      */
     suspend fun checkpoint(
         cursor: JobCursor,
         progress: JobProgress,
-    ) = itemFinished(cursor, progress)
+        records: List<JobRecord> = emptyList(),
+    )
+
+    /**
+     * What the user answered about [source] while its item is unfinished, or `null`. It outlives a
+     * pause and a restart, until [itemFinished]; a folder's kept name lives as long as the job.
+     */
+    fun conflictOf(source: FsPath): AskedConflict?
+
+    /**
+     * Asks the user about a taken name and waits: the job is `WaitingForConflict` until the answer. An
+     * "apply to all" answer given earlier answers at once, when it covers this conflict. A pause or
+     * cancel while it waits is a cancellation as anywhere else, so save the place first, and never
+     * hold a volume's lock here.
+     */
+    suspend fun ask(conflict: ConflictDetails): ConflictChoice
+
+    /** Saves the [name] a Keep both answer about [source] picked. Call it before writing under that name. */
+    suspend fun keepName(
+        source: FsPath,
+        name: String,
+    )
 }
+
+/** A conflict the job asked about: its [choice] (`null` until answered) and the name Keep both picked. */
+data class AskedConflict(
+    val details: ConflictDetails,
+    val choice: ConflictChoice?,
+    val keptName: String?,
+)
 
 /**
  * A job's saved place (architecture §4): the relative path of the last finished item in the
@@ -86,7 +116,10 @@ interface JobContext {
  * milliseconds) its source as it was when its copy started, so a resume continues only that file
  * and only if it did not change meanwhile. [renameDue] marks the place a move saves right before
  * it renames that temp file into place, so only that save lets a later step take the file under
- * the final name for the job's own. Positions are the runner's own text.
+ * the final name for the job's own. [target] is the final path of [currentItem], which a Keep both
+ * answer may have renamed. [replacing] is the removal of the old file there that a Replace started: the
+ * Trash id it goes to, or [PERMANENT]; [replaced] is set once it is gone and recorded. Positions are the
+ * runner's own text.
  */
 data class JobCursor(
     val lastItem: String? = null,
@@ -97,7 +130,18 @@ data class JobCursor(
     val sourceSize: Long? = null,
     val sourceModified: Long? = null,
     val renameDue: Boolean = false,
-)
+    val target: FsPath? = null,
+    val replacing: String? = null,
+    val replaced: Boolean = false,
+) {
+    /** This place with nothing left of the item it stopped in. */
+    fun betweenItems(): JobCursor = JobCursor(lastItem = lastItem, tempCounter = tempCounter)
+
+    companion object {
+        /** [replacing] of an old file deleted for good, on a volume without Trash. */
+        const val PERMANENT = "permanent"
+    }
+}
 
 /**
  * One row that outlives the job: a failure, a skip, a Replace, an Undo step, or what a move did to
@@ -106,6 +150,9 @@ data class JobCursor(
  * why; after an Undo step for the same source it means the file was only copied.
  * [RecordType.SourceFolderRemoved] has a source folder a move emptied and removed, with the folder
  * its files went to as [detail]; that folder may have existed before (folders merge).
+ * [RecordType.Skip] has the source a conflict answer left out. [RecordType.Replace] has the old file a
+ * Replace removed, with its Trash id as [detail] (`null`: deleted for good). It is written before the new
+ * file takes the name; a [RecordType.Failure] after it says that the new file never did.
  */
 data class JobRecord(
     val type: RecordType,

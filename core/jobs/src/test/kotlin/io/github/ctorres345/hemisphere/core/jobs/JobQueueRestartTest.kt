@@ -41,14 +41,16 @@ class JobQueueRestartTest {
             queue.awaitStatus(id, JobStatus.Running)
         }
 
+    /** A waiting job lost its runner with the process, so it waits for Resume, which asks again. */
     @Test
-    fun finishedAndWaitingJobsKeepTheirStatus() =
+    fun aFinishedJobKeepsItsStatusAndAWaitingOneIsPaused() =
         runBlocking<Unit> {
             val done = kit.saved(delete(path("sd", "a")), JobStatus.Done)
             val waiting = kit.saved(delete(path("sd", "b")), JobStatus.WaitingForConflict)
             val queue = kit.queue()
             queue.awaitStatus(done, JobStatus.Done)
-            assertEquals(JobStatus.WaitingForConflict, queue.statusOf(waiting))
+            assertEquals(JobStatus.Paused, queue.statusOf(waiting))
+            assertEquals(JobStatus.Paused.name, kit.row(waiting).status)
         }
 
     /** A queued job never started, so it is scheduled again; that is not a silent resume. */
@@ -77,7 +79,7 @@ class JobQueueRestartTest {
         runBlocking<Unit> {
             val id = kit.saved(delete(path("sd", "b")), JobStatus.WaitingForConflict)
             val queue = kit.queue()
-            queue.awaitStatus(id, JobStatus.WaitingForConflict)
+            queue.awaitStatus(id, JobStatus.Paused)
             queue.cancel(id)
             queue.awaitStatus(id, JobStatus.Cancelled)
             queue.enqueue(delete(path("sd", "b"))).id()

@@ -2,12 +2,18 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
+import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
+import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.JobConflict
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -22,6 +28,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.robolectric.RuntimeEnvironment
@@ -55,6 +62,9 @@ internal class JobsTestKit {
         request: JobRequest,
         status: JobStatus,
     ): JobId = JobId(database.jobs().insert(request.toEntity().copy(status = status.name)))
+
+    /** What removes the file a Replace gives up, over [volumes]. */
+    fun oldFiles(volumes: VolumeRepository) = OldFiles(volumes, VolumeLocks(), TrashSupport(volumes), database)
 
     suspend fun row(id: JobId): JobEntity = checkNotNull(database.jobs().byId(id.value))
 
@@ -116,9 +126,25 @@ internal class FailingDao(
         sourceSize: Long?,
         sourceModified: Long?,
         renameDue: Boolean,
+        target: String?,
+        replacing: String?,
+        replaced: Boolean,
     ): Int {
         if (cursorSaves.incrementAndGet() == failCursorSave) throw SQLiteFullException("database or disk is full")
-        return real.saveCursor(id, lastItem, bytes, tempCounter, tempPath, item, sourceSize, sourceModified, renameDue)
+        return real.saveCursor(
+            id,
+            lastItem,
+            bytes,
+            tempCounter,
+            tempPath,
+            item,
+            sourceSize,
+            sourceModified,
+            renameDue,
+            target,
+            replacing,
+            replaced,
+        )
     }
 }
 
@@ -148,6 +174,26 @@ internal suspend fun JobQueue.awaitStatus(
     id: JobId,
     status: JobStatus,
 ) = withTimeout(TIMEOUT_MS) { observe().first { list -> list.any { it.id == id && it.status == status } } }
+
+/** Waits until job [id] asks about a taken name, answers it, and returns what was asked. */
+internal suspend fun JobQueue.answer(
+    id: JobId,
+    choice: ConflictChoice,
+    applyToAll: Boolean = false,
+): ConflictDetails {
+    val conflict = awaitConflict(id)
+    check(resolve(id, conflict.id, choice, applyToAll)) { "$choice was not taken" }
+    return conflict.details
+}
+
+/** Waits until job [id] asks about a taken name. */
+internal suspend fun JobQueue.awaitConflict(id: JobId): JobConflict =
+    withTimeout(TIMEOUT_MS) {
+        observe()
+            .mapNotNull { list -> list.firstOrNull { it.id == id && it.status == JobStatus.WaitingForConflict } }
+            .mapNotNull { it.conflict }
+            .first()
+    }
 
 internal fun JobQueue.statusOf(id: JobId): JobStatus? = observe().value.firstOrNull { it.id == id }?.status
 

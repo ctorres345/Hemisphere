@@ -6,12 +6,15 @@ import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.onlyJob
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -41,21 +44,29 @@ import java.util.concurrent.atomic.AtomicLong
  */
 internal class CopyTestKit(
     limits: VolumeLimits = VolumeLimits.NONE,
+    idAddressed: Boolean = false,
 ) {
-    val memory = InMemoryProvider(clock = { NOW }, caseInsensitive = limits.caseInsensitive)
+    val memory = InMemoryProvider(clock = { NOW }, caseInsensitive = limits.caseInsensitive, idAddressed = idAddressed)
     val provider = TestProvider(memory)
     val jobs = JobsTestKit()
-    val runner =
-        CopyJobRunner(FakeVolumeRepository(provider, root, limits), Dispatchers.IO, CHUNK, CHECKPOINT)
+    private val volumes = FakeVolumeRepository(provider, root, limits)
+    val runner = CopyJobRunner(volumes, jobs.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
     val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Copy to runner)) }
 
     suspend fun enqueue(request: JobRequest): JobId = queue.enqueue(request).id()
 
-    /** Queues [request] and waits until it ends; returns its id and how it ended. */
-    suspend fun copyAndWait(request: JobRequest): Pair<JobId, JobStatus> {
+    /**
+     * Queues [request] and waits until it ends; returns its id and how it ended. [answer] is given to its
+     * first conflict, for all of them.
+     */
+    suspend fun copyAndWait(
+        request: JobRequest,
+        answer: ConflictChoice? = null,
+    ): Pair<JobId, JobStatus> {
         val id = enqueue(request)
+        answer?.let { queue.answer(id, it, applyToAll = true) }
         return id to awaitEnd(id)
     }
 
@@ -91,6 +102,13 @@ internal class CopyTestKit(
     }
 
     suspend fun entry(path: FsPath): Entry? = (memory.stat(path) as? FsResult.Ok)?.value
+
+    /** Puts a file where the volume's Trash folder was, so it has no Trash from now on. */
+    suspend fun loseTrash() {
+        val trash = root.child(InternalEntries.TRASH_FOLDER)
+        memory.delete(trash)
+        memory.putFile(trash, bytes(1))
+    }
 
     fun close() = jobs.close()
 

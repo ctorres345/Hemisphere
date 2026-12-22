@@ -6,10 +6,12 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.copy.TestProvider
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -38,16 +40,23 @@ internal class MoveTestKit {
         FakeVolumeRepository(provider, internal).also {
             it.mount(Volume(sd.volume, "SD card", Volume.Kind.SdCard), provider)
         }
-    val runner = MoveJobRunner(volumes, Dispatchers.IO, CHUNK, CHECKPOINT)
+    val runner = MoveJobRunner(volumes, jobs.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
     val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Move to runner)) }
 
     suspend fun enqueue(request: JobRequest): JobId = queue.enqueue(request).id()
 
-    /** Queues [request] and waits until it ends; returns its id and how it ended. */
-    suspend fun moveAndWait(request: JobRequest): Pair<JobId, JobStatus> {
+    /**
+     * Queues [request] and waits until it ends; returns its id and how it ended. [answer] is given to its
+     * first conflict, for all of them.
+     */
+    suspend fun moveAndWait(
+        request: JobRequest,
+        answer: ConflictChoice? = null,
+    ): Pair<JobId, JobStatus> {
         val id = enqueue(request)
+        answer?.let { queue.answer(id, it, applyToAll = true) }
         return id to awaitEnd(id)
     }
 
@@ -92,8 +101,8 @@ internal class MoveTestKit {
         val id = jobs.saved(request, JobStatus.Paused)
         jobs.database.openHelper.writableDatabase.execSQL(
             "UPDATE jobs SET cursor_last_item = ?, cursor_bytes = ?, temp_counter = ?, temp_path = ?, " +
-                "cursor_item = ?, cursor_source_size = ?, cursor_source_modified = ?, cursor_rename_due = ? " +
-                "WHERE id = ?",
+                "cursor_item = ?, cursor_source_size = ?, cursor_source_modified = ?, cursor_rename_due = ?, " +
+                "cursor_target = ?, cursor_replacing = ?, cursor_replaced = ? WHERE id = ?",
             arrayOf<Any?>(
                 cursor.lastItem,
                 cursor.bytesDone,
@@ -103,6 +112,9 @@ internal class MoveTestKit {
                 cursor.sourceSize,
                 cursor.sourceModified,
                 if (cursor.renameDue) 1 else 0,
+                cursor.target?.encode(),
+                cursor.replacing,
+                if (cursor.replaced) 1 else 0,
                 id.value,
             ),
         )

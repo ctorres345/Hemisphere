@@ -9,9 +9,12 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.dst
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.root
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.src
 import io.github.ctorres345.hemisphere.core.model.Capabilities
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.encode
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -98,19 +101,19 @@ class CopyJobRunnerTest {
         }
 
     @Test
-    fun `a taken name is recorded as a failure and the rest still copies`() =
+    fun `a skipped name is recorded and the rest still copies`() =
         runBlocking<Unit> {
             kit.memory.putFile(src.child("a.bin"), bytes(4))
             kit.memory.putFile(src.child("b.bin"), bytes(4, seed = 2))
             kit.memory.putFile(dst.child("src").child("a.bin"), bytes(1))
 
-            val (id, status) = kit.copyAndWait(copyRequest(src))
+            val (id, status) = kit.copyAndWait(copyRequest(src), ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, status)
             assertArrayEquals(bytes(1), kit.memory.bytesOf(dst.child("src").child("a.bin")))
             assertArrayEquals(bytes(4, seed = 2), kit.memory.bytesOf(dst.child("src").child("b.bin")))
-            val failure = kit.records(id).single()
-            assertEquals("Failure" to "AlreadyExists", failure.type to failure.detail)
+            val skip = kit.records(id).single()
+            assertEquals("Skip" to src.child("a.bin").encode(), skip.type to skip.path)
             assertEquals(listOf("a.bin", "b.bin"), kit.names(dst.child("src")))
         }
 
@@ -118,13 +121,14 @@ class CopyJobRunnerTest {
     fun `the job fails when nothing could be copied`() =
         runBlocking<Unit> {
             kit.memory.putFile(src.child("a.bin"), bytes(4))
-            kit.memory.putFile(dst.child("a.bin"), bytes(1))
+            kit.memory.addFolder(dst)
+            kit.memory.failNext(FsCall.OpenWrite, FsError.ReadOnly)
 
             val (id, status) = kit.copyAndWait(copyRequest(src.child("a.bin")))
 
             assertEquals(JobStatus.Failed, status)
             assertEquals(
-                "Nothing could be copied: AlreadyExists",
+                "Nothing could be copied: ReadOnly",
                 kit.queue
                     .observe()
                     .value
