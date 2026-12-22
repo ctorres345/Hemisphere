@@ -16,6 +16,10 @@ import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoProblem
+import io.github.ctorres345.hemisphere.core.jobs.undo.left
+import io.github.ctorres345.hemisphere.core.jobs.undo.problemAt
+import io.github.ctorres345.hemisphere.core.jobs.undo.undoId
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -44,6 +48,7 @@ import javax.inject.Inject
  * A resumed job with a saved temp path finishes from it before the name is checked again, since
  * the file may be hidden until then. A name taken by another entry is a conflict that offers Skip and
  * Keep both; it is asked outside the volume's lock, so other jobs there go on while the user decides.
+ * The Undo of a rename is a rename too, but it fails on a taken name or a changed entry.
  */
 internal class RenameJobRunner
     @Inject
@@ -53,6 +58,7 @@ internal class RenameJobRunner
         database: StateDatabase,
     ) : JobRunner {
         private val dao = database.jobs()
+        private val undo = database.undo()
 
         override suspend fun run(job: JobContext) {
             val entry = job.request.roots.single()
@@ -71,11 +77,27 @@ internal class RenameJobRunner
             }
             val limits = volumes.limitsFor(entry.volume).orFail()
             InternalEntries.checkName(newName, limits)?.fail()
+            val undoId = job.request.undoId
+            if (undoId != null) stopIfChanged(provider, entry, undoId)
             if (isCaseOnly(entry, newName, limits)) {
                 locks.withVolumes(setOf(entry.volume)) { RenameSteps(job, provider, entry, newName).throughTemp() }
+            } else if (undoId != null) {
+                val steps = RenameSteps(job, provider, entry, newName)
+                val renamed = locks.withVolumes(setOf(entry.volume)) { steps.direct() }
+                if (!renamed) throw JobFailedException(UndoProblem.TAKEN)
             } else {
                 direct(job, provider, limits)
             }
+        }
+
+        /** An Undo asks nothing: it stops when the entry is not the one the first rename left. */
+        private suspend fun stopIfChanged(
+            provider: FileSystemProvider,
+            entry: FsPath,
+            undoId: Long,
+        ) {
+            val left = undo.steps(undoId, limit = 1, offset = 0).firstOrNull()?.left()
+            provider.problemAt(entry, left)?.let { throw JobFailedException(it.text) }
         }
 
         private suspend fun direct(
@@ -181,7 +203,7 @@ private class RenameSteps(
             val taken = renamed == FsResult.Err(FsError.AlreadyExists)
             if (!taken) {
                 val now = renamed.orFail()
-                done(entry.parent().child(now.name, now.ref))
+                done(entry.parent().child(now.name, now.ref), now)
             }
             !taken
         }
@@ -227,7 +249,7 @@ private class RenameSteps(
         val renamed = entryAt(target())
         when {
             old?.name == entry.name -> throughTemp()
-            renamed?.name == newName -> done(entry.parent().child(renamed.name, renamed.ref))
+            renamed?.name == newName -> done(entry.parent().child(renamed.name, renamed.ref), renamed)
             else -> FsError.NotFound.fail()
         }
     }
@@ -241,7 +263,7 @@ private class RenameSteps(
             is FsResult.Ok -> {
                 val now = temp.parent().child(renamed.value.name, renamed.value.ref)
                 if (renamed.value.name == newName) {
-                    done(now)
+                    done(now, renamed.value)
                 } else {
                     restore(now)
                     throw JobFailedException(NAME_NOT_KEPT)
@@ -279,9 +301,11 @@ private class RenameSteps(
         error.fail()
     }
 
-    private suspend fun done(renamed: FsPath) {
-        // The Undo step: where the entry is now, and the name it had (HEM-52 reads it).
-        val undo = JobRecord(RecordType.UndoStep, renamed, entry.name)
+    private suspend fun done(
+        renamed: FsPath,
+        now: Entry,
+    ) {
+        val undo = JobRecord(RecordType.UndoStep, renamed, entry.name, now.asConflictSide())
         job.itemFinished(JobCursor(), JobProgress(itemsDone = 1, itemsTotal = 1), listOf(undo))
     }
 

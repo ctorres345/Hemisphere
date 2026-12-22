@@ -56,6 +56,10 @@ _Avoid_: clipboard bar, paste bar
 The per-volume holding place for deleted entries, kept 30 days by default.
 _Avoid_: recycle bin, bin
 
+**Undo**:
+Reverses the last job that deleted, moved, renamed or made something, with a job of its own.
+_Avoid_: revert, rollback
+
 ## Input
 
 **Input mode**:

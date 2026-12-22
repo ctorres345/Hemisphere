@@ -170,6 +170,11 @@ internal class TestProvider(
 
     @Volatile var beforeMove: (suspend () -> Unit)? = null
 
+    @Volatile var afterMove: (suspend () -> Unit)? = null
+
+    /** Runs once the next folder is made, before the caller hears of it. */
+    @Volatile var afterCreateDirectory: (suspend () -> Unit)? = null
+
     @Volatile var errorAfterMove: FsError? = null
 
     /**
@@ -187,12 +192,20 @@ internal class TestProvider(
     override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> =
         if (claimsFreeSpace) FsResult.Ok(Long.MAX_VALUE) else inner.freeSpace(volume)
 
+    override suspend fun createDirectory(path: FsPath): FsResult<Entry> =
+        inner.createDirectory(path).also {
+            val hook = afterCreateDirectory
+            afterCreateDirectory = null
+            hook?.invoke()
+        }
+
     override suspend fun move(
         from: FsPath,
         to: FsPath,
     ): FsResult<Entry> {
         beforeMove?.also { beforeMove = null }?.invoke()
         val moved = inner.move(from, to)
+        afterMove?.also { afterMove = null }?.invoke()
         return errorAfterMove?.also { errorAfterMove = null }?.let { FsResult.Err(it) } ?: moved
     }
 

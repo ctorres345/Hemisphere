@@ -86,7 +86,7 @@ internal class VolumeGuard(
         if (!known && (match == Match.Unproven || touched.any { it.matchedByCapacity })) {
             throw JobPausedException(VOLUME_GONE, needsVolumeConfirmation = true)
         }
-        return card.stayed || request.destination?.volume !in swappable
+        return card.stayed || (cursor.tempPath ?: request.destination)?.volume !in swappable
     }
 
     private enum class Match { Same, Different, Unproven }
