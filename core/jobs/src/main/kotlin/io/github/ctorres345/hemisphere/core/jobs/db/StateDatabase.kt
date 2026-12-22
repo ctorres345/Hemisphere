@@ -62,6 +62,10 @@ internal data class RecordEntity(
     val type: String,
     val path: String,
     val detail: String?,
+    /** The entry at [path] as the job left it, for an Undo step. */
+    @ColumnInfo(name = "entry_kind") val entryKind: String? = null,
+    @ColumnInfo(name = "entry_size") val entrySize: Long? = null,
+    @ColumnInfo(name = "entry_modified") val entryModified: Long? = null,
 )
 
 /**
@@ -181,16 +185,6 @@ internal interface TrashDao {
     suspend fun unfinishedTrashJobs(finished: List<String>): List<JobEntity>
 }
 
-/** One Undo action (HEM-52). Not tied to the jobs table, so clearing finished jobs keeps it. */
-@Entity(tableName = "undo")
-internal data class UndoEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "job_id") val jobId: Long,
-    val kind: String,
-    val payload: String,
-    @ColumnInfo(name = "created_at") val createdAt: Long,
-)
-
 @Dao
 internal interface JobsDao {
     @Insert
@@ -273,9 +267,9 @@ internal interface JobsDao {
     @Query("SELECT * FROM jobs WHERE kind = 'Rename' AND temp_path IS NOT NULL ORDER BY id")
     suspend fun renamesWithTemp(): List<JobEntity>
 
-    /** Finished copies and moves that still name a temp file: it was left behind when they ended. */
+    /** Finished copies, moves and undos that still name a temp file: it was left behind when they ended. */
     @Query(
-        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Move') AND temp_path IS NOT NULL " +
+        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Move', 'Undo') AND temp_path IS NOT NULL " +
             "AND status IN (:finished) ORDER BY id",
     )
     suspend fun finishedCopiesWithTemp(finished: List<String>): List<JobEntity>
@@ -299,6 +293,7 @@ internal interface JobsDao {
         ConflictEntity::class,
         TrashIndexEntity::class,
         UndoEntity::class,
+        UndoStepEntity::class,
     ],
     version = 1,
     exportSchema = true,
@@ -309,6 +304,8 @@ internal abstract class StateDatabase : RoomDatabase() {
     abstract fun trash(): TrashDao
 
     abstract fun conflicts(): ConflictsDao
+
+    abstract fun undo(): UndoDao
 
     companion object {
         const val FILE_NAME = "state.db"

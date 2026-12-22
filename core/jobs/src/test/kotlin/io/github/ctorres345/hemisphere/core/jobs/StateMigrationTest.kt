@@ -30,13 +30,14 @@ class StateMigrationTest {
         )
 
     @Test
-    fun `version 1 has all five tables and opens under the entities`() {
+    fun `version 1 has all its tables and opens under the entities`() {
         val db = helper.createDatabase("migration-test", 1)
         val tables =
             db.query("SELECT name FROM sqlite_master WHERE type = 'table'").use {
                 generateSequence { if (it.moveToNext()) it.getString(0) else null }.toSet()
             }
-        assertEquals(true, tables.containsAll(setOf("jobs", "records", "conflicts", "trash_index", "undo")))
+        val expected = setOf("jobs", "records", "conflicts", "trash_index", "undo", "undo_steps")
+        assertEquals(true, tables.containsAll(expected))
         db.close()
 
         val room =

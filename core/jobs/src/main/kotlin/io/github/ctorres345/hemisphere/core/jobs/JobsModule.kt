@@ -29,6 +29,8 @@ import io.github.ctorres345.hemisphere.core.jobs.trash.TrashJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRepository
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRetention
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashScan
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoNewFolderJobRunner
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +111,16 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.CreateFolder)
     internal abstract fun createFolder(runner: CreateFolderJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Undo)
+    internal abstract fun undo(runner: UndoJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.UndoNewFolder)
+    internal abstract fun undoNewFolder(runner: UndoNewFolderJobRunner): JobRunner
 }
 
 /**

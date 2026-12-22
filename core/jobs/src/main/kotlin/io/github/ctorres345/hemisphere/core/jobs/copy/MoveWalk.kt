@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.asConflictSide
 import io.github.ctorres345.hemisphere.core.model.encode
 import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 import kotlinx.coroutines.NonCancellable
@@ -181,7 +182,8 @@ internal class MoveWalk(
 
             is FsResult.Ok -> {
                 val landed = to.parent().child(moved.value.name, moved.value.ref)
-                val undo = JobRecord(RecordType.UndoStep, landed, item.source.encode())
+                val left = moved.value.asConflictSide()
+                val undo = JobRecord(RecordType.UndoStep, landed, item.source.encode(), left)
                 state.landed(item.position, itemDone = true, records = listOf(undo))
             }
         }
@@ -255,7 +257,8 @@ internal class MoveWalk(
     ) {
         // The source as it is now goes with the mark, so a later run deletes it only unchanged.
         val now = (item.provider.stat(item.source) as? FsResult.Ok)?.value
-        val undo = JobRecord(RecordType.UndoStep, landed, item.source.encode())
+        val left = (target.stat(landed) as? FsResult.Ok)?.value?.asConflictSide()
+        val undo = JobRecord(RecordType.UndoStep, landed, item.source.encode(), left)
         state.landed(item.position, itemDone = true, records = listOf(undo)) {
             it.copy(
                 currentItem = item.position.encode(),
