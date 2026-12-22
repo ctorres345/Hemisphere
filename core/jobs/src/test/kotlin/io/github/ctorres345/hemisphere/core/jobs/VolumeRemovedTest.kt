@@ -48,8 +48,8 @@ class VolumeRemovedTest {
     private val kit = JobsTestKit()
     private val runners =
         mapOf(
-            JobKind.Copy to CopyJobRunner(volumes, Dispatchers.IO, CHUNK, CHECKPOINT),
-            JobKind.Move to MoveJobRunner(volumes, Dispatchers.IO, CHUNK, CHECKPOINT),
+            JobKind.Copy to CopyJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT),
+            JobKind.Move to MoveJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT),
             JobKind.Delete to PermanentDeleteJobRunner(volumes, kit.locks),
             JobKind.Trash to TrashJobRunner(volumes, kit.locks, TrashSupport(volumes), kit.database),
         )
@@ -230,8 +230,8 @@ class VolumeRemovedTest {
             volumes.mount(card, otherCard)
             queue.resume(id)
 
-            kit.waitFor { kit.row(id).status == JobStatus.Paused.name && otherCard.callCount(FsCall.Stat) > 0 }
-            assertEquals(VOLUME_GONE, queue.state(id).error)
+            kit.waitFor { queue.state(id).error == VOLUME_GONE && otherCard.callCount(FsCall.Stat) > 0 }
+            assertEquals(JobStatus.Paused.name, kit.row(id).status)
             assertEquals(0, otherCard.callCount(FsCall.OpenRead))
             assertNull(memory.bytesOf(internal.child("a.bin")))
         }
@@ -245,8 +245,8 @@ class VolumeRemovedTest {
             volumes.mount(card, otherCard)
             queue.resume(id)
 
-            kit.waitFor { kit.row(id).status == JobStatus.Paused.name && otherCard.callCount(FsCall.Stat) > 0 }
-            assertEquals(VOLUME_GONE, queue.state(id).error)
+            kit.waitFor { queue.state(id).error == VOLUME_GONE && otherCard.callCount(FsCall.Stat) > 0 }
+            assertEquals(JobStatus.Paused.name, kit.row(id).status)
             assertEquals(0, otherCard.callCount(FsCall.OpenWrite))
         }
 

@@ -1,12 +1,14 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.NOW
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.OLD
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.bytes
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.copyRequest
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.dst
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.src
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -154,15 +156,16 @@ class CopyResumeTest {
         }
 
     @Test
-    fun `a file of another size under the name is still a failure on resume`() =
+    fun `a file of another size under the name is a conflict on resume`() =
         runBlocking<Unit> {
             val id = killedMidFile(tempBytes = null, bytesDone = 0, savedTemp = false)
             kit.memory.putFile(copied, bytes(3), OLD)
 
             kit.queue.resume(id)
+            kit.queue.answer(id, ConflictChoice.Skip)
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
-            assertEquals(1, kit.records(id).size)
+            assertEquals(listOf("Skip"), kit.records(id).map { it.type })
             assertEquals(listOf("a.bin"), kit.names(folder))
         }
 

@@ -6,9 +6,14 @@ import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedRequest
+import io.github.ctorres345.hemisphere.core.jobs.db.savedStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.toState
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictDetails
+import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
+import io.github.ctorres345.hemisphere.core.model.JobConflict
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -17,6 +22,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -38,13 +44,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * [JobQueue] over `state.db`. One mutex orders every change: the in-memory list is what
- * [observe] shows, and Room is the saved copy. On start, `Running` rows become `Paused`, saved
+ * [observe] shows, and Room is the saved copy. On start, `Running` and `WaitingForConflict` rows become `Paused`, saved
  * `Queued` jobs are scheduled again (they never started), and every call waits for that.
  *
  * A pause or cancel records what was asked, then cancels the runner's coroutine; when it ends,
  * its progress is flushed and the status written, and its slot frees for the next job. A job
  * that ends `Cancelled`, running or not, then gets its runner's [JobRunner.discard]. A job
- * waiting on a conflict keeps its slot, since its runner is still running.
+ * waiting on a conflict keeps its slot, since its runner is still running and only suspended in [ask].
  *
  * A job's final status is shown even when its write fails (a full disk); it is kept in
  * [unsaved] and written on the queue's next change, so once writes succeed again a failed job
@@ -67,15 +73,11 @@ internal class RoomJobQueue(
     private val running = mutableMapOf<JobId, Job>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
     private val guard = VolumeGuard(cards.volumes)
-
     private val pausingForMissingVolume = mutableSetOf<JobId>()
-
     private val knownCards = KnownCards()
     private val cleanup = CancelCleanup(dao, runners, cards.leftovers, scope)
-    private val unsaved =
-        UnsavedStatuses(dao) { id, status, error ->
-            states.patch(id) { it.copy(status = status, error = error) }
-        }
+    private val desk = ConflictDesk(database, dao)
+    private val unsaved = UnsavedStatuses(dao) { id, status, error -> states.show(id, status, error) }
 
     @Volatile private var ready: Deferred<Unit> = loadAsync()
 
@@ -119,10 +121,34 @@ internal class RoomJobQueue(
         val paused = states.value.firstOrNull { it.id == id && it.status == JobStatus.Paused }
         if (paused != null) {
             if (sameVolume) knownCards.proven(id)
-            setStatus(id, JobStatus.Queued)
+            unsaved.write(id, JobStatus.Queued)
             schedule()
         }
     }
+
+    override suspend fun resolve(
+        id: JobId,
+        conflict: ConflictId,
+        choice: ConflictChoice,
+        applyToAll: Boolean,
+    ): Boolean =
+        locked {
+            desk.answer(id, conflict, choice, applyToAll).also { answered ->
+                if (answered) states.show(id, JobStatus.Running)
+            }
+        }
+
+    private suspend fun ask(
+        id: JobId,
+        details: ConflictDetails,
+    ): ConflictChoice =
+        locked {
+            desk.standing(id, details)?.let { CompletableDeferred(it) }
+                ?: desk.open(id, details).let { (conflict, answer) ->
+                    states.show(id, JobStatus.WaitingForConflict, conflict = conflict)
+                    answer
+                }
+        }.await()
 
     override suspend fun clearFinished() =
         locked {
@@ -153,8 +179,8 @@ internal class RoomJobQueue(
         }
 
     /**
-     * Pauses or cancels: a running job through its coroutine; a queued one, or one left waiting on a
-     * conflict by an earlier run, at once; a paused one only to cancel it.
+     * Pauses or cancels: a running job, or one waiting on a conflict, through its coroutine; a queued one
+     * at once; a paused one only to cancel it.
      */
     private suspend fun stop(
         id: JobId,
@@ -166,11 +192,11 @@ internal class RoomJobQueue(
             // A pending cancel is never turned back into a pause.
             if (stopAs[id] != JobStatus.Cancelled) stopAs[id] = status
             job.cancel()
-        } else if (current in idleStoppable || (status == JobStatus.Cancelled && current == JobStatus.Paused)) {
+        } else if (current == JobStatus.Queued || (status == JobStatus.Cancelled && current == JobStatus.Paused)) {
             if (status == JobStatus.Cancelled) {
-                cleanup.cancelled(id, requests[id]) { setStatus(id, status) }
+                cleanup.cancelled(id, requests[id]) { unsaved.write(id, status) }
             } else {
-                setStatus(id, status)
+                unsaved.write(id, status)
             }
         }
     }
@@ -201,7 +227,7 @@ internal class RoomJobQueue(
             stopAs.putIfAbsent(job.id, JobStatus.Paused)
             runner.cancel()
         } else if (job.status != JobStatus.Paused || job.error != VOLUME_GONE || job.needsVolumeConfirmation) {
-            setStatus(job.id, JobStatus.Paused, VOLUME_GONE)
+            unsaved.write(job.id, JobStatus.Paused, VOLUME_GONE)
         }
     }
 
@@ -233,10 +259,12 @@ internal class RoomJobQueue(
     private suspend fun load() {
         requests.clear()
         dao.pauseRunning()
+        val conflicts = desk.unanswered()
         states.value =
             dao.all().map { row ->
                 val request = row.savedRequest()
-                val state = row.toState(request)
+                val asked = conflicts[JobId(row.id)].takeUnless { row.savedStatus().isFinished }
+                val state = row.toState(request).copy(conflict = asked)
                 when {
                     request != null -> {
                         state.also { requests[it.id] = request }
@@ -275,12 +303,12 @@ internal class RoomJobQueue(
         return try {
             val row = dao.byId(id.value)
             if (runner == null || row == null) {
-                setStatusOrKeep(id, JobStatus.Failed, "No runner for ${request.kind}")
+                unsaved.writeOrKeep(id, JobStatus.Failed, "No runner for ${request.kind}")
                 false
             } else {
-                setStatus(id, JobStatus.Running)
+                unsaved.write(id, JobStatus.Running)
                 val context =
-                    RoomJobContext(request, row, database, clock, dao) { progress, item ->
+                    RoomJobContext(row, database, clock, dao, desk.of(id) { ask(id, it) }) { progress, item ->
                         states.patch(id) { it.copy(progress = progress, currentItem = item) }
                     }
                 // ATOMIC: a pause or cancel that lands before the coroutine is dispatched still runs
@@ -357,6 +385,7 @@ internal class RoomJobQueue(
     ) = locked {
         val id = context.id
         running.remove(id)
+        desk.close(id)
         val cardIsOut = pausingForMissingVolume.remove(id) || error == VOLUME_GONE
         val reason = if (cardIsOut) VOLUME_GONE else error
         if (cardIsOut) {
@@ -377,44 +406,20 @@ internal class RoomJobQueue(
         }
         when (ended) {
             JobStatus.Paused -> {
-                setStatusOrKeep(id, ended, reason)
+                unsaved.writeOrKeep(id, ended, reason)
                 if (needsConfirmation) states.patch(id) { it.copy(needsVolumeConfirmation = true) }
             }
 
             JobStatus.Cancelled -> {
-                cleanup.cancelled(id, requests[id]) { setStatusOrKeep(id, ended, null) }
+                cleanup.cancelled(id, requests[id]) { unsaved.writeOrKeep(id, ended, null) }
             }
 
             else -> {
-                setStatusOrKeep(id, ended, error)
+                unsaved.writeOrKeep(id, ended, error)
                 if (ended == JobStatus.Failed) cleanup.releaseLater(id)
             }
         }
         schedule()
-    }
-
-    private suspend fun setStatus(
-        id: JobId,
-        status: JobStatus,
-        error: String? = null,
-    ) {
-        dao.setStatus(id.value, status.name, error)
-        unsaved.drop(id)
-        states.patch(id) { it.copy(status = status, error = error, needsVolumeConfirmation = false) }
-    }
-
-    /** Like [setStatus], but a failed write is shown anyway and kept to write on the next change. */
-    @Suppress("SwallowedException") // Kept in unsaved, which writes it on the next change.
-    private suspend fun setStatusOrKeep(
-        id: JobId,
-        status: JobStatus,
-        error: String?,
-    ) {
-        try {
-            setStatus(id, status, error)
-        } catch (e: SQLiteException) {
-            unsaved.showAndKeep(id, status, error)
-        }
     }
 
     private companion object {
@@ -422,7 +427,6 @@ internal class RoomJobQueue(
         const val DAMAGED = "This saved job could not be read"
         const val STOPPED = "The job stopped unexpectedly"
         const val MAX_SQL_VARIABLES = 999
-        val idleStoppable = setOf(JobStatus.Queued, JobStatus.WaitingForConflict)
     }
 }
 
@@ -431,5 +435,15 @@ private fun MutableStateFlow<List<JobState>>.patch(
     id: JobId,
     change: (JobState) -> JobState,
 ) = update { list -> list.map { if (it.id == id) change(it) else it } }
+
+private fun MutableStateFlow<List<JobState>>.show(
+    id: JobId,
+    status: JobStatus,
+    error: String? = null,
+    conflict: JobConflict? = null,
+) = patch(id) {
+    val kept = it.conflict.takeUnless { status == JobStatus.Running || status.isFinished }
+    it.copy(status = status, error = error, conflict = conflict ?: kept, needsVolumeConfirmation = false)
+}
 
 private fun StateFlow<List<JobState>>.statusOf(id: JobId): JobStatus? = value.firstOrNull { it.id == id }?.status

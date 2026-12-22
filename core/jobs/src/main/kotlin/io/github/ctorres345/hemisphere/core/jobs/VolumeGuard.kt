@@ -112,7 +112,7 @@ internal class VolumeGuard(
         val destination = request.copiesTo
         val position = WalkPosition.decode(cursor.currentItem)
         val source = position?.sourceIn(request)
-        val landed = if (destination != null) position?.let { entry(it.targetIn(destination)) } else null
+        val landed = destination?.let { entry(cursor, position, it) }
         return when {
             destination == null -> Match.Same
             onCard(destination) && entry(destination)?.kind != Entry.Kind.Folder -> Match.Different
@@ -146,6 +146,12 @@ internal class VolumeGuard(
         cursor: JobCursor,
         landed: Entry?,
     ): Boolean = request.kind == JobKind.Move && cursor.tempPath == null && landed != null
+
+    private suspend fun entry(
+        cursor: JobCursor,
+        position: WalkPosition?,
+        destination: FsPath,
+    ): Entry? = position?.let { entry(cursor.target ?: it.targetIn(destination)) }
 
     private suspend fun entry(path: FsPath): Entry? {
         val provider: FileSystemProvider? = (volumes.providerFor(path.volume) as? FsResult.Ok)?.value

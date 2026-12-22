@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.encode
+import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 
 /**
  * Removes a move's source folders once its files are moved (architecture §4 "Move across volumes"):
@@ -20,14 +21,19 @@ import io.github.ctorres345.hemisphere.core.model.encode
  * entries (a file that failed, was kept, or arrived during the move) stays and is recorded.
  *
  * It holds no cursor: a resumed move runs it again, and folders already removed are not found.
- * [save] writes records, as the walk does, and [volumes] pauses the job when a card was pulled.
+ * [save] writes records, as the walk does, [volumes] pauses the job when a card was pulled, and [keptName]
+ * is the name a conflict answer gave a folder.
  */
 internal class SourceFolders(
     private val target: FileSystemProvider,
     private val volumes: JobVolumes,
     private val save: suspend (List<JobRecord>) -> Unit,
+    private val keptName: (FsPath) -> String?,
 ) {
-    /** Cleans [source], a move's root, whose copy is [copy]. A root that is a file or is gone is left. */
+    /**
+     * Cleans [source], a move's root, whose copy is [copy] unless a conflict answer renamed it. A root
+     * that is a file or is gone is left.
+     */
     suspend fun clean(
         provider: FileSystemProvider,
         source: FsPath,
@@ -40,11 +46,19 @@ internal class SourceFolders(
     private suspend fun folder(
         provider: FileSystemProvider,
         source: FsPath,
+        unnamed: FsPath,
+    ) {
+        val copy = keptName(source)?.let { unnamed.parent().child(it) } ?: unnamed
+        val children = (if (copy.isSamePlaceAs(source)) null else folders(provider, source)) ?: return
+        for (child in children) folder(provider, source.child(child.name, child.ref), copy.child(child.name))
+        if ((target.stat(copy) as? FsResult.Ok)?.value?.kind == Entry.Kind.Folder) remove(provider, source, copy)
+    }
+
+    private suspend fun remove(
+        provider: FileSystemProvider,
+        source: FsPath,
         copy: FsPath,
     ) {
-        val children = folders(provider, source) ?: return
-        for (child in children) folder(provider, source.child(child.name, child.ref), copy.child(child.name))
-        if ((target.stat(copy) as? FsResult.Ok)?.value?.kind != Entry.Kind.Folder) return
         when (val removed = provider.deleteEmptyFolder(source)) {
             is FsResult.Ok -> {
                 val record =

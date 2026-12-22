@@ -6,7 +6,10 @@ import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.jobs.db.savedProgress
+import io.github.ctorres345.hemisphere.core.jobs.db.savedRequest
 import io.github.ctorres345.hemisphere.core.jobs.db.toEntity
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobProgress
@@ -22,14 +25,15 @@ import kotlinx.coroutines.withContext
  * Used from the runner's coroutine only, then [flushWhileRunning] once it ends.
  */
 internal class RoomJobContext(
-    override val request: JobRequest,
     row: JobEntity,
     private val database: StateDatabase,
     private val clock: () -> Long,
     private val dao: JobsDao,
+    private val asked: AskedConflicts,
     private val publish: (JobProgress, FsPath?) -> Unit,
 ) : JobContext {
     override val id: JobId = JobId(row.id)
+    override val request: JobRequest = checkNotNull(row.savedRequest()) { "A damaged job never runs" }
     override val cursor: JobCursor = row.savedCursor()
     override val savedProgress: JobProgress = row.savedProgress()
     override var mayAppend: Boolean = true
@@ -61,6 +65,32 @@ internal class RoomJobContext(
         cursor: JobCursor,
         progress: JobProgress,
         records: List<JobRecord>,
+    ) = save(cursor, progress, records, finished = true)
+
+    override suspend fun checkpoint(
+        cursor: JobCursor,
+        progress: JobProgress,
+        records: List<JobRecord>,
+    ) = save(cursor, progress, records, finished = false)
+
+    override fun conflictOf(source: FsPath): AskedConflict? = asked.of(source)
+
+    override suspend fun ask(conflict: ConflictDetails): ConflictChoice {
+        // HEM-48: progress is saved only while the job is Running, so before it waits.
+        flushWhileRunning()
+        return asked.ask(conflict)
+    }
+
+    override suspend fun keepName(
+        source: FsPath,
+        name: String,
+    ) = asked.keepName(source, name)
+
+    private suspend fun save(
+        cursor: JobCursor,
+        progress: JobProgress,
+        records: List<JobRecord>,
+        finished: Boolean,
     ) {
         this.progress = progress
         publish(progress, item)
@@ -79,10 +109,14 @@ internal class RoomJobContext(
                         cursor.sourceSize,
                         cursor.sourceModified,
                         cursor.renameDue,
+                        cursor.target?.encode(),
+                        cursor.replacing,
+                        cursor.replaced,
                     )
                 if (saved > 0) {
                     saveProgress()
                     if (records.isNotEmpty()) dao.insertRecords(records.map { it.toEntity(id) })
+                    if (finished) asked.dropSettled()
                 }
             }
             if (cursor.isPast(this@RoomJobContext.cursor)) isPastStart = true

@@ -4,6 +4,8 @@ import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
+import io.github.ctorres345.hemisphere.core.jobs.conflict.NameConflicts
+import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import kotlinx.coroutines.CoroutineDispatcher
@@ -13,10 +15,11 @@ import kotlinx.coroutines.launch
 /**
  * Walks a job's roots with the counting pass beside it, for copy and move. [chunkSize] is the buffer
  * of one read and write; every [checkpointBytes] of one file the sink is flushed and `bytesDone`
- * saved, so a killed job resumes close to where it was.
+ * saved, so a killed job resumes close to where it was. [oldFiles] removes what a Replace answer gives up.
  */
 internal class CountedCopy(
     private val volumes: VolumeRepository,
+    private val oldFiles: OldFiles,
     private val ioDispatcher: CoroutineDispatcher,
     private val chunkSize: Int,
     private val checkpointBytes: Long,
@@ -39,8 +42,12 @@ internal class CountedCopy(
         val space = CopySpace(target, destination.volume, limits, resumeAfter, freedRoots)
         val counter = SourceCounter(limits, resumeAfter, space::counted)
         val jobVolumes = JobVolumes(volumes, job.request)
-        val files = FileCopy(job, target, space, jobVolumes, ioDispatcher, CopySizes(chunkSize, checkpointBytes))
-        val walk = CopyWalk(job, target, files, space, jobVolumes, move)
+        val placing = FilePlacing(target, oldFiles, jobVolumes)
+        val files = FileCopy(job, placing, space, ioDispatcher, CopySizes(chunkSize, checkpointBytes))
+        val state = WalkState(job, target, space, jobVolumes, moving = move != null)
+        val conflicts = NameConflicts(job, target, limits, oldFiles)
+        val moves = move?.let { MoveWalk(job, state, target, it, conflicts, oldFiles) }
+        val walk = CopyWalk(state, target, files, space, conflicts, moves)
         coroutineScope {
             val counting =
                 launch {

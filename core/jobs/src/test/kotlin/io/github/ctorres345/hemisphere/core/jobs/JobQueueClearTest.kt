@@ -37,7 +37,8 @@ class JobQueueClearTest {
                     listOf(RecordEntity(jobId = id.value, type = "Failure", path = "p", detail = null)),
                 )
                 db.execSQL(
-                    "INSERT INTO conflicts (job_id, source, target, choice) VALUES (${id.value}, 's', 't', NULL)",
+                    "INSERT INTO conflicts (job_id, source, target, source_kind, can_replace, permanent) " +
+                        "VALUES (${id.value}, 's', 't', 'File', 1, 0)",
                 )
                 db.execSQL(
                     "INSERT INTO undo (job_id, kind, payload, created_at) VALUES (${id.value}, 'Delete', 'x', 0)",

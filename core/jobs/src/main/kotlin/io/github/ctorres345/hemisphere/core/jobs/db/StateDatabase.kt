@@ -34,6 +34,13 @@ internal data class JobEntity(
     @ColumnInfo(name = "cursor_source_size") val cursorSourceSize: Long? = null,
     @ColumnInfo(name = "cursor_source_modified") val cursorSourceModified: Long? = null,
     @ColumnInfo(name = "cursor_rename_due", defaultValue = "0") val cursorRenameDue: Boolean = false,
+    @ColumnInfo(name = "cursor_target") val cursorTarget: String? = null,
+    @ColumnInfo(name = "cursor_replacing") val cursorReplacing: String? = null,
+    @ColumnInfo(name = "cursor_replaced", defaultValue = "0") val cursorReplaced: Boolean = false,
+    /** The conflict answer the user gave for all later conflicts, by [ConflictChoice] name. */
+    @ColumnInfo(name = "apply_to_all") val applyToAll: String? = null,
+    /** Whether that answer was given knowing that Replace deletes for good. */
+    @ColumnInfo(name = "apply_to_all_permanent", defaultValue = "0") val applyToAllPermanent: Boolean = false,
     @ColumnInfo(name = "items_done") val itemsDone: Long = 0,
     @ColumnInfo(name = "items_total") val itemsTotal: Long? = null,
     @ColumnInfo(name = "bytes_done") val bytesDone: Long = 0,
@@ -56,7 +63,11 @@ internal data class RecordEntity(
     val detail: String?,
 )
 
-/** A conflict a job waits on, and the user's answer once given (HEM-48). */
+/**
+ * A conflict a job waits on ([choice] is `null`), or one it still needs the answer of: a file's until
+ * that file is finished, and a folder's kept name until the job is cleared, since a resumed walk has to
+ * find the folder again.
+ */
 @Entity(
     tableName = "conflicts",
     foreignKeys = [ForeignKey(JobEntity::class, ["id"], ["job_id"], onDelete = ForeignKey.CASCADE)],
@@ -67,8 +78,54 @@ internal data class ConflictEntity(
     @ColumnInfo(name = "job_id") val jobId: Long,
     val source: String,
     val target: String,
-    val choice: String?,
+    @ColumnInfo(name = "source_kind") val sourceKind: String,
+    @ColumnInfo(name = "source_size") val sourceSize: Long? = null,
+    @ColumnInfo(name = "source_modified") val sourceModified: Long? = null,
+    /** `null` when the volume could not show what has the name. */
+    @ColumnInfo(name = "target_kind") val targetKind: String? = null,
+    @ColumnInfo(name = "target_size") val targetSize: Long? = null,
+    @ColumnInfo(name = "target_modified") val targetModified: Long? = null,
+    @ColumnInfo(name = "can_replace") val canReplace: Boolean,
+    val permanent: Boolean,
+    val choice: String? = null,
+    /** The name a Keep both answer picked, saved before anything is written under it. */
+    @ColumnInfo(name = "kept_name") val keptName: String? = null,
 )
+
+@Dao
+internal interface ConflictsDao {
+    @Insert
+    suspend fun insert(conflict: ConflictEntity): Long
+
+    @Query("SELECT * FROM conflicts WHERE job_id = :jobId ORDER BY id")
+    suspend fun of(jobId: Long): List<ConflictEntity>
+
+    @Query("SELECT * FROM conflicts WHERE choice IS NULL ORDER BY id")
+    suspend fun unanswered(): List<ConflictEntity>
+
+    @Query("UPDATE conflicts SET choice = :choice WHERE id = :id")
+    suspend fun setChoice(
+        id: Long,
+        choice: String,
+    )
+
+    @Query("UPDATE conflicts SET kept_name = :name WHERE id = :id")
+    suspend fun setKeptName(
+        id: Long,
+        name: String,
+    )
+
+    /** Drops a job's conflicts, except the folders whose kept name a resumed walk needs. */
+    @Query("DELETE FROM conflicts WHERE job_id = :jobId AND (kept_name IS NULL OR source_kind != 'Folder')")
+    suspend fun deleteSettled(jobId: Long)
+
+    @Query("UPDATE jobs SET apply_to_all = :choice, apply_to_all_permanent = :permanent WHERE id = :jobId")
+    suspend fun setApplyToAll(
+        jobId: Long,
+        choice: String,
+        permanent: Boolean,
+    )
+}
 
 /**
  * One entry in a volume's Trash folder (HEM-47), keyed by its id ([trashName]). A cache of the
@@ -130,8 +187,8 @@ internal interface JobsDao {
     @Query("SELECT * FROM jobs WHERE status NOT IN (:finished) ORDER BY id")
     suspend fun unfinished(finished: List<String>): List<JobEntity>
 
-    /** Process death: whatever was running is now paused (architecture §4). */
-    @Query("UPDATE jobs SET status = 'Paused' WHERE status = 'Running'")
+    /** Process death: whatever was running, or waiting for an answer, is now paused (architecture §4). */
+    @Query("UPDATE jobs SET status = 'Paused' WHERE status IN ('Running', 'WaitingForConflict')")
     suspend fun pauseRunning()
 
     @Query("UPDATE jobs SET status = :status, error = :error WHERE id = :id")
@@ -159,7 +216,8 @@ internal interface JobsDao {
     @Query(
         "UPDATE jobs SET cursor_last_item = :lastItem, cursor_bytes = :bytes, temp_counter = :tempCounter, " +
             "temp_path = :tempPath, cursor_item = :item, cursor_source_size = :sourceSize, " +
-            "cursor_source_modified = :sourceModified, cursor_rename_due = :renameDue " +
+            "cursor_source_modified = :sourceModified, cursor_rename_due = :renameDue, " +
+            "cursor_target = :target, cursor_replacing = :replacing, cursor_replaced = :replaced " +
             "WHERE id = :id AND status = 'Running'",
     )
     @Suppress("LongParameterList") // One parameter per column of a column-targeted UPDATE.
@@ -173,6 +231,9 @@ internal interface JobsDao {
         sourceSize: Long?,
         sourceModified: Long?,
         renameDue: Boolean,
+        target: String?,
+        replacing: String?,
+        replaced: Boolean,
     ): Int
 
     @Insert
@@ -228,6 +289,8 @@ internal abstract class StateDatabase : RoomDatabase() {
     abstract fun jobs(): JobsDao
 
     abstract fun trash(): TrashDao
+
+    abstract fun conflicts(): ConflictsDao
 
     companion object {
         const val FILE_NAME = "state.db"

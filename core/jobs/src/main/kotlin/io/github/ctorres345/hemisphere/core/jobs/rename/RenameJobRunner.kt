@@ -10,6 +10,9 @@ import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
+import io.github.ctorres345.hemisphere.core.jobs.conflict.Incoming
+import io.github.ctorres345.hemisphere.core.jobs.conflict.NameConflicts
+import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
@@ -22,6 +25,7 @@ import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.asConflictSide
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -38,8 +42,8 @@ import javax.inject.Inject
  * pause never leaves the file hidden.
  *
  * A resumed job with a saved temp path finishes from it before the name is checked again, since
- * the file may be hidden until then. A name taken by another entry fails the job for now; HEM-48
- * turns it into a conflict.
+ * the file may be hidden until then. A name taken by another entry is a conflict that offers Skip and
+ * Keep both; it is asked outside the volume's lock, so other jobs there go on while the user decides.
  */
 internal class RenameJobRunner
     @Inject
@@ -67,9 +71,41 @@ internal class RenameJobRunner
             }
             val limits = volumes.limitsFor(entry.volume).orFail()
             InternalEntries.checkName(newName, limits)?.fail()
-            locks.withVolumes(setOf(entry.volume)) {
-                val step = RenameSteps(job, provider, entry, newName)
-                if (isCaseOnly(entry, newName, limits)) step.throughTemp() else step.direct()
+            if (isCaseOnly(entry, newName, limits)) {
+                locks.withVolumes(setOf(entry.volume)) { RenameSteps(job, provider, entry, newName).throughTemp() }
+            } else {
+                direct(job, provider, limits)
+            }
+        }
+
+        private suspend fun direct(
+            job: JobContext,
+            provider: FileSystemProvider,
+            limits: VolumeLimits,
+        ) {
+            val entry = job.request.roots.single()
+            val side = provider.stat(entry).orFail().asConflictSide()
+            val incoming = Incoming(entry, job.request.newName.orEmpty(), side, entry.parent())
+            val places = NameConflicts(job, provider, limits, oldFiles = null).placesFor(incoming)
+            var renamed = false
+            while (!renamed) {
+                renamed =
+                    when (val place = places.next()) {
+                        is Placement.Write -> {
+                            locks.withVolumes(setOf(entry.volume)) {
+                                RenameSteps(job, provider, entry, place.name).direct()
+                            }
+                        }
+
+                        is Placement.Skip -> {
+                            val skipped = JobRecord(RecordType.Skip, entry)
+                            return job.itemFinished(JobCursor(), JobProgress(1, 1), listOf(skipped))
+                        }
+
+                        Placement.NoName -> {
+                            FsError.AlreadyExists.fail()
+                        }
+                    }
             }
         }
 
@@ -135,11 +171,19 @@ private class RenameSteps(
     private val entry: FsPath,
     private val newName: String,
 ) {
-    /** Not stopped by a pause either: a rename that reached the disk must save its Undo step. */
-    suspend fun direct() =
+    /**
+     * `false` when the name is taken. Not stopped by a pause either: a rename that reached the disk must
+     * save its Undo step.
+     */
+    suspend fun direct(): Boolean =
         withContext(NonCancellable) {
-            val renamed = provider.rename(entry, newName).orFail()
-            done(entry.parent().child(renamed.name, renamed.ref))
+            val renamed = provider.rename(entry, newName)
+            val taken = renamed == FsResult.Err(FsError.AlreadyExists)
+            if (!taken) {
+                val now = renamed.orFail()
+                done(entry.parent().child(now.name, now.ref))
+            }
+            !taken
         }
 
     /**

@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -8,7 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The job queue (architecture §4, ADR 0005). Jobs are saved in `state.db`, so they survive the app
- * being killed: on start a `Running` job becomes `Paused`, and nothing resumes on its own.
+ * being killed: on start a `Running` or `WaitingForConflict` job becomes `Paused`, and nothing resumes on
+ * its own.
  */
 interface JobQueue {
     /**
@@ -39,6 +42,19 @@ interface JobQueue {
         id: JobId,
         sameVolume: Boolean = false,
     )
+
+    /**
+     * Answers [conflict], the one job [id] waits on, and lets the job go on. With [applyToAll] the
+     * answer also covers the job's later conflicts that offer it, except that a Replace given for a
+     * volume with Trash asks again before it deletes for good. The last such answer wins. `false`, and
+     * nothing changes, when the job does not wait on [conflict] (any more) or it does not offer [choice].
+     */
+    suspend fun resolve(
+        id: JobId,
+        conflict: ConflictId,
+        choice: ConflictChoice,
+        applyToAll: Boolean = false,
+    ): Boolean
 
     /** Stops a job for good. A finished job is left as it is. */
     suspend fun cancel(id: JobId)

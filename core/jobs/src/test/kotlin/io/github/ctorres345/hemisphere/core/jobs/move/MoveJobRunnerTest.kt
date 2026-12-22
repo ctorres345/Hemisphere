@@ -135,19 +135,26 @@ class MoveJobRunnerTest {
         }
 
     @Test
-    fun `a taken name fails that root and keeps its source`() =
+    fun `a folder whose name another folder has merges into it with one move call per entry`() =
         runBlocking<Unit> {
             kit.memory.putFile(roms.child("a.bin"), bytes(5))
             kit.memory.putFile(sd.child("b.bin"), bytes(9))
-            kit.memory.addFolder(games.child("ROMs"))
+            kit.memory.putFile(games.child("ROMs").child("old.bin"), bytes(3))
 
             val (id, status) = kit.moveAndWait(moveRequest(games, roms, sd.child("b.bin")))
 
             assertEquals(JobStatus.Done, status)
-            assertEquals(listOf("a.bin"), kit.names(roms))
-            assertEquals(listOf<String>(), kit.names(games.child("ROMs")))
-            assertEquals(listOf(RecordType.Failure.name, RecordType.UndoStep.name), kit.records(id).map { it.type })
-            assertEquals(roms.encode(), kit.records(id).first().path)
+            assertEquals(listOf("a.bin", "old.bin"), kit.names(games.child("ROMs")))
+            assertNull(kit.entry(roms))
+            assertEquals(emptyList<Long>(), kit.provider.readOffsets)
+            assertEquals(
+                listOf(
+                    undo(games.child("ROMs").child("a.bin"), roms.child("a.bin")),
+                    undo(games.child("b.bin"), sd.child("b.bin")),
+                ),
+                kit.undoSteps(id),
+            )
+            assertEquals(listOf(roms.encode() to games.child("ROMs").encode()), kit.removedFolders(id))
         }
 
     @Test

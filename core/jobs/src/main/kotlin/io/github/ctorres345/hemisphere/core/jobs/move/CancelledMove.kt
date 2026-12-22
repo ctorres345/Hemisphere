@@ -22,7 +22,7 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
  *   and the source is unchanged; else it is kept and recorded, as a resumed run does;
  * - the file was renamed into place (marked rename-due) but no Undo step was saved: the copy is
  *   deleted, as the source still holds the file, so the cancel leaves it where it was;
- * - a whole root was moved but no Undo step was saved: the root is moved back.
+ * - an entry was moved whole but no Undo step was saved: it is moved back.
  * Otherwise only a temp file is left, and it is deleted. Every step is best effort. When a volume is
  * not there (its card is out), nothing can be settled, so the item is recorded instead.
  */
@@ -62,7 +62,7 @@ internal class CancelledMove(
                 record = kept ?: steps.deleteSource(item.source, item.from)
             }
 
-            item.whole && steps.movesWhole(item.source, item.from, item.to) -> {
+            steps.movesWhole(item.source, item.from, item.to) -> {
                 moveBack(item.source, item.from, item.to)
             }
         }
@@ -90,7 +90,6 @@ internal class CancelledMove(
         val target: FileSystemProvider,
         val from: FsPath,
         val to: FsPath,
-        val whole: Boolean,
     )
 
     private fun item(
@@ -107,8 +106,7 @@ internal class CancelledMove(
             source = source,
             target = target,
             from = checkNotNull(from),
-            to = position.targetIn(checkNotNull(destination)),
-            whole = position.segments.size == 1,
+            to = cursor.target ?: position.targetIn(checkNotNull(destination)),
         )
     }
 

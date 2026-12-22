@@ -45,8 +45,8 @@ internal class TrashJobRunner(
     private val locks: VolumeLocks,
     private val support: TrashSupport,
     database: StateDatabase,
-    private val now: () -> LocalDateTime,
-    private val newId: () -> String,
+    now: () -> LocalDateTime,
+    newId: () -> String,
 ) : JobRunner {
     @Inject
     constructor(
@@ -57,6 +57,7 @@ internal class TrashJobRunner(
     ) : this(volumes, locks, support, database, LocalDateTime::now, ::randomId)
 
     private val index = database.trash()
+    private val mover = TrashMover(index, now, newId)
 
     override suspend fun run(job: JobContext) {
         val folders = mutableMapOf<VolumeId, TrashFolder?>()
@@ -123,101 +124,13 @@ internal class TrashJobRunner(
             FsResult.Err(FsError.Unsupported)
         } else {
             locks.withVolumes(setOf(root.volume)) {
-                val earlier = pending?.let(::idOf)?.let { trash.settle(it, root) }
-                earlier ?: trash.trash(item)
-            }
-        }
-    }
-
-    /**
-     * An earlier run of this item stopped between its steps: when the entry is already in its id
-     * folder, the item is done; when it is surely not, what it made is taken back and the item
-     * starts again (`null`). On any doubt (an I/O error, an id folder that holds something else)
-     * the item fails and its files stay for the mount scan.
-     */
-    private suspend fun TrashFolder.settle(
-        id: String,
-        root: FsPath,
-    ): FsResult<String>? =
-        when (val moved = provider.stat(idFolder(id).child(root.name.orEmpty()))) {
-            is FsResult.Ok -> {
-                val deletedAt = provider.readInfo(infoFile(id))?.getOrNull()?.deletedAt ?: now()
-                FsResult.Ok(id).also { remember(id, root, deletedAt) }
-            }
-
-            is FsResult.Err -> {
-                when {
-                    moved.error != FsError.NotFound -> moved
-                    takeBack(id) -> null
-                    else -> FsResult.Err(FsError.Io("the Trash id folder is not empty"))
+                val earlier = pending?.let(::idOf)?.let { mover.settle(trash, it, root) }
+                earlier ?: mover.trash(trash, root) { id ->
+                    val claim = JobCursor(lastItem = item.index.toString(), tempPath = trash.infoFile(id))
+                    item.job.checkpoint(claim, item.progress)
                 }
             }
         }
-
-    private suspend fun TrashFolder.trash(item: Item): FsResult<String> {
-        val root = item.root
-        val id = freeId() ?: return FsResult.Err(FsError.Io("no free id"))
-        item.job.checkpoint(JobCursor(lastItem = item.index.toString(), tempPath = infoFile(id)), item.progress)
-        val deletedAt = now().truncatedTo(ChronoUnit.SECONDS)
-        val info = TrashInfo(root.segments, deletedAt).text().toByteArray(Charsets.UTF_8)
-        val written = provider.writeNew(infoFile(id), info)
-        val moved = if (written is FsResult.Err) written else moveInto(id, root)
-        // A failed move may still have left the entry in its id folder: then it is trashed. When
-        // the folder cannot be read, its files stay for the mount scan.
-        val held = if (moved is FsResult.Err) provider.entries(idFolder(id)) else null
-        return when {
-            moved !is FsResult.Err || held?.isNotEmpty() == true -> {
-                FsResult
-                    .Ok(
-                        id,
-                    ).also { remember(id, root, deletedAt) }
-            }
-
-            held == null -> {
-                moved
-            }
-
-            else -> {
-                moved.also { takeBack(id) }
-            }
-        }
-    }
-
-    private suspend fun TrashFolder.moveInto(
-        id: String,
-        root: FsPath,
-    ): FsResult<Unit> =
-        when (val folder = provider.createDirectory(idFolder(id))) {
-            is FsResult.Err -> {
-                folder
-            }
-
-            is FsResult.Ok -> {
-                when (val moved = provider.move(root, idFolder(id).child(root.name.orEmpty()))) {
-                    is FsResult.Err -> moved
-                    is FsResult.Ok -> FsResult.Ok(Unit)
-                }
-            }
-        }
-
-    /** A new id no info file or id folder uses yet; `null` when [ID_TRIES] ids are all taken. */
-    private suspend fun TrashFolder.freeId(): String? =
-        generateSequence { newId() }
-            .take(ID_TRIES)
-            .firstOrNull { id ->
-                provider.stat(infoFile(id)).isNotFound() && provider.stat(idFolder(id)).isNotFound()
-            }
-
-    private suspend fun TrashFolder.remember(
-        id: String,
-        root: FsPath,
-        at: LocalDateTime,
-    ) {
-        index.upsert(listOf(trashRow(this.root, id, TrashInfo(root.segments, at))))
-    }
-
-    private companion object {
-        const val ID_TRIES = 8
     }
 }
 

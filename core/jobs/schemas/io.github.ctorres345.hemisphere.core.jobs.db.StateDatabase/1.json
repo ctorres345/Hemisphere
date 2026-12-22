@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7fd08e04588759113243661ce72f0c1b",
+    "identityHash": "6dc57174b6dca383ad4ac5e212aa75b8",
     "entities": [
       {
         "tableName": "jobs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `roots` TEXT NOT NULL, `destination` TEXT, `options` TEXT NOT NULL, `new_name` TEXT, `cursor_last_item` TEXT, `cursor_bytes` INTEGER NOT NULL, `temp_counter` INTEGER NOT NULL, `temp_path` TEXT, `cursor_item` TEXT, `cursor_source_size` INTEGER, `cursor_source_modified` INTEGER, `cursor_rename_due` INTEGER NOT NULL DEFAULT 0, `items_done` INTEGER NOT NULL, `items_total` INTEGER, `bytes_done` INTEGER NOT NULL, `bytes_total` INTEGER, `current_item` TEXT, `error` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `roots` TEXT NOT NULL, `destination` TEXT, `options` TEXT NOT NULL, `new_name` TEXT, `cursor_last_item` TEXT, `cursor_bytes` INTEGER NOT NULL, `temp_counter` INTEGER NOT NULL, `temp_path` TEXT, `cursor_item` TEXT, `cursor_source_size` INTEGER, `cursor_source_modified` INTEGER, `cursor_rename_due` INTEGER NOT NULL DEFAULT 0, `cursor_target` TEXT, `cursor_replacing` TEXT, `cursor_replaced` INTEGER NOT NULL DEFAULT 0, `apply_to_all` TEXT, `apply_to_all_permanent` INTEGER NOT NULL DEFAULT 0, `items_done` INTEGER NOT NULL, `items_total` INTEGER, `bytes_done` INTEGER NOT NULL, `bytes_total` INTEGER, `current_item` TEXT, `error` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -88,6 +88,35 @@
           {
             "fieldPath": "cursorRenameDue",
             "columnName": "cursor_rename_due",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "cursorTarget",
+            "columnName": "cursor_target",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cursorReplacing",
+            "columnName": "cursor_replacing",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cursorReplaced",
+            "columnName": "cursor_replaced",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "applyToAll",
+            "columnName": "apply_to_all",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "applyToAllPermanent",
+            "columnName": "apply_to_all_permanent",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -199,7 +228,7 @@
       },
       {
         "tableName": "conflicts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `job_id` INTEGER NOT NULL, `source` TEXT NOT NULL, `target` TEXT NOT NULL, `choice` TEXT, FOREIGN KEY(`job_id`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `job_id` INTEGER NOT NULL, `source` TEXT NOT NULL, `target` TEXT NOT NULL, `source_kind` TEXT NOT NULL, `source_size` INTEGER, `source_modified` INTEGER, `target_kind` TEXT, `target_size` INTEGER, `target_modified` INTEGER, `can_replace` INTEGER NOT NULL, `permanent` INTEGER NOT NULL, `choice` TEXT, `kept_name` TEXT, FOREIGN KEY(`job_id`) REFERENCES `jobs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -226,8 +255,56 @@
             "notNull": true
           },
           {
+            "fieldPath": "sourceKind",
+            "columnName": "source_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceSize",
+            "columnName": "source_size",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sourceModified",
+            "columnName": "source_modified",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetKind",
+            "columnName": "target_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "targetSize",
+            "columnName": "target_size",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "targetModified",
+            "columnName": "target_modified",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "canReplace",
+            "columnName": "can_replace",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "permanent",
+            "columnName": "permanent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
             "fieldPath": "choice",
             "columnName": "choice",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "keptName",
+            "columnName": "kept_name",
             "affinity": "TEXT"
           }
         ],
@@ -361,7 +438,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7fd08e04588759113243661ce72f0c1b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6dc57174b6dca383ad4ac5e212aa75b8')"
     ]
   }
 }

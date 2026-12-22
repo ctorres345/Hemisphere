@@ -66,8 +66,9 @@ data class JobRequest(
 /**
  * One job as the progress chip and the queue sheet show it. [error] is the message of a failed or paused job.
  * [roots] and [destination] are the request's, so a screen can tell which folders the job changed; both
- * are empty for a saved job whose request cannot be read. [needsVolumeConfirmation] is set on a paused job when
- * the user has to say that the card now mounted is the one the job was using, before it can resume.
+ * are empty for a saved job whose request cannot be read. [conflict] is what a `WaitingForConflict` job
+ * asks. A job paused before the answer keeps it, and asks again once it runs. [needsVolumeConfirmation] is set on a
+ * paused job when the user has to say that the card now mounted is the one the job was using, before it can resume.
  */
 data class JobState(
     val id: JobId,
@@ -78,6 +79,7 @@ data class JobState(
     val error: String? = null,
     val roots: List<FsPath> = emptyList(),
     val destination: FsPath? = null,
+    val conflict: JobConflict? = null,
     val needsVolumeConfirmation: Boolean = false,
 )
 

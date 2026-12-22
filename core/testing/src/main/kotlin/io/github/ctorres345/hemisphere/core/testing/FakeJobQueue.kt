@@ -1,6 +1,8 @@
 package io.github.ctorres345.hemisphere.core.testing
 
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -22,6 +24,9 @@ class FakeJobQueue : JobQueue {
 
     /** Every request this queue accepted, oldest first. */
     val enqueued = mutableListOf<JobRequest>()
+
+    /** Every conflict answer this queue took, oldest first. */
+    val answers = mutableListOf<Answer>()
 
     var refuseNext = false
 
@@ -50,6 +55,24 @@ class FakeJobQueue : JobQueue {
         sameVolume: Boolean,
     ) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
 
+    /**
+     * Takes the answer when the job's state (see [setState]) waits on [conflict] and offers [choice], keeps it
+     * in [answers] and shows the job as running.
+     */
+    override suspend fun resolve(
+        id: JobId,
+        conflict: ConflictId,
+        choice: ConflictChoice,
+        applyToAll: Boolean,
+    ): Boolean {
+        val state = states.value.firstOrNull { it.id == id && it.status == JobStatus.WaitingForConflict }
+        val asked = state?.conflict?.takeIf { it.id == conflict && choice in it.details.choices }
+        if (asked == null) return false
+        answers += Answer(id, conflict, choice, applyToAll)
+        setState(state.copy(status = JobStatus.Running, conflict = null))
+        return true
+    }
+
     override suspend fun cancel(id: JobId) = move(id, JobStatus.Cancelled) { !it.isFinished }
 
     override suspend fun clearFinished() = states.update { list -> list.filterNot { it.status.isFinished } }
@@ -62,4 +85,12 @@ class FakeJobQueue : JobQueue {
         to: JobStatus,
         allowed: (JobStatus) -> Boolean,
     ) = states.update { list -> list.map { if (it.id == id && allowed(it.status)) it.copy(status = to) else it } }
+
+    /** One call of [resolve] that was taken. */
+    data class Answer(
+        val job: JobId,
+        val conflict: ConflictId,
+        val choice: ConflictChoice,
+        val applyToAll: Boolean,
+    )
 }

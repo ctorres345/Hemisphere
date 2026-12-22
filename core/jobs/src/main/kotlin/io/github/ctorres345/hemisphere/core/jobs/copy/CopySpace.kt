@@ -20,7 +20,8 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
  *
  * The counting pass calls only [counted] and [countEnded]; everything else is the walk's.
  *
- * A file whose name is taken at the destination needs no lasting room: its copy ends as a failure.
+ * A file whose name is taken at the destination is left out of the check of the whole job: what it needs
+ * depends on the conflict's answer, so only the check of that file alone covers it.
  *
  * [resumeAfter] is where the earlier run stopped. [freedRoots] are the roots a move copies inside the
  * destination's own volume: each of their files is deleted after its copy, so together they need no
@@ -93,18 +94,15 @@ internal class CopySpace(
     }
 
     /**
-     * The walk could not make the destination of [folder] at [position]. Nothing inside it is copied,
-     * so this returns [progress] with any totals it shows lowered to the folder as one failed item.
-     * After `NoSpace` the folder is still to do, so nothing changes.
+     * The walk leaves out [folder] at [position], failed or skipped. Nothing inside it is copied, so this
+     * returns [progress] with any totals it shows lowered to the folder as one item.
      */
-    suspend fun folderFailed(
-        error: FsError,
+    suspend fun folderLeftOut(
         progress: JobProgress,
         provider: FileSystemProvider,
         folder: FsPath,
         position: WalkPosition,
     ): JobProgress {
-        if (error == FsError.NoSpace) return progress
         var items = 0L
         var bytes = 0L
         synchronized(lock) { settledUpTo = maxOf(settledUpTo ?: position, position) }
