@@ -10,7 +10,9 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -94,19 +96,18 @@ class ObserveFolderSortTest {
         val sorting = StandardTestDispatcher(TestCoroutineScheduler())
         val large = InMemoryProvider().apply { addFolder(home, *Array(10_000) { file("$it", size = it.toLong()) }) }
         val observeLarge = ObserveFolderUseCase(FakeVolumeRepository(large, home), views, FakeJobQueue(), sorting)
-        runTest(UnconfinedTestDispatcher()) {
-            val seen = mutableListOf<Listing>()
-            val job = launch { observeLarge(home).collect { seen += it } }
-            sorting.scheduler.advanceUntilIdle()
-            assertEquals("0", seen.last().names().first())
+        val collector = CoroutineScope(UnconfinedTestDispatcher())
+        val seen = mutableListOf<Listing>()
+        collector.launch { observeLarge(home).collect { seen += it } }
+        sorting.scheduler.advanceUntilIdle()
+        assertEquals("0", seen.last().names().first())
 
-            views.setSort(home, FolderSort(FolderSort.Field.Size, descending = true))
-            assertEquals("0", seen.last().names().first())
-            sorting.scheduler.advanceUntilIdle()
-            job.cancel()
+        collector.launch { views.setSort(home, FolderSort(FolderSort.Field.Size, descending = true)) }
+        assertEquals("0", seen.last().names().first())
+        sorting.scheduler.advanceUntilIdle()
+        collector.cancel()
 
-            assertEquals("9999", seen.last().names().first())
-        }
+        assertEquals("9999", seen.last().names().first())
     }
 
     @Test
