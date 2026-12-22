@@ -151,7 +151,10 @@ class CopyConflictTest {
             kit.queue.answer(id, Replace, applyToAll = true)
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
-            assertEquals(listOf("Skip", "Replace", "Replace"), kit.records(id).map { it.type })
+            assertEquals(
+                listOf("Skip", "Replace", "UndoStep", "Replace", "UndoStep"),
+                kit.records(id).map { it.type },
+            )
             assertArrayEquals(bytes(5), kit.memory.bytesOf(dst.child("src").child("a")))
             assertArrayEquals(bytes(9), kit.memory.bytesOf(dst.child("src").child("b")))
             assertArrayEquals(bytes(9), kit.memory.bytesOf(dst.child("src").child("c")))
@@ -170,7 +173,7 @@ class CopyConflictTest {
             assertEquals(dst.child("b"), kit.queue.answer(id, Skip).target)
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
-            assertEquals(listOf("Replace", "Skip"), kit.records(id).map { it.type })
+            assertEquals(listOf("Replace", "UndoStep", "Skip"), kit.records(id).map { it.type })
         }
 
     @Test
@@ -279,7 +282,7 @@ class CopyConflictTest {
             val trashId =
                 fat
                     .records(id)
-                    .single()
+                    .first()
                     .detail
                     .orEmpty()
             assertEquals(listOf("a.TXT"), fat.names(TrashFolder(fat.memory, root).idFolder(trashId)))

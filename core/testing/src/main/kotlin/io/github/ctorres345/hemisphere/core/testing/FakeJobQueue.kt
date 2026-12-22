@@ -4,10 +4,14 @@ import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.UndoableJob
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.update
  * A queue that runs nothing: enqueued jobs stay `Queued` until a test moves them with [setState].
  * Set [refuseNext] to answer the next enqueue with "In use by a job".
  */
+@Suppress("TooManyFunctions") // one method per queue call, plus what they share
 class FakeJobQueue : JobQueue {
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private var nextId = 1L
@@ -80,6 +85,20 @@ class FakeJobQueue : JobQueue {
     }
 
     override suspend fun cancel(id: JobId) = move(id, JobStatus.Cancelled) { !it.isFinished }
+
+    /** The job [undoable] answers with; [undo] takes it, once. */
+    var lastUndoable: UndoableJob? = null
+
+    override suspend fun undoable(): UndoableJob? = lastUndoable
+
+    /** Queues a [JobKind.Undo] for the last undoable job, or for one that is not finished, which it cancels. */
+    override suspend fun undo(id: JobId): EnqueueResult? {
+        val running = states.value.firstOrNull { it.id == id && !it.status.isFinished && it.kind.isUndoable }
+        if (running == null && lastUndoable?.id != id) return null
+        cancel(id)
+        val roots = running?.roots ?: listOf(FsPath.root(VolumeId("undo")))
+        return enqueue(JobRequest(JobKind.Undo, roots)).also { if (it is EnqueueResult.Accepted) lastUndoable = null }
+    }
 
     override suspend fun clearFinished() = states.update { list -> list.filterNot { it.status.isFinished } }
 

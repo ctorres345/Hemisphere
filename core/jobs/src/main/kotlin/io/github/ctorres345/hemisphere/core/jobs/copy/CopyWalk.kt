@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.conflict.Incoming
 import io.github.ctorres345.hemisphere.core.jobs.conflict.NameConflicts
 import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
@@ -12,7 +13,10 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.asConflictSide
+import io.github.ctorres345.hemisphere.core.model.encode
 import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * One run of a copy's walk (architecture §4 "What is stored"). Entries go in [WalkPosition] order;
@@ -130,7 +134,7 @@ internal class CopyWalk(
         val made = if (ontoItself) FsResult.Err(FsError.AlreadyExists) else folder(item.parent, name)
         when (made) {
             is FsResult.Ok -> {
-                children(item, made.value)
+                children(item, made.value.path)
             }
 
             is FsResult.Err -> {
@@ -147,7 +151,7 @@ internal class CopyWalk(
     ) {
         state.discardPending()
         val places = conflicts.placesFor(item.incoming(entry), beforeAsking = state::readyToAsk)
-        var made: FsResult<FsPath>
+        var made: FsResult<DestinationFolder>
         do {
             made =
                 when (val place = places.next()) {
@@ -160,14 +164,13 @@ internal class CopyWalk(
                     }
 
                     is Placement.Write -> {
-                        folder(item.parent, place.name, merge = place.mergesInto != null || place.keptBefore)
+                        landFolder(item, place)
                     }
                 }
         } while (made == FsResult.Err(FsError.AlreadyExists))
         when (made) {
             is FsResult.Ok -> {
-                state.landed(item.position)
-                children(item, made.value)
+                children(item, made.value.path)
             }
 
             is FsResult.Err -> {
@@ -175,6 +178,22 @@ internal class CopyWalk(
             }
         }
     }
+
+    /** Makes or merges the folder and saves that. A stop waits for both: Undo removes only folders it knows. */
+    private suspend fun landFolder(
+        item: WalkItem,
+        place: Placement.Write,
+    ): FsResult<DestinationFolder> =
+        withContext(NonCancellable) {
+            val made = folder(item.parent, place.name, merge = place.mergesInto != null || place.keptBefore)
+            if (made is FsResult.Ok) {
+                val isUndoable = moves != null && made.value.isNew
+                val record =
+                    if (isUndoable) JobRecord(RecordType.FolderMade, made.value.path, item.source.encode()) else null
+                state.landed(item.position, records = listOfNotNull(record))
+            }
+            made
+        }
 
     private suspend fun copyFile(
         item: WalkItem,
@@ -194,7 +213,7 @@ internal class CopyWalk(
         while (place is Placement.Write) {
             when (val outcome = files.copy(item, entry, place, resume, state)) {
                 CopyOutcome.Landed -> {
-                    return fileLanded(item, place.name, bytes)
+                    return fileLanded(item, place, bytes)
                 }
 
                 is CopyOutcome.Failed -> {
@@ -217,16 +236,27 @@ internal class CopyWalk(
 
     private suspend fun fileLanded(
         item: WalkItem,
-        name: String,
+        place: Placement.Write,
         bytes: Long,
     ) {
         space.settled(item.position, bytes)
+        val landed = item.parent.child(place.name)
         if (moves == null) {
-            state.landed(item.position, itemDone = true)
+            // A stop waits for this: without the Undo step the replaced file could not come back.
+            withContext(NonCancellable) {
+                val undo = place.replacing?.let { tookOver(landed) }
+                state.landed(item.position, itemDone = true, records = listOfNotNull(undo))
+            }
         } else {
-            moves.finishFile(item, item.parent.child(name))
+            moves.finishFile(item, landed)
         }
     }
+
+    /** What Undo needs to know of a copy at [landed] that took a replaced file's name. */
+    private suspend fun tookOver(landed: FsPath): JobRecord? =
+        (target.stat(landed) as? FsResult.Ok)?.value?.let {
+            JobRecord(RecordType.UndoStep, landed.parent().child(it.name, it.ref), left = it.asConflictSide())
+        }
 
     private suspend fun moveWhole(
         moves: MoveWalk,
@@ -277,23 +307,39 @@ internal class CopyWalk(
         parent: FsPath,
         name: String,
         merge: Boolean = true,
-    ): FsResult<FsPath> {
+    ): FsResult<DestinationFolder> {
         val path = parent.child(name)
         return when (val made = target.createDirectory(path)) {
             is FsResult.Ok -> {
-                FsResult.Ok(parent.child(made.value.name, made.value.ref))
+                FsResult.Ok(DestinationFolder(parent.child(made.value.name, made.value.ref), isNew = true))
             }
 
             is FsResult.Err -> {
                 val there = if (merge && made.error == FsError.AlreadyExists) target.stat(path) else made
                 when {
-                    there is FsResult.Err -> there
-                    (there as FsResult.Ok<Entry>).value.kind != Entry.Kind.Folder -> made
-                    else -> FsResult.Ok(parent.child(there.value.name, there.value.ref))
+                    there is FsResult.Err -> {
+                        there
+                    }
+
+                    (there as FsResult.Ok<Entry>).value.kind != Entry.Kind.Folder -> {
+                        made
+                    }
+
+                    else -> {
+                        FsResult.Ok(
+                            DestinationFolder(parent.child(there.value.name, there.value.ref), isNew = false),
+                        )
+                    }
                 }
             }
         }
     }
+
+    /** A folder the walk copies into; [isNew] when this run made it. */
+    private class DestinationFolder(
+        val path: FsPath,
+        val isNew: Boolean,
+    )
 }
 
 /** This item as its conflicts see it. */

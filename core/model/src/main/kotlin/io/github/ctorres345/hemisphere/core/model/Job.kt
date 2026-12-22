@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.core.model
 
+import java.time.Instant
+
 /** A job's id in the queue. Ids grow with each enqueue, so they also give the queue's order. */
 @JvmInline
 value class JobId(
@@ -23,7 +25,16 @@ enum class JobKind(
     DeleteFromTrash(isShort = false),
     Rename(isShort = true),
     CreateFolder(isShort = true),
+
+    /** Reverses a delete, a move, or what a copy replaced. A rename is reversed by a [Rename]. */
+    Undo(isShort = false),
+
+    /** Reverses a [CreateFolder]. */
+    UndoNewFolder(isShort = true),
     ;
+
+    /** Whether a job of this kind can be undone while it still runs. Of a copy only what it replaced comes back. */
+    val isUndoable: Boolean get() = this == Move || this == Trash || this == Rename || this == CreateFolder
 
     /** Whether everything it does is a delete that nothing can undo. */
     val isPermanentDelete: Boolean get() = this == Delete || this == DeleteFromTrash
@@ -66,9 +77,8 @@ data class JobProgress(
 
 /**
  * What a job asks for. [roots] are the entries the job reads or changes; [destination] is the
- * folder it writes into, if any. [options] is the runner's own saved text (conflict choices, a new
- * name), opaque to the queue. [newName] is a rename's new name, which the queue claims next to
- * each root.
+ * folder it writes into, if any. [options] is the job's own saved text (for a reverse job, what it
+ * undoes). [newName] is a rename's new name, which the queue claims next to each root.
  */
 data class JobRequest(
     val kind: JobKind,
@@ -105,6 +115,12 @@ data class JobState(
 /** This request as the queue shows it right after [id] is saved. */
 fun JobRequest.queuedState(id: JobId): JobState =
     JobState(id, kind, JobStatus.Queued, roots = roots, destination = destination)
+
+/** A finished job that can be undone, and when it finished. */
+data class UndoableJob(
+    val id: JobId,
+    val finishedAt: Instant,
+)
 
 /** The answer to an enqueue. [InUse] means a job that is not finished claims an overlapping path; nothing is stored. */
 sealed interface EnqueueResult {

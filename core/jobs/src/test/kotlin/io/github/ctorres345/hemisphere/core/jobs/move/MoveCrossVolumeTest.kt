@@ -88,7 +88,15 @@ class MoveCrossVolumeTest {
                 ),
                 kit.removedFolders(id),
             )
-            assertEquals(4, kit.records(id).size)
+            val made = kit.records(id).filter { it.type == RecordType.FolderMade.name }
+            assertEquals(
+                listOf(
+                    moved.encode() to roms.encode(),
+                    moved.child("sub").encode() to roms.child("sub").encode(),
+                ),
+                made.map { it.path to it.detail },
+            )
+            assertEquals(6, kit.records(id).size)
         }
 
     @Test
@@ -223,10 +231,15 @@ class MoveCrossVolumeTest {
             assertArrayEquals(first, kit.memory.bytesOf(moved.child("a.bin")))
             val types = kit.records(id).map { it.type }
             assertEquals(
-                listOf(RecordType.UndoStep.name, RecordType.SourceKept.name, RecordType.SourceKept.name),
+                listOf(
+                    RecordType.FolderMade.name,
+                    RecordType.UndoStep.name,
+                    RecordType.SourceKept.name,
+                    RecordType.SourceKept.name,
+                ),
                 types,
             )
-            assertEquals("Copied, source kept: ReadOnly", kit.records(id)[1].detail)
+            assertEquals("Copied, source kept: ReadOnly", kit.records(id)[2].detail)
         }
 
     @Test

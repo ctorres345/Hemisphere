@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
+import io.github.ctorres345.hemisphere.core.model.ConflictSide
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobProgress
@@ -155,15 +156,19 @@ data class JobCursor(
  * its files went to as [detail]; that folder may have existed before (folders merge).
  * [RecordType.Skip] has the source a conflict answer left out. [RecordType.Replace] has the old file a
  * Replace removed, with its Trash id as [detail] (`null`: deleted for good). It is written before the new
- * file takes the name; a [RecordType.Failure] after it says that the new file never did.
+ * file takes the name; a [RecordType.Failure] after it says that the new file never did. A copy's Undo step
+ * has no [detail]: it is the new file that took a replaced one's name.
+ * [RecordType.FolderMade] has a folder a move made in the destination, with its source folder as [detail].
+ * [left] is the entry at [path] as an Undo step left it, so Undo can tell whether it changed since.
  */
 data class JobRecord(
     val type: RecordType,
     val path: FsPath,
     val detail: String? = null,
+    val left: ConflictSide? = null,
 )
 
-enum class RecordType { Failure, Skip, Replace, UndoStep, SourceKept, SourceFolderRemoved }
+enum class RecordType { Failure, Skip, Replace, UndoStep, SourceKept, SourceFolderRemoved, FolderMade }
 
 /**
  * A runner's way to pause its own job with a message for the user, when only the user can clear what
