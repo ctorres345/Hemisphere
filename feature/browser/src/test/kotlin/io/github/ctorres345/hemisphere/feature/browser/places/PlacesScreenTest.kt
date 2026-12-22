@@ -111,8 +111,17 @@ class PlacesScreenTest {
         state = reduce(state, BrowserResult.Pane(state.shell.activePane, PaneResult.Opened(root, intent.leaving)))
     }
 
-    private fun list(vararg folders: String) {
-        val pane = state.shell.activePane
+    private fun activate(pane: PaneId) {
+        state = reduce(state, BrowserResult.Activated(pane))
+        compose.waitForIdle()
+    }
+
+    private fun list(vararg folders: String) = listIn(state.shell.activePane, *folders)
+
+    private fun listIn(
+        pane: PaneId,
+        vararg folders: String,
+    ) {
         val folder =
             state.panes
                 .getValue(pane)
@@ -347,6 +356,45 @@ class PlacesScreenTest {
         clickableRow("SD card").requestFocus()
         setPlaces(state.places.filter { it.volume.id != sdCard })
         clickableRow("Internal storage").assertIsFocused()
+    }
+
+    @Test
+    fun `focus stays in the rail when its card is granted, then pulled out`() {
+        show(PaneLayout.Dual, InputMode.Gamepad, Volume.Access.NeedsGrant)
+        compose.onNodeWithContentDescription("Grant access to SD card").requestFocus()
+
+        setPlaces(PlacesSamples.state(PaneLayout.Dual).places)
+        clickableRow("Internal storage").assertIsFocused()
+
+        clickableRow("SD card").requestFocus()
+        setPlaces(state.places.filter { it.volume.id != sdCard })
+        clickableRow("Internal storage").assertIsFocused()
+    }
+
+    @Test
+    fun `a card pulled out while a pane has focus leaves the focus there`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithText("Download").requestFocus()
+
+        setPlaces(state.places.filter { it.volume.id != sdCard })
+
+        compose.onNodeWithText("Download").assertIsFocused()
+    }
+
+    @Test
+    fun `a place listed after the user moved to the other pane does not take focus later`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithContentDescription("SD card").requestFocus()
+        press(Key.DirectionCenter)
+        activate(PaneId.Right)
+        compose.onNodeWithText("Saves").requestFocus()
+        listIn(PaneId.Left, "Bios", "Games")
+
+        activate(PaneId.Left)
+        compose.onNodeWithText("Games").requestFocus()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Games").assertIsFocused()
     }
 
     @Test

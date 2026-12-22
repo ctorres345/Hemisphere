@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.places
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -93,6 +94,7 @@ internal fun FocusWhenListed(
 ) {
     val showsFocus = LocalInputMode.current.showsFocus
     val listed = tab.listing.complete || tab.listing.entries.isNotEmpty()
+    DisposableEffect(pane) { onDispose { pane.focusWhenListed = false } }
     LaunchedEffect(pane.focusWhenListed, listed) {
         if (!pane.focusWhenListed || !listed) return@LaunchedEffect
         awaitLayout()

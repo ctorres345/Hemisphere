@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -36,6 +38,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.domain.files.Place
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.R
 
@@ -62,6 +65,8 @@ internal fun PlacesRail(
     val width by animateDpAsState(if (expanded) HemisphereSizes.drawer else HemisphereSizes.rail, label = "rail")
     val title = stringResource(R.string.places_title)
     val colors = HemisphereTheme.colors
+    val focus = remember { FocusRequester() }
+    KeepFocusAsRowsChange(places.map { it.volume }, focused, focus)
     BackHandler(enabled = tapped) { tapped = false }
     Box(modifier.fillMaxSize()) {
         if (tapped) DismissOnOutsideTap { tapped = false }
@@ -77,7 +82,8 @@ internal fun PlacesRail(
                 }.semantics {
                     paneTitle = title
                     isTraversalGroup = true
-                }.focusGroup(),
+                }.focusRequester(focus)
+                .focusGroup(),
         ) {
             RailRows(
                 places = places,
@@ -101,6 +107,18 @@ internal fun PlacesRail(
             )
         }
     }
+}
+
+/** Asks for focus again when a change of [volumes] took away the row that had it. */
+@Composable
+private fun KeepFocusAsRowsChange(
+    volumes: List<Volume>,
+    focused: Boolean,
+    focus: FocusRequester,
+) {
+    val currentFocused by rememberUpdatedState(focused)
+    val focusedBefore = remember(volumes) { focused }
+    LaunchedEffect(volumes) { if (focusedBefore && !currentFocused) focus.requestFocus() }
 }
 
 @Composable
