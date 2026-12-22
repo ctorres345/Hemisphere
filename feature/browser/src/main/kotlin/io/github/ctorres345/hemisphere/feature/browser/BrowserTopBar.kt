@@ -52,7 +52,6 @@ internal fun BrowserTopBar(
                 )
             },
             actions = {
-                // In Dual each pane's header has its own.
                 if (!dual && tab != null) SortButton(tab, onPaneIntent)
                 LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) })
                 // Until Places (HEM-56) holds the way to Settings, the top bar does.

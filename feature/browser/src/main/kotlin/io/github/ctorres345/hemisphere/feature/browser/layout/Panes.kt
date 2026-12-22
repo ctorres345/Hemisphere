@@ -32,10 +32,10 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -152,7 +152,8 @@ private fun Pane(
 
 /**
  * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the
- * selection row, if any), then the folder name and the sort button.
+ * selection row, if any), then the folder name and the sort button: 48dp high
+ * for touch, 40dp for a gamepad.
  */
 @Composable
 private fun PaneHeader(
@@ -162,11 +163,12 @@ private fun PaneHeader(
     above: @Composable () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
+    val height = LocalInputMode.current.rowHeight
     Column(Modifier.fillMaxWidth()) {
         PaneAccentBar(active)
         above()
         Row(
-            modifier = Modifier.fillMaxWidth().height(HemisphereRowHeight.compact),
+            modifier = Modifier.fillMaxWidth().height(height),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -180,7 +182,7 @@ private fun PaneHeader(
             SortButton(
                 tab = tab,
                 onIntent = onIntent,
-                modifier = Modifier.size(HemisphereRowHeight.compact),
+                modifier = Modifier.size(height),
                 active = active,
             )
         }

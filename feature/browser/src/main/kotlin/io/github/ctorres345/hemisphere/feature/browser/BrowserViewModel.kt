@@ -189,7 +189,6 @@ class BrowserViewModel
             }
         }
 
-        /** Saves the folder's sort; every pane that lists the folder then gets it in the new order. */
         private fun sort(
             folder: FsPath,
             sort: FolderSort,

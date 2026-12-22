@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.sort
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,7 +50,7 @@ internal fun SortButton(
             Icon(
                 painter = painterResource(R.drawable.ic_sort),
                 contentDescription = stringResource(R.string.sort_open),
-                tint = if (active) colors.textSecondary else colors.textTertiary,
+                tint = if (active && sort != null) colors.textSecondary else colors.textTertiary,
             )
         }
         if (sort != null) {
@@ -63,7 +64,6 @@ internal fun SortButton(
     }
 }
 
-/** What to sort by, then the direction; a check marks each half of the saved [sort]. */
 @Composable
 private fun SortMenu(
     expanded: Boolean,
@@ -97,7 +97,15 @@ private fun SortChoice(
 ) {
     DropdownMenuItem(
         text = { Text(stringResource(label), style = HemisphereTheme.typography.body) },
-        trailingIcon = { if (chosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+        trailingIcon = {
+            if (chosen) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(HemisphereSizes.buttonIcon),
+                )
+            }
+        },
         onClick = onClick,
         colors =
             MenuDefaults.itemColors(
