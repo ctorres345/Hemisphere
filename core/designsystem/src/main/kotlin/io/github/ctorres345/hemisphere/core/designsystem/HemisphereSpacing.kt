@@ -98,4 +98,19 @@ object HemisphereSizes {
 
     /** The ring around the selected accent swatch (prototype `.sw[aria-checked]::after`). */
     val swatchRing: Dp = ThemeTokens.sizeSwatchRing
+
+    /** The Places drawer's width, and the expanded rail's in Dual (prototype `.drawer`). */
+    val drawer: Dp = ThemeTokens.sizeDrawer
+
+    /** The collapsed Places rail's width in Dual (prototype `.rail`). */
+    val rail: Dp = ThemeTokens.sizeRail
+
+    /** An icon in the Places rail (prototype `.rail-i svg`). */
+    val railIcon: Dp = ThemeTokens.sizeRailIcon
+
+    /** An icon in the Places drawer (prototype `.menu-i svg`). */
+    val placeIcon: Dp = ThemeTokens.sizePlaceIcon
+
+    /** The gap between the Places drawer's rows (prototype `.drawer`). */
+    val placeGap: Dp = ThemeTokens.sizePlaceGap
 }

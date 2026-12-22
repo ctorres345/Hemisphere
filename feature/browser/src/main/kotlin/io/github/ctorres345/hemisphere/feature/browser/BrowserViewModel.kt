@@ -6,12 +6,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
+import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
@@ -41,17 +44,22 @@ import javax.inject.Inject
  * The layout follows the user's pin for the window's orientation, or the window width under Auto
  * (design-system §2). Only the shown panes are listed: a pane Single hides keeps its history but reads
  * nothing until it shows again.
+ *
+ * A pane whose volume is removed goes to the home folder (`reduce`), and is listed again there.
  */
 @HiltViewModel
 class BrowserViewModel
+    @Suppress("LongParameterList") // One use case per action on the screen (architecture §6.2).
     @Inject
     constructor(
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
+        observePlaces: ObservePlacesUseCase,
         observeSettings: ObserveSettingsUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
+        private val requestVolumeGrant: RequestVolumeGrantUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
             ::reduce,
@@ -69,10 +77,17 @@ class BrowserViewModel
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private var openingResumeSeen = false
 
+        /** Each time the free space in Places should be read again. */
+        private val placeRefreshes =
+            MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(::list)
+            observePlaces(placeRefreshes)
+                .onEach { onPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
+                .launchIn(viewModelScope)
             observeSettings()
                 .onEach {
                     settings = it
@@ -99,14 +114,53 @@ class BrowserViewModel
                     toggleLayout()
                 }
 
+                is BrowserIntent.OpenPlace -> {
+                    openPlace(intent)
+                }
+
+                is BrowserIntent.RequestGrant -> {
+                    requestVolumeGrant(intent.volume)
+                }
+
+                BrowserIntent.PlacesShown -> {
+                    placeRefreshes.tryEmit(Unit)
+                }
+
                 is BrowserIntent.MessageShown -> {
                     emit(BrowserResult.MessageCleared(intent.id))
                 }
 
                 BrowserIntent.Resumed -> {
-                    if (openingResumeSeen) resumes.tryEmit(Unit) else openingResumeSeen = true
+                    if (openingResumeSeen) {
+                        resumes.tryEmit(Unit)
+                        placeRefreshes.tryEmit(Unit)
+                    } else {
+                        openingResumeSeen = true
+                    }
                 }
             }
+        }
+
+        /** Takes the new places, then lists each pane on screen that a removed volume sent home. */
+        private fun onPlaces(result: BrowserResult.PlacesChanged) {
+            val before = state.value.panes
+            emit(result)
+            val after = state.value
+            after.shownPanes
+                .filter { after.panes[it]?.tab?.folder != before[it]?.tab?.folder }
+                .forEach(::list)
+        }
+
+        /** Opens a place's root in the active pane. Does nothing for a volume removed since, or already open there. */
+        private fun openPlace(intent: BrowserIntent.OpenPlace) {
+            val current = state.value
+            val place = current.places.firstOrNull { it.volume.id == intent.volume }
+            if (place == null || !place.volume.access.browsable) return
+            val root = place.volume.root()
+            val pane = current.shell.activePane
+            if (current.panes[pane]?.tab?.folder == root) return
+            emit(BrowserResult.Pane(pane, PaneResult.Opened(root, intent.leaving)))
+            list(pane)
         }
 
         /** Shows the layout the pin and window call for; lists a pane that shows, stops one that hides. */

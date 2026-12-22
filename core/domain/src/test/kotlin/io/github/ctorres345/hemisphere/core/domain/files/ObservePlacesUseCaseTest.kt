@@ -1,0 +1,90 @@
+package io.github.ctorres345.hemisphere.core.domain.files
+
+import io.github.ctorres345.hemisphere.core.fs.AppHomeVolume
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ObservePlacesUseCaseTest {
+    private val card = Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard)
+    private val cardProvider = InMemoryProvider().apply { setCapacity(card.id, 100) }
+    private val repository = FakeVolumeRepository()
+    private val observe = ObservePlacesUseCase(ObserveVolumesUseCase(repository), repository)
+
+    /** Every list the use case emits, in order, while the test runs. */
+    private fun TestScope.collect(refresh: Flow<Unit> = emptyFlow()): List<List<Place>> {
+        val seen = mutableListOf<List<Place>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe(refresh).collect { seen += it } }
+        return seen
+    }
+
+    private fun List<Place>.ids() = map { it.volume.id }
+
+    private fun List<Place>.cardFree() = first { it.volume.id == card.id }.freeBytes
+
+    @Test
+    fun `a slow card is listed before its free space is known`() =
+        runTest {
+            repository.mount(card, cardProvider)
+            val stall = cardProvider.stallNext(FsCall.FreeSpace)
+            val seen = collect()
+
+            assertEquals(listOf(null), seen.map { it.cardFree() })
+
+            stall.release()
+            runCurrent()
+            assertEquals(listOf(null, 100L), seen.map { it.cardFree() })
+        }
+
+    @Test
+    fun `a refresh reads the free space again, and keeps the old value until then`() =
+        runTest {
+            repository.mount(card, cardProvider)
+            val refresh = MutableSharedFlow<Unit>()
+            val seen = collect(refresh)
+
+            cardProvider.setCapacity(card.id, 40)
+            refresh.emit(Unit)
+            runCurrent()
+
+            assertEquals(listOf(null, 100L, 40L), seen.map { it.cardFree() })
+        }
+
+    @Test
+    fun `a card appears when mounted and goes when removed`() =
+        runTest {
+            val seen = collect()
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), seen.last().ids())
+
+            repository.mount(card, cardProvider)
+            runCurrent()
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME, card.id), seen.last().ids())
+            assertEquals(100L, seen.last().cardFree())
+
+            repository.unmount(card.id)
+            runCurrent()
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), seen.last().ids())
+        }
+
+    @Test
+    fun `the app's own folder is not a place`() =
+        runTest {
+            repository.mount(Volume(AppHomeVolume, "App files", Volume.Kind.Internal), InMemoryProvider())
+
+            assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), collect().last().ids())
+        }
+}

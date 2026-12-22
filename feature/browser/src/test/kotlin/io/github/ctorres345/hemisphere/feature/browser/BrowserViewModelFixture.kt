@@ -5,6 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
@@ -13,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
+import io.github.ctorres345.hemisphere.core.testing.FakeGrantRequests
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
@@ -33,6 +37,7 @@ abstract class BrowserViewModelFixture {
     protected val music = home.child("Music")
 
     protected val settings = FakeSettingsRepository()
+    protected val grants = FakeGrantRequests()
 
     /** A 1080p handheld in landscape: Auto shows Dual. */
     protected val handheld = BrowserWindow(Dp(960f), Orientation.Landscape)
@@ -43,10 +48,12 @@ abstract class BrowserViewModelFixture {
     ) = BrowserViewModel(
         savedState,
         GetHomeFolderUseCase(volumes),
+        ObservePlacesUseCase(ObserveVolumesUseCase(volumes), volumes),
         ObserveSettingsUseCase(settings),
         ObserveFolderUseCase(volumes, FakeFolderViewRepository(), FakeJobQueue(), main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),
+        RequestVolumeGrantUseCase(grants),
     )
 
     protected val BrowserViewModel.tab: TabState get() = state.value.activePane!!.tab

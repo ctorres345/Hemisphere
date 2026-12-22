@@ -353,6 +353,41 @@
         "unit": "px"
       },
       "$description": "The ring around the selected accent swatch, inset 2 (prototype .sw[aria-checked] ::after)."
+    },
+    "drawer": {
+      "$value": {
+        "value": 300,
+        "unit": "px"
+      },
+      "$description": "Width of the Places drawer on a phone and of the expanded rail in Dual (prototype .drawer)."
+    },
+    "rail": {
+      "$value": {
+        "value": 56,
+        "unit": "px"
+      },
+      "$description": "Width of the collapsed Places rail in Dual (prototype .rail)."
+    },
+    "railIcon": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$description": "An icon in the Places rail (prototype .rail-i svg)."
+    },
+    "placeIcon": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      },
+      "$description": "An icon in the Places drawer (prototype .menu-i svg)."
+    },
+    "placeGap": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Gap between the Places drawer's rows (prototype .drawer gap)."
     }
   }
 }

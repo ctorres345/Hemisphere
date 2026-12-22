@@ -743,6 +743,7 @@ between ViewModels.
 | `DeleteEntriesUseCase` | Sends entries to Trash; on a volume without Trash it returns "needs confirmation" so the screen shows the `danger` dialog first |
 | `RestoreFromTrashUseCase` | Enqueues a restore job |
 | `ObserveJobsUseCase`, `ResolveConflictUseCase` | Job progress and conflict answers |
+| `ObservePlacesUseCase`, `RequestVolumeGrantUseCase` | The volumes Places lists, with their free space, and "Grant access" on one |
 | `ObserveSettingsUseCase`, `SetThemeUseCase`… | Settings |
 
 Rules:
@@ -784,6 +785,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   `core:platform`.
 - Each tab keeps its own back stack of `FsPath` in `TabState`, saved across process death
   (section 6.1). History is capped at 50 folders per tab, so saved state stays small.
+- When a volume goes away, its folders leave every pane's history. A pane showing one opens the home
+  folder with a short message; a pane showing another volume keeps its folder, listing and selection.
 - Back restores the scroll anchor, so a gamepad user lands on the folder they left, not the
   first row.
 - System back and Ⓑ go in this order: leave selection mode if it is on; then, only while

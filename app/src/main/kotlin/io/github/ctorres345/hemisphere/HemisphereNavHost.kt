@@ -17,6 +17,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
+import io.github.ctorres345.hemisphere.feature.trash.TrashScreen
 
 /**
  * The app back stack (architecture §7). It is saved across rotation and process death. Access is
@@ -57,19 +58,27 @@ fun HemisphereNavHost(
                 entry<BrowserKey> {
                     BrowserRoute(
                         viewModel = hiltViewModel(),
-                        onOpenSettings = {
-                            // A second press during the transition must not stack Settings twice.
-                            if (backStack.lastOrNull() != SettingsKey) backStack.add(SettingsKey)
-                        },
+                        onOpenTrash = { backStack.open(TrashKey) },
+                        onOpenSettings = { backStack.open(SettingsKey) },
                     )
                 }
                 entry<SettingsKey> {
                     SettingsRoute(
                         viewModel = hiltViewModel(),
-                        // A second press while Settings leaves must not pop the Browser too.
-                        onBack = { if (backStack.lastOrNull() == SettingsKey) backStack.removeLastOrNull() },
+                        onBack = { backStack.close(SettingsKey) },
                     )
                 }
+                entry<TrashKey> { TrashScreen(onBack = { backStack.close(TrashKey) }) }
             },
     )
+}
+
+/** Opens [key] over the Browser. A second press during the transition must not stack a second screen. */
+private fun MutableList<NavKey>.open(key: NavKey) {
+    if (lastOrNull() == BrowserKey) add(key)
+}
+
+/** Closes [key]. A second press while it leaves must not pop the Browser too. */
+private fun MutableList<NavKey>.close(key: NavKey) {
+    if (lastOrNull() == key) removeLastOrNull()
 }

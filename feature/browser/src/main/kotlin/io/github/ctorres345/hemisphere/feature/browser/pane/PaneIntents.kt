@@ -4,6 +4,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionResult
 
@@ -58,6 +59,15 @@ sealed interface PaneResult {
 
     /** The top folder was left for the one below it. */
     data object WentBack : PaneResult
+
+    /**
+     * Only [mounted] volumes are left: folders on any other leave the history, and [home] opens if the
+     * open folder was one of them.
+     */
+    data class VolumesChanged(
+        val mounted: Set<VolumeId>,
+        val home: FsPath,
+    ) : PaneResult
 
     /** Started reading [folder]; [lock] says what Android keeps private there. */
     data class ListingStarted(

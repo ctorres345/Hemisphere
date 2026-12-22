@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalSteppedDown
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -80,8 +82,10 @@ internal fun EntryList(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
+    handle: PaneHandle = remember { PaneHandle() },
 ) {
     val listState = rememberLazyListState()
+    ReportPosition(handle, listState)
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focusAnchor = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focusAnchor)
@@ -89,26 +93,11 @@ internal fun EntryList(
     val onOpen: (Int) -> Unit =
         remember(tab.folder, tab.listing.entries, keys, listState, onIntent) {
             { index ->
-                // The first visible entry row; the error row above the entries is not one.
-                val first = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
-                val offset =
-                    if (first?.index ==
-                        listState.firstVisibleItemIndex
-                    ) {
-                        listState.firstVisibleItemScrollOffset
-                    } else {
-                        0
-                    }
                 onIntent(
                     PaneIntent.OpenEntry(
                         entry = tab.listing.entries[index],
                         from = tab.folder,
-                        leaving =
-                            ScrollAnchor(
-                                focusedRow = keys[index],
-                                firstVisibleRow = first?.key as? String,
-                                firstVisibleOffset = offset,
-                            ),
+                        leaving = listState.anchor(focusedRow = keys[index]),
                     ),
                 )
             }
@@ -139,6 +128,30 @@ internal fun EntryList(
             focusAnchor = focusAnchor,
         )
     }
+}
+
+/** Lets [handle] read where the user is in this list, for as long as the list is on screen. */
+@Composable
+private fun ReportPosition(
+    handle: PaneHandle,
+    listState: LazyListState,
+) {
+    DisposableEffect(handle, listState) {
+        val read = { listState.anchor(focusedRow = null) }
+        handle.position = read
+        onDispose { if (handle.position === read) handle.position = null }
+    }
+}
+
+/** Where the list is now, with [focusedRow] as the row to focus on return. */
+private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+    // The first visible entry row; the error row above the entries is not one.
+    val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
+    return ScrollAnchor(
+        focusedRow = focusedRow,
+        firstVisibleRow = first?.key as? String,
+        firstVisibleOffset = if (first?.index == firstVisibleItemIndex) firstVisibleItemScrollOffset else 0,
+    )
 }
 
 /**

@@ -18,6 +18,7 @@ internal fun ShowMessage(
     val text =
         when (shown.kind) {
             BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
+            BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(shown.id) {

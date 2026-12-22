@@ -50,8 +50,13 @@ import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
+import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
+import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionActionBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
@@ -62,23 +67,32 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummar
 @Composable
 fun BrowserRoute(
     viewModel: BrowserViewModel,
+    onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BrowserScreen(state = state, onIntent = viewModel::onIntent, modifier = modifier, onOpenSettings = onOpenSettings)
+    BrowserScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+        modifier = modifier,
+        onOpenTrash = onOpenTrash,
+        onOpenSettings = onOpenSettings,
+    )
 }
 
 /**
  * Stateless: state in, intents out. Single shows the active pane; Dual shows both side by side, and
  * the toolbar toggle switches between them. System back clears the active pane's selection, else pops
  * its history; at its root folder with nothing selected the system handles back (architecture §7).
+ * Places is a drawer in Single and a rail in Dual (design-system §9).
  */
 @Composable
 fun BrowserScreen(
     state: BrowserUiState,
     onIntent: (BrowserIntent) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTrash: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val paneId = state.shell.activePane
@@ -94,24 +108,40 @@ fun BrowserScreen(
         remember(tab?.listing, tab?.selection, dual) { tab?.takeIf { !dual && it.selecting }?.selectionSummary() }
     val snackbars = remember { SnackbarHostState() }
     ShowMessage(state.message, snackbars, onIntent)
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            if (singleSelection != null) {
-                SelectionTopBar(singleSelection, tab?.folder?.name, onPaneIntent)
-            } else {
-                BrowserTopBar(tab, dual, onIntent, onOpenSettings)
+    val placesUi = rememberPlacesUi(dual)
+    val onChoice = rememberOnChoice(placesUi, paneId, onIntent, onOpenTrash, onOpenSettings)
+    val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
+    val volume = tab?.folder?.volume
+    Box(modifier.fillMaxSize()) {
+        Scaffold(
+            // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                val name = tab?.folder?.let(state::nameOf)
+                if (singleSelection != null) {
+                    SelectionTopBar(singleSelection, name, onPaneIntent)
+                } else {
+                    val onOpenPlaces = {
+                        placesUi.drawerOpen.value = true
+                        onPlacesShown()
+                    }
+                    BrowserTopBar(name, dual, onIntent, onOpenPlaces, placesUi.button)
+                }
+            },
+            snackbarHost = { HemisphereSnackbarHost(snackbars) },
+            bottomBar = {
+                val folder = tab?.folder
+                if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
+                // First in both layouts, so the panes keep their state on a switch.
+                val beside = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
+                Panes(state, onIntent, placesUi.panes, beside)
+                if (dual) PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown)
             }
-        },
-        snackbarHost = { HemisphereSnackbarHost(snackbars) },
-        bottomBar = {
-            val folder = tab?.folder
-            if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
-        },
-    ) { padding ->
-        Panes(state, onIntent, Modifier.padding(padding).consumeWindowInsets(padding))
+        }
+        if (!dual) PlacesDrawer(placesUi.drawerOpen, state.places, volume, onChoice, placesUi::closeDrawer)
     }
 }
 
@@ -147,6 +177,7 @@ private fun ReportWindow(onIntent: (BrowserIntent) -> Unit) {
 internal fun TabContent(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
+    handle: PaneHandle,
     modifier: Modifier = Modifier,
 ) {
     val listing = tab.listing
@@ -176,7 +207,7 @@ internal fun TabContent(
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
             key(tab.backStack.size, tab.folder.key) {
-                EntryList(tab, onIntent = onIntent, modifier = modifier)
+                EntryList(tab, onIntent = onIntent, modifier = modifier, handle = handle)
             }
         }
     }

@@ -1,11 +1,13 @@
 package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +43,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -56,6 +60,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummar
 internal fun Panes(
     state: BrowserUiState,
     onIntent: (BrowserIntent) -> Unit,
+    handles: Map<PaneId, PaneHandle>,
     modifier: Modifier = Modifier,
 ) {
     val dual = state.shell.layout == PaneLayout.Dual
@@ -70,12 +75,13 @@ internal fun Panes(
             }
             key(id) {
                 val active = id == state.shell.activePane
+                val tab = state.panes.getValue(id).tab
                 Pane(
                     id,
-                    state.panes.getValue(id).tab,
-                    PaneLook(dual, active, selectionRow),
+                    tab,
+                    PaneLook(dual, active, selectionRow, state.nameOf(tab.folder)),
                     onIntent,
-                    Modifier.weight(1f),
+                    handles.getValue(id),
                 )
             }
         }
@@ -84,22 +90,23 @@ internal fun Panes(
 
 /**
  * How a pane is drawn: with a header in Dual, and stepped down when it is not the active one. While the
- * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`).
+ * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [name] is its folder's.
  */
 private data class PaneLook(
     val dual: Boolean,
     val active: Boolean,
     val selectionRow: Boolean,
+    val name: String?,
 )
 
 /** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
 @Composable
-private fun Pane(
+private fun RowScope.Pane(
     id: PaneId,
     tab: TabState,
     look: PaneLook,
     onIntent: (BrowserIntent) -> Unit,
-    modifier: Modifier = Modifier,
+    handle: PaneHandle,
 ) {
     val onPaneIntent: (PaneIntent) -> Unit = remember(id, onIntent) { { onIntent(BrowserIntent.Pane(id, it)) } }
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
@@ -109,7 +116,8 @@ private fun Pane(
     val label = if (look.active) stringResource(R.string.browser_pane_active, name) else name
     Column(
         modifier =
-            modifier
+            Modifier
+                .weight(1f)
                 .fillMaxHeight()
                 // The Initial pass sees the touch before the row does, and leaves it to the row: a tap on a
                 // row of the inactive pane makes the pane active and opens the row.
@@ -119,6 +127,8 @@ private fun Pane(
                         activate()
                     }
                 }.onFocusChanged { if (it.hasFocus) activate() }
+                .focusRequester(handle.focus)
+                .focusGroup()
                 .semantics {
                     if (look.dual) {
                         isTraversalGroup = true
@@ -129,7 +139,7 @@ private fun Pane(
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
         // The selection row sits above the folder name, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
-            PaneHeader(tab, look.active) {
+            PaneHeader(look.name, look.active) {
                 when {
                     !look.selectionRow -> {}
 
@@ -144,7 +154,7 @@ private fun Pane(
                 }
             }
         }
-        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, Modifier.weight(1f)) }
+        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, handle, Modifier.weight(1f)) }
     }
 }
 
@@ -154,7 +164,7 @@ private fun Pane(
  */
 @Composable
 private fun PaneHeader(
-    tab: TabState,
+    name: String?,
     active: Boolean,
     above: @Composable () -> Unit,
 ) {
@@ -164,7 +174,7 @@ private fun PaneHeader(
         above()
         Box(Modifier.fillMaxWidth().height(HemisphereRowHeight.compact), contentAlignment = Alignment.CenterStart) {
             Text(
-                text = tab.folder.name ?: stringResource(R.string.browser_home),
+                text = name ?: stringResource(R.string.browser_home),
                 style = HemisphereTheme.typography.body,
                 color = if (active) colors.textPrimary else colors.textSecondary,
                 maxLines = 1,
