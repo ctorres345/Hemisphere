@@ -105,7 +105,7 @@ private fun DrawerSheet(
     val mode = LocalInputMode.current
     val focus = remember { FocusRequester() }
     val focusInside = remember { mutableStateOf(false) }
-    KeepFocusInside(focusInside.value, focus)
+    if (ui.drawerOpen) KeepFocusInside(focusInside.value, focus)
     val style = PlaceRowStyle(height = mode.rowHeight, icon = HemisphereSizes.placeIcon)
     Column(
         modifier =

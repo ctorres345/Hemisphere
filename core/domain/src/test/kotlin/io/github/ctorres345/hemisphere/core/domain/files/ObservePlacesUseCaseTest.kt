@@ -69,7 +69,7 @@ class ObservePlacesUseCaseTest {
         }
 
     @Test
-    fun `a card that hangs and cannot be cancelled still leaves the list when removed`() =
+    fun `a card that hangs and cannot be cancelled holds back neither a new drive nor its own removal`() =
         runTest {
             val hung = CompletableDeferred<Unit>()
             val stuck =
@@ -80,9 +80,16 @@ class ObservePlacesUseCaseTest {
                             cardProvider.freeSpace(volume)
                         }
                 }
+            val usb = Volume(VolumeId("usb"), "USB drive", Volume.Kind.Usb)
+            val usbProvider = InMemoryProvider().apply { setCapacity(usb.id, 70) }
             repository.mount(card, stuck)
             val seen = collectEmissions()
 
+            repository.mount(usb, usbProvider)
+            runCurrent()
+            assertEquals(70L, seen.last().last().freeBytes)
+
+            repository.unmount(usb.id)
             repository.unmount(card.id)
             runCurrent()
 

@@ -270,6 +270,23 @@ class PlacesScreenTest {
     }
 
     @Test
+    fun `a place listed while the drawer still slides out keeps focus on its first row`() {
+        show(PaneLayout.Single, InputMode.Gamepad)
+        openDrawerWithoutTouch()
+        clickableRow("SD card").requestFocus()
+        compose.mainClock.autoAdvance = false
+
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.mainClock.advanceTimeByFrame()
+        list("Bios", "Games")
+        repeat(4) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Bios").assertIsFocused()
+    }
+
+    @Test
     fun `an empty place opened from the drawer has focus on the Places button`() {
         show(PaneLayout.Single, InputMode.Gamepad)
         openDrawerWithoutTouch()

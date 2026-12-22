@@ -5,17 +5,16 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.runningFold
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** One volume in Places. [freeBytes] is null until it is read, or when the volume does not say. */
@@ -48,27 +47,23 @@ class ObservePlacesUseCase
         ): List<Place> = list.map { Place(it, free[it.id]) }
 
         /**
-         * A flow of its own, so the list never waits for it: cancelling a read does not interrupt a card
-         * that hangs in the system call.
+         * One read at a time per volume, each on its own: a card that hangs in the system call, which
+         * cancelling does not interrupt, holds back neither the list nor the other volumes' free space.
          */
-        @OptIn(ExperimentalCoroutinesApi::class)
         private fun freeSpaces(
             listed: Flow<List<Volume>>,
             refresh: Flow<Unit>,
-        ): Flow<Map<VolumeId, Long?>> =
-            flow<Map<VolumeId, Long?>> {
-                var free = emptyMap<VolumeId, Long?>()
-                emit(free)
-                val reads =
-                    combine(listed, refresh.onStart { emit(Unit) }) { list, _ -> list }
-                        .transformLatest<List<Volume>, Pair<VolumeId, Long?>> { list ->
-                            emitAll(list.map { flow { emit(it.id to freeSpace(it.id)) } }.merge())
-                        }
-                reads.collect { read ->
-                    free = free + read
-                    emit(free)
+        ): Flow<Map<VolumeId, Long?>> {
+            val reads =
+                channelFlow<Pair<VolumeId, Long?>> {
+                    val running = mutableMapOf<VolumeId, Job>()
+                    combine(listed, refresh.onStart { emit(Unit) }) { list, _ -> list }.collect { list ->
+                        val idle = list.map { it.id }.filter { running[it]?.isActive != true }
+                        idle.forEach { id -> running[id] = launch { send(id to freeSpace(id)) } }
+                    }
                 }
-            }
+            return reads.runningFold(emptyMap()) { free, read -> free + read }
+        }
 
         private suspend fun freeSpace(volume: VolumeId): Long? {
             val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value ?: return null
