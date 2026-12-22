@@ -20,6 +20,16 @@ sealed interface PaneIntent {
         val leaving: ScrollAnchor?,
     ) : PaneIntent
 
+    /**
+     * A tap on the breadcrumb of [folder], shown while [from] was open. It adds to the history, as any
+     * open does. Dropped unless [from] is still the open folder. [leaving] is as in [OpenEntry].
+     */
+    data class OpenCrumb(
+        val folder: FsPath,
+        val from: FsPath,
+        val leaving: ScrollAnchor?,
+    ) : PaneIntent
+
     /** A long-press on [entry], a row of [from]'s listing: starts the selection, or selects a range. */
     data class LongPress(
         val entry: Entry,

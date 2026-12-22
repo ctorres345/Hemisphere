@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -13,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
@@ -45,10 +47,12 @@ import javax.inject.Inject
 @HiltViewModel
 class BrowserViewModel
     @Inject
+    @Suppress("LongParameterList") // One ViewModel per screen (architecture §6.1).
     constructor(
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
         observeSettings: ObserveSettingsUseCase,
+        observeVolumes: ObserveVolumesUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
@@ -78,6 +82,9 @@ class BrowserViewModel
                     settings = it
                     relayout()
                 }.launchIn(viewModelScope)
+            observeVolumes()
+                .onEach { emit(BrowserResult.VolumesChanged(it)) }
+                .launchIn(viewModelScope)
         }
 
         override fun onIntent(intent: BrowserIntent) {
@@ -97,6 +104,10 @@ class BrowserViewModel
 
                 BrowserIntent.ToggleLayout -> {
                     toggleLayout()
+                }
+
+                BrowserIntent.PathCopied -> {
+                    emit(BrowserResult.PathCopied)
                 }
 
                 is BrowserIntent.MessageShown -> {
@@ -158,6 +169,12 @@ class BrowserViewModel
                             PaneResult.Opened(tab.folder.child(intent.entry.name, intent.entry.ref), intent.leaving),
                         ),
                     )
+                    list(pane)
+                }
+
+                intent is PaneIntent.OpenCrumb -> {
+                    val opened = tab.openedByCrumb(intent) ?: return
+                    emit(BrowserResult.Pane(pane, opened))
                     list(pane)
                 }
 

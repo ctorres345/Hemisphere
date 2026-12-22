@@ -11,15 +11,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -29,17 +26,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.ListPosition
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -70,10 +68,12 @@ internal fun Panes(
             }
             key(id) {
                 val active = id == state.shell.activePane
+                val tab = state.panes.getValue(id).tab
+                val volume = state.volumes.firstOrNull { it.id == tab.folder.volume }
                 Pane(
                     id,
-                    state.panes.getValue(id).tab,
-                    PaneLook(dual, active, selectionRow),
+                    tab,
+                    PaneLook(dual, active, selectionRow, volume),
                     onIntent,
                     Modifier.weight(1f),
                 )
@@ -84,15 +84,20 @@ internal fun Panes(
 
 /**
  * How a pane is drawn: with a header in Dual, and stepped down when it is not the active one. While the
- * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`).
+ * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [volume] names the
+ * first breadcrumb; null when it is not mounted, or not known yet.
  */
 private data class PaneLook(
     val dual: Boolean,
     val active: Boolean,
     val selectionRow: Boolean,
+    val volume: Volume?,
 )
 
-/** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
+/**
+ * One pane: in Dual its header, then the breadcrumbs and the folder. In Dual a touch or focus in it makes
+ * it active.
+ */
 @Composable
 private fun Pane(
     id: PaneId,
@@ -127,50 +132,37 @@ private fun Pane(
                 },
     ) {
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
-        // The selection row sits above the folder name, as the prototype's `.psel` above its crumbs.
+        // The selection row sits above the breadcrumbs, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
-            PaneHeader(tab, look.active) {
-                when {
-                    !look.selectionRow -> {}
+            PaneAccentBar(look.active)
+            when {
+                !look.selectionRow -> {}
 
-                    look.active -> {
-                        val summary = remember(tab.listing, tab.selection) { tab.selectionSummary() }
-                        PaneSelectionHeader(summary, tab.folder, onPaneIntent)
-                    }
+                look.active -> {
+                    val summary = remember(tab.listing, tab.selection) { tab.selectionSummary() }
+                    PaneSelectionHeader(summary, tab.folder, onPaneIntent)
+                }
 
-                    else -> {
-                        Spacer(Modifier.height(HemisphereSizes.selectionBar))
-                    }
+                else -> {
+                    Spacer(Modifier.height(HemisphereSizes.selectionBar))
                 }
             }
         }
-        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, Modifier.weight(1f)) }
-    }
-}
-
-/**
- * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the
- * selection row, if any), then the folder name.
- */
-@Composable
-private fun PaneHeader(
-    tab: TabState,
-    active: Boolean,
-    above: @Composable () -> Unit,
-) {
-    val colors = HemisphereTheme.colors
-    Column(Modifier.fillMaxWidth()) {
-        PaneAccentBar(active)
-        above()
-        Box(Modifier.fillMaxWidth().height(HemisphereRowHeight.compact), contentAlignment = Alignment.CenterStart) {
-            Text(
-                text = tab.folder.name ?: stringResource(R.string.browser_home),
-                style = HemisphereTheme.typography.body,
-                color = if (active) colors.textPrimary else colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+        val folder = tab.folder
+        val position = remember { ListPosition() }
+        // Holds the folder, not the tab, so rows loading or being selected do not redraw the breadcrumbs.
+        val onOpenCrumb: (FsPath) -> Unit =
+            remember(folder, position, onPaneIntent) {
+                { onPaneIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
+            }
+        SteppedDownText(enabled = !look.active) {
+            Breadcrumbs(
+                folder = folder,
+                volume = look.volume,
+                onOpen = onOpenCrumb,
+                onPathCopied = { onIntent(BrowserIntent.PathCopied) },
             )
+            TabContent(tab, onPaneIntent, Modifier.weight(1f), position)
         }
     }
 }

@@ -30,6 +30,8 @@ class TokenWiringTest {
         assertEquals(ThemeTokens.sizeActivePaneBar, HemisphereSizes.activePaneBar)
         assertEquals(ThemeTokens.sizeBorder, HemisphereSizes.border)
         assertEquals(ThemeTokens.sizeLockIcon, HemisphereSizes.lockIcon)
+        assertEquals(ThemeTokens.sizeCrumbGap, HemisphereSizes.crumbGap)
+        assertEquals(ThemeTokens.sizeCrumbPadding, HemisphereSizes.crumbPadding)
         assertEquals(ThemeTokens.sizeSnackbar, HemisphereSizes.snackbar)
         assertEquals(RoundedCornerShape(ThemeTokens.radiusChip), HemisphereShapes.chip)
         assertEquals(RoundedCornerShape(ThemeTokens.radiusRow), HemisphereShapes.row)

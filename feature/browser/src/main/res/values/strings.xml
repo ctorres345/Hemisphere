@@ -44,4 +44,13 @@
     <string name="action_delete">Delete</string>
     <string name="action_rename">Rename</string>
     <string name="action_more">More</string>
+    <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->
+    <string name="breadcrumb_path">Path: %1$s</string>
+    <!-- Read by TalkBack after the open folder's breadcrumb: "ROMs, current". -->
+    <string name="breadcrumb_current">current</string>
+    <!-- The first breadcrumb when the volume's own name is not known, such as a card that was pulled. -->
+    <string name="breadcrumb_volume">Storage</string>
+    <string name="breadcrumb_separator" translatable="false">›</string>
+    <string name="breadcrumb_copy_path">Copy path</string>
+    <string name="breadcrumb_path_copied">Path copied</string>
 </resources>
