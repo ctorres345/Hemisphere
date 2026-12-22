@@ -20,7 +20,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /** The top bar: the open folder's name in Single, the app's name over both panes in Dual. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -29,6 +31,7 @@ internal fun BrowserTopBar(
     tab: TabState?,
     dual: Boolean,
     onIntent: (BrowserIntent) -> Unit,
+    onPaneIntent: (PaneIntent) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     // Single: the folder's app bar (prototype `.appbar`). Dual: the lower top bar above both panes,
@@ -49,6 +52,8 @@ internal fun BrowserTopBar(
                 )
             },
             actions = {
+                // In Dual each pane's header has its own.
+                if (!dual && tab != null) SortButton(tab, onPaneIntent)
                 LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) })
                 // Until Places (HEM-56) holds the way to Settings, the top bar does.
                 IconButton(onClick = onOpenSettings, modifier = Modifier.focusRing()) {

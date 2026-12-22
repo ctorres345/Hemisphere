@@ -366,6 +366,11 @@ HEM-73):
 - The lock icon pairs (3:1 against every surface it sits on) are in the contrast matrix. A locked
   row is never selected, but the `accent.tint` pair is kept as a guard in case that changes.
 
+**Sort menu** (HEM-57): a `sort` icon button, in the app bar in Single and at the end of each pane's header
+in Dual. The menu lists Name, Size and Date modified, a divider, then Ascending and Descending; a check marks
+the saved field and direction. Folders always come first. A choice closes the menu, is remembered for that
+folder and shows the top of the list. A locked folder has no sort button.
+
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
 

@@ -71,6 +71,22 @@ class ObserveFolderSortTest {
         }
 
     @Test
+    fun `each listing names the saved sort it is in`() =
+        runTest(dispatcher) {
+            val bySize = FolderSort(FolderSort.Field.Size)
+            val seen = mutableListOf<Listing>()
+            val job = launch { observe(home).collect { seen += it } }
+            advanceUntilIdle()
+            assertEquals(FolderSort.DEFAULT, seen.last().sort)
+
+            views.setSort(home, bySize)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(bySize, seen.last().sort)
+        }
+
+    @Test
     fun `the natural order is total, so sorting never throws and ties keep a fixed order`() {
         val random = Random(7)
         val pieces = listOf("a", "A", "b", "0", "00", "1", "01", "10", "2", "-", ".", "é", "É", "z9", "Z09")

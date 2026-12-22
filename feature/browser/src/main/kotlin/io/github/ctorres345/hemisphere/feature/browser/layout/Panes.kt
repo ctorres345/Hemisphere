@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /**
  * The panes on screen: in Single the active pane alone, in Dual both side by side, the left one first
@@ -129,7 +131,7 @@ private fun Pane(
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
         // The selection row sits above the folder name, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
-            PaneHeader(tab, look.active) {
+            PaneHeader(tab, look.active, onPaneIntent) {
                 when {
                     !look.selectionRow -> {}
 
@@ -150,26 +152,36 @@ private fun Pane(
 
 /**
  * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the
- * selection row, if any), then the folder name.
+ * selection row, if any), then the folder name and the sort button.
  */
 @Composable
 private fun PaneHeader(
     tab: TabState,
     active: Boolean,
+    onIntent: (PaneIntent) -> Unit,
     above: @Composable () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
     Column(Modifier.fillMaxWidth()) {
         PaneAccentBar(active)
         above()
-        Box(Modifier.fillMaxWidth().height(HemisphereRowHeight.compact), contentAlignment = Alignment.CenterStart) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(HemisphereRowHeight.compact),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = tab.folder.name ?: stringResource(R.string.browser_home),
                 style = HemisphereTheme.typography.body,
                 color = if (active) colors.textPrimary else colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+                modifier = Modifier.weight(1f).padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+            )
+            SortButton(
+                tab = tab,
+                onIntent = onIntent,
+                modifier = Modifier.size(HemisphereRowHeight.compact),
+                active = active,
             )
         }
     }
