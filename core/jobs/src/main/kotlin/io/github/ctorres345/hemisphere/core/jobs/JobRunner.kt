@@ -53,6 +53,9 @@ interface JobContext {
     /** The progress the last run saved; all zero for a new job. */
     val savedProgress: JobProgress
 
+    /** Whether the saved temp file may be continued; `false` when its card was pulled since ([VolumeGuard]). */
+    val mayAppend: Boolean get() = true
+
     /** Updates the live progress. Saved to `state.db` at most once a second. */
     suspend fun progress(
         progress: JobProgress,
@@ -164,10 +167,12 @@ enum class RecordType { Failure, Skip, Replace, UndoStep, SourceKept, SourceFold
 
 /**
  * A runner's way to pause its own job with a message for the user, when only the user can clear what
- * stops it (a full destination). The runner saves its place first, as for any other pause.
+ * stops it (a full destination, a pulled card). The runner saves its place first, as for any other pause.
+ * With [needsVolumeConfirmation] the user has to confirm the card before the job runs.
  */
 class JobPausedException(
     message: String,
+    val needsVolumeConfirmation: Boolean = false,
 ) : Exception(message)
 
 /** A runner's way to fail its job with a message for the user. */

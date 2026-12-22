@@ -36,6 +36,14 @@ internal class RoomJobContext(
     override val request: JobRequest = checkNotNull(row.savedRequest()) { "A damaged job never runs" }
     override val cursor: JobCursor = row.savedCursor()
     override val savedProgress: JobProgress = row.savedProgress()
+    override var mayAppend: Boolean = true
+
+    /**
+     * Whether this run has saved a place past the one it started from: it replaced the temp file an
+     * earlier run left, or finished that item. What the cursor names is then this run's own.
+     */
+    var isPastStart: Boolean = false
+        private set
     private var progress: JobProgress = savedProgress
     private var item: FsPath? = null
     private var lastSave: Long? = null
@@ -111,6 +119,7 @@ internal class RoomJobContext(
                     if (finished) asked.dropSettled()
                 }
             }
+            if (cursor.isPast(this@RoomJobContext.cursor)) isPastStart = true
         }
         lastSave = clock()
         unsaved = false
@@ -139,6 +148,9 @@ internal class RoomJobContext(
             progress.bytesTotal,
             item?.encode(),
         )
+
+    private fun JobCursor.isPast(start: JobCursor): Boolean =
+        tempPath != start.tempPath || (tempPath == null && this != start)
 
     companion object {
         const val SAVE_INTERVAL_MS = 1_000L

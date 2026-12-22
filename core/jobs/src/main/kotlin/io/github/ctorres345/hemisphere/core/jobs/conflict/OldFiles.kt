@@ -101,7 +101,7 @@ internal class OldFiles
                     }
 
                     now is FsResult.Err -> {
-                        if (now.isNotFound()) Removal.NothingThere else Removal.Failed(now.error)
+                        if (provider.surelyGone(old)) Removal.NothingThere else Removal.Failed(now.error.orVolumeGone())
                     }
 
                     (now as FsResult.Ok).value.asConflictSide().let { asked.existing?.matches(it) } != true -> {
@@ -137,20 +137,36 @@ internal class OldFiles
             val old = cursor.target
             val claim = cursor.replacing
             val provider = old?.let { (volumes.providerFor(it.volume) as? FsResult.Ok)?.value }
-            if (old == null || claim == null || provider == null) return emptyList()
+            return when {
+                old == null || claim == null -> emptyList()
+                provider == null -> listOf(JobRecord(RecordType.Failure, old, UNSETTLED))
+                else -> unfinished(provider, old, claim, cursor.replaced)
+            }
+        }
+
+        private suspend fun unfinished(
+            provider: FileSystemProvider,
+            old: FsPath,
+            claim: String,
+            replaced: Boolean,
+        ): List<JobRecord> {
             val removal =
-                if (cursor.replaced) {
+                if (replaced) {
                     null
                 } else {
                     val trash = support.existingFor(old.volume)
                     locks.withVolumes(setOf(old.volume)) { settle(provider, trash, old, claim) }
                 }
             val record = (removal as? Removal.Removed)?.record
-            val gone = cursor.replaced || record != null
-            val failure =
-                JobRecord(RecordType.Failure, old, if (claim == JobCursor.PERMANENT) LOST else IN_TRASH)
-                    .takeIf { gone && provider.stat(old).isNotFound() }
-            return listOfNotNull(record, failure)
+            val gone = replaced || record != null
+            val problem =
+                when {
+                    removal is Removal.Failed -> UNSETTLED
+                    !gone || provider.stat(old) is FsResult.Ok -> null
+                    claim == JobCursor.PERMANENT -> LOST
+                    else -> IN_TRASH
+                }
+            return listOfNotNull(record, problem?.let { JobRecord(RecordType.Failure, old, it) })
         }
 
         /** Whether the removal an earlier run claimed happened; `null` when it did not, so it starts again. */
@@ -162,7 +178,11 @@ internal class OldFiles
         ): Removal? =
             when {
                 claim == JobCursor.PERMANENT -> {
-                    if (provider.stat(old).isNotFound()) Removal.Removed(record(old, null)) else null
+                    when {
+                        provider.surelyGone(old) -> Removal.Removed(record(old, null))
+                        provider.stat(old) is FsResult.Ok -> null
+                        else -> Removal.Failed(FsError.VolumeUnavailable)
+                    }
                 }
 
                 trash == null -> {
@@ -173,6 +193,12 @@ internal class OldFiles
                     mover.settle(trash, claim, old)?.let { removed(old, it) }
                 }
             }
+
+        /** `NotFound` alone is no proof: a card that was pulled out answers the same for every path. */
+        private suspend fun FileSystemProvider.surelyGone(path: FsPath): Boolean =
+            stat(path).isNotFound() && stat(path.parent()) is FsResult.Ok
+
+        private fun FsError.orVolumeGone(): FsError = if (this == FsError.NotFound) FsError.VolumeUnavailable else this
 
         private fun removed(
             old: FsPath,
@@ -190,6 +216,8 @@ internal class OldFiles
 
         private companion object {
             const val IN_TRASH = "The old file is in Trash, but the new one did not take its place"
+            const val UNSETTLED =
+                "Cancelled while the card was out: the old file may be in Trash or deleted, and the new one missing"
             const val LOST = "The old file was deleted, but the new one did not take its place"
         }
     }

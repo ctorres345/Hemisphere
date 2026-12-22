@@ -16,6 +16,7 @@ internal class LeftOut(
         error: FsError,
         bytes: Long,
     ) {
+        state.pauseIfGone(error)
         if (error != FsError.NoSpace) giveUp(item, bytes)
         state.fail(item.position, item.source, error)
     }
@@ -25,6 +26,7 @@ internal class LeftOut(
         item: WalkItem,
         error: FsError,
     ) {
+        state.pauseIfGone(error)
         if (error != FsError.NoSpace) giveUpFolder(item)
         state.fail(item.position, item.source, error)
     }

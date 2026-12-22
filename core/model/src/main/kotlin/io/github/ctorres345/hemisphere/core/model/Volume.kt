@@ -1,6 +1,9 @@
 package io.github.ctorres345.hemisphere.core.model
 
-/** One storage root with what it allows and what it can do. */
+/**
+ * One storage root with what it allows and what it can do. [matchedByCapacity] is set for a removable volume
+ * without a UUID: its [id] was picked by capacity alone, so it may be another card (architecture §3).
+ */
 data class Volume(
     val id: VolumeId,
     val label: String,
@@ -8,6 +11,7 @@ data class Volume(
     val limits: VolumeLimits = VolumeLimits.NONE,
     val capabilities: Capabilities = Capabilities.NONE,
     val access: Access = Access.Ready,
+    val matchedByCapacity: Boolean = false,
 ) {
     enum class Kind {
         Internal,

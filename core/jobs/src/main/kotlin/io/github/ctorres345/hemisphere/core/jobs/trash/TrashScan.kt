@@ -4,12 +4,13 @@ import androidx.room.withTransaction
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.MountTask
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
+import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.TrashIndexEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
-import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import javax.inject.Inject
 
@@ -99,10 +100,6 @@ internal class TrashScan
                         ?.takeIf { path -> path.volume == volume }
                         ?.let(::idOf)
                 }
-
-        private companion object {
-            val FINISHED = JobStatus.entries.filter { it.isFinished }.map { it.name }
-        }
     }
 
 /** The file names in [folder]; empty when it is missing, `null` on another error. */

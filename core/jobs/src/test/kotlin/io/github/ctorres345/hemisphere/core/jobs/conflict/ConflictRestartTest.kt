@@ -1,7 +1,9 @@
 package io.github.ctorres345.hemisphere.core.jobs.conflict
 
+import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.jobs.VOLUME_GONE
 import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.awaitConflict
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
@@ -22,6 +24,7 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice.Skip
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.ConflictSide
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.encode
@@ -168,6 +171,74 @@ class ConflictRestartTest {
             assertNull(kit.entry(source))
             assertEquals(listOf("a.txt"), userNames())
             assertEquals(listOf("UndoStep"), kit.records(id).map { it.type })
+        }
+
+    @Test
+    fun `a move that died after deleting its source finds its copy under the Keep both name`() =
+        runBlocking<Unit> {
+            kit.memory.addFolder(sd)
+            kit.memory.putFile(internal.child("a (2).txt"), bytes(20), OLD)
+            val id =
+                kit.killed(
+                    request,
+                    JobCursor(
+                        lastItem = "0/a.txt",
+                        currentItem = "0/a.txt",
+                        sourceSize = 20,
+                        sourceModified = OLD.toEpochMilli(),
+                        target = internal.child("a (2).txt"),
+                    ),
+                )
+
+            kit.queue.resume(id)
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("a (2).txt"), userNames())
+        }
+
+    @Test
+    fun `a card pulled as a resumed walk goes back into a folder pauses the job, and loses no file`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(sd.child("Pack").child("b.txt"), bytes(20), OLD)
+            kit.memory.addFolder(internal.child("Pack"))
+            val id = kit.killed(moveRequest(internal, sd.child("Pack")), JobCursor(lastItem = "0/Pack"))
+            kit.provider.beforeStat = { path ->
+                if (path == internal || path == internal.child("Pack")) {
+                    kit.memory.failNext(FsCall.Stat, FsError.NotFound)
+                }
+            }
+
+            kit.queue.resume(id)
+
+            kit.jobs.waitFor { kit.jobs.row(id).let { it.status == JobStatus.Paused.name && it.error == VOLUME_GONE } }
+            kit.provider.beforeStat = {}
+            kit.queue.resume(id)
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(emptyList<String>(), kit.records(id).map { it.type }.filter { it == "Failure" })
+            assertArrayEquals(bytes(20), kit.memory.bytesOf(internal.child("Pack").child("b.txt")))
+        }
+
+    @Test
+    fun `a merged folder that is missing on resume is recorded, not passed over`() =
+        mergedFolderMissing(JobCursor(lastItem = "0/Pack/a.txt"))
+
+    @Test
+    fun `a merged folder that is missing before its first entry moved is recorded too`() =
+        mergedFolderMissing(JobCursor(lastItem = "0/Pack"))
+
+    private fun mergedFolderMissing(cursor: JobCursor) =
+        runBlocking<Unit> {
+            val pack = internal.child("x").child("Pack")
+            kit.memory.putFile(pack.child("b.txt"), bytes(20), OLD)
+            kit.memory.addFolder(internal.child("dst"))
+            val id =
+                kit.killed(moveRequest(internal.child("dst"), pack), cursor)
+
+            kit.queue.resume(id)
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("Failure" to pack.encode()), kit.records(id).map { it.type to it.path })
+            assertArrayEquals(bytes(20), kit.memory.bytesOf(pack.child("b.txt")))
         }
 
     private val writtenTemp = internal.child(".hemisphere-part-1-1")

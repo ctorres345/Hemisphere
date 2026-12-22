@@ -49,11 +49,11 @@ internal class CopyTestKit(
     val memory = InMemoryProvider(clock = { NOW }, caseInsensitive = limits.caseInsensitive, idAddressed = idAddressed)
     val provider = TestProvider(memory)
     val jobs = JobsTestKit()
-    private val volumes = FakeVolumeRepository(provider, root, limits)
+    val volumes = FakeVolumeRepository(provider, root, limits)
     val runner = CopyJobRunner(volumes, jobs.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
-    val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Copy to runner)) }
+    val queue: RoomJobQueue by lazy { jobs.queue(mapOf(JobKind.Copy to runner), volumes = volumes) }
 
     suspend fun enqueue(request: JobRequest): JobId = queue.enqueue(request).id()
 

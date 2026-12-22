@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.jobs.MountTask
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
+import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.db.savedCursor
@@ -33,8 +34,8 @@ import javax.inject.Inject
  * The saved temp path is forgotten only once the temp is gone or renamed; when the volume cannot
  * tell (an I/O error), the row is kept and the scan tries again. A running job holds the same lock across
  * both of its steps, so it is never seen half done. Temps with no job record at all (app data
- * cleared, a card from another device) need a walk of the whole volume; the mount sweep (HEM-50)
- * finds them.
+ * cleared, a card from another device) need a walk of the whole volume, which
+ * nothing does yet.
  */
 internal class RenameRecovery
     @Inject
@@ -109,9 +110,5 @@ internal class RenameRecovery
             val oldName = request?.roots?.singleOrNull()?.name
             val newName = request?.newName.takeUnless { row.savedStatus() == JobStatus.Cancelled }
             return listOfNotNull(newName, oldName)
-        }
-
-        private companion object {
-            val FINISHED = JobStatus.entries.filter { it.isFinished }.map { it.name }
         }
     }

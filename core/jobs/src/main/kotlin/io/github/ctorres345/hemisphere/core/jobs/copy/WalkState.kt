@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobContext
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.describe
 import io.github.ctorres345.hemisphere.core.jobs.failure
@@ -31,6 +32,7 @@ internal class WalkState(
     private val job: JobContext,
     private val target: FileSystemProvider,
     private val space: CopySpace,
+    private val volumes: JobVolumes,
     private val moving: Boolean,
 ) : CopyProgress {
     /** Where the last run stopped; `null` for a job's first run. */
@@ -98,6 +100,12 @@ internal class WalkState(
         job.checkpoint(cursor, progress, records)
     }
 
+    /** Saves the place before a question, which a pulled card must not cause: its names look taken or gone. */
+    suspend fun readyToAsk() {
+        pauseIfGone()
+        checkpoint()
+    }
+
     /** Saves the place between items. */
     suspend fun checkpoint() = checkpoint(cursor)
 
@@ -136,6 +144,9 @@ internal class WalkState(
         finished(position, itemDone, records)
     }
 
+    /** Pauses the job when a card was pulled ([JobVolumes.pauseIfGone]). Call it before anything is given up. */
+    suspend fun pauseIfGone(error: FsError? = null) = volumes.pauseIfGone(error)
+
     /**
      * Records [source] as failed, with [detail] or the error's own text. A full destination
      * ([FsError.NoSpace]) pauses the job instead, with [source] still to do.
@@ -146,6 +157,7 @@ internal class WalkState(
         error: FsError,
         detail: String? = null,
     ) {
+        pauseIfGone(error)
         if (error == FsError.NoSpace) {
             checkpoint()
             pauseForSpace()

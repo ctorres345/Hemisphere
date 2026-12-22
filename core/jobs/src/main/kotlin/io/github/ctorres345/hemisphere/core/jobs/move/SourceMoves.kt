@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.copy.MoveSteps
+import io.github.ctorres345.hemisphere.core.jobs.copy.unchangedSince
 import io.github.ctorres345.hemisphere.core.jobs.describe
 import io.github.ctorres345.hemisphere.core.jobs.trash.entries
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -62,13 +63,6 @@ internal class SourceMoves(
 
             else -> WRONG_SIZE_KEPT
         }
-    }
-
-    /** The size and time [due] saved; a field it did not save is not compared. */
-    private fun Entry.unchangedSince(due: JobCursor): Boolean {
-        val time = modified?.toEpochMilli()
-        return (due.sourceSize == null || due.sourceSize == size) &&
-            (due.sourceModified == null || due.sourceModified == time)
     }
 
     /** A copy of the wrong size is this job's own (its place was saved before the rename): deleted. */

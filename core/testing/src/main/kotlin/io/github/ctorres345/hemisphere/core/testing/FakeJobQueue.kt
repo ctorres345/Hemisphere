@@ -50,7 +50,10 @@ class FakeJobQueue : JobQueue {
                 it == JobStatus.WaitingForConflict
         }
 
-    override suspend fun resume(id: JobId) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    override suspend fun resume(
+        id: JobId,
+        sameVolume: Boolean,
+    ) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
 
     /**
      * Takes the answer when the job's state (see [setState]) waits on [conflict] and offers [choice], keeps it

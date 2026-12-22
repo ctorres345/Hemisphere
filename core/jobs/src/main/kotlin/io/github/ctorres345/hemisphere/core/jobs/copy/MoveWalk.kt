@@ -74,7 +74,7 @@ internal class MoveWalk(
         entry: Entry,
         died: JobCursor?,
     ): FsPath? {
-        val places = conflicts.placesFor(item.incoming(entry), beforeAsking = state::checkpoint)
+        val places = conflicts.placesFor(item.incoming(entry), beforeAsking = state::readyToAsk)
         var started = died
         var merged: FsPath? = null
         var place: Placement? = places.next()
@@ -94,11 +94,29 @@ internal class MoveWalk(
 
     /** The folder an earlier run merged [item] into, or `null` when that run was done with it. */
     private suspend fun mergedBefore(item: WalkItem): FsPath? {
-        val entry = (item.provider.stat(item.source) as? FsResult.Ok)?.value
+        val source = item.provider.stat(item.source)
+        val isFolder = (source as? FsResult.Ok)?.value?.kind == Entry.Kind.Folder
         val name = conflicts.nameOf(item.source, item.name)
-        val there = if (entry?.kind == Entry.Kind.Folder) target.folderAt(item.parent, name) else null
+        val there = if (isFolder) target.folderAt(item.parent, name) else null
+        if (there == null) {
+            val error = (source as? FsResult.Err)?.error ?: FsError.NotFound
+            state.pauseIfGone(error)
+            val lost = isFolder && wasMerged(item, name)
+            if (error != FsError.NotFound || lost) state.fail(item.position, item.source, error)
+        }
         return there?.takeUnless { it.isSamePlaceAs(item.source) }
     }
+
+    /**
+     * Whether an earlier run merged [item] into a folder that is missing now. A folder that was skipped
+     * still has the entry it met under [name]; `false` for that one.
+     */
+    private suspend fun wasMerged(
+        item: WalkItem,
+        name: String,
+    ): Boolean =
+        state.resumeAfter?.let { item.position.holds(it) } == true ||
+            target.stat(item.parent.child(name)) == FsResult.Err(FsError.NotFound)
 
     /**
      * Moves [item] to [place]; `false` when that name turned out to be taken. A cancel waits until the
@@ -215,6 +233,7 @@ internal class MoveWalk(
         // cancel between the rename and the delete would leave the file complete in both places.
         withContext(NonCancellable) {
             val problem = steps.check(item.provider, item.source, landed, due)
+            if (problem != null) state.pauseIfGone(FsError.Io(problem))
             if (problem != null && due == null) {
                 return@withContext state.fail(item.position, item.source, FsError.Io(problem), detail = problem)
             }
@@ -225,6 +244,7 @@ internal class MoveWalk(
                 } else {
                     JobRecord(RecordType.SourceKept, item.source, problem)
                 }
+            if (kept != null) state.pauseIfGone(FsError.Io(kept.detail))
             state.clearMark(listOfNotNull(kept))
         }
     }

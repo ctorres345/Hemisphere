@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.conflict.NameConflicts
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.orFail
@@ -40,8 +41,10 @@ internal class CountedCopy(
         val freedRoots = roots.indices.filter { move != null && roots[it].volume == destination.volume }.toSet()
         val space = CopySpace(target, destination.volume, limits, resumeAfter, freedRoots)
         val counter = SourceCounter(limits, resumeAfter, space::counted)
-        val files = FileCopy(job.id, FilePlacing(target, oldFiles), space, ioDispatcher, chunkSize, checkpointBytes)
-        val state = WalkState(job, target, space, moving = move != null)
+        val jobVolumes = JobVolumes(volumes, job.request)
+        val placing = FilePlacing(target, oldFiles, jobVolumes)
+        val files = FileCopy(job, placing, space, ioDispatcher, CopySizes(chunkSize, checkpointBytes))
+        val state = WalkState(job, target, space, jobVolumes, moving = move != null)
         val conflicts = NameConflicts(job, target, limits, oldFiles)
         val moves = move?.let { MoveWalk(job, state, target, it, conflicts, oldFiles) }
         val walk = CopyWalk(state, target, files, space, conflicts, moves)

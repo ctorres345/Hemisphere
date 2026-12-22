@@ -2,8 +2,10 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
+import io.github.ctorres345.hemisphere.core.jobs.pauseForVolume
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -72,6 +74,7 @@ internal class TempFile(
 internal class FilePlacing(
     val target: FileSystemProvider,
     private val oldFiles: OldFiles,
+    val volumes: JobVolumes,
 ) {
     /**
      * Whether [there] has [source]'s size and the time this job sets, so it is a copy this job made
@@ -121,16 +124,13 @@ internal class FilePlacing(
         written: Long,
         temp: TempFile,
     ): CopyAttempt {
-        val tempSize = (target.stat(temp.path) as? FsResult.Ok)?.value?.size
-        val now = (item.provider.stat(item.source) as? FsResult.Ok)?.value
-        val sourceSame = now != null && now.size == source.size && now.millis() == source.millis()
-        val whole = tempSize == written && (source.size == null || written == source.size)
         val bytesInProgress = temp.bytesInSavedProgress + written - temp.length
-        if (!sourceSame || !whole) {
+        val checked = saved.copy(bytesDone = bytesInProgress)
+        if (!isWhole(item, source, temp, written)) {
+            if (volumes.areGone()) saveTempAndPauseForVolume(item, checked)
             item.takeBack(bytesInProgress)
             return restart(temp.path)
         }
-        val checked = saved.copy(bytesDone = bytesInProgress)
         val (removal, cleared) =
             item.place.replacing?.let { oldFiles.replace(target, it, checked, item.progress::checkpoint) }
                 ?: (OldFiles.Removal.NothingThere to checked)
@@ -140,15 +140,36 @@ internal class FilePlacing(
             }
 
             is OldFiles.Removal.Failed -> {
+                if (volumes.areGone(removal.error)) saveTempAndPauseForVolume(item, cleared)
                 item.takeBack(bytesInProgress)
                 discard(temp.path, removal.error)
             }
 
             else -> {
                 if (item.savesBeforeRename) item.progress.checkpoint(cleared.copy(renameDue = true))
-                renameIntoPlace(item, source, temp.path, checked)
+                renameIntoPlace(item, source, cleared)
             }
         }
+    }
+
+    private suspend fun isWhole(
+        item: CopyItem,
+        source: Entry,
+        temp: TempFile,
+        written: Long,
+    ): Boolean {
+        val tempSize = (target.stat(temp.path) as? FsResult.Ok)?.value?.size
+        val now = (item.provider.stat(item.source) as? FsResult.Ok)?.value
+        val sourceSame = now != null && now.size == source.size && now.millis() == source.millis()
+        return sourceSame && tempSize == written && (source.size == null || written == source.size)
+    }
+
+    suspend fun saveTempAndPauseForVolume(
+        item: CopyItem,
+        place: JobCursor,
+    ): Nothing {
+        item.progress.checkpoint(place)
+        pauseForVolume()
     }
 
     private suspend fun nameTaken(
@@ -163,11 +184,14 @@ internal class FilePlacing(
     private suspend fun renameIntoPlace(
         item: CopyItem,
         source: Entry,
-        temp: FsPath,
         checked: JobCursor,
-    ): CopyAttempt =
-        when (val renamed = target.rename(temp, item.place.name)) {
+    ): CopyAttempt {
+        val temp = checkNotNull(checked.tempPath)
+        return when (val renamed = target.rename(temp, item.place.name)) {
             is FsResult.Err -> {
+                if (volumes.areGone(renamed.error)) {
+                    saveTempAndPauseForVolume(item, checked.copy(renameDue = item.savesBeforeRename))
+                }
                 val taken = renamed.error == FsError.AlreadyExists
                 when {
                     taken && landedUnsaved(item, source) -> {
@@ -195,6 +219,7 @@ internal class FilePlacing(
                 CopyOutcome.Landed
             }
         }
+    }
 
     suspend fun restart(temp: FsPath): CopyAttempt {
         target.delete(temp)

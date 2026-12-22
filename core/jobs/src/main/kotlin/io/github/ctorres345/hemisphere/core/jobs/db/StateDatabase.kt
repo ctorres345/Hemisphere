@@ -255,7 +255,14 @@ internal interface JobsDao {
     @Query("SELECT * FROM jobs WHERE kind = 'Rename' AND temp_path IS NOT NULL ORDER BY id")
     suspend fun renamesWithTemp(): List<JobEntity>
 
-    /** Forgets a finished job's temp path once the mount scan has dealt with its temp. */
+    /** Finished copies and moves that still name a temp file: it was left behind when they ended. */
+    @Query(
+        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Move') AND temp_path IS NOT NULL " +
+            "AND status IN (:finished) ORDER BY id",
+    )
+    suspend fun finishedCopiesWithTemp(finished: List<String>): List<JobEntity>
+
+    /** Forgets a finished job's temp path once its temp has been dealt with. */
     @Query("UPDATE jobs SET temp_path = NULL WHERE id = :id AND status IN (:finished)")
     suspend fun clearTempPath(
         id: Long,

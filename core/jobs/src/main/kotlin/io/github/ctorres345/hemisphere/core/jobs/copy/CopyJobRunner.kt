@@ -45,7 +45,7 @@ internal class CopyJobRunner(
     override suspend fun discard(
         request: JobRequest,
         cursor: JobCursor,
-    ) = volumes.discardTemp(cursor)
+    ) = volumes.discardTempIfMounted(cursor)
 
     /** As [discard], with the records of a Replace the job stopped in the middle of. */
     override suspend fun cancelled(

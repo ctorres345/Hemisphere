@@ -43,7 +43,7 @@ internal class MoveTestKit {
     val runner = MoveJobRunner(volumes, jobs.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
-    val queue: RoomJobQueue by lazy { jobs.queue(runners = mapOf(JobKind.Move to runner)) }
+    val queue: RoomJobQueue by lazy { jobs.queue(mapOf(JobKind.Move to runner), volumes = volumes) }
 
     suspend fun enqueue(request: JobRequest): JobId = queue.enqueue(request).id()
 

@@ -12,17 +12,22 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 /**
  * Deletes a temp path read from a saved cursor only while its name is still a temp name. On an
  * id-addressed volume a rename keeps the ref, so a temp path saved before the rename into place
- * resolves to the finished file afterwards.
+ * resolves to the finished file afterwards, and this answers `Ok` without deleting it.
  */
-internal suspend fun FileSystemProvider.deleteTemp(path: FsPath) {
-    val entry = (stat(path) as? FsResult.Ok)?.value ?: return
-    if (entry.name.startsWith(InternalEntries.COPY_TEMP_PREFIX)) delete(path)
-}
+internal suspend fun FileSystemProvider.deleteTemp(path: FsPath): FsResult<*> =
+    when (val found = stat(path)) {
+        is FsResult.Err -> found
+        is FsResult.Ok -> if (found.value.name.startsWith(InternalEntries.COPY_TEMP_PREFIX)) delete(path) else found
+    }
+
+/** Whether the size and time are those [due] saved; a field it did not save is not compared. */
+internal fun Entry.unchangedSince(due: JobCursor): Boolean =
+    (due.sourceSize == null || due.sourceSize == size) &&
+        (due.sourceModified == null || due.sourceModified == modified?.toEpochMilli())
 
 /** Deletes the temp file a cancelled copy or move left, as its [cursor] saved it. */
-internal suspend fun VolumeRepository.discardTemp(cursor: JobCursor) {
+internal suspend fun VolumeRepository.discardTempIfMounted(cursor: JobCursor) {
     val temp = cursor.tempPath ?: return
-    // No wait for an unmounted volume: the mount sweep (HEM-50) cleans its temp files.
     (providerFor(temp.volume) as? FsResult.Ok)?.value?.deleteTemp(temp)
 }
 
@@ -31,6 +36,12 @@ internal suspend fun VolumeRepository.awaitProvider(volume: VolumeId): FsResult<
     awaitVolume(volume)
     return providerFor(volume)
 }
+
+/** The bytes of one read and write, and those between two saved checkpoints. */
+internal class CopySizes(
+    val chunk: Int,
+    val checkpoint: Long,
+)
 
 /** Copy and move streaming sizes: one read and write buffer, and the bytes between saved checkpoints. */
 internal object CopyTuning {

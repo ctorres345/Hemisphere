@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTuning
 import io.github.ctorres345.hemisphere.core.jobs.copy.CountedCopy
@@ -49,7 +50,8 @@ internal class MoveJobRunner(
         val target = volumes.awaitProvider(destination.volume).orFail()
         val steps = SourceMoves(target)
         val walk = copy.run(job, destination, target, steps)
-        val folders = SourceFolders(target, walk::record) { job.conflictOf(it)?.keptName }
+        val folders =
+            SourceFolders(target, JobVolumes(volumes, job.request), walk::record) { job.conflictOf(it)?.keptName }
         // HEM-48: a root moved whole left nothing behind; one that was copied or merged left its folders.
         for ((index, root) in job.request.roots.withIndex()) {
             val name = root.name.takeIf { walk.mayHaveEntered(index) }

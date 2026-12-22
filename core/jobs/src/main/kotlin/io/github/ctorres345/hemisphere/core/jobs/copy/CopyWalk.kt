@@ -29,7 +29,8 @@ import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
  * checked out (architecture §4 "Move across volumes").
  *
  * An entry the destination's limits refuse is recorded as failed without writing anything. A full
- * destination is no item's failure: it pauses the job, at the item it stopped in.
+ * destination is no item's failure: it pauses the job, at the item it stopped in. Nor is a card that was
+ * pulled: [state] pauses the job before it records a failure, with the cursor as saved.
  */
 internal class CopyWalk(
     private val state: WalkState,
@@ -81,6 +82,7 @@ internal class CopyWalk(
             }
 
             is FsResult.Err -> {
+                state.pauseIfGone(entry.error)
                 // HEM-48: a root a move finished in an earlier run and that is gone now is no failure.
                 val movedBefore = moves != null && state.reachedBefore(item.position)
                 if (movedBefore && entry.error == FsError.NotFound) return
@@ -144,7 +146,7 @@ internal class CopyWalk(
         entry: Entry,
     ) {
         state.discardPending()
-        val places = conflicts.placesFor(item.incoming(entry), beforeAsking = state::checkpoint)
+        val places = conflicts.placesFor(item.incoming(entry), beforeAsking = state::readyToAsk)
         var made: FsResult<FsPath>
         do {
             made =
@@ -185,7 +187,7 @@ internal class CopyWalk(
         val places =
             conflicts.placesFor(
                 item.incoming(entry),
-                beforeAsking = { if (resume == null) state.checkpoint() },
+                beforeAsking = { if (resume == null) state.readyToAsk() else state.pauseIfGone() },
                 isOurs = { state.mayHaveLanded && files.placing.isCopyOf(it, entry) },
             )
         var place = if (resume?.tempPath != null) places.resumed(resume.replaced) else places.next()
@@ -251,7 +253,10 @@ internal class CopyWalk(
                 is FsResult.Err -> error = batch.error
             }
         }
-        error?.let { return record(listOf(failure(folder.source, it))) }
+        error?.let {
+            state.pauseIfGone(it)
+            return record(listOf(failure(folder.source, it)))
+        }
         entries.removeAll { InternalEntries.isInternal(it.name) }
         moves?.movedUnsaved(folder, entries)?.let { entries += it }
         entries.sortWith { a, b -> compareCodePoints(a.name, b.name) }
@@ -280,8 +285,12 @@ internal class CopyWalk(
             }
 
             is FsResult.Err -> {
-                val there = if (merge && made.error == FsError.AlreadyExists) target.folderAt(parent, name) else null
-                there?.let { FsResult.Ok(it) } ?: made
+                val there = if (merge && made.error == FsError.AlreadyExists) target.stat(path) else made
+                when {
+                    there is FsResult.Err -> there
+                    (there as FsResult.Ok<Entry>).value.kind != Entry.Kind.Folder -> made
+                    else -> FsResult.Ok(parent.child(there.value.name, there.value.ref))
+                }
             }
         }
     }

@@ -1,7 +1,7 @@
 # The jobs DAO has one function per query, and RoomJobQueue keeps every state change behind its one
-# lock in one class (HEM-43), so both raise the function threshold from 11 (16 for interfaces,
-# 18 for classes).
+# lock in one class (HEM-43), so both raise the function threshold from 11 (18 for interfaces,
+# 20 for classes).
 complexity:
   TooManyFunctions:
-    thresholdInInterfaces: 16
-    thresholdInClasses: 18
+    thresholdInInterfaces: 18
+    thresholdInClasses: 20

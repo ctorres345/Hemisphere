@@ -15,6 +15,9 @@ import io.github.ctorres345.hemisphere.core.model.encode
 
 // Mapping between `jobs` rows and the queue's types.
 
+/** The saved names of the statuses a job ends with, as the queries of [JobsDao] take them. */
+internal val FINISHED: List<String> = JobStatus.entries.filter { it.isFinished }.map { it.name }
+
 internal fun JobRequest.toEntity(): JobEntity =
     JobEntity(
         kind = kind.name,

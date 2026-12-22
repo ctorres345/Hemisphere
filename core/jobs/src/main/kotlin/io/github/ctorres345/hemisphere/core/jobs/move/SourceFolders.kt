@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs.move
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.copy.compareCodePoints
 import io.github.ctorres345.hemisphere.core.jobs.describe
@@ -20,10 +21,12 @@ import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
  * entries (a file that failed, was kept, or arrived during the move) stays and is recorded.
  *
  * It holds no cursor: a resumed move runs it again, and folders already removed are not found.
- * [save] writes records, as the walk does, and [keptName] is the name a conflict answer gave a folder.
+ * [save] writes records, as the walk does, [volumes] pauses the job when a card was pulled, and [keptName]
+ * is the name a conflict answer gave a folder.
  */
 internal class SourceFolders(
     private val target: FileSystemProvider,
+    private val volumes: JobVolumes,
     private val save: suspend (List<JobRecord>) -> Unit,
     private val keptName: (FsPath) -> String?,
 ) {
@@ -68,6 +71,7 @@ internal class SourceFolders(
             }
 
             is FsResult.Err -> {
+                volumes.pauseIfGone(removed.error)
                 if (removed.error != FsError.NotFound) save(listOf(kept(source, removed.error)))
             }
         }
@@ -87,6 +91,7 @@ internal class SourceFolders(
             }
         }
         failed?.let { error ->
+            volumes.pauseIfGone(error)
             if (error != FsError.NotFound) save(listOf(kept(source, error)))
             return null
         }
