@@ -303,6 +303,9 @@ internal class LocalProvider(
             }
         }
 
+    override suspend fun isLink(path: FsPath): Boolean =
+        (io { resolve(path).andThen { FsResult.Ok(Files.isSymbolicLink(it)) } } as? FsResult.Ok)?.value == true
+
     /**
      * Deletes children before their folder; never follows a link out of the tree. Stops at the next
      * entry once [job] is cancelled, by throwing `CancellationException`.
@@ -409,9 +412,6 @@ internal class LocalProvider(
         }
     }
 
-    /** The next child, null at the end of the folder, or the error that stopped the read. */
-    private fun Iterator<Path>.nextChild(): FsResult<Path?> = catching { if (hasNext()) next() else null }
-
     /** The entry at [path] under [name], or `NotFound`. Throws what reading throws. */
     private fun entryAt(
         path: Path,
@@ -497,6 +497,9 @@ private val WriteMode.options: Set<StandardOpenOption>
                 setOf(StandardOpenOption.WRITE, StandardOpenOption.APPEND)
             }
         }
+
+/** The next child, null at the end of the folder, or the error that stopped the read. */
+private fun Iterator<Path>.nextChild(): FsResult<Path?> = catching { if (hasNext()) next() else null }
 
 private fun notFound(): FsResult.Err = FsResult.Err(FsError.NotFound)
 

@@ -18,7 +18,8 @@ internal val THEME_CHOICES =
     listOf(ThemeSetting.FollowSystem, ThemeSetting.Light, ThemeSetting.Dark, ThemeSetting.AMOLED)
 
 /** The Trash retention choices, in days (prototype: "7, 30, 90 days"). */
-internal val TRASH_RETENTION_CHOICES = listOf(7, Settings.DEFAULT_TRASH_RETENTION_DAYS, 90)
+internal val TRASH_RETENTION_CHOICES =
+    listOf(7, Settings.DEFAULT_TRASH_RETENTION_DAYS, Settings.LONGEST_TRASH_RETENTION_DAYS)
 
 /** The saved accent's design token. Both enums are named after docs/design-system.md. */
 fun Accent.token(): AccentToken = AccentToken.valueOf(name)

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "6dc57174b6dca383ad4ac5e212aa75b8",
+    "identityHash": "3c2562f15d85fe033e2b8a782e0e5a7b",
     "entities": [
       {
         "tableName": "jobs",
@@ -341,7 +341,7 @@
       },
       {
         "tableName": "trash_index",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `volume_id` TEXT NOT NULL, `trash_name` TEXT NOT NULL, `original_path` TEXT NOT NULL, `deleted_at` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `volume_id` TEXT NOT NULL, `trash_name` TEXT NOT NULL, `name` TEXT NOT NULL, `kind` TEXT NOT NULL, `size` INTEGER, `original_path` TEXT, `deleted_at` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -362,16 +362,31 @@
             "notNull": true
           },
           {
-            "fieldPath": "originalPath",
-            "columnName": "original_path",
+            "fieldPath": "name",
+            "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
           },
           {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "size",
+            "columnName": "size",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "originalPath",
+            "columnName": "original_path",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "deletedAt",
             "columnName": "deleted_at",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -438,7 +453,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6dc57174b6dca383ad4ac5e212aa75b8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3c2562f15d85fe033e2b8a782e0e5a7b')"
     ]
   }
 }

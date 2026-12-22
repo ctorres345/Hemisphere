@@ -124,11 +124,12 @@ class SettingsRepositoryTest {
         }
 
     @Test
-    fun `a corrupt file gives defaults and still saves`() =
+    fun `a corrupt file gives defaults, but the longest Trash limit, and still saves`() =
         runBlocking {
             folder.root.resolve("bad.preferences_pb").writeBytes(ByteArray(64) { (it * 7 + 3).toByte() })
             val r = repo(name = "bad")
-            assertEquals(Settings.DEFAULT, r.settings.first())
+            assertEquals(Settings.DEFAULT.copy(trashRetentionDays = 90), r.saved())
+            assertEquals(r.saved(), r.settings.first())
             // Without the corruption handler this write throws CorruptionException.
             r.setTheme(ThemeSetting.Dark)
             assertEquals(ThemeSetting.Dark, r.settings.first().theme)

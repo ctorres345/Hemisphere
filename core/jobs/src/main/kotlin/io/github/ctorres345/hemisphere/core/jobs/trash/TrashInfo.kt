@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs.trash
 
+import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -30,6 +32,7 @@ internal data class TrashInfo(
         private const val VERSION_KEY = "X-Hemisphere-Version"
         private const val VERSION = "1"
         private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss")
+        private const val LAST_YEAR = 9999
         private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
         private const val HEX = "0123456789ABCDEF"
         private const val BYTE_MASK = 0xFF
@@ -39,11 +42,8 @@ internal data class TrashInfo(
         private const val ESCAPE_LENGTH = 3
         private const val HEX_DIGITS = "0123456789ABCDEFabcdef"
 
-        /**
-         * The info in [text], or `null` when it is not one this app can read: another version, a
-         * missing key or a broken escape. The scan leaves such a file alone.
-         */
-        fun parse(text: String): TrashInfo? {
+        /** What [text] says; a card from elsewhere may hold anything. */
+        fun parse(text: String): InfoFile {
             val lines = text.lines().map { it.trimEnd('\r') }
             val values =
                 if (lines.firstOrNull() == HEADER) {
@@ -55,18 +55,25 @@ internal data class TrashInfo(
                     emptyMap()
                 }
             val segments = values["Path"]?.takeIf { it.isNotEmpty() }?.split('/')?.map(::decode)
-            val path = segments?.filterNotNull()?.takeIf { it.size == segments.size && it.all(::isPlainName) }
+            val path = segments?.filterNotNull()?.takeIf { it.size == segments.size && it.all(::isTrusted) }
             val date = values["DeletionDate"]?.let(::date)
-            return if (values[VERSION_KEY] == VERSION && path != null && date != null) TrashInfo(path, date) else null
+            val version = values[VERSION_KEY]
+            return when {
+                (version?.toIntOrNull() ?: 0) > VERSION.toInt() -> InfoFile.LaterVersion
+                version == VERSION && path != null && date != null -> InfoFile.Known(TrashInfo(path, date))
+                else -> InfoFile.UnknownOrigin(date)
+            }
         }
 
-        /** A card from elsewhere is untrusted: no empty, `.` or `..` segment, and no `/` or NUL in a name. */
-        private fun isPlainName(segment: String): Boolean =
-            segment.isNotEmpty() && segment != "." && segment != ".." && '/' !in segment && '\u0000' !in segment
+        /**
+         * No empty, `.` or `..` segment (an absolute path starts with an empty one), no `/` or NUL in a
+         * name, and none of the app's own names, so nothing is put into the Trash folder or hidden.
+         */
+        private fun isTrusted(segment: String): Boolean = InternalEntries.checkName(segment, VolumeLimits.NONE) == null
 
         private fun date(text: String): LocalDateTime? =
             try {
-                LocalDateTime.parse(text, DATE)
+                LocalDateTime.parse(text, DATE).takeIf { it.year in 1..LAST_YEAR }
             } catch (
                 @Suppress("SwallowedException") e: DateTimeParseException, // a bad date: not an info file we can read
             ) {
@@ -103,5 +110,30 @@ internal data class TrashInfo(
             }
             return if (broken) null else bytes.toString(Charsets.UTF_8.name())
         }
+    }
+}
+
+/** What one info file says. */
+internal sealed interface InfoFile {
+    /** When the item was deleted; `null` when the file does not say in a way this app can read. */
+    val deletedAt: LocalDateTime?
+
+    data class Known(
+        val info: TrashInfo,
+    ) : InfoFile {
+        override val deletedAt: LocalDateTime get() = info.deletedAt
+    }
+
+    /**
+     * "Unknown origin": a broken file, or a path the app does not trust. The item can be deleted but never
+     * restored.
+     */
+    data class UnknownOrigin(
+        override val deletedAt: LocalDateTime?,
+    ) : InfoFile
+
+    /** Written by a later version of the app: left alone, since this one cannot tell what it means. */
+    data object LaterVersion : InfoFile {
+        override val deletedAt: LocalDateTime? get() = null
     }
 }

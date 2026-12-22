@@ -13,7 +13,6 @@ import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
-import io.github.ctorres345.hemisphere.core.jobs.db.TrashIndexEntity
 import io.github.ctorres345.hemisphere.core.jobs.describe
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -22,14 +21,11 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.VolumeId
-import io.github.ctorres345.hemisphere.core.model.encode
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.SecureRandom
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /**
@@ -100,8 +96,9 @@ internal class TrashJobRunner(
             locks.withVolumes(setOf(info.volume)) {
                 // A cancel that lands as the move returns leaves the entry trashed: index it.
                 val kept = !trash.takeBack(id)
-                val read = if (kept) trash.provider.readInfo(info)?.getOrNull() else null
-                if (read != null) index.upsert(listOf(trashRow(trash.root, id, read)))
+                val read = if (kept) trash.provider.readInfo(info) else null
+                val row = read?.let { trash.row(id, it, trash.provider.entries(trash.idFolder(id)).orEmpty()) }
+                if (row != null) index.upsert(listOf(row))
             }
         }
     }
@@ -139,16 +136,18 @@ internal fun idOf(info: FsPath): String? =
     info.name
         ?.takeIf { it.endsWith(TrashInfo.EXTENSION) }
         ?.removeSuffix(TrashInfo.EXTENSION)
-        ?.takeIf { ID_SHAPE.matches(it) }
+        ?.takeIf { it.isTrashId() }
 
 /** The ids this app makes; a name from a card that does not fit (`..`, `.`) is never an id. */
 private val ID_SHAPE = Regex("[a-z0-9]{12}")
 
+internal fun String.isTrashId(): Boolean = ID_SHAPE.matches(this)
+
 /**
- * The parsed info file: `null` inside when it is not one this app can read (or over [MAX_INFO_BYTES],
- * as a card from elsewhere may hold anything); `null` itself on an I/O error, so the scan tries again.
+ * What the info file says, or `null` on an I/O error, so the caller tries again. One over [MAX_INFO_BYTES] is
+ * broken, as a card from elsewhere may hold anything.
  */
-internal suspend fun FileSystemProvider.readInfo(path: FsPath): Result<TrashInfo?>? =
+internal suspend fun FileSystemProvider.readInfo(path: FsPath): InfoFile? =
     when (val source = openRead(path)) {
         is FsResult.Err -> {
             null
@@ -158,7 +157,7 @@ internal suspend fun FileSystemProvider.readInfo(path: FsPath): Result<TrashInfo
             try {
                 val bytes = source.value.use { it.readUpTo(MAX_INFO_BYTES + 1) }
                 val text = bytes.takeIf { it.size <= MAX_INFO_BYTES }?.toString(Charsets.UTF_8)
-                Result.success(text?.let(TrashInfo::parse))
+                text?.let(TrashInfo::parse) ?: InfoFile.UnknownOrigin(deletedAt = null)
             } catch (
                 @Suppress("SwallowedException") e: IOException, // null: the scan tries again later
             ) {
@@ -188,27 +187,6 @@ private class Item(
     val root: FsPath,
     val progress: JobProgress,
 )
-
-/**
- * The index row for trashed entry [id]. The original path is built from the volume [root] and
- * the info file's names, never a provider ref, so the job and the mount scan write the same row.
- */
-internal fun trashRow(
-    root: FsPath,
-    id: String,
-    info: TrashInfo,
-): TrashIndexEntity =
-    TrashIndexEntity(
-        volumeId = root.volume.value,
-        trashName = id,
-        originalPath = info.path.fold(root) { path, segment -> path.child(segment) }.encode(),
-        deletedAt =
-            info.deletedAt
-                .truncatedTo(ChronoUnit.SECONDS)
-                .atZone(ZoneId.systemDefault())
-                .toInstant()
-                .toEpochMilli(),
-    )
 
 /**
  * Deletes an item's id folder and its info file, only when the folder is surely empty or missing;

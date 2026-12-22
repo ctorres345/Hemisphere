@@ -100,7 +100,7 @@ internal class VolumeGuard(
      * Compares what is [onCard] with what the cursor of a copy or move recorded: `Different` without the
      * destination folder or with another source size or modified time; `Unproven` when only the temp file
      * is missing, which a pull can lose. A permanent delete records nothing and cannot be undone, so it is
-     * `Unproven` too. Trash, rename, and a copy or move that stopped between items record nothing either,
+     * `Unproven` too. Trash, restore, rename, and a copy or move that stopped between items record nothing either,
      * but destroy nothing: `Same`, on the volume id alone.
      */
     private suspend fun compare(
@@ -108,7 +108,7 @@ internal class VolumeGuard(
         cursor: JobCursor,
         onCard: (FsPath) -> Boolean,
     ): Match {
-        if (request.kind == JobKind.Delete && request.roots.any(onCard)) return Match.Unproven
+        if (request.kind.isPermanentDelete && request.roots.any(onCard)) return Match.Unproven
         val destination = request.copiesTo
         val position = WalkPosition.decode(cursor.currentItem)
         val source = position?.sourceIn(request)

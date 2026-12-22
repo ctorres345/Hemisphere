@@ -281,6 +281,8 @@ class InMemoryProvider(
     override suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> =
         run(FsCall.Delete) { tree(path.volume).deleteEmptyFolder(path) }
 
+    override suspend fun isLink(path: FsPath): Boolean = false
+
     override fun observe(dir: FsPath): Flow<Unit> =
         flow {
             gate(FsCall.Observe)

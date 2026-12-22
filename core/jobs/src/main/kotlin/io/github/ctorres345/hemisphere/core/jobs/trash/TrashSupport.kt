@@ -32,6 +32,10 @@ internal class TrashFolder(
     }
 }
 
+/** Whether this is a whole volume the app can change and move entries on, by its description alone. */
+internal val Volume.mayHaveTrash: Boolean
+    get() = kind != Volume.Kind.GrantedFolder && access == Volume.Access.Ready && capabilities.move
+
 /**
  * Decides whether a volume has Trash (architecture §5 "Who decides"): its provider can `move`, it
  * is a whole volume (internal, a path volume or a SAF volume-root grant; never a folder granted by
@@ -61,27 +65,25 @@ class TrashSupport
                 waiting
         }
 
-        /** The Trash folder's place on [volume] when the volume could have Trash; makes nothing. */
+        /**
+         * The Trash folder's place on [volume] when the volume could have Trash; makes nothing. `null` too when
+         * it or a folder of it is a link, since every path in it would be outside Trash.
+         */
         internal suspend fun existingFor(volume: VolumeId): TrashFolder? {
             val described = volumes.observeVolumes().first().firstOrNull { it.id == volume }
             val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value
-            return if (described != null && provider != null && canHoldTrash(described, provider)) {
-                TrashFolder(
-                    provider,
-                    FsPath.root(volume, described.limits.caseInsensitive, provider.capabilities.idAddressed),
-                )
-            } else {
-                null
-            }
+            if (described == null || provider == null || !canHoldTrash(described, provider)) return null
+            val root = FsPath.root(volume, described.limits.caseInsensitive, provider.capabilities.idAddressed)
+            return TrashFolder(provider, root).takeUnless { it.leadsElsewhere() }
         }
+
+        private suspend fun TrashFolder.leadsElsewhere(): Boolean =
+            listOf(folder, files, info).any { provider.isLink(it) }
 
         private fun canHoldTrash(
             volume: Volume,
             provider: FileSystemProvider,
-        ): Boolean {
-            val whole = volume.kind != Volume.Kind.GrantedFolder && volume.access == Volume.Access.Ready
-            return whole && volume.capabilities.move && provider.capabilities.move
-        }
+        ): Boolean = volume.mayHaveTrash && provider.capabilities.move
 
         private suspend fun FileSystemProvider.ensure(trash: TrashFolder): Boolean =
             folder(trash.folder) && folder(trash.files) && folder(trash.info) &&

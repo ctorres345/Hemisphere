@@ -21,8 +21,13 @@ import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameRecovery
+import io.github.ctorres345.hemisphere.core.jobs.trash.DeleteFromTrashJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.PermanentDeleteJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.trash.RestoreJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.trash.RoomTrashRepository
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRepository
+import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRetention
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashScan
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,6 +61,13 @@ abstract class JobRunnersModule {
 
     @Binds
     @IntoSet
+    internal abstract fun trashRetention(task: TrashRetention): MountTask
+
+    @Binds
+    internal abstract fun trashRepository(repository: RoomTrashRepository): TrashRepository
+
+    @Binds
+    @IntoSet
     internal abstract fun leftoverTemps(task: LeftoverTemps): MountTask
 
     @Binds
@@ -67,6 +79,16 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.Delete)
     internal abstract fun delete(runner: PermanentDeleteJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Restore)
+    internal abstract fun restore(runner: RestoreJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.DeleteFromTrash)
+    internal abstract fun deleteFromTrash(runner: DeleteFromTrashJobRunner): JobRunner
 
     @Binds
     @IntoMap
