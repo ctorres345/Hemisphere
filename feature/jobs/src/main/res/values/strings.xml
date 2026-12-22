@@ -81,6 +81,8 @@
     <string name="queue_rename_done">Renamed %1$s</string>
     <string name="queue_create">Creating folder %1$s</string>
     <string name="queue_create_done">Created folder %1$s</string>
+    <string name="queue_undo">Undoing the last change</string>
+    <string name="queue_undo_done">Undid the last change</string>
     <!-- A saved operation that can no longer be read. -->
     <string name="queue_unknown">File operation</string>
     <!-- The folder it reads from and the folder it writes to. -->

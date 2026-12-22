@@ -79,6 +79,7 @@ private fun JobKind.liveWords(): TitleWords =
         JobKind.DeleteFromTrash -> TitleWords.Plain(R.string.queue_delete_trash)
         JobKind.Rename -> TitleWords.Named(R.string.queue_rename)
         JobKind.CreateFolder -> TitleWords.Named(R.string.queue_create)
+        JobKind.Undo, JobKind.UndoNewFolder -> TitleWords.Plain(R.string.queue_undo)
     }
 
 private fun JobKind.doneWords(): TitleWords =
@@ -91,6 +92,7 @@ private fun JobKind.doneWords(): TitleWords =
         JobKind.DeleteFromTrash -> TitleWords.Plain(R.string.queue_delete_trash_done)
         JobKind.Rename -> TitleWords.Named(R.string.queue_rename_done)
         JobKind.CreateFolder -> TitleWords.Named(R.string.queue_create_done)
+        JobKind.Undo, JobKind.UndoNewFolder -> TitleWords.Plain(R.string.queue_undo_done)
     }
 
 /** Why a job failed, in words; null is an error with no words of its own. */
