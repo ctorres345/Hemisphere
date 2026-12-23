@@ -189,7 +189,24 @@ class TrashScreenTest {
         press(Key.DirectionCenter)
         row(zip.name).assertIsSelected().assertIsFocused()
 
-        compose.onNodeWithText("Delete forever").requestFocus()
+        repeat(items.size) { press(Key.DirectionDown) }
+        press(Key.DirectionRight)
+        compose.onNodeWithText("Delete forever").assertIsFocused()
+        confirmStartsOnCancel()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = HANDHELD)
+    fun `on a handheld the D-pad reaches the actions in the app bar`() {
+        show(InputMode.Gamepad)
+        press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        repeat(3) { press(Key.DirectionRight) }
+        compose.onNodeWithText("Delete forever").assertIsFocused()
+        confirmStartsOnCancel()
+    }
+
+    private fun confirmStartsOnCancel() {
         press(Key.DirectionCenter)
         compose.onNodeWithText("Cancel").assertIsFocused()
         press(Key.DirectionCenter)

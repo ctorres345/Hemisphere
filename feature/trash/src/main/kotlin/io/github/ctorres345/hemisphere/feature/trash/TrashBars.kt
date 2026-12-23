@@ -160,8 +160,7 @@ private fun SelectionTitle(
 
 private val EQUAL_WIDTH_DIGITS = TextStyle(fontFeatureSettings = "tnum")
 
-/** A focus ring no taller than the lowest app bar, which would cut off one around the 48dp touch target. */
-private fun Modifier.barFocusRing() = focusRing().sizeIn(maxHeight = HemisphereSizes.topBar)
+private fun Modifier.focusRingWithinTopBar() = focusRing().sizeIn(maxHeight = HemisphereSizes.topBar)
 
 @Composable
 private fun BarIcon(
@@ -170,7 +169,7 @@ private fun BarIcon(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.barFocusRing()) {
+    IconButton(onClick = onClick, modifier = modifier.focusRingWithinTopBar()) {
         Icon(painterResource(icon), stringResource(label), tint = HemisphereTheme.colors.textSecondary)
     }
 }
@@ -189,7 +188,7 @@ private fun LabeledBarButton(
         enabled = enabled,
         shape = HemisphereShapes.row,
         contentPadding = PaddingValues(horizontal = HemisphereSpacing.m),
-        modifier = Modifier.barFocusRing(),
+        modifier = Modifier.focusRingWithinTopBar(),
     ) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(HemisphereSizes.buttonIcon), tint = color)
         Spacer(Modifier.width(HemisphereSpacing.s))

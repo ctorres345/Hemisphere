@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.trash
 
 import android.database.sqlite.SQLiteException
+import androidx.lifecycle.viewModelScope
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.DeleteFromTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.EmptyTrashUseCase
@@ -25,6 +26,7 @@ import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.notes
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.sdCard
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.zip
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -183,6 +185,19 @@ class TrashViewModelTest {
             viewModel.onIntent(TrashIntent.Confirm)
             assertNull(viewModel.state.value.confirm)
             assertEquals(3, jobs.enqueued.size)
+        }
+
+    @Test
+    fun `leaving the screen while Empty Trash is being saved still empties every volume`() =
+        runTest(main.dispatcher) {
+            val slow = SlowQueue(jobs)
+            val viewModel = viewModel(slow)
+            viewModel.onIntent(TrashIntent.EmptyTrash)
+            viewModel.onIntent(TrashIntent.Confirm)
+            viewModel.viewModelScope.cancel()
+            slow.saved.complete(Unit)
+
+            assertEquals(listOf("a1,a2,a3", "b1,b2"), jobs.enqueued.map { it.options })
         }
 
     @Test

@@ -83,7 +83,6 @@ class TrashScreenshotTest(
     @Test
     fun empty() = capture("empty", reduce(TrashUiState(), TrashResult.Listed(emptyList(), TrashSamples.volumes)))
 
-    @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
         state: TrashUiState,
@@ -94,9 +93,13 @@ class TrashScreenshotTest(
             }
         }
         compose.waitForIdle()
-        // The whole screen, as the dialog is a window of its own.
+        captureScreenWithDialogs("Trash_${name}_${device.name.lowercase()}_${style.name.lowercase()}")
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureScreenWithDialogs(name: String) =
         captureScreenRoboImage(
-            filePath = "src/test/screenshots/Trash_${name}_${device.name.lowercase()}_${style.name.lowercase()}.png",
+            filePath = "src/test/screenshots/$name.png",
             roborazziOptions =
                 RoborazziOptions(
                     compareOptions =
@@ -106,7 +109,6 @@ class TrashScreenshotTest(
                         ),
                 ),
         )
-    }
 
     companion object {
         @JvmStatic

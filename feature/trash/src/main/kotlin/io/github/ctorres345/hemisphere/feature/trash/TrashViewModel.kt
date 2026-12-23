@@ -14,9 +14,11 @@ import io.github.ctorres345.hemisphere.core.domain.trash.RestoreFromTrashUseCase
 import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -71,7 +73,8 @@ class TrashViewModel
 
         /**
          * One at a time: a second press while the first job is being saved would find the items in use. False
-         * when [enqueue] was refused for that reason; the dialog then stays open to press again.
+         * when [enqueue] was refused for that reason; the dialog then stays open to press again. A job that
+         * was accepted here is saved even if the user leaves the screen meanwhile.
          */
         private fun queue(enqueue: suspend () -> TrashResult?): Boolean {
             if (queueing?.isActive == true) return false
@@ -79,7 +82,7 @@ class TrashViewModel
                 viewModelScope.launch {
                     val result =
                         try {
-                            enqueue()
+                            withContext(NonCancellable) { enqueue() }
                         } catch (_: SQLiteException) {
                             message(TrashMessage.Kind.NotSaved)
                         }
