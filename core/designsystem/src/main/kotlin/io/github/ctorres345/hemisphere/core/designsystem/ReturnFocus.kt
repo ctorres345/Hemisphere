@@ -19,3 +19,12 @@ fun Modifier.returnFocusTo(
         if (enabled && requestedFocusDirection == FocusDirection.Down) target.requestFocus()
     }
 }.focusGroup()
+
+/**
+ * Sends Up from this content to [target]. The snackbar lies over the end of a list, so the search for what is
+ * above its button passes the whole list over.
+ */
+fun Modifier.leavesUpTo(target: FocusRequester) =
+    focusProperties {
+        onExit = { if (requestedFocusDirection == FocusDirection.Up) target.requestFocus() }
+    }.focusGroup()

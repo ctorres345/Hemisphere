@@ -6,10 +6,13 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
- * What the user can do with the selected rows, in the order the action bar, the Dual header and a row's
- * menu show them, Delete last as the prototype's action bar. More and Delete only send an intent yet.
+ * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last. The
+ * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press.
  */
-enum class SelectionAction { Copy, Move, Rename, More, Delete }
+enum class SelectionAction { Copy, Move, Rename, Delete, DeleteForever }
+
+internal val SelectionAction.deletes: Boolean
+    get() = this == SelectionAction.Delete || this == SelectionAction.DeleteForever
 
 /** What can change one tab's selection. Wrapped in `PaneResult.Selection`. */
 sealed interface SelectionResult {

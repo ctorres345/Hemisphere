@@ -413,14 +413,23 @@ hidden until it is back.
 
 **Danger dialog** (`DangerDialog`): `surface.overlay`, sheet radius. It says how many items go, their size (not
 counting folders) and that it can't be undone. Cancel, then the action in `danger` with its icon; both
-outlined. With a gamepad or keyboard, focus starts on Cancel.
+outlined. With a gamepad or keyboard, focus starts on Cancel, and a button held down since before the dialog
+opened presses nothing in it.
+
+**Delete** (HEM-60): Delete, in the action bar, the Dual header and a row's menu, sends to Trash at once. The
+snackbar says "3 items moved to Trash" with Undo. Delete forever is under More (in the row's menu it is the last
+item) and opens the danger dialog. Where there is no Trash, Delete opens that dialog too, and it first says why:
+"This storage has no Trash."
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
 
 **Snackbar** (`HemisphereSnackbarHost`): text in `surface.canvas` on `text.primary`, row radius, at least
 `size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,
-longer when the user's accessibility settings ask for it. A new message replaces the one showing.
+longer when the user's accessibility settings ask for it. A new message replaces the one showing. With a button
+(Undo, underlined, at the end) it shows for 10 seconds, so that a gamepad can reach it, and with TalkBack on until
+it is used or replaced. D-pad Down from the last row goes to the button and Up goes back to the list. Its focus
+ring is `surface.canvas`, as the accent is not made for this surface.
 
 **Forms and sheets**: context menu · properties sheet · rename dialog · new file/folder dialog ·
 sort and view sheet · search field + scope chip · settings rows · accent picker · theme picker
@@ -475,7 +484,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Selection changes | "3 selected, 1.2 GB" |
 | Copy or Move, Single | "3 items on the clipboard. Go to a folder and paste." |
 | Operation starts / ends | "Copying 3 items to ROMs" / "Copied 3 items to ROMs" |
-| Delete | "Moved 1 item to Trash. Undo available" (the snackbar stays while TalkBack is on) |
+| Delete | "1 item moved to Trash", then the Undo button (the snackbar stays while TalkBack is on) |
 | Layout switch | "Dual layout" / "Single layout" |
 | Active pane change | "Right pane, SD card, ROMs" |
 

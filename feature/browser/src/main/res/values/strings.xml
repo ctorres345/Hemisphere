@@ -53,6 +53,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_rename">Rename</string>
     <string name="action_more">More</string>
+    <string name="action_delete_forever">Delete forever</string>
     <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->
     <string name="breadcrumb_path">Path: %1$s</string>
     <!-- Read by TalkBack after the open folder's breadcrumb: "ROMs, current". -->
@@ -117,6 +118,37 @@
     <string name="clipboard_copy_into_itself">A folder can\'t be copied into itself.</string>
     <string name="clipboard_move_into_itself">A folder can\'t be moved into itself.</string>
     <string name="clipboard_already_there">The items are already in that folder.</string>
+    <!-- The message after a delete, with an Undo button. -->
+    <plurals name="delete_trashed">
+        <item quantity="one">%1$d item moved to Trash</item>
+        <item quantity="other">%1$d items moved to Trash</item>
+    </plurals>
+    <string name="delete_undo">Undo</string>
+    <string name="delete_undoing">Undoing the delete</string>
+    <string name="delete_undo_too_late">This delete can\'t be undone any more.</string>
+    <plurals name="delete_deleting">
+        <item quantity="one">Deleting %1$d item forever</item>
+        <item quantity="other">Deleting %1$d items forever</item>
+    </plurals>
+    <string name="delete_title">Delete forever?</string>
+    <plurals name="delete_text">
+        <item quantity="one">%1$d item will be deleted forever. This can\'t be undone.</item>
+        <item quantity="other">%1$d items will be deleted forever. This can\'t be undone.</item>
+    </plurals>
+    <!-- %2$s is a size such as "1.2 GB". -->
+    <plurals name="delete_text_size">
+        <item quantity="one">%1$d item (%2$s) will be deleted forever. This can\'t be undone.</item>
+        <item quantity="other">%1$d items (%2$s) will be deleted forever. This can\'t be undone.</item>
+    </plurals>
+    <!-- Some of the items are folders, whose size is not known. -->
+    <plurals name="delete_text_part">
+        <item quantity="one">%1$d item (%2$s, not counting folders) will be deleted forever. This can\'t be undone.</item>
+        <item quantity="other">%1$d items (%2$s, not counting folders) will be deleted forever. This can\'t be undone.</item>
+    </plurals>
+    <string name="delete_no_trash">This storage has no Trash.</string>
+    <string name="delete_no_trash_folder">A folder you picked yourself has no Trash.</string>
+    <!-- "This storage has no Trash. 2 items (1.2 GB) will be deleted forever. This can't be undone." -->
+    <string name="delete_text_no_trash">%1$s %2$s</string>
     <string name="sort_open">Sort</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">Size</string>

@@ -74,7 +74,7 @@ anything a linter can check is left to the linter and listed only once here.
 | A rename's conflict check skips the entry being renamed; a case-only rename goes through a `.hemisphere-rename-*` temp name that cleanup never deletes, and an orphaned one is renamed back to a visible name. | arch §4 | `core:jobs` tests on a case-insensitive `InMemoryProvider` |
 | `JobQueue.enqueue` refuses a job whose paths overlap an unfinished job's (same path, ancestor or descendant). | arch §4 | `core:jobs` tests |
 | Code that must seek while writing uses `ScratchSpace`, never `File` or `createTempFile`. | arch §3 | Detekt `ForbiddenMethodCall` on the `createTempFile` variants and `ForbiddenImport` on `java.io.File`, both excluding `core:fs`; review |
-| Delete on a volume with Trash goes to Trash; permanent delete only from the Trash screen or on volumes without Trash, with the `danger` dialog. | arch §5 | `core:jobs` tests |
+| Delete on a volume with Trash goes to Trash; permanent delete only from the Trash screen, from Delete forever, or on volumes without Trash, with the `danger` dialog. | arch §5 | `core:jobs` tests |
 | A move inside one volume uses `move` when the provider has the `move` capability; copy plus delete only otherwise. | arch §4 | `core:jobs` tests |
 | A job stores its roots and a path cursor, never one row per file up front; records and the cursor are written in one transaction. | arch §4 | `core:jobs` tests, review |
 | Each trashed entry goes in its own `files/<id>/` folder with its own name; the info file is written before the move. | arch §5 | `core:jobs` tests |

@@ -47,9 +47,11 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
@@ -138,7 +140,7 @@ fun BrowserScreen(
                     )
                 }
             },
-            snackbarHost = { HemisphereSnackbarHost(snackbars) },
+            snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.leavesUpTo(activePane.focus)) },
             bottomBar = {
                 if (tab != null && !dual) SingleBottomBar(state, tab, singleSelection, onPaneIntent, onIntent)
             },
@@ -154,6 +156,7 @@ fun BrowserScreen(
         }
         if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
         NameDialogHost(state, onIntent)
+        DeleteDialogHost(state.deleting, onIntent)
     }
 }
 

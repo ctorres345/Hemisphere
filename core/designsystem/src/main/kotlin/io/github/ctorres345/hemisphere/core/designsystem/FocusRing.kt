@@ -7,11 +7,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -31,6 +33,8 @@ import androidx.compose.ui.platform.InspectorInfo
  * With [fill], a focused element also gets an `accent.focus` background at 8%, as the prototype's
  * focused list row (`.row.gf`).
  *
+ * [color] replaces `accent.focus` on a surface it has no 3:1 against, such as the snackbar's.
+ *
  * [FocusRingPlacement.Outside] draws past the element's bounds, so its container needs room for
  * `focusRingGap + focusRing` (4dp) on each side, or a clipping parent cuts the ring off.
  */
@@ -38,7 +42,8 @@ fun Modifier.focusRing(
     shape: Shape = HemisphereShapes.row,
     placement: FocusRingPlacement = FocusRingPlacement.Inside,
     fill: Boolean = false,
-): Modifier = this then FocusRingElement(shape, placement, fill)
+    color: Color = Color.Unspecified,
+): Modifier = this then FocusRingElement(shape, placement, fill, color)
 
 /**
  * The ripple for an element drawn with `focusRing(fill = true)`: Material's own press feedback in the
@@ -55,13 +60,15 @@ private data class FocusRingElement(
     val shape: Shape,
     val placement: FocusRingPlacement,
     val fill: Boolean,
+    val color: Color,
 ) : ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(shape, placement, fill)
+    override fun create() = FocusRingNode(shape, placement, fill, color)
 
     override fun update(node: FocusRingNode) {
         node.shape = shape
         node.placement = placement
         node.fill = fill
+        node.color = color
         node.invalidateDraw()
     }
 
@@ -70,6 +77,7 @@ private data class FocusRingElement(
         properties["shape"] = shape
         properties["placement"] = placement
         properties["fill"] = fill
+        properties["color"] = color
     }
 }
 
@@ -77,6 +85,7 @@ private class FocusRingNode(
     var shape: Shape,
     var placement: FocusRingPlacement,
     var fill: Boolean,
+    var color: Color,
 ) : Modifier.Node(),
     DrawModifierNode,
     FocusEventModifierNode,
@@ -96,7 +105,7 @@ private class FocusRingNode(
         // in an animation), gets no ring: a negative outline size would make the shape throw.
         val minSize = if (placement == FocusRingPlacement.Inside) stroke else 0f
         val show = focused && currentValueOf(LocalInputMode).showsFocus && size.minDimension > minSize
-        val color = currentValueOf(LocalHemisphereColors).accent.focus
+        val color = color.takeOrElse { currentValueOf(LocalHemisphereColors).accent.focus }
         if (show && fill) drawOutline(shape.createOutline(size, layoutDirection, this), color.copy(alpha = FILL_ALPHA))
         drawContent()
         if (!show) return

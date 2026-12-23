@@ -25,7 +25,8 @@ import androidx.compose.ui.res.stringResource
 /**
  * Asks before something that cannot be undone (docs/design-system.md §10). [text] says what goes and that it
  * is for good; the [action] is drawn in `danger`, with its icon and label. With a gamepad or
- * a keyboard, focus starts on Cancel, so a second press of the button that opened the dialog deletes nothing.
+ * a keyboard, focus starts on Cancel, so a second press of the button that opened the dialog deletes nothing. A
+ * press that started before the dialog opened, as of a button still held down, does nothing in it either.
  */
 @Composable
 fun DangerDialog(
@@ -44,7 +45,7 @@ fun DangerDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = modifier.reportsInput(),
+        modifier = modifier.reportsInput().ignoresHeldPress(),
         title = { Text(title, style = HemisphereTheme.typography.title) },
         text = { Text(text, style = HemisphereTheme.typography.body) },
         dismissButton = {

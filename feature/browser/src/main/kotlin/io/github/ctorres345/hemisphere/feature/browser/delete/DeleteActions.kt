@@ -1,0 +1,109 @@
+package io.github.ctorres345.hemisphere.feature.browser.delete
+
+import android.database.SQLException
+import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesResult
+import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastResult
+import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
+import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The part of `BrowserViewModel` that runs Delete, Delete forever and Undo. One of them runs at a time: a second
+ * press while the first is still being queued does nothing.
+ */
+internal class DeleteActions(
+    private val scope: CoroutineScope,
+    private val deleteEntries: DeleteEntriesUseCase,
+    private val undoLast: UndoLastUseCase,
+    private val state: () -> BrowserUiState,
+    private val emit: (DeleteResult) -> Unit,
+) {
+    private var running: Job? = null
+
+    /** Sends what [request] names to Trash, or asks first for a delete for good. */
+    fun start(request: DeleteRequest) {
+        val what = request.what
+        val tab = state().panes.getValue(what.pane).tab
+        when {
+            what.entries.any(tab::isLocked) -> emit(DeleteResult.Refused(DeleteRefusal.Private))
+            request.forever -> emit(DeleteResult.Asked(DeleteDialog(what)))
+            else -> run { delete(what, confirmed = false) }
+        }
+    }
+
+    fun onIntent(intent: DeleteIntent) {
+        when (intent) {
+            DeleteIntent.Confirm -> {
+                val dialog = state().deleting ?: return
+                emit(DeleteResult.Closed)
+                run { delete(dialog.what, confirmed = true) }
+            }
+
+            DeleteIntent.Dismiss -> {
+                emit(DeleteResult.Closed)
+            }
+
+            is DeleteIntent.Undo -> {
+                run { undo(intent.job) }
+            }
+        }
+    }
+
+    /** Not cancellable: what the user asked for must not be lost as the screen goes. */
+    private fun run(action: suspend () -> DeleteResult) {
+        if (running?.isActive == true) return
+        running =
+            scope.launch {
+                val result =
+                    withContext(NonCancellable) {
+                        try {
+                            action()
+                        } catch (ignored: SQLException) {
+                            DeleteResult.Refused(DeleteRefusal.NotSaved)
+                        }
+                    }
+                emit(result)
+            }
+    }
+
+    private suspend fun delete(
+        what: Deletion,
+        confirmed: Boolean,
+    ): DeleteResult =
+        when (val result = deleteEntries(what.paths, confirmed)) {
+            is DeleteEntriesResult.Queued -> {
+                if (confirmed) DeleteResult.DeletedForever(what) else DeleteResult.Trashed(what, result.id)
+            }
+
+            is DeleteEntriesResult.NeedsConfirmation -> {
+                DeleteResult.Asked(DeleteDialog(what, result.reason))
+            }
+
+            is DeleteEntriesResult.Failed -> {
+                DeleteResult.Refused(DeleteRefusal.Unwritable(result.error))
+            }
+
+            DeleteEntriesResult.InUse -> {
+                DeleteResult.Refused(DeleteRefusal.InUse)
+            }
+
+            // `deleteRequestFor` never starts a delete of nothing.
+            DeleteEntriesResult.NothingSelected -> {
+                DeleteResult.Closed
+            }
+        }
+
+    private suspend fun undo(job: JobId): DeleteResult =
+        when (undoLast(job)) {
+            is UndoLastResult.Queued -> DeleteResult.UndoQueued
+            UndoLastResult.InUse -> DeleteResult.Refused(DeleteRefusal.InUse)
+            UndoLastResult.NotOffered -> DeleteResult.Refused(DeleteRefusal.TooLate)
+        }
+}

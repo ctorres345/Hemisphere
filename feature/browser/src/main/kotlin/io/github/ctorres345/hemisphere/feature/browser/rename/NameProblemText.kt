@@ -25,11 +25,11 @@ internal fun NameProblem.messageRes(): Int =
         NameProblem.NotAllowed -> R.string.name_error_not_allowed
         NameProblem.Taken -> R.string.name_error_taken
         NameProblem.InUse -> R.string.name_error_in_use
-        is NameProblem.Failed -> error.nameMessageRes()
+        is NameProblem.Failed -> error.writeMessageRes()
     }
 
 @StringRes
-private fun FsError.nameMessageRes(): Int =
+internal fun FsError.writeMessageRes(): Int =
     when (this) {
         FsError.AccessDenied -> {
             R.string.name_error_access_denied
