@@ -51,10 +51,12 @@ import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenInOtherApp
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
@@ -72,11 +74,13 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummar
 @Composable
 fun BrowserRoute(
     viewModel: BrowserViewModel,
+    shareUris: ShareUriProvider,
     onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    OpenInOtherApp(state.opening, shareUris, viewModel::onIntent)
     BrowserScreen(
         state = state,
         onIntent = viewModel::onIntent,

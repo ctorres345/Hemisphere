@@ -4,6 +4,8 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
+import io.github.ctorres345.hemisphere.feature.browser.open.reduceOpenFile
+import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
@@ -14,7 +16,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.meetsLocked
 fun reduce(
     state: BrowserUiState,
     result: BrowserResult,
-): BrowserUiState = reduceResult(state, result).withoutStaleNaming().withoutStaleDelete()
+): BrowserUiState = reduceResult(state, result).withoutStaleNaming().withoutStaleDelete().withoutStaleOpening()
 
 private fun reduceResult(
     state: BrowserUiState,
@@ -39,6 +41,10 @@ private fun reduceResult(
 
         is BrowserResult.Delete -> {
             reduceDelete(state, result.result)
+        }
+
+        is BrowserResult.OpenFile -> {
+            reduceOpenFile(state, result.result)
         }
 
         BrowserResult.PathCopied -> {

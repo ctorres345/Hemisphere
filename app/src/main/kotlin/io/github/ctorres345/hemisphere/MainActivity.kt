@@ -32,6 +32,7 @@ import io.github.ctorres345.hemisphere.core.fs.GrantRequests
 import io.github.ctorres345.hemisphere.core.fs.TreeGrants
 import io.github.ctorres345.hemisphere.core.input.InputModeTracker
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
 import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
 import io.github.ctorres345.hemisphere.feature.jobs.QueueHost
@@ -61,6 +62,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var treeGrants: TreeGrants
 
     @Inject lateinit var rootGrantPrompts: RootGrantPrompts
+
+    @Inject lateinit var shareUris: ShareUriProvider
 
     @Inject lateinit var notificationPermission: NotificationPermission
 
@@ -116,7 +119,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = hiltViewModel(),
                         askedFor = askedFor,
                         onAskedForShown = { askedFor = null },
-                    ) { HemisphereNavHost() }
+                    ) { HemisphereNavHost(shareUris) }
                 }
             }
         }

@@ -61,7 +61,8 @@ internal class SafProvider(
     private val limits: VolumeLimits,
     private val ioDispatcher: CoroutineDispatcher,
     private val onAccessDenied: () -> Unit = {},
-) : FileSystemProvider {
+) : FileSystemProvider,
+    SharesFiles {
     private val rootId = root.documentId
     private val pathIds = root.pathIds
 
@@ -96,6 +97,16 @@ internal class SafProvider(
         io {
             val row = resolve(path)
             FsResult.Ok(if (path.segments.isEmpty()) entryOf(row).copy(name = "") else entryOf(row))
+        }
+
+    override suspend fun shareSource(path: FsPath): FsResult<ShareSource> =
+        io {
+            val row = resolve(path)
+            if (row.isFolder) {
+                FsResult.Err(FsError.Unsupported)
+            } else {
+                FsResult.Ok(ShareSource.Document(store.uri(row.id)))
+            }
         }
 
     override suspend fun openRead(

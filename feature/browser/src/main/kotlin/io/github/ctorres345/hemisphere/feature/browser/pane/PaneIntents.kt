@@ -13,7 +13,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionResult
 sealed interface PaneIntent {
     /**
      * A tap on [entry], a row of [from]'s listing. While selecting it toggles the row; otherwise a
-     * folder opens and a file does nothing yet (HEM-68). Dropped unless [from] is still the open
+     * folder opens here and a file opens in another app. Dropped unless [from] is still the open
      * folder. [leaving] is where the user was in the folder they leave, restored when they come back.
      */
     data class OpenEntry(

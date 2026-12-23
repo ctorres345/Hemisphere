@@ -25,7 +25,8 @@ import java.time.Instant
 internal class LegacyRemovableProvider(
     private val paths: FileSystemProvider,
     private val saf: FileSystemProvider?,
-) : FileSystemProvider {
+) : FileSystemProvider,
+    SharesFiles {
     override val capabilities: Capabilities = saf?.capabilities?.copy(watch = false) ?: Capabilities.NONE
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> = paths.list(dir)
@@ -36,6 +37,12 @@ internal class LegacyRemovableProvider(
         path: FsPath,
         offset: Long,
     ): FsResult<Source> = paths.openRead(path, offset)
+
+    /** The document, as SAF is what this volume is shared through; by path without a grant or when SAF differs. */
+    override suspend fun shareSource(path: FsPath): FsResult<ShareSource> {
+        val document = saf?.let { agreed(it, path) { it.shareSourceOf(path) } }
+        return if (document is FsResult.Ok) document else paths.shareSourceOf(path)
+    }
 
     override suspend fun openWrite(
         path: FsPath,

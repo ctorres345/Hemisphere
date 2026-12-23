@@ -36,6 +36,8 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
 import io.github.ctorres345.hemisphere.feature.browser.layout.layoutFor
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
+import io.github.ctorres345.hemisphere.feature.browser.open.fileToOpen
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
@@ -150,6 +152,7 @@ class BrowserViewModel
                 .launchIn(viewModelScope)
         }
 
+        @Suppress("CyclomaticComplexMethod") // One branch per intent, each a single call.
         override fun onIntent(intent: BrowserIntent) {
             when (intent) {
                 is BrowserIntent.Pane -> {
@@ -191,6 +194,10 @@ class BrowserViewModel
 
                 is BrowserIntent.Delete -> {
                     deletes.onIntent(intent.intent)
+                }
+
+                is BrowserIntent.FileOpened -> {
+                    emit(BrowserResult.OpenFile(OpenFileResult.Ended(intent.id, intent.problem)))
                 }
 
                 BrowserIntent.PathCopied -> {
@@ -272,6 +279,7 @@ class BrowserViewModel
             val naming = tab.nameDialogFor(pane, intent)
             val chosen = tab.clipboardFor(intent)
             val delete = tab.deleteRequestFor(pane, intent)
+            val file = tab.fileToOpen(pane, intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -294,6 +302,10 @@ class BrowserViewModel
                     deletes.start(delete)
                 }
 
+                file != null -> {
+                    emit(BrowserResult.OpenFile(OpenFileResult.Asked(file)))
+                }
+
                 intent is PaneIntent.Retry -> {
                     list(pane)
                 }
@@ -306,7 +318,7 @@ class BrowserViewModel
                     emit(BrowserResult.Pane(pane, PaneResult.Revealed(intent.name)))
                 }
 
-                // HEM-68 brings opening files; back at the root is left to the system.
+                // Back at the root is left to the system.
                 else -> {}
             }
         }

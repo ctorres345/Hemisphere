@@ -70,6 +70,8 @@ internal class ResolverDocumentStore(
     override fun openRead(id: String): InputStream =
         resolver.openInputStream(uriOf(id)) ?: throw FileNotFoundException("no stream")
 
+    override fun uri(id: String): String = uriOf(id).toString()
+
     override fun openWrite(
         id: String,
         truncate: Boolean,

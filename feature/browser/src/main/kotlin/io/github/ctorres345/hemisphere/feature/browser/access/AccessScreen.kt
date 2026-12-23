@@ -42,6 +42,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 import io.github.ctorres345.hemisphere.feature.browser.R
+import io.github.ctorres345.hemisphere.feature.browser.findActivity
 
 private val runtimePermissions =
     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)

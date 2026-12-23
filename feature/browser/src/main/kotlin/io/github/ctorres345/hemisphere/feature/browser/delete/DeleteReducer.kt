@@ -49,7 +49,7 @@ internal fun reduceDelete(
 /** This state without a danger dialog whose pane left its folder, such as one on a card that was pulled. */
 internal fun BrowserUiState.withoutStaleDelete(): BrowserUiState {
     val what = deleting?.what ?: return this
-    return if (panes[what.pane]?.tab?.folder == what.folder) this else copy(deleting = null)
+    return if (isIn(what.pane, what.folder)) this else copy(deleting = null)
 }
 
 private fun BrowserUiState.openUnlessAnotherDialog(dialog: DeleteDialog): BrowserUiState =

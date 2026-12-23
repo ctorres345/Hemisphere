@@ -26,7 +26,7 @@ internal fun reduceNaming(
 /** This state without a dialog whose pane left its folder, such as one on a card that was pulled. */
 internal fun BrowserUiState.withoutStaleNaming(): BrowserUiState {
     val dialog = naming ?: return this
-    return if (panes[dialog.pane]?.tab?.folder == dialog.folder) this else copy(naming = null)
+    return if (isIn(dialog.pane, dialog.folder)) this else copy(naming = null)
 }
 
 private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserUiState {

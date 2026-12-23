@@ -46,6 +46,16 @@
         <receiver
             android:name=".jobs.JobActionReceiver"
             android:exported="false" />
+        <!-- Lets another app read one tapped file, for as long as the grant on its Intent (core:fs, ShareUriProvider). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
 
 </manifest>

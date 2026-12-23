@@ -7,6 +7,8 @@ plugins {
 
 android {
     buildFeatures.buildConfig = true
+    // ShareUriProviderTest reads the real res/xml/share_paths.xml.
+    testOptions.unitTests.isIncludeAndroidResources = true
     // SafProviderContractTest runs on an emulator against a granted SD card tree (core/fs/src/androidTest/README.md).
     defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Sample files are for development only: a release install starts with an empty home (HEM-9).

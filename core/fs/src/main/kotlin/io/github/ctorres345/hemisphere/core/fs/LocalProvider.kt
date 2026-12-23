@@ -77,6 +77,7 @@ internal object DefaultAttributeReader : AttributeReader {
  * the platform allows. After a write, rename, move or delete, [mediaScanner] gets the changed paths.
  * There is no server-side copy: [copy] is `Unsupported`.
  */
+@Suppress("TooManyFunctions") // one method per contract call, plus the helpers they share
 internal class LocalProvider(
     private val roots: Map<VolumeId, File>,
     private val ioDispatcher: CoroutineDispatcher,
@@ -84,7 +85,8 @@ internal class LocalProvider(
     private val attributes: AttributeReader = DefaultAttributeReader,
     private val watcher: DirectoryWatcher = FileObserverWatcher,
     private val mediaScanner: MediaScanner = MediaScanner.None,
-) : FileSystemProvider {
+) : FileSystemProvider,
+    SharesFiles {
     init {
         require(batchSize > 0) { "batchSize must be positive" }
     }
@@ -94,6 +96,19 @@ internal class LocalProvider(
     override suspend fun stat(path: FsPath): FsResult<Entry> =
         io {
             resolve(path).andThen { file -> entryAt(file, path.name.orEmpty()) }
+        }
+
+    override suspend fun shareSource(path: FsPath): FsResult<ShareSource> =
+        io {
+            resolve(path).andThen { file ->
+                entryAt(file, path.name.orEmpty()).andThen { entry ->
+                    if (entry.kind == Entry.Kind.File) {
+                        FsResult.Ok(ShareSource.LocalFile(file.toFile()))
+                    } else {
+                        FsResult.Err(FsError.Unsupported)
+                    }
+                }
+            }
         }
 
     override suspend fun openRead(

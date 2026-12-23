@@ -58,13 +58,12 @@ class BrowserViewModelTest : BrowserViewModelFixture() {
         }
 
     @Test
-    fun `opening a file does nothing yet, and back at the root does nothing`() =
+    fun `back at the root does nothing`() =
         runTest(main.dispatcher) {
             provider.addFolder(home, file("notes.md"))
             val viewModel = viewModel()
             val before = viewModel.state.value
 
-            viewModel.open("notes.md")
             viewModel.send(PaneIntent.Back)
 
             assertEquals(before, viewModel.state.value)
