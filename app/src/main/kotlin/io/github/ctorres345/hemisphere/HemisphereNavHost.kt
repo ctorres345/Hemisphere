@@ -17,7 +17,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
-import io.github.ctorres345.hemisphere.feature.trash.TrashScreen
+import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
 
 /**
  * The app back stack (architecture §7). It is saved across rotation and process death. Access is
@@ -68,7 +68,12 @@ fun HemisphereNavHost(
                         onBack = { backStack.close(SettingsKey) },
                     )
                 }
-                entry<TrashKey> { TrashScreen(onBack = { backStack.close(TrashKey) }) }
+                entry<TrashKey> {
+                    TrashRoute(
+                        viewModel = hiltViewModel(),
+                        onBack = { backStack.close(TrashKey) },
+                    )
+                }
             },
     )
 }

@@ -25,6 +25,21 @@ fun HemisphereSnackbarHost(
     SnackbarHost(hostState = hostState, modifier = modifier) { data -> HemisphereSnackbar(data.visuals.message) }
 }
 
+/**
+ * Shows [text] in place of the message showing. [onGone] runs when it is done, and also when the screen leaves
+ * before that, so a message never shows again on return.
+ */
+suspend fun SnackbarHostState.showOnce(
+    text: String,
+    onGone: () -> Unit,
+) {
+    try {
+        showSnackbar(text)
+    } finally {
+        onGone()
+    }
+}
+
 /** One snackbar. `internal` for its goldens: [HemisphereSnackbarHost] fades it in and out. */
 @Composable
 internal fun HemisphereSnackbar(
