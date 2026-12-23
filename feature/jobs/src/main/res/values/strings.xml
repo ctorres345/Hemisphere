@@ -18,6 +18,11 @@
         <item quantity="one">%1$d operation. Open queue</item>
         <item quantity="other">%1$d operations. Open queue</item>
     </plurals>
+    <string name="queue_chip_waiting">%1$d · Waiting for answer</string>
+    <plurals name="queue_chip_label_waiting">
+        <item quantity="one">%1$d operation. Waiting for answer. Open question</item>
+        <item quantity="other">%1$d operations. Waiting for answer. Open question</item>
+    </plurals>
     <plurals name="queue_copy">
         <item quantity="one">Copying %1$d item</item>
         <item quantity="other">Copying %1$d items</item>
@@ -114,6 +119,7 @@
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
     <string name="queue_waiting_answer">Waiting for answer</string>
+    <string name="queue_answer">Answer</string>
     <string name="queue_needs_card">Needs this card</string>
     <string name="queue_needs_card_hint">Put the card back, then resume.</string>
     <string name="queue_confirm_card_hint">Is the card that is in now the one this operation was using?</string>
@@ -125,4 +131,36 @@
     <string name="queue_pause">Pause: %1$s</string>
     <string name="queue_resume">Resume: %1$s</string>
     <string name="queue_cancel">Cancel: %1$s</string>
+    <!-- The conflict sheet: a name that is already taken where an operation writes. -->
+    <string name="conflict_title_file">A file with this name already exists</string>
+    <string name="conflict_title_folder">A folder with this name already exists</string>
+    <string name="conflict_title_unknown">This name is already taken</string>
+    <!-- What the operation does with the incoming file or folder; %1$s is a folder name. -->
+    <string name="conflict_copy">Copying</string>
+    <string name="conflict_copy_to">Copying to %1$s</string>
+    <string name="conflict_move">Moving</string>
+    <string name="conflict_move_to">Moving to %1$s</string>
+    <string name="conflict_restore">Restoring</string>
+    <string name="conflict_restore_to">Restoring to %1$s</string>
+    <string name="conflict_rename">Renaming</string>
+    <string name="conflict_rename_in">Renaming in %1$s</string>
+    <!-- The two cards: what is there now, and what comes in. -->
+    <string name="conflict_existing">Already there</string>
+    <string name="conflict_existing_in">Already in %1$s</string>
+    <string name="conflict_copy_in">Copying in</string>
+    <string name="conflict_move_in">Moving in</string>
+    <string name="conflict_folder">Folder</string>
+    <string name="conflict_no_details">No details available</string>
+    <!-- The incoming one, compared with the one that is there. -->
+    <string name="conflict_newer">Newer</string>
+    <string name="conflict_older">Older</string>
+    <string name="conflict_larger">Larger</string>
+    <string name="conflict_apply_to_all">Do this for all remaining conflicts</string>
+    <string name="conflict_replace_hint">Replace moves the old file to Trash.</string>
+    <string name="conflict_replace_permanent">Replace deletes the old file for good. This storage has no Trash.</string>
+    <!-- %1$s is a new name, as "game (2).gba". -->
+    <string name="conflict_keep_both_hint">Keep both saves the incoming one as %1$s.</string>
+    <string name="conflict_skip">Skip</string>
+    <string name="conflict_replace">Replace</string>
+    <string name="conflict_keep_both">Keep both</string>
 </resources>

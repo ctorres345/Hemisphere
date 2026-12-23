@@ -465,6 +465,27 @@
         "unit": "px"
       },
       "$description": "Height of a text button (prototype .btn)."
+    },
+    "checkbox": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      },
+      "$description": "The box of a checkbox row (prototype .box)."
+    },
+    "compareGap": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Gap between the lines of a card in the conflict sheet (prototype .cmp > div)."
+    },
+    "compareIcon": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$description": "The icon before Newer or Larger in the conflict sheet (prototype .cmp .tag svg)."
     }
   }
 }

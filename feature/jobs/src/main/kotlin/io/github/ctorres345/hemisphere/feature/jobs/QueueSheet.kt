@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,19 +55,26 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 
-/**
- * The queue sheet: a bottom sheet on a phone, a centered dialog on a handheld (prototype `.sheet`). Both are
- * windows of their own, so they trap focus, close on Back, and hand focus back to the chip.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The queue sheet in its window. */
 @Composable
 internal fun QueueSheet(
     state: QueueUiState,
     onIntent: (QueueIntent) -> Unit,
+) = JobSheet(onClose = { onIntent(QueueIntent.Close) }) { QueueSheetContent(state, onIntent, it) }
+
+/**
+ * The window of the queue sheet and the conflict sheet: a bottom sheet on a phone, a centered dialog on a
+ * handheld (prototype `.sheet`). Both are windows of their own, so they trap focus, close on Back, and hand
+ * focus back to the chip. [content] puts the modifier it gets on its root.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun JobSheet(
+    onClose: () -> Unit,
+    content: @Composable (Modifier) -> Unit,
 ) {
     val window = LocalWindowInfo.current.containerSize
     val (width, height) = with(LocalDensity.current) { window.width.toDp() to window.height.toDp() }
-    val onClose = { onIntent(QueueIntent.Close) }
     val colors = HemisphereTheme.colors
     if (width >= HemisphereSizes.dualMinWidth) {
         Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -80,7 +88,7 @@ internal fun QueueSheet(
                         .heightIn(max = height * MAX_SHARE_OF_WINDOW)
                         .reportsInput(),
             ) {
-                QueueSheetContent(state, onIntent, Modifier.padding(top = HemisphereSpacing.l))
+                content(Modifier.padding(top = HemisphereSpacing.l))
             }
         }
     } else {
@@ -92,7 +100,7 @@ internal fun QueueSheet(
             contentColor = colors.textPrimary,
             dragHandle = { Grab() },
         ) {
-            QueueSheetContent(state, onIntent, Modifier.heightIn(max = height * MAX_SHARE_OF_WINDOW).reportsInput())
+            content(Modifier.heightIn(max = height * MAX_SHARE_OF_WINDOW).reportsInput())
         }
     }
 }
@@ -111,7 +119,8 @@ internal fun Grab() {
 
 /**
  * What the sheet holds: the active jobs, then the finished ones with Clear, then Close. With a gamepad or a
- * keyboard, focus starts on the first job's Pause or Resume. When the focused button goes away (its job ended,
+ * keyboard, focus starts on the first job's Pause, Resume or Answer, or on those of the job whose question the
+ * user just left. When the focused button goes away (its job ended,
  * say), focus moves to Close: never to a Cancel that the user did not choose.
  */
 @Composable
@@ -132,6 +141,7 @@ internal fun QueueSheetContent(
             close.requestFocusOnceLaidOut()
         }
     }
+    val startRow = state.active.indexOfFirst { it.state.id == state.startOn }.coerceAtLeast(0)
     val title = stringResource(R.string.queue_title)
     Column(
         modifier =
@@ -153,13 +163,15 @@ internal fun QueueSheetContent(
         if (state.changeFailed) ChangeFailed()
         LazyColumn(
             Modifier.weight(1f, fill = false),
+            // The rows come after the "In progress" label.
+            state = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 0) 0 else startRow + 1),
             contentPadding = PaddingValues(horizontal = FOCUS_RING_CLEARANCE),
         ) {
-            activeJobs(state.active, onIntent, first) {
+            activeJobs(state.active, onIntent, startRow, first) {
                 LaunchedEffect(showsFocus) {
                     if (showsFocus && !started) {
                         starting = true
-                        (if (state.active.first().offersMoreThanCancel) first else close).requestFocusOnceLaidOut()
+                        (if (state.active[startRow].offersMoreThanCancel) first else close).requestFocusOnceLaidOut()
                         starting = false
                         started = true
                     }
@@ -176,7 +188,7 @@ internal fun QueueSheetContent(
 }
 
 @Composable
-private fun ChangeFailed() {
+internal fun ChangeFailed() {
     IconStateLabel(
         Tone.Danger,
         R.string.queue_change_failed,
@@ -184,7 +196,7 @@ private fun ChangeFailed() {
     )
 }
 
-private suspend fun FocusRequester.requestFocusOnceLaidOut() {
+internal suspend fun FocusRequester.requestFocusOnceLaidOut() {
     withFrameNanos {}
     requestFocus()
 }
@@ -192,8 +204,9 @@ private suspend fun FocusRequester.requestFocusOnceLaidOut() {
 private fun LazyListScope.activeJobs(
     jobs: List<ObservedJob>,
     onIntent: (QueueIntent) -> Unit,
-    firstButton: FocusRequester,
-    onFirstRow: @Composable () -> Unit,
+    startRow: Int,
+    startButton: FocusRequester,
+    onStartRow: @Composable () -> Unit,
 ) {
     item(key = "active") {
         if (jobs.isEmpty()) {
@@ -203,8 +216,9 @@ private fun LazyListScope.activeJobs(
         }
     }
     itemsIndexed(jobs, key = { _, job -> job.state.id.value }) { index, job ->
-        if (index == 0) onFirstRow() else RowDivider()
-        ActiveJobRow(job, onIntent, startButton = firstButton.takeIf { index == 0 })
+        if (index > 0) RowDivider()
+        if (index == startRow) onStartRow()
+        ActiveJobRow(job, onIntent, startButton = startButton.takeIf { index == startRow })
     }
 }
 

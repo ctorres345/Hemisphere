@@ -57,7 +57,7 @@ class RenameConflictTest {
             kit.memory.putFile(kit.root.child("b (2).txt"), OTHER)
             val id = kit.queue.enqueue(kit.rename(a, "b.txt")).id()
 
-            kit.queue.answer(id, KeepBoth)
+            assertEquals("b (3).txt", kit.queue.answer(id, KeepBoth).keepBothName)
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("b (2).txt", "b (3).txt", "b.txt"), kit.names())

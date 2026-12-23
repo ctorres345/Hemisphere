@@ -285,11 +285,16 @@ PHONE (Single)                         HANDHELD (Dual)
   tabs and places: `⧉ 3 items · 1.2 GB  [Paste here]  ✕`.
 - Drag and drop between panes on touch.
 - **Conflicts**: one sheet with Skip / Replace / Keep both + "apply to all", comparing size
-  and date side by side.
+  and date side by side. It opens from the chip, from Answer in the queue sheet and from Answer in the
+  notification, never by itself. Only the choices the conflict offers have a button; Keep both is the primary one and
+  has the first focus. It says what Replace does with the old file (in `danger` where there is no Trash) and the
+  name Keep both would give. "Do this for all remaining conflicts" starts unticked, as the job does not know
+  how many are left. Closing the sheet leaves the job waiting and shows the queue sheet.
 - **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause,
   or cancel) and a system notification. The chip has its own row above every screen, at the end, only while
   a job is queued, running, paused or waiting; it covers nothing. The list is a bottom sheet on a phone and a
-  centered 520dp dialog on a handheld. A job that needs the user says so in words with an icon: "Waiting for
+  centered 520dp dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place
+  of the percent, and opens that question over the list. A job that needs the user says so in words with an icon: "Waiting for
   answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
@@ -407,7 +412,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
 | Pane | "Left pane, active" / "Right pane" |
 | Tab chip | "ROMs, tab 1 of 2, selected" |
-| Progress chip | "2 operations, 46 percent. Open queue" |
+| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question" |
 | Accent swatch | its color name ("Teal"), as a radio button |
 | File-type icon | not read (the type is in the name and the row label) |
 

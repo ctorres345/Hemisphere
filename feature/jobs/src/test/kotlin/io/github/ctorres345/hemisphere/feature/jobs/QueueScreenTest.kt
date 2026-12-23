@@ -29,6 +29,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -70,6 +71,16 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `the chip says that a job waits for an answer`() {
+        state = JobSamples.state(JobSamples.running, JobSamples.waiting).copy(sheetOpen = false)
+        showFrame()
+
+        val label = "2 operations. Waiting for answer. Open question"
+        compose.onNodeWithContentDescription(label).assertIsDisplayed()
+        compose.onNodeWithText("2 · Waiting for answer", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `the open sheet shows over the screen on a phone and on a handheld`() {
         state = JobSamples.state(JobSamples.running)
         showFrame()
@@ -88,6 +99,7 @@ class QueueScreenTest {
     fun `each state offers its own actions`() {
         state = with(JobSamples) { state(running, paused, confirmCard, waiting, done) }
         showSheet()
+        compose.onNodeWithText("Answer").performClick()
 
         compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").performClick()
         compose.onNodeWithText("Same card, resume").performClick()
@@ -100,6 +112,7 @@ class QueueScreenTest {
         val expected =
             with(JobSamples) {
                 listOf(
+                    QueueIntent.ShowQuestion(waiting.state.id),
                     QueueIntent.Pause(running.state.id),
                     QueueIntent.ConfirmCard(confirmCard.state.id),
                     QueueIntent.Cancel(waiting.state.id),
@@ -139,10 +152,34 @@ class QueueScreenTest {
     @Test
     fun `a sheet whose first job only offers Cancel starts on Close`() {
         mode = InputMode.Gamepad
+        val noQuestion = JobSamples.waiting.copy(state = JobSamples.waiting.state.copy(conflict = null))
+        state = JobSamples.state(noQuestion, JobSamples.running)
+        showSheet()
+
+        compose.onNodeWithText("Answer").assertDoesNotExist()
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `a sheet whose first job waits for an answer starts on that button`() {
+        mode = InputMode.Gamepad
         state = JobSamples.state(JobSamples.waiting, JobSamples.running)
         showSheet()
 
-        compose.onNodeWithText("Close").assertIsFocused()
+        compose.onNodeWithText("Answer").assertIsFocused()
+    }
+
+    @Test
+    fun `after a question the sheet starts on that job, also far down the list`() {
+        mode = InputMode.Gamepad
+        val others = (10L..40L).map { ObservedJob(JobSamples.job(it, JobKind.Move, JobStatus.Queued)) }
+        state =
+            JobSamples
+                .state(*others.toTypedArray(), JobSamples.waiting)
+                .copy(startOn = JobSamples.waiting.state.id)
+        showSheet()
+
+        compose.onNodeWithText("Answer").assertIsFocused().assertIsDisplayed()
     }
 
     @Test

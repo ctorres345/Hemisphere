@@ -125,7 +125,7 @@ internal class NameConflicts(
             return when (asked?.choice) {
                 ConflictChoice.KeepBoth -> {
                     asked.keptName?.takeIf { keyOf(it) !in refused }?.let { Placement.Write(it, keptBefore = true) }
-                        ?: keepBoth()
+                        ?: keepBoth(freeName())
                 }
 
                 ConflictChoice.Skip -> {
@@ -185,24 +185,28 @@ internal class NameConflicts(
                     existing = there?.asConflictSide(),
                     canReplace = replaceable,
                     permanent = replaceable && !volumeHasTrash(path),
+                    keepBothName = freeName(),
                 )
             beforeAsking()
             return when (job.ask(details)) {
                 ConflictChoice.Skip -> Placement.Skip
                 ConflictChoice.Replace -> Placement.Write(entry.name, details, details.existing)
-                ConflictChoice.KeepBoth -> keepBoth()
+                ConflictChoice.KeepBoth -> keepBoth(details.keepBothName)
             }
         }
 
-        private suspend fun keepBoth(): Placement {
-            val taken = namesIn(entry.parent).orEmpty().keys
-            val name =
-                KeepBothNames.next(entry.name, entry.side.kind, limits) {
-                    val key = keyOf(it)
-                    key in taken || key in refused
-                } ?: return Placement.NoName
+        private suspend fun keepBoth(name: String?): Placement {
+            if (name == null) return Placement.NoName
             job.keepName(entry.source, name)
             return Placement.Write(name)
+        }
+
+        private suspend fun freeName(): String? {
+            val taken = namesIn(entry.parent).orEmpty().keys
+            return KeepBothNames.next(entry.name, entry.side.kind, limits) {
+                val key = keyOf(it)
+                key in taken || key in refused
+            }
         }
 
         private fun keyOf(name: String) = limits.nameKey(entry.parent, name)

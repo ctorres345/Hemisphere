@@ -106,6 +106,13 @@ internal fun ActiveJobRow(
                 modifier = goOnButton.align(Alignment.End),
             )
         }
+        if (job.offersAnswer) {
+            SheetButton(
+                text = stringResource(R.string.queue_answer),
+                onClick = { onIntent(QueueIntent.ShowQuestion(id)) },
+                modifier = goOnButton.align(Alignment.End),
+            )
+        }
     }
 }
 
@@ -118,9 +125,12 @@ private val ObservedJob.offersConfirm: Boolean
 private val ObservedJob.offersResume: Boolean
     get() = state.status == JobStatus.Paused && !offersConfirm
 
+private val ObservedJob.offersAnswer: Boolean
+    get() = question() != null
+
 /** Whether the job's row has a button other than Cancel, for focus to start on. */
 internal val ObservedJob.offersMoreThanCancel: Boolean
-    get() = offersPause || offersResume || offersConfirm
+    get() = offersPause || offersResume || offersConfirm || offersAnswer
 
 /** A job that ended: how it ended, then its size and folders. It takes focus, so a gamepad can scroll to it. */
 @Composable
@@ -258,20 +268,36 @@ private fun JobButton(
     }
 }
 
-/** An outlined text button (prototype `.btn`). */
+internal enum class ButtonLook { Plain, Primary, Danger }
+
+/** An outlined text button (prototype `.btn`), or a filled one for the choice to prefer (`.btn.primary`). */
 @Composable
 internal fun SheetButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    look: ButtonLook = ButtonLook.Plain,
 ) {
+    val colors = HemisphereTheme.colors
+    val content =
+        when (look) {
+            ButtonLook.Plain -> colors.textPrimary
+            ButtonLook.Primary -> colors.accent.onFill
+            ButtonLook.Danger -> colors.danger
+        }
+    val border = if (look == ButtonLook.Primary) colors.accent.fill else colors.borderStrong
     // Material would reserve 48dp around the 40dp button and the ring would float; touch reaches 48dp anyway.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         OutlinedButton(
             onClick = onClick,
             shape = HemisphereShapes.row,
-            border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textPrimary),
+            border = BorderStroke(HemisphereSizes.border, border),
+            colors =
+                if (look == ButtonLook.Primary) {
+                    ButtonDefaults.outlinedButtonColors(containerColor = colors.accent.fill, contentColor = content)
+                } else {
+                    ButtonDefaults.outlinedButtonColors(contentColor = content)
+                },
             contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
             modifier =
                 modifier
