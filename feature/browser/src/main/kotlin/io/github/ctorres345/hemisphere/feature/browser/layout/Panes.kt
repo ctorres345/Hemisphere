@@ -172,8 +172,8 @@ private fun Modifier.focusableAsWhole(whole: Boolean) = if (whole) focusRing().f
 
 /**
  * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the
- * selection row, if any), then the folder name and the sort button: 48dp high
- * for touch, 40dp for a gamepad.
+ * selection row, if any), then the folder name and the sort button: 48dp high for touch, 40dp for a
+ * gamepad.
  */
 @Composable
 private fun PaneHeader(
@@ -189,7 +189,8 @@ private fun PaneHeader(
         PaneAccentBar(active)
         above()
         Row(
-            modifier = Modifier.fillMaxWidth().height(height),
+            // Inset like the rows: a button past their edge would take the D-pad's way to the other pane.
+            modifier = Modifier.fillMaxWidth().height(height).padding(end = HemisphereSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

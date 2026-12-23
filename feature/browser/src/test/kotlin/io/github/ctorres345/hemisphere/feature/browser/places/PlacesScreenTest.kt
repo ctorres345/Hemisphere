@@ -40,6 +40,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -138,7 +139,7 @@ class PlacesScreenTest {
             state.panes
                 .getValue(pane)
                 .tab.folder
-        val listing = Listing(folders.map { Entry(it, Entry.Kind.Folder) }, complete = true)
+        val listing = Listing(folders.map { Entry(it, Entry.Kind.Folder) }, complete = true, sort = FolderSort.DEFAULT)
         state = reduce(state, BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, listing)))
         compose.waitForIdle()
     }
@@ -345,6 +346,18 @@ class PlacesScreenTest {
     }
 
     @Test
+    fun `the D-pad goes from a row to the row beside it in the other pane`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithText("Download").requestFocus()
+
+        press(Key.DirectionRight)
+        compose.onNodeWithText("Saves").assertIsFocused()
+
+        press(Key.DirectionLeft)
+        compose.onNodeWithText("Download").assertIsFocused()
+    }
+
+    @Test
     fun `the D-pad reaches an empty pane in Dual`() {
         show(PaneLayout.Dual, InputMode.Gamepad)
         state = state.copy(shell = state.shell.copy(activePane = PaneId.Right))
@@ -364,10 +377,31 @@ class PlacesScreenTest {
         clickableRow("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").requestFocus()
 
-        press(Key.Tab)
-        compose.onNodeWithText("Albums").assertIsFocused()
+        // Each pane's header has its sort button above the rows.
         repeat(2) { press(Key.Tab) }
+        compose.onNodeWithText("Albums").assertIsFocused()
+        repeat(3) { press(Key.Tab) }
         compose.onNodeWithText("ROMs").assertIsFocused()
+    }
+
+    @Test
+    fun `a sort menu open on a removed card does not come back over home`() {
+        show(PaneLayout.Single)
+        val card =
+            state.places
+                .first { it.volume.id == sdCard }
+                .volume
+                .root()
+        state = reduce(state, BrowserResult.Pane(PaneId.Left, PaneResult.Opened(card, leaving = null)))
+        list("Games")
+        tap("Sort")
+        compose.onNodeWithText("Ascending").assertIsDisplayed()
+
+        val home = PlacesSamples.home
+        state = reduce(state, BrowserResult.Pane(PaneId.Left, PaneResult.VolumesChanged(setOf(home.volume), home)))
+        list("Albums")
+
+        compose.onNodeWithText("Ascending").assertDoesNotExist()
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 
 import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.Volume
@@ -50,7 +51,12 @@ internal object PlacesSamples {
         listOf(
             TabState(
                 backStack = listOf(folder),
-                listing = Listing(folders.map { Entry(it, Entry.Kind.Folder) }, complete = true),
+                listing =
+                    Listing(
+                        folders.map { Entry(it, Entry.Kind.Folder) },
+                        complete = true,
+                        sort = FolderSort.DEFAULT,
+                    ),
             ),
         ),
     )
