@@ -346,6 +346,8 @@ class PlacesScreenTest {
     }
 
     @Test
+    // 420dpi rounds the header's button a pixel wider than the rows are inset; hdpi does not.
+    @Config(qualifiers = "w960dp-h540dp-land-420dpi")
     fun `the D-pad goes from a row to the row beside it in the other pane`() {
         show(PaneLayout.Dual, InputMode.Gamepad)
         compose.onNodeWithText("Download").requestFocus()

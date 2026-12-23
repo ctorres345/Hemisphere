@@ -189,8 +189,8 @@ private fun PaneHeader(
         PaneAccentBar(active)
         above()
         Row(
-            // Inset like the rows: a button past their edge would take the D-pad's way to the other pane.
-            modifier = Modifier.fillMaxWidth().height(height).padding(end = HemisphereSpacing.xs),
+            // Inset more than the rows: a button at their edge would take the D-pad's way to the other pane.
+            modifier = Modifier.fillMaxWidth().height(height).padding(end = HemisphereSpacing.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
