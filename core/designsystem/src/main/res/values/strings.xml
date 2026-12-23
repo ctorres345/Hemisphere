@@ -9,4 +9,6 @@
     <string name="designsystem_hint_pane">Pane</string>
     <string name="designsystem_glyph_l1" translatable="false">L1</string>
     <string name="designsystem_glyph_r1" translatable="false">R1</string>
+    <!-- The button that closes a dialog and does nothing. -->
+    <string name="designsystem_cancel">Cancel</string>
 </resources>
