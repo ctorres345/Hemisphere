@@ -1,6 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.ConflictId
+import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 
@@ -10,23 +12,90 @@ fun reduce(
     result: QueueResult,
 ): QueueUiState =
     when (result) {
-        is QueueResult.JobsLoaded -> state.withJobs(result.jobs)
-        QueueResult.SheetOpened -> state.copy(sheetOpen = true, changeFailed = false)
-        QueueResult.SheetClosed -> state.copy(sheetOpen = false, changeFailed = false)
-        is QueueResult.ChangeEnded -> state.copy(changeFailed = !result.saved)
+        is QueueResult.JobsLoaded -> {
+            state.withJobs(result.jobs)
+        }
+
+        QueueResult.SheetOpened -> {
+            state.withSheet(
+                state.active
+                    .firstOrNull { it.question() != null }
+                    ?.state
+                    ?.id,
+            )
+        }
+
+        QueueResult.SheetClosed -> {
+            state.copy(sheetOpen = false, changeFailed = false, question = null, startOn = null, following = null)
+        }
+
+        is QueueResult.ChangeEnded -> {
+            state.copy(changeFailed = !result.saved, following = null)
+        }
+
+        is QueueResult.QuestionShown -> {
+            state.withSheet(result.id)
+        }
+
+        QueueResult.QuestionLeft -> {
+            state.copy(question = null, changeFailed = false, following = null)
+        }
+
+        is QueueResult.ApplyToAllSet -> {
+            state.copy(question = state.question?.copy(applyToAll = result.on))
+        }
+
+        is QueueResult.Answered -> {
+            state.withAnswer(result)
+        }
     }
 
-private fun QueueUiState.withJobs(jobs: List<ObservedJob>): QueueUiState {
+/** Opens the queue sheet, with what job [id] asks over it. Before the jobs are loaded [withJobs] adds the question. */
+private fun QueueUiState.withSheet(id: JobId?): QueueUiState =
+    copy(
+        sheetOpen = true,
+        changeFailed = false,
+        question = active.firstOrNull { it.state.id == id }?.question(),
+        startOn = id,
+        following = null,
+    )
+
+/** The answered job's next question takes the place of this one, as in the prototype. */
+private fun QueueUiState.withAnswer(answer: QueueResult.Answered): QueueUiState {
+    val onScreen = question?.takeIf { it.conflict.id == answer.conflict }
+    val closed = copy(question = question.takeIf { onScreen == null }, changeFailed = false)
+    if (!answer.taken) return closed
+    return closed
+        .copy(answered = answer.conflict, following = onScreen?.job?.id)
+        .withJobs(finished.asReversed() + active)
+}
+
+private fun QueueUiState.withJobs(read: List<ObservedJob>): QueueUiState {
+    val jobs = read.map { it.withoutAnswered(answered) }
     val (finished, active) = jobs.partition { it.state.status.isFinished }
     val percent = active.map { it.state.progress }.percentOfCountedJobs()
+    val asked = active.mapNotNull { it.question() }
+    val open = question?.takeIf { open -> asked.any { it.conflict.id == open.conflict.id } }
+    val opensItself = if (loaded) following else startOn
+    val shown = open ?: asked.firstOrNull { it.job.id == opensItself }
     return copy(
         active = active,
         finished = finished.asReversed(),
-        chip = if (active.isEmpty()) null else ChipState(active.size, percent),
+        chip = if (active.isEmpty()) null else ChipState(active.size, percent, waiting = asked.isNotEmpty()),
+        question = shown,
+        following = following.takeIf { shown == null },
         announced = news(jobs) ?: announced?.takeIf { said -> jobs.any { it.isStillAt(said) } },
         loaded = true,
     )
 }
+
+/** An answered question is never offered again, also when a list read before the answer still has it. */
+private fun ObservedJob.withoutAnswered(answered: ConflictId?): ObservedJob =
+    if (answered != null && question()?.conflict?.id == answered) {
+        copy(state = state.copy(status = JobStatus.Running, conflict = null))
+    } else {
+        this
+    }
 
 /** The job whose step TalkBack should say, one that failed or needs the user first; null when there is none. */
 private fun QueueUiState.news(jobs: List<ObservedJob>): ObservedJob? {

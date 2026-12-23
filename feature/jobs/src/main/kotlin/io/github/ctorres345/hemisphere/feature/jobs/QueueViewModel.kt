@@ -7,12 +7,13 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.CancelJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ClearFinishedUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObserveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.ResolveConflictUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResumeJobUseCase
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Shows the job queue on every screen and passes the user's pause, resume and cancel to it. */
+/** Shows the job queue on every screen and passes the user's changes and conflict answers to it. */
 @HiltViewModel
 class QueueViewModel
     @Inject
@@ -22,6 +23,7 @@ class QueueViewModel
         private val resumeJob: ResumeJobUseCase,
         private val cancelJob: CancelJobUseCase,
         private val clearFinished: ClearFinishedUseCase,
+        private val resolveConflict: ResolveConflictUseCase,
     ) : MviViewModel<QueueUiState, QueueIntent, QueueResult>(QueueUiState(), ::reduce) {
         init {
             viewModelScope.launch {
@@ -38,19 +40,34 @@ class QueueViewModel
                 is QueueIntent.ConfirmCard -> change { resumeJob(intent.id, sameCard = true) }
                 is QueueIntent.Cancel -> change { cancelJob(intent.id) }
                 QueueIntent.ClearFinished -> change { clearFinished() }
+                is QueueIntent.ShowQuestion -> emit(QueueResult.QuestionShown(intent.id))
+                QueueIntent.AnswerLater -> emit(QueueResult.QuestionLeft)
+                is QueueIntent.SetApplyToAll -> emit(QueueResult.ApplyToAllSet(intent.on))
+                is QueueIntent.Answer -> answer(intent)
             }
         }
 
-        private fun change(action: suspend () -> Unit) {
+        private fun answer(answer: QueueIntent.Answer) =
+            save {
+                val taken = resolveConflict(answer.id, answer.conflict, answer.choice, answer.applyToAll)
+                QueueResult.Answered(answer.conflict, taken)
+            }
+
+        private fun change(action: suspend () -> Unit) =
+            save {
+                action()
+                QueueResult.ChangeEnded(saved = true)
+            }
+
+        private fun save(action: suspend () -> QueueResult) {
             viewModelScope.launch {
-                val saved =
+                val result =
                     try {
                         action()
-                        true
                     } catch (_: SQLiteException) {
-                        false
+                        QueueResult.ChangeEnded(saved = false)
                     }
-                emit(QueueResult.ChangeEnded(saved))
+                emit(result)
             }
         }
     }

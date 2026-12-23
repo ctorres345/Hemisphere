@@ -83,7 +83,11 @@ class JobNotifications
             if (job.status == JobStatus.WaitingForConflict) {
                 builder
                     .setContentText(context.getString(R.string.job_waiting))
-                    .addAction(0, context.getString(R.string.job_answer), openApp())
+                    .addAction(
+                        0,
+                        context.getString(R.string.job_answer),
+                        openApp(AnswerRequest.intent(context, job.id)),
+                    )
             } else {
                 val progress = job.progress
                 val done = progress.percent
@@ -166,11 +170,11 @@ class JobNotifications
                 .setContentIntent(openApp())
                 .setAutoCancel(true)
 
-        private fun openApp(): PendingIntent =
+        private fun openApp(intent: Intent = Intent(context, MainActivity::class.java)): PendingIntent =
             PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 

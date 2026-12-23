@@ -28,19 +28,21 @@ import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
 
 /**
  * Goldens of the progress chip in its row (`JobChip_*`) and of the queue sheet's content (`QueueSheet_states_*`:
  * running, waiting for its turn, paused, waiting for an answer, a card that is out, and done;
- * `QueueSheet_finished_*` and `QueueSheet_empty_*`), on a phone with
- * touch and a handheld with a gamepad. The sheet's own window is not drawn; `QueueScreenTest` opens it. Linux
- * renders only, recorded by CI: see docs/agents/screenshot-goldens.md.
+ * `QueueSheet_finished_*` and `QueueSheet_empty_*`) and of the conflict sheet's (`ConflictSheet_*`), on a
+ * phone with touch and a handheld with a gamepad. The sheet's own window is not drawn; `QueueScreenTest` and
+ * `ConflictScreenTest` open it. Linux renders only, recorded by CI: see docs/agents/screenshot-goldens.md.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -58,7 +60,7 @@ class QueueScreenshotTest(
         Phone(
             "w411dp-h914dp-port-hdpi",
             InputMode.Touch,
-            with(JobSamples) { listOf(running, queued, paused, waiting, confirmCard, done, failed) },
+            with(JobSamples) { listOf(running, queued, paused, waiting, confirmCard, done) },
         ),
         Handheld(
             "w960dp-h540dp-land-hdpi",
@@ -86,6 +88,30 @@ class QueueScreenshotTest(
         }
 
     @Test
+    fun chipWaiting() =
+        capture("JobChip_waiting") {
+            Box(Modifier.background(HemisphereTheme.colors.surfaceCanvas).padding(HemisphereSpacing.l)) {
+                JobChip(ChipState(jobs = 2, percent = 40, waiting = true), onClick = {})
+            }
+        }
+
+    /** A file onto a file, with its answer for all ticked. */
+    @Test
+    fun conflictFile() = captureConflict("file", JobSamples.onto(newFile, oldFile), applyToAll = true)
+
+    @Test
+    fun conflictFolder() =
+        captureConflict("folder", JobSamples.onto(JobSamples.folder(JobSamples.NEW), JobSamples.folder(JobSamples.OLD)))
+
+    /** A file onto a folder. */
+    @Test
+    fun conflictMixed() = captureConflict("mixed", JobSamples.onto(newFile, JobSamples.folder(JobSamples.OLD)))
+
+    /** A file onto a file on a volume without Trash. */
+    @Test
+    fun conflictPermanent() = captureConflict("permanent", JobSamples.onto(oldFile, newFile, permanent = true))
+
+    @Test
     fun sheet() = captureSheet("QueueSheet_states", JobSamples.state(*device.jobsThatFit.toTypedArray()))
 
     @Test
@@ -95,9 +121,23 @@ class QueueScreenshotTest(
     @Test
     fun emptySheet() = captureSheet("QueueSheet_empty", JobSamples.state())
 
+    private fun captureConflict(
+        name: String,
+        details: ConflictDetails,
+        applyToAll: Boolean = false,
+    ) {
+        val question = checkNotNull(JobSamples.asking(details).question()).copy(applyToAll = applyToAll)
+        captureSheet("ConflictSheet_$name") { ConflictSheetContent(question, changeFailed = false, onIntent = {}) }
+    }
+
     private fun captureSheet(
         name: String,
         state: QueueUiState,
+    ) = captureSheet(name) { QueueSheetContent(state, {}) }
+
+    private fun captureSheet(
+        name: String,
+        content: @Composable () -> Unit,
     ) = capture(name) {
         Box(
             Modifier.fillMaxSize().background(HemisphereTheme.colors.surfaceCanvas),
@@ -116,7 +156,7 @@ class QueueScreenshotTest(
                     }
                 Column(width, horizontalAlignment = Alignment.CenterHorizontally) {
                     if (device == Device.Phone) Grab()
-                    QueueSheetContent(state, {})
+                    content()
                 }
             }
         }
@@ -127,6 +167,8 @@ class QueueScreenshotTest(
         content: @Composable () -> Unit,
     ) {
         RuntimeEnvironment.setQualifiers(device.qualifiers)
+        // The conflict sheet shows times.
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         // Android gives a button no focus while the screen is in touch mode.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(device.input == InputMode.Touch)
         captureRoboImage(
@@ -138,6 +180,9 @@ class QueueScreenshotTest(
             }
         }
     }
+
+    private val oldFile = JobSamples.file(8_100_000, JobSamples.OLD)
+    private val newFile = JobSamples.file(8_400_000, JobSamples.NEW)
 
     companion object {
         @JvmStatic
