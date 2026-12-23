@@ -225,10 +225,16 @@ class ConflictScreenTest {
         show(JobSamples.state(JobSamples.waiting))
         compose.onNodeWithText("Keep both").assertIsFocused()
 
-        listOf("Do this for all remaining conflicts", "Skip", "Replace", "Keep both").forEach {
-            press(Key.Tab)
-            compose.onNodeWithText(it).assertIsFocused()
-        }
+        listOf("Do this for all remaining conflicts", "Skip", "Replace", "Keep both").forEach(::tabTo)
+
+        val source = listOfNotNull(JobSamples.waiting.state.conflict).map { it.details.source }
+        state = open(JobSamples.state(JobSamples.waiting.copy(state = JobSamples.waiting.state.copy(roots = source))))
+        listOf("Skip", "Replace", "Keep both").forEach(::tabTo)
+    }
+
+    private fun tabTo(text: String) {
+        press(Key.Tab)
+        compose.onNodeWithText(text).assertIsFocused()
     }
 
     private fun press(key: Key) {

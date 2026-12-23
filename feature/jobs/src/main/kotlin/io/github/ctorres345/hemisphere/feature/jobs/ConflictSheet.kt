@@ -75,12 +75,11 @@ internal fun ConflictSheetContent(
 ) {
     val details = question.conflict.details
     val showsFocus = LocalInputMode.current.showsFocus
-    val keepBoth = remember { FocusRequester() }
     val scroll = rememberScrollState()
-    val above = remember(scroll) { ScrollingStops(scroll) }
+    val stops = remember(scroll) { SheetStops(scroll) }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(showsFocus, hasFocus) {
-        if (showsFocus && !hasFocus) keepBoth.requestFocusOnceLaidOut()
+        if (showsFocus && !hasFocus) stops.keepBoth.requestFocusOnceLaidOut()
     }
     val title = stringResource(details.titleText)
     Column(
@@ -89,12 +88,12 @@ internal fun ConflictSheetContent(
                 .fillMaxWidth()
                 .semantics { paneTitle = title }
                 .onFocusChanged { hasFocus = it.hasFocus }
-                .focusProperties { onEnter = { if (!requestedFocusDirection.isTab) keepBoth.requestFocus() } }
+                .focusProperties { onEnter = { if (!requestedFocusDirection.isTab) stops.keepBoth.requestFocus() } }
                 .focusGroup()
                 .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
-        ScrollingPart(question, changeFailed, onIntent, above, Modifier.weight(1f, fill = false))
+        ScrollingPart(question, changeFailed, onIntent, stops, Modifier.weight(1f, fill = false))
         if (details.canReplace && details.permanent) {
             Box(Modifier.padding(horizontal = FOCUS_RING_CLEARANCE)) {
                 IconStateLabel(Tone.Danger, R.string.conflict_replace_permanent)
@@ -103,14 +102,14 @@ internal fun ConflictSheetContent(
         Answers(
             question,
             onIntent,
-            keepBoth,
+            stops,
             Modifier
                 .align(Alignment.End)
                 .padding(horizontal = FOCUS_RING_CLEARANCE)
                 // On a short screen the last thing above can be scrolled away, and the D-pad would skip it.
                 .focusProperties {
-                    onEnter = { if (!requestedFocusDirection.isTab) keepBoth.requestFocus() }
-                    onExit = { above.after(requestedFocusDirection, question)?.requestFocus() }
+                    onEnter = { if (!requestedFocusDirection.isTab) stops.keepBoth.requestFocus() }
+                    onExit = { stops.after(requestedFocusDirection, question)?.requestFocus() }
                 }.focusGroup(),
         )
     }
@@ -120,14 +119,16 @@ internal fun ConflictSheetContent(
 private val FocusDirection.isTab: Boolean
     get() = this == FocusDirection.Next || this == FocusDirection.Previous
 
-/** Where focus can go in the part of the sheet above the answers. */
+/** Where focus can be sent in the sheet. */
 @Stable
-private class ScrollingStops(
+private class SheetStops(
     val scroll: ScrollState,
 ) {
     val title = FocusRequester()
     val applyToAll = FocusRequester()
     val hints = FocusRequester()
+    val skip = FocusRequester()
+    val keepBoth = FocusRequester()
 
     /** Where focus goes from the answers: up to the one right above, or by Tab round to the first one. */
     fun after(
@@ -137,7 +138,7 @@ private class ScrollingStops(
         val checkbox = applyToAll.takeIf { question.mayAskAgain }
         return when (direction) {
             FocusDirection.Up -> hints.takeIf { scroll.scrolls && question.conflict.details.hasHints } ?: checkbox
-            FocusDirection.Next -> title.takeIf { scroll.scrolls } ?: checkbox
+            FocusDirection.Next -> title.takeIf { scroll.scrolls } ?: checkbox ?: skip
             else -> null
         }
     }
@@ -149,7 +150,7 @@ private fun ScrollingPart(
     question: ConflictQuestion,
     changeFailed: Boolean,
     onIntent: (QueueIntent) -> Unit,
-    stops: ScrollingStops,
+    stops: SheetStops,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -208,7 +209,7 @@ private fun WhatIsAsked(
 private fun Answers(
     question: ConflictQuestion,
     onIntent: (QueueIntent) -> Unit,
-    keepBoth: FocusRequester,
+    stops: SheetStops,
     modifier: Modifier = Modifier,
 ) {
     val details = question.conflict.details
@@ -221,7 +222,12 @@ private fun Answers(
             SheetButton(
                 text = stringResource(choice.buttonText),
                 onClick = { onIntent(question.answer(choice)) },
-                modifier = if (choice == ConflictChoice.KeepBoth) Modifier.focusRequester(keepBoth) else Modifier,
+                modifier =
+                    when (choice) {
+                        ConflictChoice.Skip -> Modifier.focusRequester(stops.skip)
+                        ConflictChoice.KeepBoth -> Modifier.focusRequester(stops.keepBoth)
+                        ConflictChoice.Replace -> Modifier
+                    },
                 look = choice.look(details.permanent),
             )
         }
