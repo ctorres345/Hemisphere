@@ -32,12 +32,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
@@ -52,33 +54,49 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.pane.returnFocusTo
+import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
+import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
+import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionActionBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
 fun BrowserRoute(
     viewModel: BrowserViewModel,
+    onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    BrowserScreen(state = state, onIntent = viewModel::onIntent, modifier = modifier, onOpenSettings = onOpenSettings)
+    BrowserScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+        modifier = modifier,
+        onOpenTrash = onOpenTrash,
+        onOpenSettings = onOpenSettings,
+    )
 }
 
 /**
  * Stateless: state in, intents out. Single shows the active pane; Dual shows both side by side, and
  * the toolbar toggle switches between them. System back clears the active pane's selection, else pops
  * its history; at its root folder with nothing selected the system handles back (architecture §7).
+ * Places is a drawer in Single and a rail in Dual (design-system §9).
  */
 @Composable
 fun BrowserScreen(
     state: BrowserUiState,
     onIntent: (BrowserIntent) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTrash: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val paneId = state.shell.activePane
@@ -94,24 +112,50 @@ fun BrowserScreen(
         remember(tab?.listing, tab?.selection, dual) { tab?.takeIf { !dual && it.selecting }?.selectionSummary() }
     val snackbars = remember { SnackbarHostState() }
     ShowMessage(state.message, snackbars, onIntent)
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
-        contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            if (singleSelection != null) {
-                SelectionTopBar(singleSelection, tab?.folder?.name, onPaneIntent)
-            } else {
-                BrowserTopBar(tab, dual, onIntent, onPaneIntent, onOpenSettings)
+    val placesUi = rememberPlacesUi(dual)
+    val activePane = placesUi.panes.getValue(paneId)
+    val onChoice = rememberOnChoice(placesUi, paneId, onIntent, onOpenTrash, onOpenSettings)
+    if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
+    val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
+    val volume = tab?.folder?.volume
+    Box(modifier.fillMaxSize().returnFocusTo(activePane.focus, enabled = dual || !placesUi.drawerOpen)) {
+        Scaffold(
+            // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                val name = tab?.folder?.let(state::nameOf)
+                if (singleSelection != null) {
+                    SelectionTopBar(singleSelection, name, onPaneIntent)
+                } else {
+                    val onOpenPlaces = {
+                        placesUi.drawerOpen = true
+                        onPlacesShown()
+                    }
+                    BrowserTopBar(
+                        name = name,
+                        dual = dual,
+                        onIntent = onIntent,
+                        places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
+                        sort = { if (tab != null) SortButton(tab, onPaneIntent) },
+                    )
+                }
+            },
+            snackbarHost = { HemisphereSnackbarHost(snackbars) },
+            bottomBar = {
+                val folder = tab?.folder
+                if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
+            },
+        ) { padding ->
+            Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
+                if (dual) {
+                    val overPanes = Modifier.zIndex(1f)
+                    PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown, modifier = overPanes)
+                }
+                val besideRail = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
+                Panes(state, onIntent, placesUi.panes, besideRail)
             }
-        },
-        snackbarHost = { HemisphereSnackbarHost(snackbars) },
-        bottomBar = {
-            val folder = tab?.folder
-            if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
-        },
-    ) { padding ->
-        Panes(state, onIntent, Modifier.padding(padding).consumeWindowInsets(padding))
+        }
+        if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
     }
 }
 
@@ -176,7 +220,7 @@ internal fun TabContent(
 
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
-            key(tab.backStack.size, tab.folder.key) {
+            key(tab.folder.key) {
                 EntryList(tab, onIntent = onIntent, modifier = modifier, position = position)
             }
         }

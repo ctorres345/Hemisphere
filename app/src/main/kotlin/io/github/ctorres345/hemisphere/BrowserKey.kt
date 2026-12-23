@@ -3,7 +3,7 @@ package io.github.ctorres345.hemisphere
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
-/** Top-level screens on the app back stack (architecture §7). Trash joins later. */
+/** Top-level screens on the app back stack (architecture §7). */
 @Serializable
 data object BrowserKey : NavKey
 
@@ -11,6 +11,10 @@ data object BrowserKey : NavKey
 @Serializable
 data object AccessKey : NavKey
 
-/** The Settings screen, opened from Browser's top bar until Places (HEM-56) holds the way in. */
+/** The Settings screen, opened from Places. */
 @Serializable
 data object SettingsKey : NavKey
+
+/** The Trash screen, opened from Places. */
+@Serializable
+data object TrashKey : NavKey

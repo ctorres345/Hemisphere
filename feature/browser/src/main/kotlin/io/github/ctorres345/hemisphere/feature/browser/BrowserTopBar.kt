@@ -20,19 +20,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
-import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
-import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
-import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
-/** The top bar: the open folder's name in Single, the app's name over both panes in Dual. */
+/**
+ * The top bar: in Single the [places] button, the open folder's [name] and the [sort] button; in Dual the
+ * app's name over both panes, as Places is the rail there and each pane's header sorts.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserTopBar(
-    tab: TabState?,
+    name: String?,
     dual: Boolean,
     onIntent: (BrowserIntent) -> Unit,
-    onPaneIntent: (PaneIntent) -> Unit,
-    onOpenSettings: () -> Unit,
+    places: @Composable () -> Unit,
+    sort: @Composable () -> Unit,
 ) {
     // Single: the folder's app bar (prototype `.appbar`). Dual: the lower top bar above both panes,
     // with a border under it (prototype `.topbar`).
@@ -44,24 +44,17 @@ internal fun BrowserTopBar(
                         if (dual) {
                             stringResource(R.string.browser_title_dual)
                         } else {
-                            tab?.folder?.name ?: stringResource(R.string.browser_home)
+                            name ?: stringResource(R.string.browser_home)
                         },
                     style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
+            navigationIcon = { if (!dual) places() },
             actions = {
-                if (!dual && tab != null) SortButton(tab, onPaneIntent)
+                if (!dual) sort()
                 LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) })
-                // Until Places (HEM-56) holds the way to Settings, the top bar does.
-                IconButton(onClick = onOpenSettings, modifier = Modifier.focusRing()) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = stringResource(R.string.browser_settings),
-                        tint = HemisphereTheme.colors.textSecondary,
-                    )
-                }
             },
             expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
@@ -72,6 +65,20 @@ internal fun BrowserTopBar(
                 color = HemisphereTheme.colors.borderDefault,
             )
         }
+    }
+}
+
+@Composable
+internal fun OpenPlacesButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier.focusRing()) {
+        Icon(
+            painter = painterResource(R.drawable.ic_menu),
+            contentDescription = stringResource(R.string.places_title),
+            tint = HemisphereTheme.colors.textSecondary,
+        )
     }
 }
 

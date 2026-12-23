@@ -37,7 +37,7 @@ class HemisphereThemeTest {
     fun `the chosen accent drives Material's primary slots`() {
         Accent.entries.forEach { accent ->
             val colors = ThemeStyle.Dark.palette().withAccent(accent)
-            val scheme = colors.toColorScheme(dark = true)
+            val scheme = colors.toColorScheme(ThemeStyle.Dark)
             assertEquals(accent.name, colors.accent.fill, scheme.primary)
             assertEquals(accent.name, colors.accent.onFill, scheme.onPrimary)
             assertEquals(accent.name, colors.accent.tint, scheme.primaryContainer)
@@ -48,7 +48,7 @@ class HemisphereThemeTest {
     fun `Material surfaces and outlines come from the theme tokens`() {
         ThemeStyle.entries.forEach { style ->
             val colors = style.palette().withAccent(Accent.Blue)
-            val scheme = colors.toColorScheme(dark = style.isDark)
+            val scheme = colors.toColorScheme(style)
             assertEquals(style.name, colors.surfaceCanvas, scheme.surface)
             assertEquals(style.name, colors.surfaceCanvas, scheme.background)
             assertEquals(style.name, colors.textPrimary, scheme.onSurface)

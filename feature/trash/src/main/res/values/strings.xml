@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trash_title">Trash</string>
+    <string name="trash_back">Back</string>
+    <string name="trash_coming">You can\'t see deleted files here yet.</string>
+</resources>

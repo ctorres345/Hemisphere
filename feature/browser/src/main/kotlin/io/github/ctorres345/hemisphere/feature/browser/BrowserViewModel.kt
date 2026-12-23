@@ -7,7 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
@@ -16,6 +18,7 @@ import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
+import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
@@ -47,6 +50,8 @@ import javax.inject.Inject
  * The layout follows the user's pin for the window's orientation, or the window width under Auto
  * (design-system §2). Only the shown panes are listed: a pane Single hides keeps its history but reads
  * nothing until it shows again.
+ *
+ * A pane whose volume is removed goes to the home folder (`reduce`), and is listed again there.
  */
 @HiltViewModel
 class BrowserViewModel
@@ -55,11 +60,13 @@ class BrowserViewModel
     constructor(
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
+        observePlaces: ObservePlacesUseCase,
         observeSettings: ObserveSettingsUseCase,
         observeVolumes: ObserveVolumesUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
+        private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
@@ -78,10 +85,16 @@ class BrowserViewModel
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private var openingResumeSeen = false
 
+        private val freeSpaceRefreshes =
+            MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(::list)
+            observePlaces(freeSpaceRefreshes)
+                .onEach { applyPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
+                .launchIn(viewModelScope)
             observeSettings()
                 .onEach {
                     settings = it
@@ -111,6 +124,18 @@ class BrowserViewModel
                     toggleLayout()
                 }
 
+                is BrowserIntent.OpenPlace -> {
+                    openPlace(intent)
+                }
+
+                is BrowserIntent.RequestGrant -> {
+                    requestVolumeGrant(intent.volume)
+                }
+
+                BrowserIntent.PlacesShown -> {
+                    freeSpaceRefreshes.tryEmit(Unit)
+                }
+
                 BrowserIntent.PathCopied -> {
                     emit(BrowserResult.PathCopied)
                 }
@@ -120,9 +145,34 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.Resumed -> {
-                    if (openingResumeSeen) resumes.tryEmit(Unit) else openingResumeSeen = true
+                    if (openingResumeSeen) {
+                        resumes.tryEmit(Unit)
+                        freeSpaceRefreshes.tryEmit(Unit)
+                    } else {
+                        openingResumeSeen = true
+                    }
                 }
             }
+        }
+
+        private fun applyPlaces(result: BrowserResult.PlacesChanged) {
+            val before = state.value.panes
+            emit(result)
+            val after = state.value
+            val sentHome = after.shownPanes.filter { after.panes[it]?.tab?.folder != before[it]?.tab?.folder }
+            sentHome.forEach(::list)
+        }
+
+        /** Opens a place's root in the active pane. Does nothing for a volume removed since, or already open there. */
+        private fun openPlace(intent: BrowserIntent.OpenPlace) {
+            val current = state.value
+            val place = current.places.firstOrNull { it.volume.id == intent.volume }
+            if (place == null || !place.volume.access.browsable) return
+            val root = place.volume.root()
+            val pane = current.shell.activePane
+            if (current.panes[pane]?.tab?.folder == root) return
+            emit(BrowserResult.Pane(pane, PaneResult.Opened(root, intent.leaving)))
+            list(pane)
         }
 
         /** Shows the layout the pin and window call for; lists a pane that shows, stops one that hides. */

@@ -1,0 +1,64 @@
+package io.github.ctorres345.hemisphere.feature.browser.places
+
+import io.github.ctorres345.hemisphere.core.domain.files.Place
+import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.ShellState
+import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+
+/** A Browser with internal storage (open in the active, left pane), an SD card and a USB drive. */
+internal object PlacesSamples {
+    private val INTERNAL = Volume(VolumeId("primary"), "Internal storage", Volume.Kind.Internal)
+    private val SD = Volume(VolumeId("sd"), "SD card", Volume.Kind.SdCard)
+    private val USB = Volume(VolumeId("usb"), "USB drive", Volume.Kind.Usb)
+
+    val home = INTERNAL.root()
+
+    fun state(
+        layout: PaneLayout,
+        sdAccess: Volume.Access = Volume.Access.Ready,
+    ) = BrowserUiState(
+        shell = ShellState(layout = layout),
+        panes =
+            mapOf(
+                PaneId.Left to pane(home, "Albums", "Download"),
+                PaneId.Right to pane(USB.root(), "ROMs", "Saves"),
+            ),
+        volumes = listOf(INTERNAL, SD.copy(access = sdAccess), USB),
+        places =
+            listOf(
+                Place(INTERNAL, freeBytes = 41_000_000_000),
+                Place(
+                    SD.copy(access = sdAccess),
+                    freeBytes = if (sdAccess.browsable) 212_000_000_000 else null,
+                ),
+                Place(USB, freeBytes = 8_000_000_000),
+            ),
+    )
+
+    private fun pane(
+        folder: FsPath,
+        vararg folders: String,
+    ) = PaneState(
+        listOf(
+            TabState(
+                backStack = listOf(folder),
+                listing =
+                    Listing(
+                        folders.map { Entry(it, Entry.Kind.Folder) },
+                        complete = true,
+                        sort = FolderSort.DEFAULT,
+                    ),
+            ),
+        ),
+    )
+}

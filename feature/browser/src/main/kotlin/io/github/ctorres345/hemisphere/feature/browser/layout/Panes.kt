@@ -1,16 +1,19 @@
 package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -20,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -30,6 +34,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
@@ -44,9 +49,11 @@ import io.github.ctorres345.hemisphere.feature.browser.TabContent
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbBarHeight
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.pane.holdFocusWithoutRows
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
@@ -61,6 +68,7 @@ import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 internal fun Panes(
     state: BrowserUiState,
     onIntent: (BrowserIntent) -> Unit,
+    handles: Map<PaneId, PaneHandle>,
     modifier: Modifier = Modifier,
 ) {
     val dual = state.shell.layout == PaneLayout.Dual
@@ -82,7 +90,7 @@ internal fun Panes(
                     tab,
                     PaneLook(dual, active, selectionRow, volume),
                     onIntent,
-                    Modifier.weight(1f),
+                    handles.getValue(id),
                 )
             }
         }
@@ -103,12 +111,12 @@ private data class PaneLook(
 
 /** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
 @Composable
-private fun Pane(
+private fun RowScope.Pane(
     id: PaneId,
     tab: TabState,
     look: PaneLook,
     onIntent: (BrowserIntent) -> Unit,
-    modifier: Modifier = Modifier,
+    handle: PaneHandle,
 ) {
     val onPaneIntent: (PaneIntent) -> Unit = remember(id, onIntent) { { onIntent(BrowserIntent.Pane(id, it)) } }
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
@@ -118,7 +126,8 @@ private fun Pane(
     val label = if (look.active) stringResource(R.string.browser_pane_active, name) else name
     Column(
         modifier =
-            modifier
+            Modifier
+                .weight(1f)
                 .fillMaxHeight()
                 // The Initial pass sees the touch before the row does, and leaves it to the row: a tap on a
                 // row of the inactive pane makes the pane active and opens the row.
@@ -128,6 +137,7 @@ private fun Pane(
                         activate()
                     }
                 }.onFocusChanged { if (it.hasFocus) activate() }
+                .focusGroup()
                 .semantics {
                     if (look.dual) {
                         isTraversalGroup = true
@@ -151,15 +161,18 @@ private fun Pane(
                 }
             }
         }
-        val position = remember { ListPosition() }
         PathRow(
             tab = tab,
             look = look,
-            position = position,
+            position = handle.position,
             onPathCopied = { onIntent(BrowserIntent.PathCopied) },
             onIntent = onPaneIntent,
         )
-        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, Modifier.weight(1f), position) }
+        SteppedDownText(enabled = !look.active) {
+            Box(Modifier.weight(1f).focusRequester(handle.focus).holdFocusWithoutRows(tab, look.dual)) {
+                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position)
+            }
+        }
     }
 }
 
@@ -179,7 +192,11 @@ private fun PathRow(
         remember(folder, position, onIntent) {
             { onIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
         }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        // The button is inset more than the rows: at their edge it would take the D-pad's way to the other pane.
+        modifier = if (look.dual) Modifier.padding(end = HemisphereSpacing.s) else Modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         SteppedDownText(enabled = !look.active) {
             Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
         }

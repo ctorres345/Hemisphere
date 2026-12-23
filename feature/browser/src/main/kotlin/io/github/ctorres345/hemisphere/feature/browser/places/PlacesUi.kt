@@ -1,0 +1,106 @@
+package io.github.ctorres345.hemisphere.feature.browser.places
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+
+/**
+ * What Places keeps on the screen and not in the state: whether the drawer is open, focus for the
+ * button that opens it, and a handle on each pane, so a choice can move focus there.
+ */
+internal class PlacesUi(
+    drawerOpen: MutableState<Boolean>,
+) {
+    var drawerOpen by drawerOpen
+    val button = FocusRequester()
+    val panes = PaneId.entries.associateWith { PaneHandle() }
+
+    fun closeDrawer() {
+        drawerOpen = false
+        button.requestFocus()
+    }
+}
+
+@Composable
+internal fun rememberPlacesUi(dual: Boolean): PlacesUi {
+    val drawerOpen = rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(dual) { if (dual) drawerOpen.value = false }
+    return remember { PlacesUi(drawerOpen) }
+}
+
+/**
+ * Does what the user chose, for the active [pane]. Remembered, so Places does not redraw each time a
+ * listing or the selection changes.
+ */
+@Composable
+internal fun rememberOnChoice(
+    ui: PlacesUi,
+    pane: PaneId,
+    onIntent: (BrowserIntent) -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenSettings: () -> Unit,
+): (PlaceChoice) -> Unit {
+    val focusManager = LocalFocusManager.current
+    return remember(ui, pane, onIntent, onOpenTrash, onOpenSettings, focusManager) {
+        { choice ->
+            if (choice.leavesPlaces) ui.drawerOpen = false
+            when (choice) {
+                is PlaceChoice.Open -> {
+                    val opened = ui.panes.getValue(pane)
+                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = opened.position.read()))
+                    focusManager.clearFocus()
+                    opened.focusWhenListed = true
+                }
+
+                is PlaceChoice.Grant -> {
+                    onIntent(BrowserIntent.RequestGrant(choice.volume))
+                }
+
+                PlaceChoice.Trash -> {
+                    onOpenTrash()
+                }
+
+                PlaceChoice.Settings -> {
+                    onOpenSettings()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * On a gamepad or keyboard, moves focus to the first row of a place opened from Places, once it is
+ * listed, or to [ifNoRows] when there is none (design-system §14).
+ */
+@Composable
+internal fun FocusWhenListed(
+    tab: TabState,
+    pane: PaneHandle,
+    ifNoRows: FocusRequester?,
+) {
+    val showsFocus = LocalInputMode.current.showsFocus
+    val listed = tab.listing.complete || tab.listing.entries.isNotEmpty()
+    DisposableEffect(pane) { onDispose { pane.focusWhenListed = false } }
+    LaunchedEffect(pane.focusWhenListed, listed) {
+        if (!pane.focusWhenListed || !listed) return@LaunchedEffect
+        awaitLayout()
+        pane.focusWhenListed = false
+        if (showsFocus && !pane.focus.requestFocus()) ifNoRows?.requestFocus()
+    }
+}
+
+private suspend fun awaitLayout() = withFrameNanos {}

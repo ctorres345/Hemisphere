@@ -44,7 +44,8 @@ internal fun SortButton(
     if (tab.lock.locked) return
     val colors = HemisphereTheme.colors
     val sort = tab.listing.sort
-    var open by remember { mutableStateOf(false) }
+    // Keyed by folder: a pulled card moves the pane home, where its open menu must not come back.
+    var open by remember(tab.folder) { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, enabled = sort != null, modifier = modifier.focusRing()) {
             Icon(

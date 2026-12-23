@@ -12,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
 /** The three themes (docs/design-system.md §5). AMOLED is the true-black dark theme. */
 enum class ThemeStyle {
@@ -39,7 +40,8 @@ fun HemisphereTheme(
     val colors = remember(style, accent) { style.palette().withAccent(accent) }
     CompositionLocalProvider(LocalHemisphereColors provides colors) {
         MaterialTheme(
-            colorScheme = remember(colors, style) { colors.toColorScheme(dark = style.isDark) },
+            colorScheme =
+                remember(colors, style) { colors.toColorScheme(style) },
             typography = materialTypography,
             shapes = materialShapes,
             content = content,
@@ -88,12 +90,32 @@ internal fun ThemeStyle.palette(): ThemePalette =
         ThemeStyle.Amoled -> ThemeTokens.amoled
     }
 
+private fun ThemeStyle.scrim(): Color =
+    when (this) {
+        ThemeStyle.Light -> {
+            ThemeTokens.light.colors.textPrimary
+                .copy(alpha = LIGHT_SCRIM)
+        }
+
+        ThemeStyle.Dark -> {
+            Color.Black.copy(alpha = DARK_SCRIM)
+        }
+
+        ThemeStyle.Amoled -> {
+            Color.Black.copy(alpha = AMOLED_SCRIM)
+        }
+    }
+
+private const val LIGHT_SCRIM = 0.32f
+private const val DARK_SCRIM = 0.56f
+private const val AMOLED_SCRIM = 0.7f
+
 /**
  * Material's slots in token terms: the accent drives primary, surfaces are flat (borders, not
  * shadows or tonal tint, design-system §4), and outlines are the two border tokens.
  */
-internal fun HemisphereColors.toColorScheme(dark: Boolean): ColorScheme {
-    val scheme = if (dark) darkColorScheme() else lightColorScheme()
+internal fun HemisphereColors.toColorScheme(style: ThemeStyle): ColorScheme {
+    val scheme = if (style.isDark) darkColorScheme() else lightColorScheme()
     return scheme.copy(
         primary = accent.fill,
         onPrimary = accent.onFill,
@@ -123,6 +145,7 @@ internal fun HemisphereColors.toColorScheme(dark: Boolean): ColorScheme {
         onErrorContainer = danger,
         outline = borderStrong,
         outlineVariant = borderDefault,
+        scrim = style.scrim(),
         surfaceBright = surfaceOverlay,
         surfaceDim = surfaceCanvas,
         surfaceContainerLowest = surfaceCanvas,
