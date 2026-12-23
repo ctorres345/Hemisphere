@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.Listing
 
 /**
@@ -9,23 +10,26 @@ import io.github.ctorres345.hemisphere.core.model.Listing
  * runs. A listing after a complete one is a new reading and is sorted whole.
  */
 internal class SortAsRead {
-    private var order: Comparator<Entry>? = null
+    private var sort = FolderSort.DEFAULT
+    private var order = sort.comparator()
     private var sorted = emptyList<Entry>()
     private var reading = false
 
     fun sorted(
         listing: Listing,
-        next: Comparator<Entry>,
+        next: FolderSort,
     ): Listing {
         val entries = listing.entries
+        val sameSort = next == sort
+        if (!sameSort) order = next.comparator()
         sorted =
-            if (reading && next === order && entries.size >= sorted.size) {
-                (sorted + entries.subList(sorted.size, entries.size)).sortedWith(next)
+            if (reading && sameSort && entries.size >= sorted.size) {
+                (sorted + entries.subList(sorted.size, entries.size)).sortedWith(order)
             } else {
-                entries.sortedWith(next)
+                entries.sortedWith(order)
             }
-        order = next
+        sort = next
         reading = !listing.complete
-        return listing.copy(entries = sorted)
+        return listing.copy(entries = sorted, sort = next)
     }
 }

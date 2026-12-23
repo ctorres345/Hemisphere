@@ -13,9 +13,13 @@ data class Entry(
     enum class Kind { Folder, File }
 }
 
-/** One emission of a folder listing: everything read so far, sorted, plus whether reading is done. */
+/**
+ * One emission of a folder listing: everything read so far, in the folder's saved [sort], plus whether
+ * reading is done. [sort] is null while the saved sort is not known yet.
+ */
 data class Listing(
     val entries: List<Entry>,
     val complete: Boolean,
     val error: FsError? = null,
+    val sort: FolderSort? = null,
 )

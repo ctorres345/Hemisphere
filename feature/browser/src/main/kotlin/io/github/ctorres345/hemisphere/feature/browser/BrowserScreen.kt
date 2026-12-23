@@ -102,7 +102,7 @@ fun BrowserScreen(
             if (singleSelection != null) {
                 SelectionTopBar(singleSelection, tab?.folder?.name, onPaneIntent)
             } else {
-                BrowserTopBar(tab, dual, onIntent, onOpenSettings)
+                BrowserTopBar(tab, dual, onIntent, onPaneIntent, onOpenSettings)
             }
         },
         snackbarHost = { HemisphereSnackbarHost(snackbars) },

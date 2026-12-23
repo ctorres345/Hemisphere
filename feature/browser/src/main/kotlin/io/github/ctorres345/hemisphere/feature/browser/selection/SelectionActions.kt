@@ -2,8 +2,6 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
@@ -13,11 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
-import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
+import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 @StringRes
@@ -61,16 +57,7 @@ internal fun SelectionMenu(
     actions: List<SelectionAction> = SelectionAction.entries,
     onSelectAll: (() -> Unit)? = null,
 ) {
-    // The prototype's `.menu`: the overlay surface, the sheet radius and a hairline border.
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        shape = HemisphereShapes.sheet,
-        containerColor = HemisphereTheme.colors.surfaceOverlay,
-        border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderDefault),
-        // The menu is its own window: report its input, so a tap in it hides the focus ring.
-        modifier = Modifier.reportsInput(),
-    ) {
+    BrowserMenu(expanded = expanded, onDismiss = onDismiss) {
         onSelectAll?.let { selectAll ->
             val colors = MenuDefaults.itemColors(leadingIconColor = HemisphereTheme.colors.textSecondary)
             MenuItem(R.string.selection_select_all, R.drawable.ic_select_all, colors) {
