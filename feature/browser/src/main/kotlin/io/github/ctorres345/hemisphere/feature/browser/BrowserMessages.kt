@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
+import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 
 /** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
 @Composable
@@ -23,11 +24,6 @@ internal fun ShowMessage(
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(shown.id) {
-        try {
-            snackbars.showSnackbar(text)
-        } finally {
-            // Also when the screen leaves before the time is up: the message must not show again on return.
-            currentOnIntent(BrowserIntent.MessageShown(shown.id))
-        }
+        snackbars.showOnce(text) { currentOnIntent(BrowserIntent.MessageShown(shown.id)) }
     }
 }

@@ -388,6 +388,18 @@ user can try again. D-pad Up and Down leave the text field. After it closes, the
 renamed row, with focus on a gamepad unless the user has moved to the other pane. A row that takes more than
 5 seconds to come is not gone to.
 
+**Trash screen** (HEM-64, no prototype artboard): Back, "Trash" and Empty Trash in the app bar, then the items
+under each volume's name, last deleted first. A row is 56dp: the name over the folder it was in, the size
+over the day it was deleted. An item whose origin is not known says "Unknown origin"; while it is selected,
+Restore is off. There is nothing to open, so a tap (or Ⓐ) selects, and a long-press selects a range. While
+selecting, the app bar is the selection header; Restore and Delete forever are in the action bar on a phone
+and in the app bar on a handheld. Delete forever and Empty Trash ask first. Items of a card that is out are
+hidden until it is back.
+
+**Danger dialog** (`DangerDialog`): `surface.overlay`, sheet radius. It says how many items go, their size (not
+counting folders) and that it can't be undone. Cancel, then the action in `danger` with its icon; both
+outlined. With a gamepad or keyboard, focus starts on Cancel.
+
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
 
