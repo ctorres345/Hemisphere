@@ -30,7 +30,7 @@ fun reduce(
         }
 
         is QueueResult.ChangeEnded -> {
-            state.copy(changeFailed = !result.saved)
+            state.copy(changeFailed = !result.saved, following = null)
         }
 
         is QueueResult.QuestionShown -> {
@@ -89,7 +89,7 @@ private fun QueueUiState.withJobs(read: List<ObservedJob>): QueueUiState {
     )
 }
 
-/** An answered job is shown as running at once, so its question is not offered again until the next sample. */
+/** An answered question is never offered again, also when a list read before the answer still has it. */
 private fun ObservedJob.withoutAnswered(answered: ConflictId?): ObservedJob =
     if (answered != null && question()?.conflict?.id == answered) {
         copy(state = state.copy(status = JobStatus.Running, conflict = null))

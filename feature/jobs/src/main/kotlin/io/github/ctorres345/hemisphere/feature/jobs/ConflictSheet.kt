@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -108,12 +109,18 @@ internal fun ConflictSheetContent(
                 .padding(horizontal = FOCUS_RING_CLEARANCE)
                 // On a short screen the last thing above can be scrolled away, and the D-pad would skip it.
                 .focusProperties {
-                    onEnter = { keepBoth.requestFocus() }
-                    onExit = { above.last(question)?.requestFocus() }
+                    // Tab goes through every button in turn, so it is left alone here.
+                    onEnter = { if (requestedFocusDirection != FocusDirection.Next) keepBoth.requestFocus() }
+                    onExit = {
+                        if (requestedFocusDirection.goesBack) above.last(question)?.requestFocus()
+                    }
                 }.focusGroup(),
         )
     }
 }
+
+private val FocusDirection.goesBack: Boolean
+    get() = this == FocusDirection.Up || this == FocusDirection.Previous
 
 /** Where focus can go in the part of the sheet above the answers. */
 @Stable

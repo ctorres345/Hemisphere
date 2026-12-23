@@ -105,9 +105,12 @@ class ConflictReducerTest {
     }
 
     @Test
-    fun `the next question does not open once the user left, nor does one of another job`() {
+    fun `the next question does not open once the user left or changed the queue, nor does one of another job`() {
         val closed = reduce(answered(waiting), QueueResult.SheetClosed)
         assertNull(reduce(closed, QueueResult.JobsLoaded(listOf(next))).question)
+
+        val changed = reduce(answered(waiting), QueueResult.ChangeEnded(saved = true))
+        assertNull(reduce(changed, QueueResult.JobsLoaded(listOf(next))).question)
 
         val other = next.copy(state = next.state.copy(id = JobId(90)))
         assertNull(reduce(answered(waiting), QueueResult.JobsLoaded(listOf(other))).question)

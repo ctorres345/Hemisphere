@@ -218,6 +218,19 @@ class ConflictScreenTest {
         compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused()
     }
 
+    @Test
+    fun `Tab goes through every answer and on to the rest of the sheet`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Keyboard
+        show(JobSamples.state(JobSamples.waiting))
+        compose.onNodeWithText("Keep both").assertIsFocused()
+
+        listOf("Do this for all remaining conflicts", "Skip", "Replace", "Keep both").forEach {
+            press(Key.Tab)
+            compose.onNodeWithText(it).assertIsFocused()
+        }
+    }
+
     private fun press(key: Key) {
         compose.onNode(isFocused()).performKeyInput { pressKey(key) }
     }
