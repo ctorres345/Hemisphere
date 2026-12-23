@@ -286,8 +286,11 @@ PHONE (Single)                         HANDHELD (Dual)
 - Drag and drop between panes on touch.
 - **Conflicts**: one sheet with Skip / Replace / Keep both + "apply to all", comparing size
   and date side by side.
-- **Queue**: copy and move run in the background, with a progress chip in the header
-  (tap it to see the list, pause, or cancel) and a system notification.
+- **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause,
+  or cancel) and a system notification. The chip has its own row above every screen, at the end, only while
+  a job is queued, running, paused or waiting; it covers nothing. The list is a bottom sheet on a phone and a
+  centered 520dp dialog on a handheld. A job that needs the user says so in words with an icon: "Waiting for
+  answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
   copy. Where that isn't possible (read-only or SAF-limited volumes, network shares), delete is

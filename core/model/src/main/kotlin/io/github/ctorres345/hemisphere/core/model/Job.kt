@@ -61,7 +61,19 @@ data class JobProgress(
     val itemsTotal: Long? = null,
     val bytesDone: Long = 0,
     val bytesTotal: Long? = null,
-)
+) {
+    /** Percent done by bytes, or by items for a job without any; `null` until the total is known. */
+    val percent: Int?
+        get() {
+            val bytes = bytesTotal ?: 0
+            val (done, total) = if (bytes > 0) bytesDone to bytes else itemsDone to (itemsTotal ?: 0)
+            return if (total > 0) (done.toDouble() / total * FULL).toInt().coerceIn(0, FULL) else null
+        }
+
+    private companion object {
+        const val FULL = 100
+    }
+}
 
 /**
  * What a job asks for. [roots] are the entries the job reads or changes; [destination] is the

@@ -31,6 +31,17 @@ class JobQueueRestartTest {
         }
 
     @Test
+    fun savedJobsAreShownOnceAwaited() =
+        runBlocking<Unit> {
+            val id = kit.saved(delete(path("sd", "a")), JobStatus.Done)
+            val queue = kit.queue()
+
+            queue.awaitSavedJobs()
+
+            assertEquals(listOf(id), queue.observe().value.map { it.id })
+        }
+
+    @Test
     fun aPausedJobRunsAgainOnlyWhenResumed() =
         runBlocking<Unit> {
             val id = kit.saved(delete(path("sd", "ROMs")), JobStatus.Running)

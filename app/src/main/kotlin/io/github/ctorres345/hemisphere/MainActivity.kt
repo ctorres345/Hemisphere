@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -29,16 +30,17 @@ import io.github.ctorres345.hemisphere.core.fs.TreeGrants
 import io.github.ctorres345.hemisphere.core.input.InputModeTracker
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
 import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
+import io.github.ctorres345.hemisphere.feature.jobs.QueueHost
 import io.github.ctorres345.hemisphere.jobs.NotificationPermission
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * The only Activity. Hosts the app back stack ([HemisphereNavHost]) and tracks the last input used
- * (touch, gamepad or keyboard), which it provides to the UI as [LocalInputMode]. The theme follows the
- * saved settings live ([HemisphereAppTheme]), with no Activity recreate. The splash screen stays up
- * until that theme is drawn ([SplashGate]).
+ * The only Activity. Hosts the app back stack ([HemisphereNavHost]) with the job queue's chip above every
+ * screen ([QueueHost]). It tracks the last input used (touch, gamepad or keyboard), which it provides to the
+ * UI as [LocalInputMode]. The theme follows the saved settings live ([HemisphereAppTheme]), with no Activity
+ * recreate. The splash screen stays up until that theme is drawn ([SplashGate]).
  *
  * It also owns the SAF tree picker: while started it launches the picker for each
  * [GrantRequests] request, one at a time, and hands the picked tree to [TreeGrants]. A result that
@@ -100,7 +102,7 @@ class MainActivity : ComponentActivity() {
             val settings = remember { splashGate.settingsOrDefaults(observeSettings()) }
             HemisphereAppTheme(settings = settings, onThemed = splashGate::open) {
                 CompositionLocalProvider(LocalInputMode provides mode, LocalInputReporter provides popupInput) {
-                    HemisphereNavHost()
+                    QueueHost(viewModel = hiltViewModel()) { HemisphereNavHost() }
                 }
             }
         }

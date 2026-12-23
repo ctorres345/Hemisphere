@@ -28,6 +28,12 @@ interface JobQueue {
      */
     suspend fun enqueue(request: JobRequest): EnqueueResult
 
+    /**
+     * Returns once [observe] shows the jobs saved by an earlier run of the app; until then it is empty. It also
+     * returns when they cannot be read now: then a later call loads them.
+     */
+    suspend fun awaitSavedJobs()
+
     /** Every saved job, oldest first, with live progress. */
     fun observe(): StateFlow<List<JobState>>
 
