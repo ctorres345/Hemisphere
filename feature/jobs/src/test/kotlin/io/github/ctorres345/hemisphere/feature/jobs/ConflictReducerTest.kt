@@ -7,6 +7,8 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice.Replace
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice.Skip
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.ConflictSide
+import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +56,7 @@ class ConflictReducerTest {
 
         val question = questionOf(one).copy(applyToAll = true)
         assertFalse(question.mayAskAgain)
+        assertFalse(questionOf(inFolder.copy(state = inFolder.state.copy(kind = JobKind.Restore))).mayAskAgain)
         assertFalse(question.answer(Skip).applyToAll)
         assertTrue(questionOf(inFolder).mayAskAgain)
     }
@@ -79,18 +82,35 @@ class ConflictReducerTest {
     }
 
     @Test
-    fun `an answered job shows as running at once, and its next question does not open by itself`() {
-        val answered = reduce(shown(JobSamples.done, waiting), QueueResult.Answered(ConflictId(40), taken = true))
-        assertNull(answered.question)
-        assertEquals(listOf(JobStatus.Running to null), answered.active.map { it.state.status to it.state.conflict })
-        assertEquals(listOf(JobSamples.done), answered.finished)
-        assertEquals(false, answered.chip?.waiting)
+    fun `an answered job shows as running at once, also when an older list still has the question`() {
+        val answered = answered(JobSamples.done, waiting)
+        val again = reduce(answered, QueueResult.JobsLoaded(listOf(JobSamples.done, waiting)))
 
-        val next = JobSamples.asking(JobSamples.onto(file, file), conflict = 41)
-        val again = reduce(answered, QueueResult.JobsLoaded(listOf(JobSamples.done, next)))
-        assertNull(again.question)
-        assertEquals(next, again.announced)
-        assertEquals(true, again.chip?.waiting)
+        listOf(answered, again).forEach { state ->
+            assertNull(state.question)
+            assertEquals(listOf(JobStatus.Running to null), state.active.map { it.state.status to it.state.conflict })
+            assertEquals(listOf(JobSamples.done), state.finished)
+            assertEquals(false, state.chip?.waiting)
+        }
+    }
+
+    @Test
+    fun `the next question of an answered job opens by itself, unticked`() {
+        val state = reduce(answered(waiting), QueueResult.JobsLoaded(listOf(next)))
+
+        assertEquals(questionOf(next), state.question)
+        assertEquals(next, state.announced)
+        val left = reduce(state, QueueResult.QuestionLeft)
+        assertNull(reduce(left, QueueResult.JobsLoaded(listOf(next))).question)
+    }
+
+    @Test
+    fun `the next question does not open once the user left, nor does one of another job`() {
+        val closed = reduce(answered(waiting), QueueResult.SheetClosed)
+        assertNull(reduce(closed, QueueResult.JobsLoaded(listOf(next))).question)
+
+        val other = next.copy(state = next.state.copy(id = JobId(90)))
+        assertNull(reduce(answered(waiting), QueueResult.JobsLoaded(listOf(other))).question)
     }
 
     @Test
@@ -115,8 +135,7 @@ class ConflictReducerTest {
         assertEquals(ticked.question, kept.question)
 
         val paused = waiting.copy(state = waiting.state.copy(status = JobStatus.Paused))
-        val another = JobSamples.asking(JobSamples.onto(file, file), conflict = 41)
-        listOf(listOf(paused), listOf(another), emptyList()).forEach { jobs ->
+        listOf(listOf(paused), listOf(next), emptyList()).forEach { jobs ->
             assertNull(reduce(ticked, QueueResult.JobsLoaded(jobs)).question)
         }
     }
@@ -156,6 +175,12 @@ class ConflictReducerTest {
         assertEquals(emptyList<Difference>(), differences(new, null))
         assertEquals(emptyList<Difference>(), differences(new, ConflictSide(new.kind)))
     }
+
+    private val next = JobSamples.asking(JobSamples.onto(file, file), conflict = 41)
+
+    /** The state just after the first conflict of [waiting] was answered. */
+    private fun answered(vararg jobs: ObservedJob) =
+        reduce(shown(*jobs), QueueResult.Answered(ConflictId(40), taken = true))
 
     private fun questionOf(job: ObservedJob) = checkNotNull(job.question())
 

@@ -170,7 +170,7 @@ class QueueScreenTest {
     }
 
     @Test
-    fun `focus goes from Pause to Answer when that job asks again, and never opens the question itself`() {
+    fun `focus goes from Pause to Answer when that job asks for the first time, and the question stays closed`() {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         mode = InputMode.Gamepad
         val running = JobSamples.waiting.copy(state = JobSamples.waiting.state.copy(status = JobStatus.Running))

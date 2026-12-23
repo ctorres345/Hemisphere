@@ -286,8 +286,9 @@ PHONE (Single)                         HANDHELD (Dual)
 - Drag and drop between panes on touch.
 - **Conflicts**: one sheet with Skip / Replace / Keep both + "apply to all", comparing size
   and date side by side. It opens from the chip, from Answer in the queue sheet and from Answer in the
-  notification, never by itself. Only the choices the conflict offers have a button; Keep both is the primary one and
-  has the first focus. It says what Replace does with the old file (in `danger` where there is no Trash) and the
+  notification. The next question of the job just answered takes its place; no other question opens by
+  itself. Only the choices the conflict offers have a button; Keep both is the primary one and has the first
+  focus. It says what Replace does with the old file (in `danger` where there is no Trash) and the
   name Keep both would give. "Do this for all remaining conflicts" starts unticked, as the job does not know
   how many are left. Closing the sheet leaves the job waiting and shows the queue sheet.
 - **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause,

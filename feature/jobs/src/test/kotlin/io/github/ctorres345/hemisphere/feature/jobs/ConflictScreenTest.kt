@@ -183,13 +183,27 @@ class ConflictScreenTest {
             .assertIsDisplayed()
 
         press(Key.DirectionUp)
+        compose.onNodeWithText("Keep both saves", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        press(Key.DirectionUp)
         compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused().assertIsDisplayed()
         press(Key.DirectionUp)
         compose.onNodeWithText("Already in Backups", useUnmergedTree = true).assertIsDisplayed()
         press(Key.DirectionUp)
         compose.onNodeWithText("A file with this name already exists").assertIsDisplayed()
-        repeat(times = 3) { press(Key.DirectionDown) }
+        repeat(times = 4) { press(Key.DirectionDown) }
         compose.onNodeWithText("Keep both").assertIsFocused()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w640dp-h300dp-land-hdpi", fontScale = 2f)
+    fun `large text and a long name leave the buttons on a short screen`() {
+        val details = JobSamples.onto(new, old, permanent = true).copy(keepBothName = "n".repeat(200) + " (2).gba")
+        show(JobSamples.state(JobSamples.asking(details)))
+
+        compose
+            .onNodeWithText("Replace deletes the old file for good. This storage has no Trash.")
+            .assertIsDisplayed()
+        listOf("Skip", "Replace", "Keep both").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test

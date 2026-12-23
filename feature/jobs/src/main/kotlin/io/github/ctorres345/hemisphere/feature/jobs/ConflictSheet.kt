@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +75,8 @@ internal fun ConflictSheetContent(
     val details = question.conflict.details
     val showsFocus = LocalInputMode.current.showsFocus
     val keepBoth = remember { FocusRequester() }
-    val applyToAll = remember { FocusRequester() }
+    val scroll = rememberScrollState()
+    val above = remember(scroll) { ScrollingStops(scroll) }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(showsFocus, hasFocus) {
         if (showsFocus && !hasFocus) keepBoth.requestFocusOnceLaidOut()
@@ -91,29 +93,12 @@ internal fun ConflictSheetContent(
                 .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
-        val scroll = rememberScrollState()
-        Column(
-            modifier =
-                Modifier
-                    .weight(
-                        1f,
-                        fill = false,
-                    ).verticalScroll(scroll)
-                    .padding(horizontal = FOCUS_RING_CLEARANCE),
-            verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
-        ) {
-            WhatIsAsked(question, title, changeFailed, Modifier.stopWhenScrolling(scroll))
-            Comparison(question, Modifier.stopWhenScrolling(scroll))
-            if (question.mayAskAgain) {
-                ApplyToAll(
-                    checked = question.applyToAll,
-                    onChange = { onIntent(QueueIntent.SetApplyToAll(it)) },
-                    modifier = Modifier.focusRequester(applyToAll),
-                )
+        ScrollingPart(question, changeFailed, onIntent, above, Modifier.weight(1f, fill = false))
+        if (details.canReplace && details.permanent) {
+            Box(Modifier.padding(horizontal = FOCUS_RING_CLEARANCE)) {
+                IconStateLabel(Tone.Danger, R.string.conflict_replace_permanent)
             }
         }
-        // Not in the scrolling part: nobody should press Replace without seeing that it deletes for good.
-        WhatAnswersDo(details, Modifier.padding(horizontal = FOCUS_RING_CLEARANCE))
         Answers(
             question,
             onIntent,
@@ -121,30 +106,76 @@ internal fun ConflictSheetContent(
             Modifier
                 .align(Alignment.End)
                 .padding(horizontal = FOCUS_RING_CLEARANCE)
-                // On a short screen the checkbox can be scrolled away, and the D-pad would skip it.
+                // On a short screen the last thing above can be scrolled away, and the D-pad would skip it.
                 .focusProperties {
                     onEnter = { keepBoth.requestFocus() }
-                    onExit = { if (question.mayAskAgain) applyToAll.requestFocus() }
+                    onExit = { above.last(question)?.requestFocus() }
                 }.focusGroup(),
         )
     }
 }
 
+/** Where focus can go in the part of the sheet above the answers. */
+@Stable
+private class ScrollingStops(
+    val scroll: ScrollState,
+) {
+    val applyToAll = FocusRequester()
+    val hints = FocusRequester()
+
+    /** The one right above the answers, or null to leave it to the D-pad's own search. */
+    fun last(question: ConflictQuestion): FocusRequester? =
+        when {
+            scroll.scrolls && question.conflict.details.hasHints -> hints
+            question.mayAskAgain -> applyToAll
+            else -> null
+        }
+}
+
+/** All that may be scrolled away on a short screen. What Replace deletes and the buttons may not. */
+@Composable
+private fun ScrollingPart(
+    question: ConflictQuestion,
+    changeFailed: Boolean,
+    onIntent: (QueueIntent) -> Unit,
+    stops: ScrollingStops,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.verticalScroll(stops.scroll).padding(horizontal = FOCUS_RING_CLEARANCE),
+        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
+    ) {
+        WhatIsAsked(question, changeFailed, Modifier.stopWhenScrolling(stops.scroll))
+        Comparison(question, Modifier.stopWhenScrolling(stops.scroll))
+        if (question.mayAskAgain) {
+            ApplyToAll(
+                checked = question.applyToAll,
+                onChange = { onIntent(QueueIntent.SetApplyToAll(it)) },
+                modifier = Modifier.focusRequester(stops.applyToAll),
+            )
+        }
+        AnswerHints(question.conflict.details, Modifier.focusRequester(stops.hints).stopWhenScrolling(stops.scroll))
+    }
+}
+
 /** Lets a gamepad scroll to this text, where the window is too short to show all of the sheet. */
 private fun Modifier.stopWhenScrolling(scroll: ScrollState): Modifier =
-    focusRing(placement = FocusRingPlacement.Outside).focusable(enabled = scroll.maxValue in 1..<Int.MAX_VALUE)
+    focusRing(placement = FocusRingPlacement.Outside).focusable(enabled = scroll.scrolls)
+
+/** Before the first layout the furthest position is not known yet. */
+private val ScrollState.scrolls: Boolean
+    get() = maxValue in 1..<Int.MAX_VALUE
 
 @Composable
 private fun WhatIsAsked(
     question: ConflictQuestion,
-    title: String,
     changeFailed: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val details = question.conflict.details
     Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m)) {
         Text(
-            text = title,
+            text = stringResource(details.titleText),
             style = HemisphereTheme.typography.title,
             color = HemisphereTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
@@ -233,22 +264,21 @@ private fun ApplyToAll(
     }
 }
 
-/** What Replace does with the old file, and the name Keep both would give. */
+/** That Replace keeps the old file in Trash, and the name Keep both would give. */
 @Composable
-private fun WhatAnswersDo(
+private fun AnswerHints(
     details: ConflictDetails,
     modifier: Modifier = Modifier,
 ) {
-    val newName = details.keepBothName
-    if (!details.canReplace && newName == null) return
+    if (!details.hasHints) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
-        if (details.canReplace) {
-            if (details.permanent) {
-                IconStateLabel(Tone.Danger, R.string.conflict_replace_permanent)
-            } else {
-                MetaText(stringResource(R.string.conflict_replace_hint))
-            }
-        }
-        if (newName != null) MetaText(stringResource(R.string.conflict_keep_both_hint, newName.isolated()))
+        if (details.replacesIntoTrash) MetaText(stringResource(R.string.conflict_replace_hint))
+        details.keepBothName?.let { MetaText(stringResource(R.string.conflict_keep_both_hint, it.isolated())) }
     }
 }
+
+private val ConflictDetails.replacesIntoTrash: Boolean
+    get() = canReplace && !permanent
+
+private val ConflictDetails.hasHints: Boolean
+    get() = replacesIntoTrash || keepBothName != null
