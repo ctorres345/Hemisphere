@@ -75,6 +75,15 @@ object HemisphereSizes {
     /** The lock on a folder Android keeps private, where the item count would be (prototype `.lock`). */
     val lockIcon: Dp = ThemeTokens.sizeLockIcon
 
+    /** The breadcrumb row with a gamepad; in touch mode it is a full row high (prototype `.crumbs`). */
+    val crumbBarGamepad: Dp = ThemeTokens.sizeCrumbBarGamepad
+
+    /** The gap between a breadcrumb and the separator beside it (prototype `.crumbs`). */
+    val crumbGap: Dp = ThemeTokens.sizeCrumbGap
+
+    /** The space above and below a breadcrumb's name (prototype `.crumb`). */
+    val crumbPadding: Dp = ThemeTokens.sizeCrumbPadding
+
     /** The snackbar's least height (prototype `.snack`). */
     val snackbar: Dp = ThemeTokens.sizeSnackbar
 

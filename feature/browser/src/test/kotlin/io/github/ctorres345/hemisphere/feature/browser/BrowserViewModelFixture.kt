@@ -53,6 +53,7 @@ abstract class BrowserViewModelFixture {
         GetHomeFolderUseCase(volumes),
         ObservePlacesUseCase(ObserveVolumesUseCase(volumes), volumes),
         ObserveSettingsUseCase(settings),
+        ObserveVolumesUseCase(volumes),
         ObserveFolderUseCase(volumes, folderViews, FakeJobQueue(), main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),

@@ -33,6 +33,7 @@ internal object PlacesSamples {
                 PaneId.Left to pane(home, "Albums", "Download"),
                 PaneId.Right to pane(USB.root(), "ROMs", "Saves"),
             ),
+        volumes = listOf(INTERNAL, SD.copy(access = sdAccess), USB),
         places =
             listOf(
                 Place(INTERNAL, freeBytes = 41_000_000_000),

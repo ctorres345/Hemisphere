@@ -16,6 +16,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
  * active pane only; Dual shows both, side by side. [places] is empty until the volumes are first read.
  *
+ * [volumes] are the mounted volumes: the breadcrumbs name a folder's volume from them.
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
@@ -23,6 +25,7 @@ data class BrowserUiState(
     val shell: ShellState = ShellState(),
     val panes: Map<PaneId, PaneState> = emptyMap(),
     val places: List<Place> = emptyList(),
+    val volumes: List<Volume> = emptyList(),
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -34,8 +37,7 @@ data class BrowserUiState(
         get() = if (shell.layout == PaneLayout.Dual) PaneId.entries else listOf(shell.activePane)
 
     /** [folder]'s name, or its volume's label at the root; null while the volume is not known. */
-    fun nameOf(folder: FsPath): String? =
-        folder.name ?: places.firstOrNull { it.volume.id == folder.volume }?.volume?.label
+    fun nameOf(folder: FsPath): String? = folder.name ?: volumes.firstOrNull { it.id == folder.volume }?.label
 }
 
 /** Screen-wide state: which pane is active and the layout shown. The clipboard tray comes later. */
@@ -55,6 +57,9 @@ data class BrowserMessage(
 
         /** The volume a pane on screen showed was removed, so the pane went to the home folder. */
         VolumeRemoved,
+
+        /** The user copied a folder's path. */
+        PathCopied,
     }
 }
 
@@ -99,6 +104,9 @@ sealed interface BrowserIntent {
     /** Places came into view with its labels: read the free space again. */
     data object PlacesShown : BrowserIntent
 
+    /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
+    data object PathCopied : BrowserIntent
+
     /** The snackbar finished showing the message [id]. */
     data class MessageShown(
         val id: Int,
@@ -123,6 +131,14 @@ sealed interface BrowserResult {
         val places: List<Place>,
         val home: FsPath,
     ) : BrowserResult
+
+    /** A volume was mounted, unmounted or granted. */
+    data class VolumesChanged(
+        val volumes: List<Volume>,
+    ) : BrowserResult
+
+    /** A folder's path was copied: the user is told. */
+    data object PathCopied : BrowserResult
 
     /** The message [id] was shown. */
     data class MessageCleared(

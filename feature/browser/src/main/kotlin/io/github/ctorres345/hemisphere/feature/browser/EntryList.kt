@@ -59,7 +59,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalSteppedDown
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
-import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -83,10 +82,13 @@ internal fun EntryList(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
-    handle: PaneHandle = remember { PaneHandle() },
+    position: ListPosition = remember { ListPosition() },
 ) {
     val listState = rememberLazyListState()
-    ExposePositionWhileShown(handle, listState)
+    DisposableEffect(position, listState) {
+        position.list = listState
+        onDispose { position.list = null }
+    }
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focusAnchor = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focusAnchor)
@@ -99,7 +101,7 @@ internal fun EntryList(
                     PaneIntent.OpenEntry(
                         entry = tab.listing.entries[index],
                         from = tab.folder,
-                        leaving = listState.currentAnchor(rowToFocusOnReturn = keys[index]),
+                        leaving = listState.anchor(focusedRow = keys[index]),
                     ),
                 )
             }
@@ -132,28 +134,6 @@ internal fun EntryList(
     }
 }
 
-@Composable
-private fun ExposePositionWhileShown(
-    handle: PaneHandle,
-    listState: LazyListState,
-) {
-    DisposableEffect(handle, listState) {
-        val read = { listState.currentAnchor(rowToFocusOnReturn = null) }
-        handle.position = read
-        onDispose { if (handle.position === read) handle.position = null }
-    }
-}
-
-private fun LazyListState.currentAnchor(rowToFocusOnReturn: String?): ScrollAnchor {
-    // The first visible entry row; the error row above the entries is not one.
-    val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
-    return ScrollAnchor(
-        focusedRow = rowToFocusOnReturn,
-        firstVisibleRow = first?.key as? String,
-        firstVisibleOffset = if (first?.index == firstVisibleItemIndex) firstVisibleItemScrollOffset else 0,
-    )
-}
-
 /**
  * Scrolls to the open folder's anchor once its first visible row is listed; then, on a gamepad or a
  * keyboard, focuses the row opened.
@@ -182,6 +162,27 @@ private fun RestoreAnchor(
             focusAnchor.requestFocus()
         }
     }
+}
+
+/**
+ * Where the user is in a pane's list, for the parts of the pane outside the list that open a folder: the
+ * breadcrumbs. Null while no list shows (loading, empty, locked).
+ */
+internal class ListPosition {
+    var list: LazyListState? = null
+
+    fun read(): ScrollAnchor? = list?.anchor(focusedRow = null)
+}
+
+/** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
+private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+    // The first visible entry row; the error row above the entries is not one.
+    val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
+    return ScrollAnchor(
+        focusedRow = focusedRow,
+        firstVisibleRow = first?.key as? String,
+        firstVisibleOffset = if (first?.index == firstVisibleItemIndex) firstVisibleItemScrollOffset else 0,
+    )
 }
 
 /** What a row does on a tap, a long-press and a choice in its menu, by its index in the listing. */

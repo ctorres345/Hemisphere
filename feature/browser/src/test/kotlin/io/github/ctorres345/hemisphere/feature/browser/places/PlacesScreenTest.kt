@@ -15,12 +15,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -169,7 +172,11 @@ class PlacesScreenTest {
         compose.waitForIdle()
     }
 
-    private fun clickableRow(label: String) = compose.onNode(hasText(label) and hasClickAction())
+    /** The row in Places: a pane's breadcrumb can have the same label. */
+    private fun clickableRow(label: String) = compose.onNode(hasText(label) and hasClickAction() and inPlaces)
+
+    private val inPlaces =
+        hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Places"))
 
     private fun opened() = intents.filterIsInstance<BrowserIntent.OpenPlace>().map { it.volume }
 
@@ -379,10 +386,10 @@ class PlacesScreenTest {
         clickableRow("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").requestFocus()
 
-        // Each pane's header has its sort button above the rows.
-        repeat(2) { press(Key.Tab) }
-        compose.onNodeWithText("Albums").assertIsFocused()
+        // Each pane has its breadcrumb and its sort button above the rows.
         repeat(3) { press(Key.Tab) }
+        compose.onNodeWithText("Albums").assertIsFocused()
+        repeat(4) { press(Key.Tab) }
         compose.onNodeWithText("ROMs").assertIsFocused()
     }
 

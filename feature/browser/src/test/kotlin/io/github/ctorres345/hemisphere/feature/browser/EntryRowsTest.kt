@@ -126,10 +126,10 @@ class EntryRowsTest : BrowserViewModelFixture() {
             }
         }
 
-        // The pane header shows the folder name too; the row is the clickable node.
-        compose.onNode(hasText("a") and hasClickAction()).performClick()
+        val folderRow = hasText("a") and hasText("Folder") and hasClickAction()
+        compose.onNode(folderRow).performClick()
         compose.runOnIdle { assertEquals(a, viewModel.tab.folder) }
-        compose.onNode(hasText("a") and hasClickAction()).performClick()
+        compose.onNode(folderRow).performClick()
 
         compose.onNodeWithText("deep.txt").assertIsDisplayed()
         assertEquals(listOf(home, a, a.child("a")), viewModel.tab.backStack)

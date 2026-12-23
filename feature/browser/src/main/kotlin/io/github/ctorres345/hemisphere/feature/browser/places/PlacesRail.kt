@@ -24,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -72,7 +74,7 @@ internal fun PlacesRail(
     val title = stringResource(R.string.places_title)
     val colors = HemisphereTheme.colors
     val focus = remember { FocusRequester() }
-    KeepFocusAsRowsChange(places.map { it.volume }, focused, focus)
+    KeepFocusAsRowsChange(places.map { it.volume }, { focused }, focus)
     BackHandler(enabled = tapped) { tapped = false }
     Box(modifier.fillMaxSize()) {
         if (tapped) DismissOnOutsideTap { tapped = false }
@@ -117,16 +119,23 @@ internal fun PlacesRail(
     }
 }
 
-/** Asks for focus again when a change of [volumes] took away the row that had it. */
+/**
+ * Asks for focus again when a change of [volumes] took away the row that had it. Android gives that focus to
+ * something else on the screen, but only after the change is applied: hence the wait for a frame.
+ */
 @Composable
 private fun KeepFocusAsRowsChange(
     volumes: List<Volume>,
-    focused: Boolean,
+    focused: () -> Boolean,
     focus: FocusRequester,
 ) {
     val currentFocused by rememberUpdatedState(focused)
-    val focusedBefore = remember(volumes) { focused }
-    LaunchedEffect(volumes) { if (focusedBefore && !currentFocused) focus.requestFocus() }
+    val focusedBefore = remember(volumes) { Snapshot.withoutReadObservation(focused) }
+    LaunchedEffect(volumes) {
+        if (!focusedBefore) return@LaunchedEffect
+        withFrameNanos {}
+        if (!currentFocused()) focus.requestFocus()
+    }
 }
 
 /** Runs [action] before a row sees the touch, and leaves the touch to the row. */

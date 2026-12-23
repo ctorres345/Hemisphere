@@ -52,7 +52,6 @@ import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
-import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
@@ -190,8 +189,8 @@ private fun ReportWindow(onIntent: (BrowserIntent) -> Unit) {
 internal fun TabContent(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
-    handle: PaneHandle,
     modifier: Modifier = Modifier,
+    position: ListPosition = remember { ListPosition() },
 ) {
     val listing = tab.listing
     val error = listing.error
@@ -220,7 +219,7 @@ internal fun TabContent(
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
             key(tab.folder.key) {
-                EntryList(tab, onIntent = onIntent, modifier = modifier, handle = handle)
+                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position)
             }
         }
     }

@@ -61,7 +61,7 @@ internal fun rememberOnChoice(
             when (choice) {
                 is PlaceChoice.Open -> {
                     val opened = ui.panes.getValue(pane)
-                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = opened.position?.invoke()))
+                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = opened.position.read()))
                     focusManager.clearFocus()
                     opened.focusWhenListed = true
                 }
