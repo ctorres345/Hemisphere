@@ -4,11 +4,13 @@ import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
@@ -31,7 +33,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
-import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
+import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -63,6 +66,8 @@ class BrowserViewModel
         observePlaces: ObservePlacesUseCase,
         observeSettings: ObserveSettingsUseCase,
         observeVolumes: ObserveVolumesUseCase,
+        renameEntry: RenameEntryUseCase,
+        createFolder: CreateFolderUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
@@ -84,6 +89,16 @@ class BrowserViewModel
         private val resumes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         private var openingResumeSeen = false
+
+        private val nameDialogs =
+            NameDialogs(
+                scope = viewModelScope,
+                renameEntry = renameEntry,
+                createFolder = createFolder,
+                state = { state.value },
+                emit = { emit(BrowserResult.Naming(it)) },
+                stopReveal = { pane, name -> emit(BrowserResult.Pane(pane, PaneResult.Revealed(name))) },
+            )
 
         private val freeSpaceRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -134,6 +149,10 @@ class BrowserViewModel
 
                 BrowserIntent.PlacesShown -> {
                     freeSpaceRefreshes.tryEmit(Unit)
+                }
+
+                is BrowserIntent.Naming -> {
+                    nameDialogs.onIntent(intent.intent)
                 }
 
                 BrowserIntent.PathCopied -> {
@@ -207,30 +226,20 @@ class BrowserViewModel
         ) {
             val tab = state.value.panes[pane]?.tab ?: return
             val selection = tab.selectionResultFor(intent)
+            val moved = if (selection == null) tab.movedBy(intent) else null
+            val naming = tab.nameDialogFor(pane, intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
                 }
 
-                intent is PaneIntent.OpenEntry && tab.opensFolder(intent) -> {
-                    emit(
-                        BrowserResult.Pane(
-                            pane,
-                            PaneResult.Opened(tab.folder.child(intent.entry.name, intent.entry.ref), intent.leaving),
-                        ),
-                    )
+                moved != null -> {
+                    emit(BrowserResult.Pane(pane, moved))
                     list(pane)
                 }
 
-                intent is PaneIntent.OpenCrumb -> {
-                    val opened = tab.openedByCrumb(intent) ?: return
-                    emit(BrowserResult.Pane(pane, opened))
-                    list(pane)
-                }
-
-                intent is PaneIntent.Back && tab.canGoBack -> {
-                    emit(BrowserResult.Pane(pane, PaneResult.WentBack))
-                    list(pane)
+                naming != null -> {
+                    nameDialogs.open(naming)
                 }
 
                 intent is PaneIntent.Retry -> {
@@ -241,12 +250,11 @@ class BrowserViewModel
                     sort(intent.from, intent.sort)
                 }
 
-                // HEM-59, 60 and 61 run the action on this target; null drops a tap from a folder left since.
-                intent is PaneIntent.Act -> {
-                    tab.actionTarget(intent)
+                intent is PaneIntent.Revealed -> {
+                    emit(BrowserResult.Pane(pane, PaneResult.Revealed(intent.name)))
                 }
 
-                // Opening files comes with HEM-68; back at the root is left to the system.
+                // HEM-59 and 60 bring the other actions, HEM-68 opening files; back at the root is left to the system.
                 else -> {}
             }
         }
@@ -288,6 +296,28 @@ class BrowserViewModel
         }
 
         private companion object {
+            /** The change that opens another folder in this tab for [intent]; null when it opens none. */
+            private fun TabState.movedBy(intent: PaneIntent): PaneResult? =
+                when (intent) {
+                    is PaneIntent.OpenEntry -> {
+                        PaneResult
+                            .Opened(folder.child(intent.entry.name, intent.entry.ref), intent.leaving)
+                            .takeIf { opensFolder(intent) }
+                    }
+
+                    is PaneIntent.OpenCrumb -> {
+                        openedByCrumb(intent)
+                    }
+
+                    PaneIntent.Back -> {
+                        PaneResult.WentBack.takeIf { canGoBack }
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+
             /**
              * True for a folder row of the open folder's listing. A second tap that lands before the list recomposes
              * still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the

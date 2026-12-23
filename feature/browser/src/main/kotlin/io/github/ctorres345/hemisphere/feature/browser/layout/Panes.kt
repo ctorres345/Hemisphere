@@ -54,6 +54,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.pane.holdFocusWithoutRows
+import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
@@ -176,7 +177,6 @@ private fun RowScope.Pane(
     }
 }
 
-/** The breadcrumbs of [tab]'s folder and, in Dual, the pane's sort button after them. */
 @Composable
 private fun PathRow(
     tab: TabState,
@@ -193,7 +193,7 @@ private fun PathRow(
             { onIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
         }
     Row(
-        // The button is inset more than the rows: at their edge it would take the D-pad's way to the other pane.
+        // The buttons are inset more than the rows: at their edge they would take the D-pad's way to the other pane.
         modifier = if (look.dual) Modifier.padding(end = HemisphereSpacing.s) else Modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -201,12 +201,9 @@ private fun PathRow(
             Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
         }
         if (look.dual) {
-            SortButton(
-                tab = tab,
-                onIntent = onIntent,
-                modifier = Modifier.size(LocalInputMode.current.crumbBarHeight),
-                active = look.active,
-            )
+            val size = Modifier.size(LocalInputMode.current.crumbBarHeight)
+            SortButton(tab, onIntent, size, look.active)
+            PaneMenuButton(tab, onIntent, size, look.active)
         }
     }
 }

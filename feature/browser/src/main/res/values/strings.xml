@@ -62,6 +62,22 @@
     <string name="breadcrumb_separator" translatable="false">›</string>
     <string name="breadcrumb_copy_path">Copy path</string>
     <string name="breadcrumb_path_copied">Path copied</string>
+    <string name="pane_menu">More actions</string>
+    <string name="new_folder">New folder</string>
+    <!-- Read by TalkBack for the text field in the rename and new folder dialogs. -->
+    <string name="name_field">Name</string>
+    <string name="name_create">Create</string>
+    <string name="name_cancel">Cancel</string>
+    <string name="name_error_empty">Enter a name.</string>
+    <string name="name_error_character">A name can\'t contain %1$s here.</string>
+    <string name="name_error_too_long">This name is too long.</string>
+    <string name="name_error_ending">A name can\'t end with a dot or a space here.</string>
+    <string name="name_error_not_allowed">This name can\'t be used here.</string>
+    <string name="name_error_taken">This name is already used in this folder.</string>
+    <string name="name_error_in_use">In use by a job. Try again when it finishes.</string>
+    <string name="name_error_access_denied">Hemisphere can\'t change files in this folder.</string>
+    <string name="name_error_read_only">This storage is read-only.</string>
+    <string name="name_error_generic">Something went wrong. Try again.</string>
     <string name="sort_open">Sort</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">Size</string>

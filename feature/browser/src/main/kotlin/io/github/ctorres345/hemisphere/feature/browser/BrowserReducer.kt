@@ -3,10 +3,17 @@ package io.github.ctorres345.hemisphere.feature.browser
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
+import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
+import io.github.ctorres345.hemisphere.feature.browser.rename.withoutStaleNaming
 import io.github.ctorres345.hemisphere.feature.browser.selection.meetsLocked
 
 /** The only place [BrowserUiState] changes. Pure: no I/O, no coroutines, no clock. */
 fun reduce(
+    state: BrowserUiState,
+    result: BrowserResult,
+): BrowserUiState = reduceResult(state, result).withoutStaleNaming()
+
+private fun reduceResult(
     state: BrowserUiState,
     result: BrowserResult,
 ): BrowserUiState =
@@ -20,6 +27,10 @@ fun reduce(
 
         is BrowserResult.VolumesChanged -> {
             state.copy(volumes = result.volumes)
+        }
+
+        is BrowserResult.Naming -> {
+            reduceNaming(state, result.result)
         }
 
         BrowserResult.PathCopied -> {
@@ -67,7 +78,7 @@ private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): Brow
 }
 
 /** Shows a message of [kind], in place of the one showing. */
-private fun BrowserUiState.withMessage(kind: BrowserMessage.Kind): BrowserUiState {
+internal fun BrowserUiState.withMessage(kind: BrowserMessage.Kind): BrowserUiState {
     val id = lastMessageId + 1
     return copy(message = BrowserMessage(id, kind), lastMessageId = id)
 }

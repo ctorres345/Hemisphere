@@ -2,18 +2,11 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.MenuItemColors
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
+import io.github.ctorres345.hemisphere.feature.browser.MenuItem
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 @StringRes
@@ -59,8 +52,7 @@ internal fun SelectionMenu(
 ) {
     BrowserMenu(expanded = expanded, onDismiss = onDismiss) {
         onSelectAll?.let { selectAll ->
-            val colors = MenuDefaults.itemColors(leadingIconColor = HemisphereTheme.colors.textSecondary)
-            MenuItem(R.string.selection_select_all, R.drawable.ic_select_all, colors) {
+            MenuItem(R.string.selection_select_all, R.drawable.ic_select_all) {
                 onDismiss()
                 selectAll()
             }
@@ -76,20 +68,4 @@ internal fun SelectionMenu(
             }
         }
     }
-}
-
-@Composable
-private fun MenuItem(
-    @StringRes label: Int,
-    @DrawableRes icon: Int,
-    colors: MenuItemColors,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label), style = HemisphereTheme.typography.body) },
-        leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null) },
-        onClick = onClick,
-        colors = colors,
-        modifier = Modifier.focusRing(fill = true),
-    )
 }

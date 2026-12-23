@@ -11,12 +11,17 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialog
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameIntent
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
 
 /**
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
  * active pane only; Dual shows both, side by side. [places] is empty until the volumes are first read.
  *
  * [volumes] are the mounted volumes: the breadcrumbs name a folder's volume from them.
+ *
+ * [naming] is the open rename or new folder dialog, if any.
  *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
@@ -26,6 +31,7 @@ data class BrowserUiState(
     val panes: Map<PaneId, PaneState> = emptyMap(),
     val places: List<Place> = emptyList(),
     val volumes: List<Volume> = emptyList(),
+    val naming: NameDialog? = null,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -104,6 +110,11 @@ sealed interface BrowserIntent {
     /** Places came into view with its labels: read the free space again. */
     data object PlacesShown : BrowserIntent
 
+    /** What the user did in the rename or new folder dialog. */
+    data class Naming(
+        val intent: NameIntent,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -135,6 +146,11 @@ sealed interface BrowserResult {
     /** A volume was mounted, unmounted or granted. */
     data class VolumesChanged(
         val volumes: List<Volume>,
+    ) : BrowserResult
+
+    /** The rename or new folder dialog opened, changed or closed. */
+    data class Naming(
+        val result: NameResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

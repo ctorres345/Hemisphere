@@ -44,8 +44,8 @@ sealed interface PaneIntent {
 
     /**
      * [action] on the selection, from the action bar, or on [entry] alone, from its row's menu, both
-     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`). The actions come
-     * with HEM-59, 60 and 61; until then this does nothing.
+     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`). Only Rename does
+     * something until HEM-59 and 60.
      */
     data class Act(
         val action: SelectionAction,
@@ -57,6 +57,20 @@ sealed interface PaneIntent {
     data class Sort(
         val sort: FolderSort,
         val from: FsPath,
+    ) : PaneIntent
+
+    /**
+     * Ask for the name of a new folder in [from], with [suggestion] filled in. Dropped unless [from] is
+     * still the open folder.
+     */
+    data class NewFolder(
+        val from: FsPath,
+        val suggestion: String,
+    ) : PaneIntent
+
+    /** The list showed the row [name] that `TabState.reveal` asked for. */
+    data class Revealed(
+        val name: String,
     ) : PaneIntent
 
     /** Clear the selection if there is one, else go back to the previous folder in this pane's history. */
@@ -95,6 +109,11 @@ sealed interface PaneResult {
     /** The open folder's selection changed. */
     data class Selection(
         val result: SelectionResult,
+    ) : PaneResult
+
+    /** The row [name] was shown, so the list is free again. */
+    data class Revealed(
+        val name: String,
     ) : PaneResult
 
     /**

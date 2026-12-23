@@ -20,19 +20,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /**
- * The top bar: in Single the [places] button, the open folder's [name] and the [sort] button; in Dual the
- * app's name over both panes, as Places is the rail there and each pane's header sorts.
+ * The top bar: in Single the [places] button and the open folder's [name]; in Dual the app's name over both
+ * panes, as Places is the rail there. [actions] are the buttons at its end.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrowserTopBar(
     name: String?,
     dual: Boolean,
-    onIntent: (BrowserIntent) -> Unit,
     places: @Composable () -> Unit,
-    sort: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
 ) {
     // Single: the folder's app bar (prototype `.appbar`). Dual: the lower top bar above both panes,
     // with a border under it (prototype `.topbar`).
@@ -52,10 +55,7 @@ internal fun BrowserTopBar(
                 )
             },
             navigationIcon = { if (!dual) places() },
-            actions = {
-                if (!dual) sort()
-                LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) })
-            },
+            actions = { actions() },
             expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         )
@@ -66,6 +66,19 @@ internal fun BrowserTopBar(
             )
         }
     }
+}
+
+/** The layout toggle; in Single between the sort and More buttons, which in Dual are in each pane's header. */
+@Composable
+internal fun TopBarActions(
+    tab: TabState?,
+    dual: Boolean,
+    onIntent: (PaneIntent) -> Unit,
+    onToggleLayout: () -> Unit,
+) {
+    if (!dual && tab != null) SortButton(tab, onIntent)
+    LayoutToggle(dual, onClick = onToggleLayout)
+    if (!dual && tab != null) PaneMenuButton(tab, onIntent)
 }
 
 @Composable

@@ -61,6 +61,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.SelectionCheck
 import io.github.ctorres345.hemisphere.core.designsystem.dividerStart
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -90,9 +91,19 @@ internal fun EntryList(
         onDispose { position.list = null }
     }
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
-    val focusAnchor = remember { FocusRequester() }
-    RestoreAnchor(tab, keys, listState, focusAnchor)
+    val focus = remember { FocusRequester() }
+    RestoreAnchor(tab, keys, listState, focus)
     ScrollToTopOnNewSort(tab.listing.sort, listState)
+    val revealedIndex =
+        remember(tab.reveal, tab.listing.entries) {
+            tab.reveal?.let { name -> tab.listing.entries.indexOfFirst { it.name == name } } ?: -1
+        }
+    val revealed = keys.getOrNull(revealedIndex)
+    if (tab.reveal != null && revealed != null) {
+        RevealRow(revealed, revealedIndex + tab.listing.errorRowCount, listState, focus) {
+            onIntent(PaneIntent.Revealed(tab.reveal))
+        }
+    }
     // TabContent already keys EntryList on the folder; tab.folder here keeps `from` right without that.
     val onOpen: (Int) -> Unit =
         remember(tab.folder, tab.listing.entries, keys, listState, onIntent) {
@@ -129,7 +140,7 @@ internal fun EntryList(
             keys = keys,
             onRetry = { onIntent(PaneIntent.Retry) },
             callbacks = callbacks,
-            focusAnchor = focusAnchor,
+            focusOn = RowFocus(revealed ?: tab.anchor?.focusedRow, focus),
         )
     }
 }
@@ -151,7 +162,7 @@ private fun RestoreAnchor(
     var restored by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(keys, tab.listing.complete) {
         if (restored) return@LaunchedEffect
-        val offset = if (tab.listing.error != null) 1 else 0 // the error row sits above the entries
+        val offset = tab.listing.errorRowCount
         val first = keys.indexOf(anchor.firstVisibleRow)
         if (first < 0 && !tab.listing.complete) return@LaunchedEffect // not loaded yet
         restored = true
@@ -163,6 +174,14 @@ private fun RestoreAnchor(
         }
     }
 }
+
+private val Listing.errorRowCount: Int get() = if (error != null) 1 else 0
+
+/** Lets [requester] focus the row [key]; no row when null. */
+internal class RowFocus(
+    val key: String?,
+    val requester: FocusRequester,
+)
 
 /**
  * Where the user is in a pane's list, for the parts of the pane outside the list that open a folder: the
@@ -198,7 +217,7 @@ internal fun LazyListScope.entryRows(
     keys: List<String> = rowKeys(tab.listing.entries),
     onRetry: () -> Unit = {},
     callbacks: RowCallbacks = RowCallbacks(),
-    focusAnchor: FocusRequester? = null,
+    focusOn: RowFocus? = null,
 ) {
     val selecting = tab.selecting
     tab.listing.error?.let { error ->
@@ -206,16 +225,8 @@ internal fun LazyListScope.entryRows(
             ErrorMessage(error, onRetry = onRetry, modifier = Modifier.fillMaxWidth())
         }
     }
-    val anchored = tab.anchor?.focusedRow
     itemsIndexed(tab.listing.entries, key = { index, _ -> keys[index] }) { index, entry ->
-        val focus =
-            if (focusAnchor != null &&
-                keys[index] == anchored
-            ) {
-                Modifier.focusRequester(focusAnchor)
-            } else {
-                Modifier
-            }
+        val focus = if (keys[index] == focusOn?.key) Modifier.focusRequester(focusOn.requester) else Modifier
         val look =
             RowLook(
                 locked = tab.isLocked(entry),

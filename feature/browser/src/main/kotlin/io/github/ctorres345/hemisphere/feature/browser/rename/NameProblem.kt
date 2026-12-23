@@ -1,0 +1,75 @@
+package io.github.ctorres345.hemisphere.feature.browser.rename
+
+import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+
+/** Why a name cannot be used, or why the last try was refused. */
+sealed interface NameProblem {
+    data object Empty : NameProblem
+
+    /** The volume refuses [character] in a name. */
+    data class IllegalCharacter(
+        val character: Char,
+    ) : NameProblem
+
+    data object TooLong : NameProblem
+
+    /** The volume would drop a dot or a space at the end. */
+    data object BadEnding : NameProblem
+
+    /** Any other name the volume or the app refuses, such as `..` or the Trash folder's own name. */
+    data object NotAllowed : NameProblem
+
+    /** Another entry of the folder has the name. */
+    data object Taken : NameProblem
+
+    /** A job that is not finished uses the entry or the name. */
+    data object InUse : NameProblem
+
+    /** The volume could not be read or changed. */
+    data class Failed(
+        val error: FsError,
+    ) : NameProblem
+}
+
+/** What is wrong with the name in the open dialog, checked as the user types; null when it can be tried. */
+fun BrowserUiState.nameProblem(): NameProblem? {
+    val dialog = naming ?: return null
+    val limits = volumes.firstOrNull { it.id == dialog.folder.volume }?.limits ?: VolumeLimits.NONE
+    return limits.problemWith(dialog.name) ?: NameProblem.Taken.takeIf { isUsedByAnotherRow(dialog) }
+}
+
+private fun VolumeLimits.problemWith(name: String): NameProblem? {
+    val illegal = name.firstOrNull { it in VolumeLimits.ALWAYS_FORBIDDEN || it in forbiddenNameChars }
+    return when {
+        name.isBlank() -> NameProblem.Empty
+        illegal != null -> if (illegal.isISOControl()) NameProblem.NotAllowed else NameProblem.IllegalCharacter(illegal)
+        !fitsLength(name) -> NameProblem.TooLong
+        rejectsTrailingDotOrSpace && (name.endsWith('.') || name.endsWith(' ')) -> NameProblem.BadEnding
+        else -> NameProblem.NotAllowed.takeIf { check(name) != null }
+    }
+}
+
+private fun BrowserUiState.isUsedByAnotherRow(dialog: NameDialog): Boolean {
+    val wanted = dialog.folder.nameKey(dialog.name)
+    return panes
+        .getValue(dialog.pane)
+        .tab.listing.entries
+        .any {
+            val renamed = it.name == dialog.entry?.name && it.ref == dialog.entry.ref
+            !renamed && it.name.length == dialog.name.length && dialog.folder.nameKey(it.name) == wanted
+        }
+}
+
+private fun FsPath.nameKey(name: String): EntryKey = EntryKey.of(volume, listOf(name), caseInsensitive)
+
+/** What the dialog says about an error from a use case. */
+internal fun FsError.asNameProblem(): NameProblem =
+    when (this) {
+        FsError.InvalidName -> NameProblem.NotAllowed
+        FsError.AlreadyExists -> NameProblem.Taken
+        else -> NameProblem.Failed(this)
+    }
