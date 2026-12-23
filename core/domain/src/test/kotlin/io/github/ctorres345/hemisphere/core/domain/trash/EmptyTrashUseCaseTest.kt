@@ -5,7 +5,6 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
-import io.github.ctorres345.hemisphere.core.testing.FakeTrashRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,9 +12,8 @@ import org.junit.Test
 class EmptyTrashUseCaseTest {
     private val sd = listOf(trashItem("sd", "aaaaaaaaaaa1"), trashItem("sd", "aaaaaaaaaaa2", knownOrigin = false))
     private val internal = trashItem("primary", "aaaaaaaaaaa3")
-    private val trash = FakeTrashRepository(sd + internal)
     private val jobs = FakeJobQueue()
-    private val empty = EmptyTrashUseCase(trash, jobs)
+    private val empty = EmptyTrashUseCase(jobs)
 
     private fun request(
         items: List<String>,
@@ -29,7 +27,7 @@ class EmptyTrashUseCaseTest {
     @Test
     fun `emptying all queues one job per volume, on its Trash folder`() =
         runTest {
-            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1), JobId(2))), empty())
+            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1), JobId(2))), empty(sd + internal))
             assertEquals(
                 listOf(
                     request(listOf("aaaaaaaaaaa1", "aaaaaaaaaaa2"), "sd"),
@@ -40,10 +38,10 @@ class EmptyTrashUseCaseTest {
         }
 
     @Test
-    fun `emptying one volume leaves the others`() =
+    fun `only the given items go`() =
         runTest {
-            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1))), empty(VolumeId("primary")))
-            assertEquals(listOf(request(listOf("aaaaaaaaaaa3"), "primary")), jobs.enqueued)
+            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1))), empty(sd.take(1)))
+            assertEquals(listOf(request(listOf("aaaaaaaaaaa1"), "sd")), jobs.enqueued)
         }
 
     @Test
@@ -51,13 +49,13 @@ class EmptyTrashUseCaseTest {
         runTest {
             jobs.refuseNext = true
 
-            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1)), listOf(VolumeId("sd"))), empty())
+            assertEquals(EmptyTrashResult.Queued(listOf(JobId(1)), listOf(VolumeId("sd"))), empty(sd + internal))
         }
 
     @Test
     fun `an empty Trash queues nothing`() =
         runTest {
-            assertEquals(EmptyTrashResult.AlreadyEmpty, empty(VolumeId("usb")))
+            assertEquals(EmptyTrashResult.AlreadyEmpty, empty(emptyList()))
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
         }
 }

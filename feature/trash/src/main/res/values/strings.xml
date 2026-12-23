@@ -2,5 +2,46 @@
 <resources>
     <string name="trash_title">Trash</string>
     <string name="trash_back">Back</string>
-    <string name="trash_coming">You can\'t see deleted files here yet.</string>
+    <string name="trash_is_empty">Trash is empty</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_empty">Empty Trash</string>
+    <string name="trash_kind_folder">Folder</string>
+    <!-- In place of the original folder, when nobody knows where the item was. It cannot be restored. -->
+    <string name="trash_unknown_origin">Unknown origin</string>
+    <!-- Read by TalkBack for the original folder: "From Download › ROMs". -->
+    <string name="trash_from">From %1$s</string>
+    <!-- Read by TalkBack for the date: "Deleted 2 Nov 2026". -->
+    <string name="trash_deleted_on">Deleted %1$s</string>
+    <string name="trash_path_separator" translatable="false">" › "</string>
+    <plurals name="trash_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="trash_selected_size">
+        <item quantity="one">%1$d selected · %2$s</item>
+        <item quantity="other">%1$d selected · %2$s</item>
+    </plurals>
+    <string name="trash_leave_selection">Leave selection</string>
+    <string name="trash_select_all">Select all</string>
+    <!-- Read by TalkBack as what a press on a row does. -->
+    <string name="trash_select">Select</string>
+    <string name="trash_delete_title">Delete forever?</string>
+    <string name="trash_empty_title">Empty Trash?</string>
+    <plurals name="trash_delete_text">
+        <item quantity="one">%1$d item will be deleted forever. You can\'t undo this.</item>
+        <item quantity="other">%1$d items will be deleted forever. You can\'t undo this.</item>
+    </plurals>
+    <plurals name="trash_delete_text_size">
+        <item quantity="one">%1$d item (%2$s) will be deleted forever. You can\'t undo this.</item>
+        <item quantity="other">%1$d items (%2$s) will be deleted forever. You can\'t undo this.</item>
+    </plurals>
+    <!-- Some of the items are folders, whose size is not known. -->
+    <plurals name="trash_delete_text_part">
+        <item quantity="one">%1$d item (%2$s, not counting folders) will be deleted forever. You can\'t undo this.</item>
+        <item quantity="other">%1$d items (%2$s, not counting folders) will be deleted forever. You can\'t undo this.</item>
+    </plurals>
+    <string name="trash_in_use">These items are in use by a job. Try again when it ends.</string>
+    <string name="trash_some_in_use">Some items are in use by a job, so they stay in Trash.</string>
+    <string name="trash_failed">That didn\'t work. Try again.</string>
 </resources>
