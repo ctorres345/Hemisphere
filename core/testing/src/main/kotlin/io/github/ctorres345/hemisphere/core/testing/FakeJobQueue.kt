@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.UndoableJob
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,9 @@ class FakeJobQueue : JobQueue {
     /** Every conflict answer this queue took, oldest first. */
     val answers = mutableListOf<Answer>()
 
+    /** The jobs resumed with the user's word that the card is the same one, oldest first. */
+    val confirmedCards = mutableListOf<JobId>()
+
     var refuseNext = false
 
     override suspend fun enqueue(request: JobRequest): EnqueueResult {
@@ -46,6 +50,11 @@ class FakeJobQueue : JobQueue {
         return EnqueueResult.Accepted(id)
     }
 
+    /** Set it to hold [awaitSavedJobs] until it completes, as a queue that still reads its database. */
+    var loading: Job = Job().apply { complete() }
+
+    override suspend fun awaitSavedJobs() = loading.join()
+
     override fun observe(): StateFlow<List<JobState>> = states.asStateFlow()
 
     override suspend fun pause(id: JobId) =
@@ -58,7 +67,10 @@ class FakeJobQueue : JobQueue {
     override suspend fun resume(
         id: JobId,
         sameVolume: Boolean,
-    ) = move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    ) {
+        if (sameVolume) confirmedCards += id
+        move(id, JobStatus.Queued) { it == JobStatus.Paused }
+    }
 
     /**
      * Takes the answer when the job's state (see [setState]) waits on [conflict] and offers [choice], keeps it

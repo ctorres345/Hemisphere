@@ -1,0 +1,329 @@
+package io.github.ctorres345.hemisphere.feature.jobs
+
+import android.content.Context
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.Dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.InputMode
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.JobKind
+import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What the user sees, presses and lands on with a gamepad, on the real composables. */
+@RunWith(RobolectricTestRunner::class)
+// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
+class QueueScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val intents = mutableListOf<QueueIntent>()
+    private var state by mutableStateOf(QueueUiState())
+    private var mode by mutableStateOf(InputMode.Touch)
+
+    @Test
+    fun `the chip sits above the screen, covers nothing, and leaves with the last job`() {
+        showFrame()
+        compose.onNodeWithText(SCREEN).assertTopPositionInRootIsEqualTo(Dp.Hairline)
+
+        state = JobSamples.state(JobSamples.running, JobSamples.queued).copy(sheetOpen = false)
+        val chip = compose.onNodeWithContentDescription("2 operations, 46 percent. Open queue")
+        chip.assertIsDisplayed()
+        assertTrue(compose.onNodeWithText(SCREEN).getBoundsInRoot().top >= chip.getBoundsInRoot().bottom)
+        chip.performClick()
+        assertEquals(listOf<QueueIntent>(QueueIntent.Open), intents)
+
+        state = JobSamples.state(JobSamples.done).copy(sheetOpen = false)
+        compose.onNodeWithText(SCREEN).assertTopPositionInRootIsEqualTo(Dp.Hairline)
+    }
+
+    @Test
+    fun `the open sheet shows over the screen on a phone and on a handheld`() {
+        state = JobSamples.state(JobSamples.running)
+        showFrame()
+
+        compose.onNodeWithText("Copying 3 items to Backups").assertIsDisplayed()
+        compose.onNodeWithText("Close").performClick()
+        assertEquals(listOf<QueueIntent>(QueueIntent.Close), intents)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
+    fun `the open sheet shows as a dialog on a handheld`() =
+        `the open sheet shows over the screen on a phone and on a handheld`()
+
+    @Test
+    fun `each state offers its own actions`() {
+        state = with(JobSamples) { state(running, paused, confirmCard, waiting, done) }
+        showSheet()
+
+        compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").performClick()
+        compose.onNodeWithText("Same card, resume").performClick()
+        compose.onNodeWithContentDescription("Cancel: Copying 5 items to Backups").performClick()
+        compose.onNodeWithContentDescription("Resume: Moving 2 items to Backups").performClick()
+        compose.onNodeWithContentDescription("Resume: Moving 6 items to Backups").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pause: Copying 5 items to Backups").assertDoesNotExist()
+        compose.onNodeWithText("Clear").performClick()
+
+        val expected =
+            with(JobSamples) {
+                listOf(
+                    QueueIntent.Pause(running.state.id),
+                    QueueIntent.ConfirmCard(confirmCard.state.id),
+                    QueueIntent.Cancel(waiting.state.id),
+                    QueueIntent.Resume(paused.state.id),
+                    QueueIntent.ClearFinished,
+                )
+            }
+        assertEquals(expected, intents)
+    }
+
+    @Test
+    fun `with a gamepad focus starts on the first job, moves to Close when that job ends`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running, JobSamples.queued)
+        showSheet()
+        compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").assertIsFocused()
+
+        val ended = JobSamples.running.copy(state = JobSamples.running.state.copy(status = JobStatus.Done))
+        state = JobSamples.state(ended, JobSamples.queued)
+
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `focus never lands on Cancel by itself`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running)
+        showSheet()
+        compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").assertIsFocused()
+
+        val asks = JobSamples.running.copy(state = JobSamples.running.state.copy(status = JobStatus.WaitingForConflict))
+        state = JobSamples.state(asks)
+
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `a sheet whose first job only offers Cancel starts on Close`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.waiting, JobSamples.running)
+        showSheet()
+
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `a sheet whose first job asks about its card starts on that button`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.confirmCard)
+        showSheet()
+
+        compose.onNodeWithText("Same card, resume").assertIsFocused()
+    }
+
+    @Test
+    fun `picking up a gamepad after every job ended puts focus on Close`() {
+        state = JobSamples.state(JobSamples.running)
+        showSheet()
+        state = JobSamples.state(JobSamples.done)
+        mode = InputMode.Gamepad
+
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `focus stays on the second job when the first one ends`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running, JobSamples.queued)
+        showSheet()
+        val second = compose.onNodeWithContentDescription("Pause: Moving 1 item to Backups")
+        second.requestFocus()
+
+        val ended = JobSamples.running.copy(state = JobSamples.running.state.copy(status = JobStatus.Done))
+        state = JobSamples.state(ended, JobSamples.queued)
+
+        second.assertIsFocused()
+    }
+
+    @Test
+    fun `in its own window the sheet also starts on the first job`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running)
+        showFrame()
+
+        compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").assertIsFocused()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
+    fun `in a handheld's dialog the sheet also starts on the first job`() =
+        `in its own window the sheet also starts on the first job`()
+
+    @Test
+    fun `what happens to a job is said in words by a live region`() {
+        showFrame()
+
+        listOf(
+            JobSamples.running to "Copying 3 items to Backups",
+            JobSamples.waiting to "Copying 5 items to Backups: Waiting for answer",
+            JobSamples.done to "Copied 12 items to Backups",
+            JobSamples.failed to "Moving 1 item to Trash: Failed",
+        ).forEach { (job, words) ->
+            state = QueueUiState(announced = job)
+            compose
+                .onNodeWithContentDescription(words)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        }
+    }
+
+    @Test
+    fun `a change that could not be saved is said in the sheet`() {
+        state = JobSamples.state(JobSamples.running).copy(changeFailed = true)
+        showSheet()
+
+        compose.onNodeWithText("That change could not be saved", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a job that waits its turn again keeps its amount`() {
+        val resumed = JobSamples.paused.copy(state = JobSamples.paused.state.copy(status = JobStatus.Queued))
+        state = JobSamples.state(resumed)
+        showSheet()
+
+        compose.onNodeWithText("Waiting · 60 MB of 240 MB · 25% · ROMs › Backups").assertExists()
+    }
+
+    @Test
+    fun `focus stays on the button when Pause turns into Resume`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running)
+        showSheet()
+
+        val held = JobSamples.running.copy(state = JobSamples.running.state.copy(status = JobStatus.Paused))
+        state = JobSamples.state(held)
+
+        compose.onNodeWithContentDescription("Resume: Copying 3 items to Backups").assertIsFocused()
+    }
+
+    @Test
+    fun `focus goes from the chip to the screen when the last job ends, also from the sheet`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        val ended = JobSamples.state(JobSamples.done).copy(sheetOpen = false)
+        state = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        showFrame()
+        compose.onNodeWithContentDescription(CHIP).requestFocus()
+        state = ended
+        compose.onNodeWithText(SCREEN).assertIsFocused()
+
+        state = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        compose.onNodeWithContentDescription(CHIP).requestFocus()
+        state = state.copy(sheetOpen = true)
+        compose.waitForIdle()
+        state = ended.copy(sheetOpen = true)
+        compose.waitForIdle()
+        state = ended
+        compose.onNodeWithText(SCREEN).assertIsFocused()
+    }
+
+    @Test
+    fun `an empty sheet starts on Close`() {
+        mode = InputMode.Gamepad
+        showSheet()
+
+        compose.onNodeWithText("Nothing is running.").assertIsDisplayed()
+        compose.onNodeWithText("Close").assertIsFocused()
+    }
+
+    @Test
+    fun `lines say how far a job is, and never the queue's raw error`() {
+        val failed = JobSamples.failed.copy(state = JobSamples.failed.state.copy(error = "I/O error"))
+        state = with(JobSamples) { state(running, queued, needsCard, failed) }
+        showSheet()
+
+        compose.onNodeWithText("553 MB of 1.2 GB · 46% · 18 MB/s · 36 s left").assertExists()
+        compose.onNodeWithText("Waiting · ROMs › Backups").assertExists()
+        compose.onNodeWithText("60 MB of 240 MB · 25% · Paused").assertExists()
+        compose.onNodeWithText("Needs this card").assertExists()
+        compose.onNodeWithText("Failed", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("I/O error", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `every kind of job has a title, also one onto a whole volume or that cannot be read`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        fun title(
+            kind: JobKind,
+            status: JobStatus = JobStatus.Running,
+        ) = JobSamples.job(1, kind, status).title(context)
+
+        assertEquals("Moving 1 item to Trash", title(JobKind.Trash))
+        assertEquals("Deleting 1 item", title(JobKind.Delete))
+        assertEquals("Deleted from Trash", title(JobKind.DeleteFromTrash, JobStatus.Done))
+        assertEquals("Restored 1 item", title(JobKind.Restore, JobStatus.Done))
+        assertEquals("Renaming game0.gba", title(JobKind.Rename))
+        assertEquals("Created folder game0.gba", title(JobKind.CreateFolder, JobStatus.Done))
+        assertEquals("Undoing the last change", title(JobKind.Undo))
+        assertEquals("Undid the last change", title(JobKind.UndoNewFolder, JobStatus.Done))
+        val toRoot = JobSamples.job(1, JobKind.Move, JobStatus.Done).copy(destination = FsPath.root(VolumeId("sd")))
+        assertEquals("Moved 1 item", toRoot.title(context))
+        assertEquals("File operation", toRoot.copy(roots = emptyList()).title(context))
+    }
+
+    private fun showFrame() =
+        compose.setContent {
+            CompositionLocalProvider(LocalInputMode provides mode) {
+                HemisphereTheme(style = ThemeStyle.Dark) {
+                    QueueFrame(state, intents::add) { Text(SCREEN, Modifier.focusable()) }
+                }
+            }
+        }
+
+    private fun showSheet() =
+        compose.setContent {
+            CompositionLocalProvider(LocalInputMode provides mode) {
+                HemisphereTheme(style = ThemeStyle.Dark) { Column { QueueSheetContent(state, intents::add) } }
+            }
+        }
+
+    private companion object {
+        const val SCREEN = "the screen below"
+        const val CHIP = "1 operation, 46 percent. Open queue"
+    }
+}
