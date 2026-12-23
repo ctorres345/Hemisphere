@@ -1,8 +1,10 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
@@ -71,6 +74,7 @@ internal fun ConflictSheetContent(
     val details = question.conflict.details
     val showsFocus = LocalInputMode.current.showsFocus
     val keepBoth = remember { FocusRequester() }
+    val applyToAll = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(showsFocus, hasFocus) {
         if (showsFocus && !hasFocus) keepBoth.requestFocusOnceLaidOut()
@@ -84,35 +88,76 @@ internal fun ConflictSheetContent(
                 .onFocusChanged { hasFocus = it.hasFocus }
                 .focusProperties { onEnter = { keepBoth.requestFocus() } }
                 .focusGroup()
-                .padding(start = HemisphereSpacing.l, end = HemisphereSpacing.l, bottom = HemisphereSpacing.l),
+                .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
+        val scroll = rememberScrollState()
         Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .weight(
+                        1f,
+                        fill = false,
+                    ).verticalScroll(scroll)
+                    .padding(horizontal = FOCUS_RING_CLEARANCE),
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
         ) {
-            Text(
-                text = title,
-                style = HemisphereTheme.typography.title,
-                color = HemisphereTheme.colors.textPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
-            if (changeFailed) ChangeFailed()
-            Column {
-                MetaText(
-                    details.target.name
-                        .orEmpty()
-                        .isolated(),
-                )
-                MetaText(question.job.kind.action(details.folder))
-            }
-            Comparison(question)
+            WhatIsAsked(question, title, changeFailed, Modifier.stopWhenScrolling(scroll))
+            Comparison(question, Modifier.stopWhenScrolling(scroll))
             if (question.mayAskAgain) {
-                ApplyToAll(question.applyToAll, onChange = { onIntent(QueueIntent.SetApplyToAll(it)) })
+                ApplyToAll(
+                    checked = question.applyToAll,
+                    onChange = { onIntent(QueueIntent.SetApplyToAll(it)) },
+                    modifier = Modifier.focusRequester(applyToAll),
+                )
             }
-            WhatAnswersDo(details)
         }
-        Answers(question, onIntent, keepBoth, Modifier.align(Alignment.End))
+        // Not in the scrolling part: nobody should press Replace without seeing that it deletes for good.
+        WhatAnswersDo(details, Modifier.padding(horizontal = FOCUS_RING_CLEARANCE))
+        Answers(
+            question,
+            onIntent,
+            keepBoth,
+            Modifier
+                .align(Alignment.End)
+                .padding(horizontal = FOCUS_RING_CLEARANCE)
+                // On a short screen the checkbox can be scrolled away, and the D-pad would skip it.
+                .focusProperties {
+                    onEnter = { keepBoth.requestFocus() }
+                    onExit = { if (question.mayAskAgain) applyToAll.requestFocus() }
+                }.focusGroup(),
+        )
+    }
+}
+
+/** Lets a gamepad scroll to this text, where the window is too short to show all of the sheet. */
+private fun Modifier.stopWhenScrolling(scroll: ScrollState): Modifier =
+    focusRing(placement = FocusRingPlacement.Outside).focusable(enabled = scroll.maxValue in 1..<Int.MAX_VALUE)
+
+@Composable
+private fun WhatIsAsked(
+    question: ConflictQuestion,
+    title: String,
+    changeFailed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val details = question.conflict.details
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m)) {
+        Text(
+            text = title,
+            style = HemisphereTheme.typography.title,
+            color = HemisphereTheme.colors.textPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (changeFailed) ChangeFailed()
+        Column {
+            MetaText(
+                details.target.name
+                    .orEmpty()
+                    .isolated(),
+            )
+            MetaText(question.job.kind.action(details.folder))
+        }
     }
 }
 
@@ -146,12 +191,13 @@ private fun Answers(
 private fun ApplyToAll(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = HemisphereTheme.colors
     val box = if (checked) colors.accent.fill else colors.borderStrong
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .focusRing()
                 .clip(HemisphereShapes.row)
@@ -189,10 +235,13 @@ private fun ApplyToAll(
 
 /** What Replace does with the old file, and the name Keep both would give. */
 @Composable
-private fun WhatAnswersDo(details: ConflictDetails) {
+private fun WhatAnswersDo(
+    details: ConflictDetails,
+    modifier: Modifier = Modifier,
+) {
     val newName = details.keepBothName
     if (!details.canReplace && newName == null) return
-    Column(verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
         if (details.canReplace) {
             if (details.permanent) {
                 IconStateLabel(Tone.Danger, R.string.conflict_replace_permanent)

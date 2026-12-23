@@ -7,13 +7,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +42,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 // Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
+@OptIn(ExperimentalTestApi::class)
 class ConflictScreenTest {
     @get:Rule
     val compose = createComposeRule()
@@ -164,6 +170,43 @@ class ConflictScreenTest {
     @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
     fun `in a handheld's dialog focus starts and goes on the same way`() =
         `with a gamepad focus starts on Keep both, and on Answer once the question is left`()
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w640dp-h300dp-land-hdpi")
+    fun `on a short screen a gamepad scrolls to all of the text`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        show(JobSamples.state(JobSamples.asking(JobSamples.onto(new, old, permanent = true))))
+        compose.onNodeWithText("Keep both").assertIsFocused()
+        compose
+            .onNodeWithText("Replace deletes the old file for good. This storage has no Trash.")
+            .assertIsDisplayed()
+
+        press(Key.DirectionUp)
+        compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused().assertIsDisplayed()
+        press(Key.DirectionUp)
+        compose.onNodeWithText("Already in Backups", useUnmergedTree = true).assertIsDisplayed()
+        press(Key.DirectionUp)
+        compose.onNodeWithText("A file with this name already exists").assertIsDisplayed()
+        repeat(times = 3) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Keep both").assertIsFocused()
+    }
+
+    @Test
+    fun `where all of the text shows, D-pad up goes straight to the checkbox`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        show(JobSamples.state(JobSamples.waiting))
+        compose.onNodeWithText("Keep both").assertIsFocused()
+
+        press(Key.DirectionUp)
+
+        compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused()
+    }
+
+    private fun press(key: Key) {
+        compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+    }
 
     @Test
     fun `picking up a gamepad puts focus on Keep both`() {

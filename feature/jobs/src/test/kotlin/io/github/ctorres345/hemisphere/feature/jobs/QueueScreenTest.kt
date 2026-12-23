@@ -170,6 +170,21 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `focus goes from Pause to Answer when that job asks again, and never opens the question itself`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        val running = JobSamples.waiting.copy(state = JobSamples.waiting.state.copy(status = JobStatus.Running))
+        state = JobSamples.state(JobSamples.queued, running).copy(startOn = running.state.id)
+        showFrame()
+        compose.onNodeWithContentDescription("Pause: Copying 5 items to Backups").assertIsFocused()
+
+        state = reduce(state, QueueResult.JobsLoaded(listOf(JobSamples.queued, JobSamples.waiting)))
+
+        compose.onNodeWithText("Answer").assertIsFocused()
+        assertEquals(emptyList<QueueIntent>(), intents)
+    }
+
+    @Test
     fun `after a question the sheet starts on that job, also far down the list`() {
         mode = InputMode.Gamepad
         val others = (10L..40L).map { ObservedJob(JobSamples.job(it, JobKind.Move, JobStatus.Queued)) }

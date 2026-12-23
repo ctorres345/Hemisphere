@@ -28,13 +28,16 @@ import io.github.ctorres345.hemisphere.core.model.ConflictSide
 
 /** The entry that is there, and the one that comes in with how it differs (prototype `.cmp`). */
 @Composable
-internal fun Comparison(question: ConflictQuestion) {
+internal fun Comparison(
+    question: ConflictQuestion,
+    modifier: Modifier = Modifier,
+) {
     val details = question.conflict.details
     val folder = details.folder
     // One name is said above the cards. A rename, or a name in other letters, has two.
     val namesDiffer = details.source.name != details.target.name
     Row(
-        modifier = Modifier.height(IntrinsicSize.Min),
+        modifier = modifier.height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
     ) {
         SideCard(

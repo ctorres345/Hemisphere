@@ -17,24 +17,20 @@ import org.junit.Test
 /** What the conflict sheet shows and sends, with the reducer and the question alone. */
 class ConflictReducerTest {
     private val file = JobSamples.file(10, JobSamples.OLD)
-    private val folder = JobSamples.folder(JobSamples.OLD)
     private val waiting = JobSamples.waiting
     private val id = waiting.state.id
 
     @Test
-    fun `each kind of conflict shows only its choices`() {
-        fun choices(
-            incoming: ConflictSide,
-            existing: ConflictSide?,
-        ) = questionOf(JobSamples.asking(JobSamples.onto(incoming, existing)))
-            .conflict.details.choices
-            .toList()
+    fun `Replace is a choice only where the job offers it, the others always`() {
+        fun choices(canReplace: Boolean) =
+            JobSamples
+                .onto(file, file)
+                .copy(canReplace = canReplace)
+                .choices
+                .toList()
 
-        assertEquals(listOf(Skip, Replace, KeepBoth), choices(file, file))
-        assertEquals(listOf(Skip, KeepBoth), choices(folder, folder))
-        assertEquals(listOf(Skip, KeepBoth), choices(file, folder))
-        assertEquals(listOf(Skip, KeepBoth), choices(folder, file))
-        assertEquals(listOf(Skip, KeepBoth), choices(file, null))
+        assertEquals(listOf(Skip, Replace, KeepBoth), choices(canReplace = true))
+        assertEquals(listOf(Skip, KeepBoth), choices(canReplace = false))
     }
 
     @Test
