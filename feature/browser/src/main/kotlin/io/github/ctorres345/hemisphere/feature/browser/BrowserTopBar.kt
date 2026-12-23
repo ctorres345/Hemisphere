@@ -14,8 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,8 +22,8 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 
 /**
- * The top bar: in Single the button that opens Places ([onOpenPlaces], which [placesFocus] returns focus
- * to) and the open folder's [name]; in Dual the app's name over both panes, as Places is the rail.
+ * The top bar: in Single the [places] button, the open folder's [name] and the [sort] button; in Dual the
+ * app's name over both panes, as Places is the rail there and each pane's header sorts.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,8 +31,8 @@ internal fun BrowserTopBar(
     name: String?,
     dual: Boolean,
     onIntent: (BrowserIntent) -> Unit,
-    onOpenPlaces: () -> Unit,
-    placesFocus: FocusRequester,
+    places: @Composable () -> Unit,
+    sort: @Composable () -> Unit,
 ) {
     // Single: the folder's app bar (prototype `.appbar`). Dual: the lower top bar above both panes,
     // with a border under it (prototype `.topbar`).
@@ -53,8 +51,11 @@ internal fun BrowserTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            navigationIcon = { if (!dual) OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesFocus)) },
-            actions = { LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) }) },
+            navigationIcon = { if (!dual) places() },
+            actions = {
+                if (!dual) sort()
+                LayoutToggle(dual, onClick = { onIntent(BrowserIntent.ToggleLayout) })
+            },
             expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         )
@@ -68,7 +69,7 @@ internal fun BrowserTopBar(
 }
 
 @Composable
-private fun OpenPlacesButton(
+internal fun OpenPlacesButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

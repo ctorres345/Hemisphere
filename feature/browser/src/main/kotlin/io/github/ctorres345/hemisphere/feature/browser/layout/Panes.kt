@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -35,10 +36,10 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
@@ -52,6 +53,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /**
  * The panes on screen: in Single the active pane alone, in Dual both side by side, the left one first
@@ -140,7 +142,7 @@ private fun RowScope.Pane(
         // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
         // The selection row sits above the folder name, as the prototype's `.psel` above its crumbs.
         if (look.dual) {
-            PaneHeader(look.folderName, look.active) {
+            PaneHeader(tab, look.folderName, look.active, onPaneIntent) {
                 when {
                     !look.selectionRow -> {}
 
@@ -170,26 +172,39 @@ private fun Modifier.focusableAsWhole(whole: Boolean) = if (whole) focusRing().f
 
 /**
  * The pane's header (prototype `.phead`): the accent bar on top in the active pane, then [above] (the
- * selection row, if any), then the folder name.
+ * selection row, if any), then the folder name and the sort button: 48dp high
+ * for touch, 40dp for a gamepad.
  */
 @Composable
 private fun PaneHeader(
+    tab: TabState,
     name: String?,
     active: Boolean,
+    onIntent: (PaneIntent) -> Unit,
     above: @Composable () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
+    val height = LocalInputMode.current.rowHeight
     Column(Modifier.fillMaxWidth()) {
         PaneAccentBar(active)
         above()
-        Box(Modifier.fillMaxWidth().height(HemisphereRowHeight.compact), contentAlignment = Alignment.CenterStart) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(height),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = name ?: stringResource(R.string.browser_home),
                 style = HemisphereTheme.typography.body,
                 color = if (active) colors.textPrimary else colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+                modifier = Modifier.weight(1f).padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+            )
+            SortButton(
+                tab = tab,
+                onIntent = onIntent,
+                modifier = Modifier.size(height),
+                active = active,
             )
         }
     }

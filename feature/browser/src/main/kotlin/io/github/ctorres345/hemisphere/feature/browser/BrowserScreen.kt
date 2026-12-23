@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -64,6 +65,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
@@ -128,7 +130,13 @@ fun BrowserScreen(
                         placesUi.drawerOpen = true
                         onPlacesShown()
                     }
-                    BrowserTopBar(name, dual, onIntent, onOpenPlaces, placesUi.button)
+                    BrowserTopBar(
+                        name = name,
+                        dual = dual,
+                        onIntent = onIntent,
+                        places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
+                        sort = { if (tab != null) SortButton(tab, onPaneIntent) },
+                    )
                 }
             },
             snackbarHost = { HemisphereSnackbarHost(snackbars) },

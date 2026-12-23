@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -8,9 +9,11 @@ import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
@@ -49,8 +52,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class BrowserViewModel
-    @Suppress("LongParameterList") // One use case per action on the screen (architecture §6.2).
     @Inject
+    @Suppress("LongParameterList") // One use case per action (architecture §6.2), and Hilt fills them in.
     constructor(
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
@@ -60,6 +63,7 @@ class BrowserViewModel
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
+        private val setFolderSort: SetFolderSortUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
             ::reduce,
@@ -221,6 +225,10 @@ class BrowserViewModel
                     list(pane)
                 }
 
+                intent is PaneIntent.Sort && intent.from == tab.folder -> {
+                    sort(intent.from, intent.sort)
+                }
+
                 // HEM-59, 60 and 61 run the action on this target; null drops a tap from a folder left since.
                 intent is PaneIntent.Act -> {
                     tab.actionTarget(intent)
@@ -228,6 +236,19 @@ class BrowserViewModel
 
                 // Opening files comes with HEM-68; back at the root is left to the system.
                 else -> {}
+            }
+        }
+
+        private fun sort(
+            folder: FsPath,
+            sort: FolderSort,
+        ) {
+            viewModelScope.launch {
+                // A failed write keeps the order shown; the user can choose again.
+                try {
+                    setFolderSort(folder, sort)
+                } catch (ignored: SQLException) {
+                }
             }
         }
 
