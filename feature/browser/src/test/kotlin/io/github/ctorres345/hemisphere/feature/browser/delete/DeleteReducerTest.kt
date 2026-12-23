@@ -2,7 +2,9 @@ package io.github.ctorres345.hemisphere.feature.browser.delete
 
 import android.database.SQLException
 import io.github.ctorres345.hemisphere.core.domain.files.NoTrashReason
+import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.fs.testing.Stall
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
 import io.github.ctorres345.hemisphere.core.model.Capabilities
@@ -58,15 +60,23 @@ class DeleteReducerTest : BrowserViewModelFixture() {
 
     private fun BrowserViewModel.tell(intent: DeleteIntent) = onIntent(BrowserIntent.Delete(intent))
 
-    private fun refused(reason: DeleteRefusal) = DeleteNotice.Refused(reason)
+    private fun refused(
+        reason: DeleteRefusal,
+        undo: JobId? = null,
+    ) = DeleteNotice.Refused(reason, undo)
 
-    /** Opens the root of a card without Trash, which holds only [a], in the active pane. */
     private fun BrowserViewModel.openCardWithoutTrash(): Volume {
         val card = Volume(VolumeId("card"), "Card", Volume.Kind.SdCard, capabilities = Capabilities(move = false))
         volumes.mount(card, InMemoryProvider().apply { addFolder(card.root(), a) })
         onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
         assertEquals(card.root(), tab.folder)
         return card
+    }
+
+    /** Holds the next look for Trash in home until the returned stall is released. */
+    private fun holdTrashLookup(findsTrash: Boolean): Stall {
+        if (!findsTrash) provider.failNext(FsCall.CreateDirectory, FsError.AccessDenied)
+        return provider.stallNext(FsCall.CreateDirectory)
     }
 
     @Test
@@ -121,7 +131,7 @@ class DeleteReducerTest : BrowserViewModelFixture() {
         }
 
     @Test
-    fun `an Undo that meets another job says so`() =
+    fun `an Undo that meets another job, or cannot be saved, says so and can be tried again`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel()
             viewModel.act(SelectionAction.Delete, entry = a)
@@ -129,7 +139,15 @@ class DeleteReducerTest : BrowserViewModelFixture() {
 
             viewModel.tell(DeleteIntent.Undo(JobId(1)))
 
-            assertEquals(refused(DeleteRefusal.InUse), viewModel.notice)
+            assertEquals(refused(DeleteRefusal.InUse, undo = JobId(1)), viewModel.notice)
+
+            viewModel.act(SelectionAction.Delete, entry = b)
+            val second = (viewModel.notice as DeleteNotice.Trashed).job
+            jobs.failNext = SQLException("disk full")
+
+            viewModel.tell(DeleteIntent.Undo(second))
+
+            assertEquals(refused(DeleteRefusal.NotSaved, undo = second), viewModel.notice)
         }
 
     @Test
@@ -209,14 +227,51 @@ class DeleteReducerTest : BrowserViewModelFixture() {
         }
 
     @Test
-    fun `a delete that finds no Trash does not open over a name dialog`() =
+    fun `a delete that finds no Trash does not open over a name dialog opened meanwhile`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel()
+            val noTrash = holdTrashLookup(findsTrash = false)
+            viewModel.act(SelectionAction.Delete, entry = a)
             viewModel.act(SelectionAction.Rename, entry = a)
 
-            viewModel.act(SelectionAction.DeleteForever, entry = a)
+            noTrash.release()
 
             assertNull(viewModel.dialog)
+        }
+
+    @Test
+    fun `a delete that finds no Trash does not take the place of an open dialog`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            val noTrash = holdTrashLookup(findsTrash = false)
+            viewModel.act(SelectionAction.Delete, entry = a)
+            viewModel.act(SelectionAction.DeleteForever, entry = b)
+
+            noTrash.release()
+            assertEquals(listOf(b), viewModel.dialog?.what?.entries)
+
+            viewModel.tell(DeleteIntent.Confirm)
+            assertEquals(listOf(JobRequest(JobKind.Delete, paths.drop(1))), jobs.enqueued)
+        }
+
+    @Test
+    fun `a yes and an Undo wait for the delete being queued, and a second Delete is dropped`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            viewModel.act(SelectionAction.Delete, entry = file("a.txt", size = 1_000))
+            val first = (viewModel.notice as DeleteNotice.Trashed).job
+            val trash = holdTrashLookup(findsTrash = true)
+            viewModel.act(SelectionAction.Delete, entry = b)
+            viewModel.act(SelectionAction.Delete, entry = b)
+
+            viewModel.tell(DeleteIntent.Undo(first))
+            viewModel.act(SelectionAction.DeleteForever, entry = a)
+            viewModel.tell(DeleteIntent.Confirm)
+            assertEquals(1, jobs.enqueued.size)
+            trash.release()
+
+            val kinds = listOf(JobKind.Trash, JobKind.Trash, JobKind.Undo, JobKind.Delete)
+            assertEquals(kinds, jobs.enqueued.map { it.kind })
         }
 
     @Test
@@ -238,7 +293,7 @@ class DeleteReducerTest : BrowserViewModelFixture() {
         }
 
     @Test
-    fun `a card that needs a grant to be changed says so`() =
+    fun `a card that is read-only says so`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel()
             val card = viewModel.openCardWithoutTrash()

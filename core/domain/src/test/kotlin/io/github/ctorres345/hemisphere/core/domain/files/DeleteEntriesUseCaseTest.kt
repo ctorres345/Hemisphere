@@ -25,8 +25,7 @@ class DeleteEntriesUseCaseTest {
     private val home = volumes.homeFolder()
     private val entries = listOf(home.child("a.txt"), home.child("Games"))
 
-    /** A second volume, and an entry on it. */
-    private fun mount(
+    private fun entryOnSecondVolume(
         kind: Volume.Kind = Volume.Kind.SdCard,
         access: Volume.Access = Volume.Access.Ready,
         canMove: Boolean = true,
@@ -49,7 +48,7 @@ class DeleteEntriesUseCaseTest {
     @Test
     fun `a volume that cannot move entries has no Trash, so it asks and queues nothing until confirmed`() =
         runTest {
-            val entry = mount(canMove = false)
+            val entry = entryOnSecondVolume(canMove = false)
 
             assertEquals(DeleteEntriesResult.NeedsConfirmation(NoTrashReason.Storage), deleteEntries(listOf(entry)))
             assertNothingQueued()
@@ -61,7 +60,7 @@ class DeleteEntriesUseCaseTest {
     @Test
     fun `a folder granted by hand says that it is why there is no Trash`() =
         runTest {
-            val entry = mount(kind = Volume.Kind.GrantedFolder)
+            val entry = entryOnSecondVolume(kind = Volume.Kind.GrantedFolder)
 
             assertEquals(
                 DeleteEntriesResult.NeedsConfirmation(NoTrashReason.GrantedFolder),
@@ -80,7 +79,7 @@ class DeleteEntriesUseCaseTest {
     @Test
     fun `a pulled card is not taken for one without Trash`() =
         runTest {
-            val entry = mount()
+            val entry = entryOnSecondVolume()
             volumes.unmount(entry.volume)
 
             val gone = DeleteEntriesResult.Failed(FsError.VolumeUnavailable)
@@ -92,14 +91,14 @@ class DeleteEntriesUseCaseTest {
     @Test
     fun `a volume the app cannot change refuses, confirmed or not`() =
         runTest {
-            val readOnly = mount(access = Volume.Access.ReadOnly)
+            val readOnly = entryOnSecondVolume(access = Volume.Access.ReadOnly)
             assertEquals(DeleteEntriesResult.Failed(FsError.ReadOnly), deleteEntries(listOf(readOnly)))
             assertEquals(
                 DeleteEntriesResult.Failed(FsError.ReadOnly),
                 deleteEntries(listOf(readOnly), confirmed = true),
             )
 
-            val ungranted = mount(access = Volume.Access.NeedsGrant)
+            val ungranted = entryOnSecondVolume(access = Volume.Access.NeedsGrant)
             assertEquals(DeleteEntriesResult.Failed(FsError.AccessDenied), deleteEntries(listOf(ungranted)))
             assertNothingQueued()
         }

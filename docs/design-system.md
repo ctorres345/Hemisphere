@@ -428,8 +428,8 @@ queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
 `size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,
 longer when the user's accessibility settings ask for it. A new message replaces the one showing. With a button
 (Undo, underlined, at the end) it shows for 10 seconds, so that a gamepad can reach it, and with TalkBack on until
-it is used or replaced. D-pad Down from the last row goes to the button and Up goes back to the list. Its focus
-ring is `surface.canvas`, as the accent is not made for this surface.
+it is used or replaced. After a rotation it shows again. D-pad Down from the last row goes to the button and Up
+goes back to the list. Its focus ring is `surface.canvas`, as the accent is not made for this surface.
 
 **Forms and sheets**: context menu · properties sheet · rename dialog · new file/folder dialog ·
 sort and view sheet · search field + scope chip · settings rows · accent picker · theme picker

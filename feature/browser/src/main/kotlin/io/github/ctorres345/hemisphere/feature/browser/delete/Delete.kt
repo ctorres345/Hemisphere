@@ -18,6 +18,10 @@ data class Deletion(
     val folder: FsPath,
     val entries: List<Entry>,
 ) {
+    init {
+        require(entries.isNotEmpty()) { "a delete names at least one entry" }
+    }
+
     val paths: List<FsPath> get() = entries.map { folder.child(it.name, it.ref) }
 }
 
@@ -63,9 +67,10 @@ sealed interface DeleteResult {
         val what: Deletion,
     ) : DeleteResult
 
-    /** Nothing was queued. */
+    /** Nothing was queued. [undo] is the job whose Undo this was, when it can be tried again. */
     data class Refused(
         val reason: DeleteRefusal,
+        val undo: JobId? = null,
     ) : DeleteResult
 
     /** A job puts back what was deleted. */
@@ -104,8 +109,10 @@ sealed interface DeleteNotice {
         val count: Int,
     ) : DeleteNotice
 
+    /** With Undo for the job [undo], if any. */
     data class Refused(
         val reason: DeleteRefusal,
+        val undo: JobId? = null,
     ) : DeleteNotice
 
     data object UndoQueued : DeleteNotice

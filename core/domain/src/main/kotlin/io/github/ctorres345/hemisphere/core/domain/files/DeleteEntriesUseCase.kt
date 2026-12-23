@@ -32,7 +32,7 @@ class DeleteEntriesUseCase
         ): DeleteEntriesResult {
             val first = entries.firstOrNull() ?: return DeleteEntriesResult.NothingSelected
             val volume = volumes.observeVolumes().first().firstOrNull { it.id == first.volume }
-            val refused = volume.refusal()
+            val refused = volume.whyNotChangeable()
             return when {
                 refused != null -> DeleteEntriesResult.Failed(refused)
                 confirmed -> enqueue(JobKind.Delete, entries)
@@ -41,8 +41,7 @@ class DeleteEntriesUseCase
             }
         }
 
-        /** Why nothing on this volume can be deleted now, so that a pulled card is not taken for one without Trash. */
-        private fun Volume?.refusal(): FsError? =
+        private fun Volume?.whyNotChangeable(): FsError? =
             when (this?.access) {
                 null -> FsError.VolumeUnavailable
                 Volume.Access.Ready -> null

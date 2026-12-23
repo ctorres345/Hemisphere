@@ -88,7 +88,6 @@ private fun BarAction(
     BarButton(action.label(), action.icon(), colors, enabled) { onIntent(PaneIntent.Act(action, from)) }
 }
 
-/** The bar's More button: a menu with Delete forever. */
 @Composable
 private fun BarMore(
     from: FsPath,

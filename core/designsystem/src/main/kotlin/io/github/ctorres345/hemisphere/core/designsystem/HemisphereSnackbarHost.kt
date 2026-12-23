@@ -49,8 +49,9 @@ class SnackbarAction(
 
 /**
  * Shows [text], with [action] if any, in place of the message showing. One with an action shows for longer, so
- * that it can be reached, and with [stays] until it is used or replaced. [onGone] runs when it is done, and also
- * when the screen leaves before that, so a message never shows again on return.
+ * that it can be reached, and with [stays] until it is used or replaced. [onGone] runs when it is done. When the
+ * screen leaves before that it runs too, so that a message never shows again on return, but not for one with an
+ * action: a rotation must not take Undo away.
  */
 suspend fun SnackbarHostState.showOnce(
     text: String,
@@ -64,10 +65,13 @@ suspend fun SnackbarHostState.showOnce(
             stays -> SnackbarDuration.Indefinite
             else -> SnackbarDuration.Long
         }
+    var done = action == null
     try {
-        if (showSnackbar(text, action?.label, duration = duration) == ActionPerformed) action?.onClick?.invoke()
+        val result = showSnackbar(text, action?.label, duration = duration)
+        done = true
+        if (result == ActionPerformed) action?.onClick?.invoke()
     } finally {
-        onGone()
+        if (done) onGone()
     }
 }
 
@@ -114,7 +118,6 @@ internal fun HemisphereSnackbar(
     }
 }
 
-/** The prototype's `.snack .btn.text`. The accent is not made for this surface, so the focus ring is as the text. */
 @Composable
 private fun ActionButton(action: SnackbarAction) {
     val color = HemisphereTheme.colors.surfaceCanvas

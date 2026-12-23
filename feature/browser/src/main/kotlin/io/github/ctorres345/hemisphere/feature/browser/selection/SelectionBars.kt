@@ -250,7 +250,6 @@ private fun HeaderAction(
     }
 }
 
-/** The header's More button: Select all, Rename (one item only) and Delete forever. */
 @Composable
 private fun HeaderOverflow(
     summary: SelectionSummary,

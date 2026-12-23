@@ -23,10 +23,15 @@ internal fun DeleteNotice.text(): String =
         DeleteNotice.UndoQueued -> stringResource(R.string.delete_undoing)
     }
 
-/** Undo, on the message after a delete to Trash. */
+/** Undo, on the message after a delete to Trash, and on one about an Undo that can be tried again. */
 @Composable
 internal fun DeleteNotice.action(onIntent: (BrowserIntent) -> Unit): SnackbarAction? {
-    val job = (this as? DeleteNotice.Trashed)?.job ?: return null
+    val job =
+        when (this) {
+            is DeleteNotice.Trashed -> job
+            is DeleteNotice.Refused -> undo
+            is DeleteNotice.DeletedForever, DeleteNotice.UndoQueued -> null
+        } ?: return null
     return SnackbarAction(
         stringResource(R.string.delete_undo),
     ) { onIntent(BrowserIntent.Delete(DeleteIntent.Undo(job))) }
@@ -55,15 +60,15 @@ internal fun DeleteDialog.text(): String {
     return stringResource(R.string.delete_text_no_trash, stringResource(reason), delete)
 }
 
-/** The size of a folder is not known, so with one among [entries] the text says that it is not counted. */
 @Composable
 private fun deleteText(entries: List<Entry>): String {
-    val sizes = entries.mapNotNull { if (it.kind == Entry.Kind.File) it.size else null }
+    val files = entries.filter { it.kind == Entry.Kind.File }
+    val sizes = files.mapNotNull { it.size }
     val text =
         when {
-            sizes.size == entries.size -> R.plurals.delete_text_size
-            sizes.sum() > 0 -> R.plurals.delete_text_part
-            else -> return pluralStringResource(R.plurals.delete_text, entries.size, entries.size)
+            files.isEmpty() || sizes.size < files.size -> R.plurals.delete_text
+            files.size == entries.size -> R.plurals.delete_text_size
+            else -> R.plurals.delete_text_part
         }
     val size = Formatter.formatShortFileSize(LocalContext.current, sizes.sum())
     return pluralStringResource(text, entries.size, entries.size, size)

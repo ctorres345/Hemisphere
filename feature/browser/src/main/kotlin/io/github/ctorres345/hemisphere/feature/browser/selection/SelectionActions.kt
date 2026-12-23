@@ -58,9 +58,7 @@ internal fun SelectionMenu(
         }
         actions.forEach { action ->
             val color = action.color(enabled = true)
-            // Danger colours a delete's icon too; the others keep a quieter icon (prototype `.menu svg`).
-            val icon = if (action.deletes) color else HemisphereTheme.colors.textSecondary
-            val colors = MenuDefaults.itemColors(textColor = color, leadingIconColor = icon)
+            val colors = MenuDefaults.itemColors(textColor = color, leadingIconColor = action.menuIconColor())
             MenuItem(action.label(), action.icon(), colors) {
                 onDismiss()
                 onAction(action)
@@ -68,3 +66,7 @@ internal fun SelectionMenu(
         }
     }
 }
+
+@Composable
+private fun SelectionAction.menuIconColor() =
+    if (deletes) HemisphereTheme.colors.danger else HemisphereTheme.colors.textSecondary

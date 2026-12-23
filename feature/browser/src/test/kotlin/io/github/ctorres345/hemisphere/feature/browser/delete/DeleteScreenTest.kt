@@ -1,10 +1,14 @@
 package io.github.ctorres345.hemisphere.feature.browser.delete
 
 import android.view.View
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
 import androidx.compose.ui.input.key.Key
@@ -34,12 +38,14 @@ import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModel
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -67,6 +73,8 @@ class DeleteScreenTest : BrowserViewModelFixture() {
         provider.addFolder(home, folder("ROMs"), file("a.txt", size = 1_000), file("b.txt", size = 500))
     }
 
+    private var recreations by mutableIntStateOf(0)
+
     private fun show(mode: InputMode = InputMode.Touch): BrowserViewModel {
         // For every window: in touch mode the dialog's buttons take no focus.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
@@ -78,7 +86,7 @@ class DeleteScreenTest : BrowserViewModelFixture() {
                 LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
                 HemisphereTheme {
                     val state by viewModel.state.collectAsState()
-                    BrowserScreen(state = state, onIntent = viewModel::onIntent)
+                    key(recreations) { BrowserScreen(state = state, onIntent = viewModel::onIntent) }
                 }
             }
         }
@@ -119,6 +127,20 @@ class DeleteScreenTest : BrowserViewModelFixture() {
     }
 
     @Test
+    fun `Undo is still offered after a rotation makes the screen anew`() {
+        show()
+        longPress("a.txt")
+        button("Delete").performClick()
+
+        compose.runOnIdle { recreations++ }
+        compose.waitForIdle()
+        button("Undo").performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(JobKind.Trash, JobKind.Undo), jobs.enqueued.map { it.kind })
+    }
+
+    @Test
     fun `the message outlasts one without a button, then goes`() {
         compose.mainClock.autoAdvance = false
         show()
@@ -126,7 +148,7 @@ class DeleteScreenTest : BrowserViewModelFixture() {
         button("a.txt").performSemanticsAction(SemanticsActions.OnLongClick)
         compose.mainClock.advanceTimeBy(SETTLE)
         button("Delete").performClick()
-        compose.mainClock.advanceTimeBy(SHORT_MESSAGE)
+        compose.mainClock.advanceTimeBy(PAST_SHORT_MESSAGE)
         button("Undo").assertIsDisplayed()
 
         compose.mainClock.advanceTimeBy(LONG_MESSAGE)
@@ -166,6 +188,15 @@ class DeleteScreenTest : BrowserViewModelFixture() {
 
         val text = "2 items (1.0 kB, not counting folders) will be deleted forever. This can't be undone."
         compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the dialog leaves the size out when a file's is not known`() {
+        val entries = listOf(Entry("a.txt", Entry.Kind.File), file("b.txt", size = 500))
+        val dialog = DeleteDialog(Deletion(PaneId.Left, home, entries))
+        compose.setContent { BasicText(dialog.text()) }
+
+        compose.onNodeWithText("2 items will be deleted forever. This can't be undone.").assertIsDisplayed()
     }
 
     @Test
@@ -231,6 +262,5 @@ private const val PHONE = "w411dp-h914dp-port-420dpi"
 private const val HANDHELD = "w960dp-h540dp-land-hdpi"
 private const val SETTLE = 1_000L
 
-/** Longer than a message without a button shows. */
-private const val SHORT_MESSAGE = 6_000L
+private const val PAST_SHORT_MESSAGE = 6_000L
 private const val LONG_MESSAGE = 6_000L

@@ -11,9 +11,8 @@ internal fun reduceDelete(
     result: DeleteResult,
 ): BrowserUiState =
     when (result) {
-        // Looking for Trash takes a moment, in which the user can open the name dialog: never two dialogs.
         is DeleteResult.Asked -> {
-            if (state.naming == null) state.copy(deleting = result.dialog) else state
+            state.openUnlessAnotherDialog(result.dialog)
         }
 
         DeleteResult.Closed -> {
@@ -39,7 +38,7 @@ internal fun reduceDelete(
         }
 
         is DeleteResult.Refused -> {
-            state.withNotice(DeleteNotice.Refused(result.reason))
+            state.withNotice(DeleteNotice.Refused(result.reason, result.undo))
         }
 
         DeleteResult.UndoQueued -> {
@@ -52,6 +51,9 @@ internal fun BrowserUiState.withoutStaleDelete(): BrowserUiState {
     val what = deleting?.what ?: return this
     return if (panes[what.pane]?.tab?.folder == what.folder) this else copy(deleting = null)
 }
+
+private fun BrowserUiState.openUnlessAnotherDialog(dialog: DeleteDialog): BrowserUiState =
+    if (naming == null && deleting == null) copy(deleting = dialog) else this
 
 private fun BrowserUiState.withNotice(notice: DeleteNotice): BrowserUiState =
     withMessage(BrowserMessage.Kind.Delete(notice))

@@ -12,11 +12,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * The part of `BrowserViewModel` that runs Delete, Delete forever and Undo. One of them runs at a time: a second
- * press while the first is still being queued does nothing.
+ * The part of `BrowserViewModel` that runs Delete, Delete forever and Undo, one after the other. Only a
+ * second press of Delete while the first is still being queued does nothing.
  */
 internal class DeleteActions(
     private val scope: CoroutineScope,
@@ -25,7 +27,8 @@ internal class DeleteActions(
     private val state: () -> BrowserUiState,
     private val emit: (DeleteResult) -> Unit,
 ) {
-    private var running: Job? = null
+    private val turn = Mutex()
+    private var deleting: Job? = null
 
     /** Sends what [request] names to Trash, or asks first for a delete for good. */
     fun start(request: DeleteRequest) {
@@ -34,7 +37,7 @@ internal class DeleteActions(
         when {
             what.entries.any(tab::isLocked) -> emit(DeleteResult.Refused(DeleteRefusal.Private))
             request.forever -> emit(DeleteResult.Asked(DeleteDialog(what)))
-            else -> run { delete(what, confirmed = false) }
+            deleting?.isActive != true -> deleting = run { delete(what, confirmed = false) }
         }
     }
 
@@ -51,27 +54,27 @@ internal class DeleteActions(
             }
 
             is DeleteIntent.Undo -> {
-                run { undo(intent.job) }
+                run(undoing = intent.job) { undo(intent.job) }
             }
         }
     }
 
     /** Not cancellable: what the user asked for must not be lost as the screen goes. */
-    private fun run(action: suspend () -> DeleteResult) {
-        if (running?.isActive == true) return
-        running =
-            scope.launch {
-                val result =
-                    withContext(NonCancellable) {
-                        try {
-                            action()
-                        } catch (ignored: SQLException) {
-                            DeleteResult.Refused(DeleteRefusal.NotSaved)
-                        }
+    private fun run(
+        undoing: JobId? = null,
+        action: suspend () -> DeleteResult,
+    ): Job =
+        scope.launch {
+            val result =
+                withContext(NonCancellable) {
+                    try {
+                        turn.withLock { action() }
+                    } catch (ignored: SQLException) {
+                        DeleteResult.Refused(DeleteRefusal.NotSaved, undo = undoing)
                     }
-                emit(result)
-            }
-    }
+                }
+            emit(result)
+        }
 
     private suspend fun delete(
         what: Deletion,
@@ -94,7 +97,6 @@ internal class DeleteActions(
                 DeleteResult.Refused(DeleteRefusal.InUse)
             }
 
-            // `deleteRequestFor` never starts a delete of nothing.
             DeleteEntriesResult.NothingSelected -> {
                 DeleteResult.Closed
             }
@@ -103,7 +105,7 @@ internal class DeleteActions(
     private suspend fun undo(job: JobId): DeleteResult =
         when (undoLast(job)) {
             is UndoLastResult.Queued -> DeleteResult.UndoQueued
-            UndoLastResult.InUse -> DeleteResult.Refused(DeleteRefusal.InUse)
+            UndoLastResult.InUse -> DeleteResult.Refused(DeleteRefusal.InUse, undo = job)
             UndoLastResult.NotOffered -> DeleteResult.Refused(DeleteRefusal.TooLate)
         }
 }
