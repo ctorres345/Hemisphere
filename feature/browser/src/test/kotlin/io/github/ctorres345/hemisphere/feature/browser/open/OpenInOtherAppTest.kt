@@ -1,0 +1,221 @@
+package io.github.ctorres345.hemisphere.feature.browser.open
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode.Companion.Keyboard
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.InputMode
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.fs.testing.file
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
+import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
+import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+
+/** The screen starts another app for a tapped file, or says that none can open it. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+@RunWith(RobolectricTestRunner::class)
+// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-port-420dpi")
+class OpenInOtherAppTest : BrowserViewModelFixture() {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val uri: Uri = "content://files/internal/photo.jpg".toUri()
+    private var answer = CompletableDeferred<FsResult<Uri>>(FsResult.Ok(uri))
+    private val asked = mutableListOf<FsPath>()
+
+    private val shareUris =
+        object : ShareUriProvider {
+            override suspend fun shareableUri(path: FsPath): FsResult<Uri> {
+                asked += path
+                return answer.await()
+            }
+        }
+
+    @Before
+    fun setUp() {
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("jpg", "image/jpeg")
+        shadowOf(compose.activity.application).checkActivities(true)
+        provider.addFolder(home, file("photo.jpg"))
+    }
+
+    private fun installViewer() {
+        val viewer = ComponentName("viewer", "viewer.Main")
+        val packages = shadowOf(compose.activity.packageManager)
+        packages.addActivityIfNotPresent(viewer)
+        packages.addIntentFilterForActivity(
+            viewer,
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("content")
+                addDataType("image/*")
+            },
+        )
+        // The chooser is part of Android; Robolectric has none until it is added.
+        val chooser = ComponentName("android", "android.Chooser")
+        packages.addActivityIfNotPresent(chooser)
+        packages.addIntentFilterForActivity(
+            chooser,
+            IntentFilter(Intent.ACTION_CHOOSER).apply { addCategory(Intent.CATEGORY_DEFAULT) },
+        )
+    }
+
+    private fun show(mode: InputMode = InputMode.Touch) {
+        val viewModel = viewModel()
+        compose.setContent {
+            CompositionLocalProvider(LocalInputMode provides mode) {
+                val modes = LocalInputModeManager.current
+                LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
+                HemisphereTheme { BrowserRoute(viewModel, shareUris, onOpenTrash = {}, onOpenSettings = {}) }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private val row get() = compose.onNodeWithText("photo.jpg", useUnmergedTree = false)
+
+    private fun tap() {
+        row.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun started(): Intent? = shadowOf(compose.activity).nextStartedActivity
+
+    private fun assertOffersViewer() {
+        val chooser = started()!!
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val view = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_VIEW, view.action)
+        assertEquals(uri, view.data)
+        assertEquals("image/jpeg", view.type)
+        // Read and nothing else: no write, no persistable grant.
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, view.flags)
+        assertNull("opened twice", started())
+    }
+
+    @Test
+    fun `a tap offers the apps that open the file, for reading only`() {
+        installViewer()
+        show()
+
+        tap()
+
+        assertEquals(listOf(home.child("photo.jpg")), asked)
+        assertOffersViewer()
+    }
+
+    @Test
+    fun `the A button, which Android sends as D-pad center, does the same`() {
+        installViewer()
+        show(InputMode.Gamepad)
+
+        row.requestFocus()
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+
+        assertOffersViewer()
+    }
+
+    @Test
+    fun `a double tap opens the file once, and a later tap opens it again`() {
+        installViewer()
+        show()
+
+        tap()
+        tap()
+        assertOffersViewer()
+
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+        tap()
+        assertOffersViewer()
+    }
+
+    @Test
+    fun `with no app for the file the screen says so`() {
+        show()
+
+        tap()
+
+        compose.onNodeWithText("No app can open this file").assertIsDisplayed()
+        assertNull(started())
+    }
+
+    @Test
+    fun `an app's file says it can't be installed, instead of an installer that closes at once`() {
+        installViewer()
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("apk", APK_TYPE)
+        provider.addFolder(home, file("game.apk"))
+        show()
+
+        compose.onNodeWithText("game.apk").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Hemisphere can't install apps yet.").assertIsDisplayed()
+        assertNull(started())
+    }
+
+    @Test
+    fun `a file that is gone says so and starts nothing`() {
+        installViewer()
+        answer = CompletableDeferred(FsResult.Err(FsError.NotFound))
+        show()
+
+        tap()
+
+        compose.onNodeWithText("This file no longer exists.").assertIsDisplayed()
+        assertNull(started())
+    }
+
+    @Test
+    fun `a file found after the user left the app opens when they come back`() {
+        installViewer()
+        answer = CompletableDeferred()
+        show()
+        tap()
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        answer.complete(FsResult.Ok(uri))
+        compose.waitForIdle()
+        assertNull(started())
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertOffersViewer()
+    }
+}

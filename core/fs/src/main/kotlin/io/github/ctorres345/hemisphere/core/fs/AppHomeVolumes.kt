@@ -64,7 +64,7 @@ internal class AppHomeVolumeRepository(
     // MediaStore does not index the app's own files, so this one never scans.
     private val local = LocalProvider(mapOf(AppHomeVolume to home), ioDispatcher)
     private val provider =
-        object : FileSystemProvider by local {
+        object : FileSystemProvider by local, SharesFiles by local {
             override fun list(dir: FsPath) =
                 local
                     .list(dir)

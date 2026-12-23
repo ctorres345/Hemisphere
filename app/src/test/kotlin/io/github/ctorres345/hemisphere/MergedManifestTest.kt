@@ -12,7 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * Reads the merged manifest of the debug and release variants (the build merges them before this
  * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002, the no-INTERNET
- * rule of ADR 0008 and the job service, including anything a library merges in.
+ * rule of ADR 0008, the job service and the `FileProvider`, including anything a library merges in.
  */
 class MergedManifestTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -94,6 +94,30 @@ class MergedManifestTest {
         assertEquals("android.permission.DUMP", receiver.getAttributeNS(android, "permission"))
         assertFalse("DebugJobReceiver" in manifest("release").components("receiver"))
     }
+
+    @Test
+    fun `the FileProvider is private and lends one file at a time`() =
+        forEachVariant { variant, manifest ->
+            val provider = manifest.components("provider").getValue("FileProvider")
+            assertEquals("$variant exported", "false", provider.getAttributeNS(android, "exported"))
+            assertEquals("$variant grants", "true", provider.getAttributeNS(android, "grantUriPermissions"))
+            assertEquals(
+                "$variant authority",
+                "${manifest.getAttribute("package")}.files",
+                provider.getAttributeNS(android, "authorities"),
+            )
+            val paths = provider.getElementsByTagName("meta-data").item(0) as Element
+            assertEquals("@xml/share_paths", paths.getAttributeNS(android, "resource"))
+        }
+
+    @Test
+    fun `asks to see the apps that can open a file, and no others`() =
+        forEachVariant { variant, manifest ->
+            val queries = manifest.getElementsByTagName("queries").item(0) as Element
+            val action = queries.getElementsByTagName("action").item(0) as Element
+            assertEquals("$variant query", "android.intent.action.VIEW", action.getAttributeNS(android, "name"))
+            assertFalse(variant, "android.permission.QUERY_ALL_PACKAGES" in manifest.permissions())
+        }
 
     @Test
     fun `never requests INTERNET`() =

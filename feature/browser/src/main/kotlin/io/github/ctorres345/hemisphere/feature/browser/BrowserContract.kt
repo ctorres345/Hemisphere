@@ -14,6 +14,9 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
+import io.github.ctorres345.hemisphere.feature.browser.open.FileOpening
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenProblem
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
@@ -33,6 +36,9 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
  *
  * [deleting] is the open question before a delete for good, if any.
  *
+ * [opening] is the tapped file the screen is to open in another app, cleared by [BrowserIntent.FileOpened].
+ * [lastOpeningId] only grows, like [lastMessageId].
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
@@ -43,9 +49,17 @@ data class BrowserUiState(
     val volumes: List<Volume> = emptyList(),
     val naming: NameDialog? = null,
     val deleting: DeleteDialog? = null,
+    val opening: FileOpening? = null,
+    val lastOpeningId: Int = 0,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
+    /** Whether [pane] still has [folder] open: what waits for that pane goes when it leaves. */
+    internal fun isIn(
+        pane: PaneId,
+        folder: FsPath,
+    ): Boolean = panes[pane]?.tab?.folder == folder
+
     /** The pane that takes input and system back. */
     val activePane: PaneState? get() = panes[shell.activePane]
 
@@ -81,6 +95,11 @@ data class BrowserMessage(
 
         /** The user copied a folder's path. */
         data object PathCopied : Kind
+
+        /** A tapped file did not open. */
+        data class NotOpened(
+            val problem: OpenProblem,
+        ) : Kind
 
         /** What Copy, Move or Paste did. */
         data class Clipboard(
@@ -150,6 +169,12 @@ sealed interface BrowserIntent {
         val intent: DeleteIntent,
     ) : BrowserIntent
 
+    /** The screen started another app for the opening [id], or [problem] says why not. */
+    data class FileOpened(
+        val id: Int,
+        val problem: OpenProblem?,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -196,6 +221,11 @@ sealed interface BrowserResult {
     /** Delete, its danger dialog or Undo did something. */
     data class Delete(
         val result: DeleteResult,
+    ) : BrowserResult
+
+    /** A tapped file is to open in another app, or did. */
+    data class OpenFile(
+        val result: OpenFileResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +67,14 @@ object FsModule {
             onChange = ::logVolumes,
         )
     }
+
+    @Provides
+    @Singleton
+    fun shareUriProvider(
+        @ApplicationContext context: Context,
+        volumeRepository: VolumeRepository,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): ShareUriProvider = AndroidShareUriProvider(context, volumeRepository, ioDispatcher)
 
     @Provides
     @Singleton

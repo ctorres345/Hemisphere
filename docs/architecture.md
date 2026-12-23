@@ -215,6 +215,15 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   complete, so rows keep their keys and focus does not jump. Budget: in a 10,000-entry folder the first
   rows show in under 300 ms on a low-end handheld (section 10).
 
+- **Opening a file in another app**: `shareableUri` gives a SAF document's own URI, and a `FileProvider`
+  URI for a file read by path. On Android 8 to 10 a file on a removable volume goes by its document,
+  or by path when there is no grant or SAF sees another file there. The `FileProvider` shares internal
+  storage and `/storage` only (`share_paths.xml` in `core:fs`), never the app's private folders, so the
+  app's own `home` folder is refused. The `Intent` grants read access only. The Browser keeps the tapped
+  file in its state (`opening`) until the screen has started the chooser, and drops it if the pane leaves
+  the folder first. An APK is not handed over: Android's installer closes without a message for an app that
+  does not declare `REQUEST_INSTALL_PACKAGES`, so the Browser says so instead.
+
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
   `VolumeRepository` lists volumes and emits when one is mounted or removed.
 - **`VolumeStore`**: an interface in `core:fs` for what must be saved about volumes (SAF grants,

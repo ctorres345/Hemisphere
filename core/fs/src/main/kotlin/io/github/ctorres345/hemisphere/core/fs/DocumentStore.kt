@@ -53,6 +53,9 @@ internal interface DocumentStore {
 
     fun openRead(id: String): InputStream
 
+    /** The `content://` URI of [id] under the tree's grant, for another app to read. */
+    fun uri(id: String): String
+
     /**
      * Opens [id] for writing, emptying it first when [truncate]. `close()` returns once the bytes are
      * synced, as `Sink` requires.

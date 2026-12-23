@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
+import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
@@ -30,6 +31,7 @@ import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
  */
 @Composable
 fun HemisphereNavHost(
+    shareUris: ShareUriProvider,
     modifier: Modifier = Modifier,
     accessViewModel: AccessViewModel = hiltViewModel(),
 ) {
@@ -58,6 +60,7 @@ fun HemisphereNavHost(
                 entry<BrowserKey> {
                     BrowserRoute(
                         viewModel = hiltViewModel(),
+                        shareUris = shareUris,
                         onOpenTrash = { backStack.open(TrashKey) },
                         onOpenSettings = { backStack.open(SettingsKey) },
                     )

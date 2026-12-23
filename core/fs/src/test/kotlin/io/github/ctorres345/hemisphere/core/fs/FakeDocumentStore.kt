@@ -121,6 +121,8 @@ internal class FakeDocumentStore(
         return ByteArrayInputStream((nodes[id] ?: throw FileNotFoundException(id)).bytes)
     }
 
+    override fun uri(id: String): String = "content://fake/tree/$rootId/document/$id"
+
     override fun openWrite(
         id: String,
         truncate: Boolean,
