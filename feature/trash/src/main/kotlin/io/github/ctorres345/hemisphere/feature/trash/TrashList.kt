@@ -68,7 +68,7 @@ internal fun TrashList(
                 val look =
                     RowLook(
                         volume = group.label,
-                        selecting = selection.isNotEmpty(),
+                        showCheck = selection.isNotEmpty(),
                         selected = item.key in selection,
                         showDivider = index > 0,
                     )
@@ -92,10 +92,9 @@ private fun VolumeLabel(text: String) {
     )
 }
 
-/** How one row is drawn. While [selecting], every row shows its check; a [selected] row is tinted. */
 private data class RowLook(
     val volume: String,
-    val selecting: Boolean,
+    val showCheck: Boolean,
     val selected: Boolean,
     val showDivider: Boolean,
 )
@@ -121,14 +120,14 @@ private fun TrashRow(
                             onClickLabel = stringResource(R.string.trash_select),
                             onClick = { onIntent(TrashIntent.Toggle(item)) },
                             onLongClick = { onIntent(TrashIntent.LongPress(item)) },
-                        ).semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
+                        ).semantics(mergeDescendants = true) { if (look.showCheck) selected = look.selected }
                         .heightIn(min = HemisphereRowHeight.comfortable)
                         .padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m)
                         .padding(vertical = HemisphereSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
             ) {
-                if (look.selecting) SelectionCheck(look.selected)
+                if (look.showCheck) SelectionCheck(look.selected)
                 NameAndFolder(item, look.volume, Modifier.weight(1f))
                 SizeAndDate(item)
             }
@@ -136,7 +135,7 @@ private fun TrashRow(
                 HorizontalDivider(
                     thickness = HemisphereSizes.border,
                     color = colors.borderDefault,
-                    modifier = Modifier.padding(start = dividerStart(look.selecting), end = HemisphereSpacing.m),
+                    modifier = Modifier.padding(start = dividerStart(look.showCheck), end = HemisphereSpacing.m),
                 )
             }
         }
