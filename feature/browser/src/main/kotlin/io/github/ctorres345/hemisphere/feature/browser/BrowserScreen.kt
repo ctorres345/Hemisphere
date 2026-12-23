@@ -118,7 +118,7 @@ fun BrowserScreen(
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
     val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
     val volume = tab?.folder?.volume
-    Box(modifier.fillMaxSize().returnFocusTo(activePane.focus, enabled = !placesUi.drawerOpen)) {
+    Box(modifier.fillMaxSize().returnFocusTo(activePane.focus, enabled = dual || !placesUi.drawerOpen)) {
         Scaffold(
             // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
             contentWindowInsets = WindowInsets.safeDrawing,
