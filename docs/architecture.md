@@ -550,6 +550,10 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Process death**: on start, jobs that were `Running` or `WaitingForConflict` become `Paused` and show in
   the progress chip with a Resume action; one that was waiting asks the same question again. Nothing resumes silently, except an unfinished case-only rename
   (see Rename), and a 7z creation job fails instead (section 3).
+- **Progress on screen**: `ObserveJobsUseCase` samples the queue to 4 updates a second and adds each running
+  job's speed (over its last 5 seconds) and time left. `QueueHost` (`feature:jobs`) wraps the nav host in
+  `app`, so the chip and the queue sheet belong to no screen. A job that ends within one sample is only seen
+  finished, so a quick rename does not make the chip flash.
 - **The job service**: the queue does not know about it. `JobServiceHost` (`app`) watches the queue
   and starts `JobService` when a long job is queued or running. The service stops itself when no
   long job is queued, running or waiting for an answer. A waiting job alone never starts it: after

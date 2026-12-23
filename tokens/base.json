@@ -374,6 +374,62 @@
         "unit": "px"
       },
       "$description": "The ring around the selected accent swatch, inset 2 (prototype .sw[aria-checked] ::after)."
+    },
+    "queueChip": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      },
+      "$description": "Height of the job progress chip (prototype .chip)."
+    },
+    "queueChipBarWidth": {
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      },
+      "$description": "Width of the progress bar in the job progress chip (prototype .qchip .bar)."
+    },
+    "queueChipBar": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$description": "Height of the progress bar in the job progress chip (prototype .qchip .bar)."
+    },
+    "queueProgress": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      },
+      "$description": "Height of a job's progress bar in the queue sheet (prototype .prog)."
+    },
+    "sheetWidth": {
+      "$value": {
+        "value": 520,
+        "unit": "px"
+      },
+      "$description": "Width of a sheet on a handheld, where it is a centered dialog (prototype .dev[data-d=handheld] .sheet)."
+    },
+    "sheetGrabWidth": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      },
+      "$description": "Width of the handle on top of a phone's bottom sheet (prototype .grab)."
+    },
+    "sheetGrab": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      },
+      "$description": "Height of the handle on top of a phone's bottom sheet (prototype .grab)."
+    },
+    "button": {
+      "$value": {
+        "value": 40,
+        "unit": "px"
+      },
+      "$description": "Height of a text button (prototype .btn)."
     }
   }
 }

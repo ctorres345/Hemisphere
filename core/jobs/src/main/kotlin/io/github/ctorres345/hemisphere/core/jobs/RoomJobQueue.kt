@@ -62,6 +62,7 @@ import kotlinx.coroutines.withContext
  * When a volume goes away, every unfinished job that touches it becomes `Paused` with [VOLUME_GONE]
  * ([pauseJobsOnMissingVolumes]), and [VolumeGuard] checks the card before it runs again ([KnownCards]).
  */
+@Suppress("TooManyFunctions") // one method per queue call, plus what they share
 internal class RoomJobQueue(
     private val database: StateDatabase,
     private val runners: Map<JobKind, JobRunner>,
@@ -144,6 +145,15 @@ internal class RoomJobQueue(
         if (canStop) {
             cancel(id)
             states.first { list -> list.firstOrNull { it.id == id }?.status?.isFinished != false }
+        }
+    }
+
+    @Suppress("SwallowedException") // A full disk: the next call loads again.
+    override suspend fun awaitSavedJobs() {
+        try {
+            awaitLoaded()
+        } catch (e: SQLiteException) {
+            return
         }
     }
 
