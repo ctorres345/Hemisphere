@@ -44,6 +44,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -53,8 +54,10 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserResult
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
+import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.reduce
 import org.junit.Assert.assertEquals
@@ -99,7 +102,7 @@ class PlacesScreenTest {
                 HemisphereTheme {
                     BrowserScreen(
                         state = state,
-                        onIntent = ::recordAndOpenPlace,
+                        onIntent = ::recordAndReduce,
                         onOpenTrash = { trash++ },
                         onOpenSettings = { settings++ },
                     )
@@ -110,15 +113,39 @@ class PlacesScreenTest {
         intents.clear()
     }
 
-    private fun recordAndOpenPlace(intent: BrowserIntent) {
+    private fun recordAndReduce(intent: BrowserIntent) {
         intents += intent
-        if (intent !is BrowserIntent.OpenPlace) return
-        val root =
-            state.places
-                .first { it.volume.id == intent.volume }
-                .volume
-                .root()
-        state = reduce(state, BrowserResult.Pane(state.shell.activePane, PaneResult.Opened(root, intent.leaving)))
+        val result =
+            when (intent) {
+                is BrowserIntent.Activate -> BrowserResult.Activated(intent.pane)
+                is BrowserIntent.OpenPlace -> opened(state.shell.activePane, rootOf(intent.volume), intent.leaving)
+                is BrowserIntent.Pane -> resultOf(intent)
+                else -> null
+            }
+        if (result != null) state = reduce(state, result)
+    }
+
+    private fun resultOf(intent: BrowserIntent.Pane): BrowserResult? {
+        val open = intent.intent as? PaneIntent.OpenEntry ?: return null
+        return opened(intent.pane, open.from.child(open.entry.name), open.leaving)
+    }
+
+    private fun opened(
+        pane: PaneId,
+        folder: FsPath,
+        leaving: ScrollAnchor?,
+    ) = BrowserResult.Pane(pane, PaneResult.Opened(folder, leaving))
+
+    private fun rootOf(volume: VolumeId) =
+        state.places
+            .first { it.volume.id == volume }
+            .volume
+            .root()
+
+    private fun pullOut(volume: VolumeId) {
+        val left = state.places.filter { it.volume.id != volume }
+        state = reduce(state, BrowserResult.PlacesChanged(left, PlacesSamples.home))
+        compose.waitForIdle()
     }
 
     /** What a finger-down does on a device: Android tells the Compose view, and `MainActivity` the app. */
@@ -381,6 +408,78 @@ class PlacesScreenTest {
     }
 
     @Test
+    fun `a folder opened in either pane keeps that pane active, with focus on its first row`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        listOf(PaneId.Right to "ROMs", PaneId.Left to "Albums").forEach { (pane, folder) ->
+            compose.onNodeWithText(folder).requestFocus()
+            press(Key.DirectionCenter)
+            assertEquals(
+                folder,
+                state.panes
+                    .getValue(pane)
+                    .tab.folder.name,
+            )
+            assertEquals(pane, state.shell.activePane)
+
+            listIn(pane, "In $folder")
+            compose.onNodeWithText("In $folder").assertIsFocused()
+            assertEquals(pane, state.shell.activePane)
+        }
+    }
+
+    @Test
+    fun `Back in the right pane keeps it active, with focus on the folder it left`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithText("Saves").requestFocus()
+        press(Key.DirectionCenter)
+        listIn(PaneId.Right, "GBA")
+
+        state = reduce(state, BrowserResult.Pane(PaneId.Right, PaneResult.WentBack))
+        compose.waitForIdle()
+        listIn(PaneId.Right, "ROMs", "Saves")
+
+        assertEquals(PaneId.Right, state.shell.activePane)
+        compose.onNodeWithText("Saves").assertIsFocused()
+    }
+
+    @Test
+    fun `a card pulled out of the right pane leaves it active, with focus on home's first row`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithText("ROMs").requestFocus()
+
+        pullOut(VolumeId("usb"))
+        listIn(PaneId.Right, "Alarms")
+
+        assertEquals(PaneId.Right, state.shell.activePane)
+        compose.onNodeWithText("Alarms").assertIsFocused()
+    }
+
+    @Test
+    fun `a place chosen for the right pane opens there and keeps it active`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        activate(PaneId.Right)
+        compose.onNodeWithContentDescription("SD card").requestFocus()
+        press(Key.DirectionCenter)
+
+        listIn(PaneId.Right, "Bios")
+
+        assertEquals(PaneId.Right, state.shell.activePane)
+        compose.onNodeWithText("Bios").assertIsFocused()
+    }
+
+    @Test
+    fun `a card pulled out while the rail has focus leaves the right pane active`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        activate(PaneId.Right)
+        compose.onNodeWithContentDescription("SD card").requestFocus()
+
+        pullOut(sdCard)
+
+        assertEquals(PaneId.Right, state.shell.activePane)
+        clickableRow("Internal storage").assertIsFocused()
+    }
+
+    @Test
     fun `focus goes from the rail to the left pane, then the right one`() {
         show(PaneLayout.Dual, InputMode.Gamepad)
         clickableRow("Settings").assertDoesNotExist()
@@ -396,18 +495,12 @@ class PlacesScreenTest {
     @Test
     fun `a sort menu open on a removed card does not come back over home`() {
         show(PaneLayout.Single)
-        val card =
-            state.places
-                .first { it.volume.id == sdCard }
-                .volume
-                .root()
-        state = reduce(state, BrowserResult.Pane(PaneId.Left, PaneResult.Opened(card, leaving = null)))
+        state = reduce(state, opened(PaneId.Left, rootOf(sdCard), leaving = null))
         list("Games")
         tap("Sort")
         compose.onNodeWithText("Ascending").assertIsDisplayed()
 
-        val home = PlacesSamples.home
-        state = reduce(state, BrowserResult.Pane(PaneId.Left, PaneResult.VolumesChanged(setOf(home.volume), home)))
+        pullOut(sdCard)
         list("Albums")
 
         compose.onNodeWithText("Ascending").assertDoesNotExist()

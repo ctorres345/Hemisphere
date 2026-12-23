@@ -2,7 +2,6 @@ package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
-import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
@@ -55,6 +53,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.pane.holdFocusWithoutRows
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
@@ -170,21 +169,12 @@ private fun RowScope.Pane(
             onIntent = onPaneIntent,
         )
         SteppedDownText(enabled = !look.active) {
-            TabContent(
-                tab = tab,
-                onIntent = onPaneIntent,
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .focusRequester(handle.focus)
-                        .focusableAsWhole(look.dual && tab.hasNoRows),
-                position = handle.position,
-            )
+            Box(Modifier.weight(1f).focusRequester(handle.focus).holdFocusWithoutRows(tab, look.dual)) {
+                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position)
+            }
         }
     }
 }
-
-private fun Modifier.focusableAsWhole(whole: Boolean) = if (whole) focusRing().focusable() else focusGroup()
 
 /** The breadcrumbs of [tab]'s folder and, in Dual, the pane's sort button after them. */
 @Composable

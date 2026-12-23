@@ -54,6 +54,7 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.pane.returnFocusTo
 import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
@@ -112,11 +113,12 @@ fun BrowserScreen(
     val snackbars = remember { SnackbarHostState() }
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
+    val activePane = placesUi.panes.getValue(paneId)
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, onOpenTrash, onOpenSettings)
-    if (tab != null) FocusWhenListed(tab, placesUi.panes.getValue(paneId), ifNoRows = placesUi.button.takeIf { !dual })
+    if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
     val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
     val volume = tab?.folder?.volume
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().returnFocusTo(activePane.focus, enabled = !placesUi.drawerOpen)) {
         Scaffold(
             // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
             contentWindowInsets = WindowInsets.safeDrawing,

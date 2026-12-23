@@ -50,6 +50,9 @@ data class TabState(
     /** The open folder is read and lists nothing: it is empty, or Android keeps it private. */
     val hasNoRows: Boolean get() = listing.complete && listing.entries.isEmpty() && listing.error == null
 
+    /** The open folder has nothing to show yet. */
+    val isLoading: Boolean get() = !listing.complete && listing.entries.isEmpty() && !lock.locked
+
     val canGoBack: Boolean get() = backStack.size > 1
 
     companion object {
