@@ -137,8 +137,8 @@ class FsPath(                     // not a data class: equality is by key, not b
 // One child of a folder. It does not repeat the full path: the caller knows the parent.
 data class Entry(val name: String, val ref: ProviderRef?, val kind: Kind, val size: Long?, val modified: Instant?)
 
-// One emission of a listing: everything read so far, sorted, plus whether reading is done.
-data class Listing(val entries: List<Entry>, val complete: Boolean, val error: FsError?)
+// One emission of a listing: everything read so far, sorted by `sort`, plus whether reading is done.
+data class Listing(val entries: List<Entry>, val complete: Boolean, val error: FsError?, val sort: FolderSort?)
 
 interface FileSystemProvider {
     val capabilities: Capabilities  // idAddressed, move, randomAccess, resume, serverCopy, setTimes, watch, ...

@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 
 import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
@@ -39,6 +40,12 @@ sealed interface PaneIntent {
         val action: SelectionAction,
         val from: FsPath,
         val entry: Entry? = null,
+    ) : PaneIntent
+
+    /** Sort [from] by [sort] from now on. Dropped unless [from] is still the open folder. */
+    data class Sort(
+        val sort: FolderSort,
+        val from: FsPath,
     ) : PaneIntent
 
     /** Clear the selection if there is one, else go back to the previous folder in this pane's history. */
