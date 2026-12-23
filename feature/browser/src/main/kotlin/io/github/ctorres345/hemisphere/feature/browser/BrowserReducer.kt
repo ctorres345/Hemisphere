@@ -18,6 +18,14 @@ fun reduce(
             if (refused) next.withMessage(BrowserMessage.Kind.FolderIsPrivate) else next
         }
 
+        is BrowserResult.VolumesChanged -> {
+            state.copy(volumes = result.volumes)
+        }
+
+        BrowserResult.PathCopied -> {
+            state.withMessage(BrowserMessage.Kind.PathCopied)
+        }
+
         // Only the message shown: a newer one that replaced it stays.
         is BrowserResult.MessageCleared -> {
             if (state.message?.id == result.id) state.copy(message = null) else state

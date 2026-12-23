@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -11,12 +12,15 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
  * active pane only; Dual shows both, side by side.
  *
+ * [volumes] are the mounted volumes: the breadcrumbs name a folder's volume from them.
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
 data class BrowserUiState(
     val shell: ShellState = ShellState(),
     val panes: Map<PaneId, PaneState> = emptyMap(),
+    val volumes: List<Volume> = emptyList(),
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -42,6 +46,9 @@ data class BrowserMessage(
     enum class Kind {
         /** The user tried to select a folder Android keeps private. */
         FolderIsPrivate,
+
+        /** The user copied a folder's path. */
+        PathCopied,
     }
 }
 
@@ -69,6 +76,9 @@ sealed interface BrowserIntent {
     /** The screen came back to the foreground; a folder its provider cannot watch is read again. */
     data object Resumed : BrowserIntent
 
+    /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
+    data object PathCopied : BrowserIntent
+
     /** The snackbar finished showing the message [id]. */
     data class MessageShown(
         val id: Int,
@@ -87,6 +97,14 @@ sealed interface BrowserResult {
     data class LayoutChanged(
         val layout: PaneLayout,
     ) : BrowserResult
+
+    /** A volume was mounted, unmounted or granted. */
+    data class VolumesChanged(
+        val volumes: List<Volume>,
+    ) : BrowserResult
+
+    /** A folder's path was copied: the user is told. */
+    data object PathCopied : BrowserResult
 
     /** The message [id] was shown. */
     data class MessageCleared(

@@ -148,6 +148,7 @@ internal fun TabContent(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
+    position: ListPosition = remember { ListPosition() },
 ) {
     val listing = tab.listing
     val error = listing.error
@@ -176,7 +177,7 @@ internal fun TabContent(
         else -> {
             // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
             key(tab.backStack.size, tab.folder.key) {
-                EntryList(tab, onIntent = onIntent, modifier = modifier)
+                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position)
             }
         }
     }

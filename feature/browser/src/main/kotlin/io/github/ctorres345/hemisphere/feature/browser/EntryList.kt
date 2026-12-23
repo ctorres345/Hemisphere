@@ -26,6 +26,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,8 +82,13 @@ internal fun EntryList(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
+    position: ListPosition = remember { ListPosition() },
 ) {
     val listState = rememberLazyListState()
+    DisposableEffect(position, listState) {
+        position.list = listState
+        onDispose { position.list = null }
+    }
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focusAnchor = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focusAnchor)
@@ -91,26 +97,11 @@ internal fun EntryList(
     val onOpen: (Int) -> Unit =
         remember(tab.folder, tab.listing.entries, keys, listState, onIntent) {
             { index ->
-                // The first visible entry row; the error row above the entries is not one.
-                val first = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
-                val offset =
-                    if (first?.index ==
-                        listState.firstVisibleItemIndex
-                    ) {
-                        listState.firstVisibleItemScrollOffset
-                    } else {
-                        0
-                    }
                 onIntent(
                     PaneIntent.OpenEntry(
                         entry = tab.listing.entries[index],
                         from = tab.folder,
-                        leaving =
-                            ScrollAnchor(
-                                focusedRow = keys[index],
-                                firstVisibleRow = first?.key as? String,
-                                firstVisibleOffset = offset,
-                            ),
+                        leaving = listState.anchor(focusedRow = keys[index]),
                     ),
                 )
             }
@@ -171,6 +162,27 @@ private fun RestoreAnchor(
             focusAnchor.requestFocus()
         }
     }
+}
+
+/**
+ * Where the user is in a pane's list, for the parts of the pane outside the list that open a folder: the
+ * breadcrumbs. Null while no list shows (loading, empty, locked).
+ */
+internal class ListPosition {
+    var list: LazyListState? = null
+
+    fun read(): ScrollAnchor? = list?.anchor(focusedRow = null)
+}
+
+/** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
+private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+    // The first visible entry row; the error row above the entries is not one.
+    val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
+    return ScrollAnchor(
+        focusedRow = focusedRow,
+        firstVisibleRow = first?.key as? String,
+        firstVisibleOffset = if (first?.index == firstVisibleItemIndex) firstVisibleItemScrollOffset else 0,
+    )
 }
 
 /** What a row does on a tap, a long-press and a choice in its menu, by its index in the listing. */

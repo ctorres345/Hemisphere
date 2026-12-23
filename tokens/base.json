@@ -298,6 +298,27 @@
       },
       "$description": "The lock on a folder Android keeps private, where the item count would be (prototype .lock, HEM-73)."
     },
+    "crumbBarGamepad": {
+      "$value": {
+        "value": 36,
+        "unit": "px"
+      },
+      "$description": "Height of the breadcrumb row with a gamepad (prototype .crumbs); touch uses row.default, so each crumb keeps a 48dp target."
+    },
+    "crumbGap": {
+      "$value": {
+        "value": 2,
+        "unit": "px"
+      },
+      "$description": "Gap between a breadcrumb and the separator beside it (prototype .crumbs gap)."
+    },
+    "crumbPadding": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      },
+      "$description": "Space above and below a breadcrumb's name, inside its press highlight and focus ring (prototype .crumb padding)."
+    },
     "snackbar": {
       "$value": {
         "value": 48,

@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
@@ -47,6 +48,7 @@ abstract class BrowserViewModelFixture {
         savedState,
         GetHomeFolderUseCase(volumes),
         ObserveSettingsUseCase(settings),
+        ObserveVolumesUseCase(volumes),
         ObserveFolderUseCase(volumes, folderViews, FakeJobQueue(), main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),

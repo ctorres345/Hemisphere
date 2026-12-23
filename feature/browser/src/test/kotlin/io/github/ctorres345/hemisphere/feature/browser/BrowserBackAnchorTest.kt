@@ -3,7 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +43,7 @@ class BrowserBackAnchorTest : BrowserViewModelFixture() {
             }
         }
 
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Folder 45"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Folder 45"))
         compose.onNodeWithText("Folder 45").performClick()
         compose.onNodeWithText("save.dat").assertIsDisplayed()
         compose.runOnIdle { viewModel.send(PaneIntent.Back) }

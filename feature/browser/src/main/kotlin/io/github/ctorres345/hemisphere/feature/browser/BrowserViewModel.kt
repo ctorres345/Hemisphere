@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
@@ -16,6 +17,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
@@ -25,6 +27,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import kotlinx.coroutines.Job
@@ -53,6 +56,7 @@ class BrowserViewModel
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
         observeSettings: ObserveSettingsUseCase,
+        observeVolumes: ObserveVolumesUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
@@ -83,6 +87,9 @@ class BrowserViewModel
                     settings = it
                     relayout()
                 }.launchIn(viewModelScope)
+            observeVolumes()
+                .onEach { emit(BrowserResult.VolumesChanged(it)) }
+                .launchIn(viewModelScope)
         }
 
         override fun onIntent(intent: BrowserIntent) {
@@ -102,6 +109,10 @@ class BrowserViewModel
 
                 BrowserIntent.ToggleLayout -> {
                     toggleLayout()
+                }
+
+                BrowserIntent.PathCopied -> {
+                    emit(BrowserResult.PathCopied)
                 }
 
                 is BrowserIntent.MessageShown -> {
@@ -151,18 +162,19 @@ class BrowserViewModel
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
                 }
 
-                // A row of the open folder's listing only: a second tap that lands before the list recomposes
-                // still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the
-                // folder, not the entry, also holds when a child has the same name and metadata (a/a).
-                intent is PaneIntent.OpenEntry &&
-                    intent.entry.kind == Entry.Kind.Folder &&
-                    intent.from == tab.folder -> {
+                intent is PaneIntent.OpenEntry && tab.opensFolder(intent) -> {
                     emit(
                         BrowserResult.Pane(
                             pane,
                             PaneResult.Opened(tab.folder.child(intent.entry.name, intent.entry.ref), intent.leaving),
                         ),
                     )
+                    list(pane)
+                }
+
+                intent is PaneIntent.OpenCrumb -> {
+                    val opened = tab.openedByCrumb(intent) ?: return
+                    emit(BrowserResult.Pane(pane, opened))
                     list(pane)
                 }
 
@@ -226,6 +238,14 @@ class BrowserViewModel
         }
 
         private companion object {
+            /**
+             * True for a folder row of the open folder's listing. A second tap that lands before the list recomposes
+             * still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the
+             * folder, not the entry, also holds when a child has the same name and metadata (a/a).
+             */
+            private fun TabState.opensFolder(intent: PaneIntent.OpenEntry): Boolean =
+                intent.entry.kind == Entry.Kind.Folder && intent.from == folder
+
             /** The saved shell and panes when Android restored them, else both panes on the home folder. */
             private fun initialState(
                 savedState: SavedStateHandle,

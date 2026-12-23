@@ -67,11 +67,13 @@ class MountScan
                     delay(RETRY_MS)
                 }
             }
-            scope.launch { runDailyTasks() }
+            // Read here, not in the coroutine: a late start of the coroutine would count the day from then.
+            val started = clock()
+            scope.launch { runDailyTasks(started) }
         }
 
-        private suspend fun runDailyTasks() {
-            var last = clock()
+        private suspend fun runDailyTasks(started: Long) {
+            var last = started
             while (true) {
                 delay(dayCheckMs)
                 if (clock() - last >= DAY_MS) {
