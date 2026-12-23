@@ -89,7 +89,7 @@ internal fun ConflictSheetContent(
                 .fillMaxWidth()
                 .semantics { paneTitle = title }
                 .onFocusChanged { hasFocus = it.hasFocus }
-                .focusProperties { onEnter = { keepBoth.requestFocus() } }
+                .focusProperties { onEnter = { if (!requestedFocusDirection.isTab) keepBoth.requestFocus() } }
                 .focusGroup()
                 .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
@@ -109,34 +109,38 @@ internal fun ConflictSheetContent(
                 .padding(horizontal = FOCUS_RING_CLEARANCE)
                 // On a short screen the last thing above can be scrolled away, and the D-pad would skip it.
                 .focusProperties {
-                    // Tab goes through every button in turn, so it is left alone here.
-                    onEnter = { if (requestedFocusDirection != FocusDirection.Next) keepBoth.requestFocus() }
-                    onExit = {
-                        if (requestedFocusDirection.goesBack) above.last(question)?.requestFocus()
-                    }
+                    onEnter = { if (!requestedFocusDirection.isTab) keepBoth.requestFocus() }
+                    onExit = { above.after(requestedFocusDirection, question)?.requestFocus() }
                 }.focusGroup(),
         )
     }
 }
 
-private val FocusDirection.goesBack: Boolean
-    get() = this == FocusDirection.Up || this == FocusDirection.Previous
+/** Tab and Shift+Tab go through every stop in turn, so they do not start on Keep both. */
+private val FocusDirection.isTab: Boolean
+    get() = this == FocusDirection.Next || this == FocusDirection.Previous
 
 /** Where focus can go in the part of the sheet above the answers. */
 @Stable
 private class ScrollingStops(
     val scroll: ScrollState,
 ) {
+    val title = FocusRequester()
     val applyToAll = FocusRequester()
     val hints = FocusRequester()
 
-    /** The one right above the answers, or null to leave it to the D-pad's own search. */
-    fun last(question: ConflictQuestion): FocusRequester? =
-        when {
-            scroll.scrolls && question.conflict.details.hasHints -> hints
-            question.mayAskAgain -> applyToAll
+    /** Where focus goes from the answers: up to the one right above, or by Tab round to the first one. */
+    fun after(
+        direction: FocusDirection,
+        question: ConflictQuestion,
+    ): FocusRequester? {
+        val checkbox = applyToAll.takeIf { question.mayAskAgain }
+        return when (direction) {
+            FocusDirection.Up -> hints.takeIf { scroll.scrolls && question.conflict.details.hasHints } ?: checkbox
+            FocusDirection.Next -> title.takeIf { scroll.scrolls } ?: checkbox
             else -> null
         }
+    }
 }
 
 /** All that may be scrolled away on a short screen. What Replace deletes and the buttons may not. */
@@ -152,7 +156,7 @@ private fun ScrollingPart(
         modifier = modifier.verticalScroll(stops.scroll).padding(horizontal = FOCUS_RING_CLEARANCE),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
-        WhatIsAsked(question, changeFailed, Modifier.stopWhenScrolling(stops.scroll))
+        WhatIsAsked(question, changeFailed, Modifier.focusRequester(stops.title).stopWhenScrolling(stops.scroll))
         Comparison(question, Modifier.stopWhenScrolling(stops.scroll))
         if (question.mayAskAgain) {
             ApplyToAll(
