@@ -27,6 +27,7 @@ class QueueReducerTest {
 
             assertEquals(status.name, if (status.isFinished) null else ChipState(jobs = 1, percent = null), chip)
         }
+        assertEquals(ChipState(jobs = 1, percent = 10, waiting = true), JobSamples.state(JobSamples.waiting).chip)
         assertNull(JobSamples.state().chip)
     }
 

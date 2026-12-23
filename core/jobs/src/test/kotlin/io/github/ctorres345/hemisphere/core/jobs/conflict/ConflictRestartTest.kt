@@ -59,7 +59,8 @@ class ConflictRestartTest {
 
             val restarted = restart()
             restarted.awaitStatus(id, JobStatus.Paused)
-            assertEquals(asked, restarted.onlyJob().conflict)
+            // The name Keep both gives is worked out again when the job asks.
+            assertEquals(asked.copy(details = asked.details.copy(keepBothName = null)), restarted.onlyJob().conflict)
 
             restarted.resume(id)
             assertEquals(asked.details, restarted.answer(id, Skip))

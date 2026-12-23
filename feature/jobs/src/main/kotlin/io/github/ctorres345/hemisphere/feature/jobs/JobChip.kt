@@ -31,7 +31,10 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 
-/** How many jobs are active and how far they are (prototype `.qchip`). Opens the queue sheet. */
+/**
+ * How many jobs are active and how far they are (prototype `.qchip`), or that one waits for an answer. Opens
+ * the queue sheet, or that question.
+ */
 @Composable
 internal fun JobChip(
     chip: ChipState,
@@ -40,12 +43,12 @@ internal fun JobChip(
 ) {
     val colors = HemisphereTheme.colors
     val shape = HemisphereShapes.chip
-    val percent = chip.percent
+    val percent = chip.percent.takeUnless { chip.waiting }
     val label =
-        if (percent == null) {
-            pluralStringResource(R.plurals.queue_chip_label, chip.jobs, chip.jobs)
-        } else {
-            pluralStringResource(R.plurals.queue_chip_label_percent, chip.jobs, chip.jobs, percent)
+        when {
+            chip.waiting -> pluralStringResource(R.plurals.queue_chip_label_waiting, chip.jobs, chip.jobs)
+            percent == null -> pluralStringResource(R.plurals.queue_chip_label, chip.jobs, chip.jobs)
+            else -> pluralStringResource(R.plurals.queue_chip_label_percent, chip.jobs, chip.jobs, percent)
         }
     Row(
         modifier =
@@ -61,13 +64,17 @@ internal fun JobChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
     ) {
-        Icon(painterResource(R.drawable.ic_queue), contentDescription = null, tint = colors.textPrimary)
+        Icon(
+            painterResource(if (chip.waiting) R.drawable.ic_info else R.drawable.ic_queue),
+            contentDescription = null,
+            tint = colors.textPrimary,
+        )
         Text(
             text =
-                if (percent == null) {
-                    chip.jobs.toString()
-                } else {
-                    stringResource(R.string.queue_chip_percent, chip.jobs, percent)
+                when {
+                    chip.waiting -> stringResource(R.string.queue_chip_waiting, chip.jobs)
+                    percent == null -> chip.jobs.toString()
+                    else -> stringResource(R.string.queue_chip_percent, chip.jobs, percent)
                 },
             style = HemisphereTheme.typography.meta,
             color = colors.textPrimary,

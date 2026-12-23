@@ -3,13 +3,16 @@ package io.github.ctorres345.hemisphere.jobs
 import android.app.Application
 import android.app.Notification
 import android.content.ComponentName
+import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import io.github.ctorres345.hemisphere.MainActivity
+import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,9 +63,9 @@ class JobNotificationsTest {
     }
 
     @Test
-    fun `a job that waits for an answer goes first and opens the app`() {
+    fun `a job that waits for an answer goes first and opens the app on its question`() {
         queue.add()
-        queue.add(JobKind.Move, JobStatus.WaitingForConflict)
+        val waiting = queue.add(JobKind.Move, JobStatus.WaitingForConflict)
         val shown = shown()
         assertEquals("Moving files", shown.text(Notification.EXTRA_TITLE))
         assertEquals("1 more", shown.text(Notification.EXTRA_SUB_TEXT))
@@ -70,5 +73,16 @@ class JobNotificationsTest {
         val answer = shadowOf(shown.actions.first().actionIntent)
         assertTrue(answer.isActivityIntent)
         assertEquals(ComponentName(app, MainActivity::class.java), answer.savedIntent.component)
+        assertEquals(waiting, AnswerRequest.jobOf(answer.savedIntent))
+        // The tap on the notification itself opens the app as it is.
+        assertNull(AnswerRequest.jobOf(shadowOf(shown.contentIntent).savedIntent))
+    }
+
+    @Test
+    fun `an answer request that Recents repeats asks for nothing`() {
+        val repeated = AnswerRequest.intent(app, JobId(3)).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+
+        assertNull(AnswerRequest.jobOf(repeated))
+        assertNull(AnswerRequest.jobOf(Intent(Intent.ACTION_MAIN)))
     }
 }

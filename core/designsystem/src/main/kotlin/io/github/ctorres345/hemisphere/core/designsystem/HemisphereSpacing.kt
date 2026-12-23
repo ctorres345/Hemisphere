@@ -149,4 +149,13 @@ object HemisphereSizes {
 
     /** Height of a text button (prototype .btn). */
     val button: Dp = ThemeTokens.sizeButton
+
+    /** The box of a checkbox row (prototype .box). */
+    val checkbox: Dp = ThemeTokens.sizeCheckbox
+
+    /** The gap between the lines of a card in the conflict sheet (prototype .cmp > div). */
+    val compareGap: Dp = ThemeTokens.sizeCompareGap
+
+    /** The icon before Newer or Larger in the conflict sheet (prototype .cmp .tag svg). */
+    val compareIcon: Dp = ThemeTokens.sizeCompareIcon
 }

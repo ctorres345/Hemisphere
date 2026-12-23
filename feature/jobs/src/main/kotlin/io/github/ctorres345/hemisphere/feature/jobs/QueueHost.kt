@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,19 +32,33 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.JobId
 
 /**
  * The job queue around every screen (architecture §2): `app` puts it once at its root. While a job is
  * active the progress chip has its own row above [content], so it covers nothing on any screen; the row
- * goes away with the last active job. The chip opens the queue sheet.
+ * goes away with the last active job. The chip opens the queue sheet, or the conflict sheet over it while a
+ * job waits for an answer.
+ *
+ * [askedFor] is the job whose question the user wants to answer from outside the app's screens (the
+ * notification); [onAskedForShown] says that it was taken, so it is not shown twice.
  */
 @Composable
 fun QueueHost(
     viewModel: QueueViewModel,
+    askedFor: JobId?,
+    onAskedForShown: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val onShown by rememberUpdatedState(onAskedForShown)
+    LaunchedEffect(viewModel, askedFor) {
+        if (askedFor != null) {
+            viewModel.onIntent(QueueIntent.ShowQuestion(askedFor))
+            onShown()
+        }
+    }
     QueueFrame(state, viewModel::onIntent, modifier, content)
 }
 
@@ -92,5 +108,11 @@ internal fun QueueFrame(
         }
         Announcement(state.announced)
     }
-    if (state.sheetOpen) QueueSheet(state, onIntent)
+    // One sheet at a time. Leaving the conflict sheet shows the queue sheet below it again.
+    val question = state.question
+    if (question != null) {
+        ConflictSheet(question, state.changeFailed, onIntent)
+    } else if (state.sheetOpen) {
+        QueueSheet(state, onIntent)
+    }
 }

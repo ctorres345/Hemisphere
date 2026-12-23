@@ -543,6 +543,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   as the job, so a resumed walk finds it. A waiting job keeps its place as its volume's one long job; jobs
   on other volumes and short jobs go on. "Apply to all" answers later conflicts it fits: Replace is not
   carried to a conflict that does not offer it, nor to a permanent delete unless it was given for one.
+  The question also has the name Keep both gives. It is not saved, as a job asks again after a pause; if the
+  name is taken before the entry is written, the next free one is used.
 - **Keep both** has one naming rule (`KeepBothNames`): ` (n)`, from 2 up to the first free name, before
   the last dot (`a (2).txt`, `archive.tar (2).gz`), or at the end of a folder's name, a name without a dot
   and a dot file's (`Folder (2)`, `.bashrc (2)`). A name too long for the volume gets a shorter stem.

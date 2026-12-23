@@ -47,6 +47,12 @@ data class ConflictDetails(
     val canReplace: Boolean,
     /** Replace deletes the existing file for good, as its volume has no Trash. */
     val permanent: Boolean = false,
+    /**
+     * The name [ConflictChoice.KeepBoth] gives the incoming entry ([KeepBothNames]), or `null` when no numbered
+     * name is allowed. Not saved with the question: the job works it out each time it asks. A name that is taken
+     * before the entry is written gives way to the next free one.
+     */
+    val keepBothName: String? = null,
 ) {
     /** The answers the user may give. */
     val choices: Set<ConflictChoice>

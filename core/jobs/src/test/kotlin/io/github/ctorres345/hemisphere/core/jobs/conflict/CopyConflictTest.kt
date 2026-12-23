@@ -102,6 +102,7 @@ class CopyConflictTest {
 
             assertEquals(Entry.Kind.Folder to Entry.Kind.File, asked.incoming.kind to asked.existing?.kind)
             assertEquals(setOf(Skip, KeepBoth), asked.choices)
+            assertEquals("Folder (2)", asked.keepBothName)
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("Folder", "Folder (2)"), kit.names(dst))
             assertEquals(listOf("a.txt"), kit.names(dst.child("Folder (2)").child("sub")))

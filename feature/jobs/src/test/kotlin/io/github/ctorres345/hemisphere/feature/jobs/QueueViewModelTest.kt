@@ -6,8 +6,10 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.ClearFinishedUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObserveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.ResolveConflictUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResumeJobUseCase
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
@@ -20,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +106,50 @@ class QueueViewModelTest {
             assertFalse(viewModel.state.value.changeFailed)
         }
 
+    @Test
+    fun `an answer reaches the queue with its job, conflict and for all, and the job goes on`() =
+        runTest(main.dispatcher) {
+            val id = enqueueWaiting()
+            val viewModel = viewModel()
+            viewModel.onIntent(QueueIntent.ShowQuestion(id))
+            delay(LONGER_THAN_ONE_SAMPLE)
+            viewModel.onIntent(QueueIntent.SetApplyToAll(on = true))
+
+            viewModel.onIntent(checkNotNull(viewModel.state.value.question).answer(ConflictChoice.KeepBoth))
+
+            val conflict = checkNotNull(JobSamples.waiting.state.conflict).id
+            assertEquals(listOf(FakeJobQueue.Answer(id, conflict, ConflictChoice.KeepBoth, true)), queue.answers)
+            assertNull(viewModel.state.value.question)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertEquals(listOf(JobStatus.Running), viewModel.activeStatuses())
+            // The speed of a running job is read every second, which would keep this test going for ever.
+            queue.cancel(id)
+        }
+
+    @Test
+    fun `leaving the question answers nothing`() =
+        runTest(main.dispatcher) {
+            val id = enqueueWaiting()
+            val viewModel = viewModel()
+            delay(LONGER_THAN_ONE_SAMPLE)
+            viewModel.onIntent(QueueIntent.ShowQuestion(id))
+
+            viewModel.onIntent(QueueIntent.AnswerLater)
+            delay(LONGER_THAN_ONE_SAMPLE)
+
+            assertNull(viewModel.state.value.question)
+            assertEquals(emptyList<FakeJobQueue.Answer>(), queue.answers)
+            assertEquals(listOf(JobStatus.WaitingForConflict), viewModel.activeStatuses())
+            assertEquals(
+                true,
+                viewModel.state.value.chip
+                    ?.waiting,
+            )
+        }
+
+    private suspend fun enqueueWaiting(): JobId =
+        enqueue().also { queue.setState(JobSamples.waiting.state.copy(id = it)) }
+
     private fun QueueViewModel.activeStatuses() = state.value.active.map { it.state.status }
 
     private suspend fun enqueue(): JobId {
@@ -121,6 +168,7 @@ class QueueViewModelTest {
             ResumeJobUseCase(queue),
             CancelJobUseCase(queue),
             ClearFinishedUseCase(queue),
+            ResolveConflictUseCase(queue),
         )
 
     private companion object {

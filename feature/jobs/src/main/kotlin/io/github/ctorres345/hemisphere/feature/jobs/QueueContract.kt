@@ -1,6 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.JobId
 
 /**
@@ -12,6 +14,11 @@ import io.github.ctorres345.hemisphere.core.model.JobId
  * @param loaded whether the queue was read once: the jobs it held by then are old, so they are not announced.
  * @param changeFailed whether the user's last change could not be saved.
  * @param chip null while no job is active: the chip is hidden.
+ * @param question the conflict on screen, over the queue sheet. It goes away once the job no longer asks it.
+ * @param startOn the job whose question was opened last: the queue sheet starts on it when it shows again.
+ * @param answered the last conflict that was answered. A list of jobs read before the answer still asks it.
+ * @param following the job that was just answered: its next question opens by itself, until the user leaves
+ * or changes the queue.
  */
 data class QueueUiState(
     val active: List<ObservedJob> = emptyList(),
@@ -21,16 +28,25 @@ data class QueueUiState(
     val changeFailed: Boolean = false,
     val announced: ObservedJob? = null,
     val loaded: Boolean = false,
+    val question: ConflictQuestion? = null,
+    val startOn: JobId? = null,
+    val answered: ConflictId? = null,
+    val following: JobId? = null,
 )
 
-/** The progress chip: how many jobs are active and how far they are together, null until that is known. */
+/**
+ * The progress chip: how many jobs are active and how far they are together, null until that is known.
+ * [waiting] is set while a job waits for the answer to a conflict.
+ */
 data class ChipState(
     val jobs: Int,
     val percent: Int?,
+    val waiting: Boolean = false,
 )
 
 /** Everything the user can do with the queue. */
 sealed interface QueueIntent {
+    /** The chip: the queue sheet, with the question of a job that waits for an answer over it. */
     data object Open : QueueIntent
 
     data object Close : QueueIntent
@@ -53,6 +69,26 @@ sealed interface QueueIntent {
     ) : QueueIntent
 
     data object ClearFinished : QueueIntent
+
+    /** Shows what job [id] asks, or the queue sheet when it asks nothing any more. */
+    data class ShowQuestion(
+        val id: JobId,
+    ) : QueueIntent
+
+    /** Leaves the question open: its job goes on waiting. */
+    data object AnswerLater : QueueIntent
+
+    data class SetApplyToAll(
+        val on: Boolean,
+    ) : QueueIntent
+
+    /** Answers [conflict] of job [id], and with [applyToAll] the job's later ones. */
+    data class Answer(
+        val id: JobId,
+        val conflict: ConflictId,
+        val choice: ConflictChoice,
+        val applyToAll: Boolean,
+    ) : QueueIntent
 }
 
 /** Everything that can change [QueueUiState]. */
@@ -69,4 +105,20 @@ sealed interface QueueResult {
     data object SheetOpened : QueueResult
 
     data object SheetClosed : QueueResult
+
+    data class QuestionShown(
+        val id: JobId,
+    ) : QueueResult
+
+    data object QuestionLeft : QueueResult
+
+    data class ApplyToAllSet(
+        val on: Boolean,
+    ) : QueueResult
+
+    /** The queue took the answer to [conflict]; not [taken] means that the job did not ask it any more. */
+    data class Answered(
+        val conflict: ConflictId,
+        val taken: Boolean,
+    ) : QueueResult
 }
