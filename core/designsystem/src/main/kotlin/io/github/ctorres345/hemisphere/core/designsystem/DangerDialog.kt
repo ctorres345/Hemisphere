@@ -48,12 +48,12 @@ fun DangerDialog(
         title = { Text(title, style = HemisphereTheme.typography.title) },
         text = { Text(text, style = HemisphereTheme.typography.body) },
         dismissButton = {
-            DialogButton(onDismiss, colors.textPrimary, Modifier.focusRequester(cancel)) {
+            OutlinedDialogButton(onDismiss, colors.textPrimary, Modifier.focusRequester(cancel)) {
                 Text(stringResource(R.string.designsystem_cancel))
             }
         },
         confirmButton = {
-            DialogButton(action.onClick, colors.danger) {
+            OutlinedDialogButton(action.onClick, colors.danger) {
                 Icon(painterResource(action.icon), contentDescription = null, Modifier.size(HemisphereSizes.buttonIcon))
                 Spacer(Modifier.width(HemisphereSpacing.s))
                 Text(action.label)
@@ -66,9 +66,8 @@ fun DangerDialog(
     )
 }
 
-/** An outlined button (prototype `.btn`) in [color]. */
 @Composable
-private fun DialogButton(
+private fun OutlinedDialogButton(
     onClick: () -> Unit,
     color: Color,
     modifier: Modifier = Modifier,

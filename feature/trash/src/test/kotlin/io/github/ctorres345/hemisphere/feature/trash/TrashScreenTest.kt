@@ -80,8 +80,8 @@ class TrashScreenTest {
                 is TrashIntent.Toggle -> TrashResult.Toggled(intent.item.key)
                 is TrashIntent.LongPress -> TrashResult.LongPressed(intent.item.key)
                 TrashIntent.ClearSelection -> TrashResult.SelectionCleared
-                TrashIntent.DeleteForever -> TrashResult.ConfirmAsked(TrashConfirm.DeleteSelected)
-                TrashIntent.EmptyTrash -> TrashResult.ConfirmAsked(TrashConfirm.EmptyTrash)
+                TrashIntent.DeleteForever -> TrashResult.DeleteAsked
+                TrashIntent.EmptyTrash -> TrashResult.EmptyAsked
                 TrashIntent.Dismiss, TrashIntent.Confirm -> TrashResult.ConfirmClosed
                 else -> return
             }
@@ -95,16 +95,25 @@ class TrashScreenTest {
         compose.waitForIdle()
     }
 
+    private fun longPressAndSettle(name: String) {
+        row(name).performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+    }
+
     @Test
     fun `each row says its name, folder, size and date`() {
         show()
 
         row(zip.name).assertIsDisplayed()
         compose.onNodeWithContentDescription("From Download › ROMs", useUnmergedTree = true).assertIsDisplayed()
-        // An item deleted from a volume's root names the volume.
-        compose.onNodeWithContentDescription("From Internal storage", useUnmergedTree = true).assertIsDisplayed()
         row(lost.name).assertIsDisplayed()
         compose.onNodeWithText("Unknown origin", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an item from a volume's root names the volume`() {
+        show()
+        compose.onNodeWithContentDescription("From Internal storage", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -140,8 +149,7 @@ class TrashScreenTest {
     @Test
     fun `Back leaves the selection first`() {
         show()
-        row(zip.name).performSemanticsAction(SemanticsActions.OnLongClick)
-        compose.waitForIdle() // so that Back is taken by the selection
+        longPressAndSettle(zip.name)
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         assertEquals(listOf(TrashIntent.LongPress(zip), TrashIntent.ClearSelection), intents)
 

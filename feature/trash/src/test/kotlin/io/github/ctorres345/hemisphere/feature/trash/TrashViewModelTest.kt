@@ -51,7 +51,7 @@ class TrashViewModelTest {
             ObserveVolumesUseCase(volumes),
             RestoreFromTrashUseCase(queue),
             DeleteFromTrashUseCase(queue),
-            EmptyTrashUseCase(trash, queue),
+            EmptyTrashUseCase(queue),
         )
 
     private fun TrashViewModel.select(vararg items: TrashItem) = items.forEach { onIntent(TrashIntent.Toggle(it)) }
@@ -100,7 +100,8 @@ class TrashViewModelTest {
             viewModel.select(lost)
             viewModel.onIntent(TrashIntent.DeleteForever)
             viewModel.onIntent(TrashIntent.Dismiss)
-            viewModel.onIntent(TrashIntent.Confirm) // no dialog is open
+            assertNull(viewModel.state.value.confirm)
+            viewModel.onIntent(TrashIntent.Confirm)
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
 
             viewModel.onIntent(TrashIntent.DeleteForever)
@@ -118,7 +119,7 @@ class TrashViewModelTest {
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
 
             viewModel.onIntent(TrashIntent.Confirm)
-            assertEquals(listOf("b1,b2", "a1,a2,a3"), jobs.enqueued.map { it.options })
+            assertEquals(listOf("a1,a2,a3", "b1,b2"), jobs.enqueued.map { it.options })
             assertEquals(setOf(internal.id, sdCard.id), jobs.enqueued.mapTo(HashSet()) { it.roots.single().volume })
             assertNull(viewModel.messageKind)
         }
@@ -140,25 +141,61 @@ class TrashViewModelTest {
         }
 
     @Test
+    fun `an item trashed after the user was asked is not deleted`() =
+        runTest(main.dispatcher) {
+            trash.items.value = items - zip
+            val viewModel = viewModel()
+            viewModel.onIntent(TrashIntent.EmptyTrash)
+            trash.items.value = items
+            viewModel.onIntent(TrashIntent.Confirm)
+
+            assertEquals(listOf("a2,a3", "b1,b2"), jobs.enqueued.map { it.options })
+        }
+
+    /** Saves a job only once [saved] completes. */
+    private class SlowQueue(
+        private val jobs: FakeJobQueue,
+    ) : JobQueue by jobs {
+        val saved = CompletableDeferred<Unit>()
+        var calls = 0
+
+        override suspend fun enqueue(request: JobRequest): EnqueueResult {
+            calls++
+            saved.await()
+            return jobs.enqueue(request)
+        }
+    }
+
+    @Test
+    fun `while a job is being saved the dialog stays open and new selections stay`() =
+        runTest(main.dispatcher) {
+            val slow = SlowQueue(jobs)
+            val viewModel = viewModel(slow)
+            viewModel.select(zip)
+            viewModel.onIntent(TrashIntent.Restore)
+            viewModel.select(iso)
+            viewModel.onIntent(TrashIntent.EmptyTrash)
+            viewModel.onIntent(TrashIntent.Confirm)
+            assertTrue(viewModel.state.value.confirm is TrashConfirm.EmptyTrash)
+
+            slow.saved.complete(Unit)
+            assertEquals(listOf(iso), viewModel.state.value.selectedItems)
+            viewModel.onIntent(TrashIntent.Confirm)
+            assertNull(viewModel.state.value.confirm)
+            assertEquals(3, jobs.enqueued.size)
+        }
+
+    @Test
     fun `a second press while the job is being saved queues nothing more`() =
         runTest(main.dispatcher) {
-            val saved = CompletableDeferred<Unit>()
-            var calls = 0
-            val slow =
-                object : JobQueue by jobs {
-                    override suspend fun enqueue(request: JobRequest): EnqueueResult {
-                        calls++
-                        saved.await()
-                        return jobs.enqueue(request)
-                    }
-                }
+            val slow = SlowQueue(jobs)
             val viewModel = viewModel(slow)
             viewModel.select(zip)
             viewModel.onIntent(TrashIntent.Restore)
             viewModel.onIntent(TrashIntent.Restore)
-            saved.complete(Unit)
+            slow.saved.complete(Unit)
 
-            assertEquals(1, calls)
+            assertEquals(1, slow.calls)
             assertNull(viewModel.messageKind)
         }
 
@@ -173,7 +210,7 @@ class TrashViewModelTest {
             viewModel.select(zip)
             viewModel.onIntent(TrashIntent.Restore)
 
-            assertEquals(TrashMessage.Kind.Failed, viewModel.messageKind)
+            assertEquals(TrashMessage.Kind.NotSaved, viewModel.messageKind)
             assertTrue(viewModel.state.value.selecting)
             viewModel.onIntent(TrashIntent.MessageShown(1))
             assertNull(viewModel.messageKind)

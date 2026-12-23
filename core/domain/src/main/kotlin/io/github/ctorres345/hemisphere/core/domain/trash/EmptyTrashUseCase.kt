@@ -1,37 +1,33 @@
 package io.github.ctorres345.hemisphere.core.domain.trash
 
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
-import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRepository
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRequests
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.model.VolumeId
-import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
- * Empties the Trash of one volume, or of every mounted one, for good: one job per volume, so a pulled card
- * holds back only its own. Only what is in Trash now goes. The caller asks the user first, as this cannot
- * be undone.
+ * Empties Trash for good: one job per volume, so a pulled card holds back only its own. Only the items given
+ * go, so that nothing trashed after the user was asked goes with them. The caller asks the user first, as
+ * this cannot be undone.
  */
 class EmptyTrashUseCase
     @Inject
     constructor(
-        private val trash: TrashRepository,
         private val jobs: JobQueue,
     ) {
-        suspend operator fun invoke(volume: VolumeId? = null): EmptyTrashResult {
-            val items = trash.observe().first().groupBy { it.place.volume }
-            val chosen = items.filterKeys { volume == null || it == volume }
+        suspend operator fun invoke(items: List<TrashItem>): EmptyTrashResult {
             val queued = mutableListOf<JobId>()
             val inUse = mutableListOf<VolumeId>()
-            chosen.forEach { (id, onVolume) ->
+            items.groupBy { it.place.volume }.forEach { (id, onVolume) ->
                 when (val result = jobs.enqueue(TrashRequests.empty(onVolume))) {
                     is EnqueueResult.Accepted -> queued += result.id
                     EnqueueResult.InUse -> inUse += id
                 }
             }
-            return if (chosen.isEmpty()) EmptyTrashResult.AlreadyEmpty else EmptyTrashResult.Queued(queued, inUse)
+            return if (items.isEmpty()) EmptyTrashResult.AlreadyEmpty else EmptyTrashResult.Queued(queued, inUse)
         }
     }
 

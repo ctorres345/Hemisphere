@@ -7,8 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.Volume
 /**
  * Everything the Trash screen shows. [groups] is null until Trash is read, so "Trash is empty" never flashes
  * first. [selection] holds the keys of the selected items' [places][TrashItem.place], and [selectionAnchor] is
- * where a long-press range starts. [confirm] is the danger dialog on screen; what it is about is read from
- * the state as it is now, so an item that leaves Trash meanwhile leaves the dialog too.
+ * where a long-press range starts. [confirm] is the danger dialog on screen, about [confirmItems].
  *
  * [message] is the one-off message to show in the snackbar, cleared by [TrashIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
@@ -26,6 +25,15 @@ data class TrashUiState(
 
     val selectedItems: List<TrashItem> by lazy { if (selecting) items.filter { it.key in selection } else emptyList() }
 
+    /** What the danger dialog deletes. An item that leaves Trash meanwhile leaves it, and a new one never joins. */
+    val confirmItems: List<TrashItem> by lazy {
+        when (confirm) {
+            null -> emptyList()
+            TrashConfirm.DeleteSelected -> selectedItems
+            is TrashConfirm.EmptyTrash -> items.filter { it.key in confirm.listed }
+        }
+    }
+
     /** True while any item is selected: Back clears the selection. */
     val selecting: Boolean get() = selection.isNotEmpty()
 
@@ -40,7 +48,14 @@ data class TrashGroup(
 )
 
 /** What the danger dialog asks about. */
-enum class TrashConfirm { DeleteSelected, EmptyTrash }
+sealed interface TrashConfirm {
+    data object DeleteSelected : TrashConfirm
+
+    /** Everything [listed] when the user asked. */
+    data class EmptyTrash(
+        val listed: Set<EntryKey>,
+    ) : TrashConfirm
+}
 
 /** A one-off message. A new [id] each time, so a repeated one shows again for its full time. */
 data class TrashMessage(
@@ -55,7 +70,7 @@ data class TrashMessage(
         SomeInUse,
 
         /** The job could not be saved. */
-        Failed,
+        NotSaved,
     }
 }
 
@@ -127,12 +142,16 @@ sealed interface TrashResult {
 
     data object SelectedAll : TrashResult
 
-    /** The user left the selection, or its job is queued. */
     data object SelectionCleared : TrashResult
 
-    data class ConfirmAsked(
-        val confirm: TrashConfirm,
+    /** A job took the items with these [keys]. What the user selected since stays selected. */
+    data class SelectionQueued(
+        val keys: Set<EntryKey>,
     ) : TrashResult
+
+    data object DeleteAsked : TrashResult
+
+    data object EmptyAsked : TrashResult
 
     data object ConfirmClosed : TrashResult
 

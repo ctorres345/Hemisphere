@@ -77,7 +77,7 @@ class TrashScreenshotTest(
     fun dangerDialog() =
         capture(
             "danger_dialog",
-            reduce(TrashSamples.state(), TrashResult.ConfirmAsked(TrashConfirm.EmptyTrash)),
+            reduce(TrashSamples.state(), TrashResult.EmptyAsked),
         )
 
     @Test

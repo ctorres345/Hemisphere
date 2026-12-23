@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.domain.trash.EmptyTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.ObserveTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.RestoreFromTrashResult
 import io.github.ctorres345.hemisphere.core.domain.trash.RestoreFromTrashUseCase
+import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -46,9 +47,9 @@ class TrashViewModel
                 is TrashIntent.LongPress -> emit(TrashResult.LongPressed(intent.item.key))
                 TrashIntent.SelectAll -> emit(TrashResult.SelectedAll)
                 TrashIntent.ClearSelection -> emit(TrashResult.SelectionCleared)
-                TrashIntent.Restore -> queue { restore() }
-                TrashIntent.DeleteForever -> emit(TrashResult.ConfirmAsked(TrashConfirm.DeleteSelected))
-                TrashIntent.EmptyTrash -> emit(TrashResult.ConfirmAsked(TrashConfirm.EmptyTrash))
+                TrashIntent.Restore -> state.value.selectedItems.let { queue { restore(it) } }
+                TrashIntent.DeleteForever -> emit(TrashResult.DeleteAsked)
+                TrashIntent.EmptyTrash -> emit(TrashResult.EmptyAsked)
                 TrashIntent.Confirm -> confirmed()
                 TrashIntent.Dismiss -> emit(TrashResult.ConfirmClosed)
                 is TrashIntent.MessageShown -> emit(TrashResult.MessageCleared(intent.id))
@@ -57,50 +58,52 @@ class TrashViewModel
 
         private fun confirmed() {
             val confirm = state.value.confirm ?: return
-            emit(TrashResult.ConfirmClosed)
-            queue {
-                when (confirm) {
-                    TrashConfirm.DeleteSelected -> deleteSelected()
-                    TrashConfirm.EmptyTrash -> empty()
+            val items = state.value.confirmItems
+            val queued =
+                queue {
+                    when (confirm) {
+                        TrashConfirm.DeleteSelected -> delete(items)
+                        is TrashConfirm.EmptyTrash -> empty(items)
+                    }
                 }
-            }
+            if (queued) emit(TrashResult.ConfirmClosed)
         }
 
-        /** One at a time: a second press while the first job is being saved would find the items in use. */
-        private fun queue(enqueue: suspend () -> TrashResult?) {
-            if (queueing?.isActive == true) return
+        /**
+         * One at a time: a second press while the first job is being saved would find the items in use. False
+         * when [enqueue] was refused for that reason; the dialog then stays open to press again.
+         */
+        private fun queue(enqueue: suspend () -> TrashResult?): Boolean {
+            if (queueing?.isActive == true) return false
             queueing =
                 viewModelScope.launch {
                     val result =
                         try {
                             enqueue()
                         } catch (_: SQLiteException) {
-                            // The job was not saved (a full disk, say). The selection stays, to try again.
-                            message(TrashMessage.Kind.Failed)
+                            message(TrashMessage.Kind.NotSaved)
                         }
                     if (result != null) emit(result)
                 }
+            return true
         }
 
-        private suspend fun restore(): TrashResult? =
-            when (restoreFromTrash(state.value.selectedItems)) {
-                is RestoreFromTrashResult.Queued -> TrashResult.SelectionCleared
-
+        private suspend fun restore(items: List<TrashItem>): TrashResult? =
+            when (restoreFromTrash(items)) {
+                is RestoreFromTrashResult.Queued -> queued(items)
                 RestoreFromTrashResult.InUse -> message(TrashMessage.Kind.InUse)
-
-                // The button is off for these; a press that was on its way does nothing.
                 RestoreFromTrashResult.UnknownOrigin, RestoreFromTrashResult.NothingSelected -> null
             }
 
-        private suspend fun deleteSelected(): TrashResult? =
-            when (deleteFromTrash(state.value.selectedItems)) {
-                is DeleteFromTrashResult.Queued -> TrashResult.SelectionCleared
+        private suspend fun delete(items: List<TrashItem>): TrashResult? =
+            when (deleteFromTrash(items)) {
+                is DeleteFromTrashResult.Queued -> queued(items)
                 DeleteFromTrashResult.InUse -> message(TrashMessage.Kind.InUse)
                 DeleteFromTrashResult.NothingSelected -> null
             }
 
-        private suspend fun empty(): TrashResult? =
-            when (val result = emptyTrash()) {
+        private suspend fun empty(items: List<TrashItem>): TrashResult? =
+            when (val result = emptyTrash(items)) {
                 is EmptyTrashResult.Queued -> {
                     when {
                         result.inUse.isEmpty() -> null
@@ -113,6 +116,8 @@ class TrashViewModel
                     null
                 }
             }
+
+        private fun queued(items: List<TrashItem>) = TrashResult.SelectionQueued(items.mapTo(HashSet()) { it.key })
 
         private fun message(kind: TrashMessage.Kind) = TrashResult.MessageRaised(kind)
     }

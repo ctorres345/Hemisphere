@@ -28,8 +28,16 @@ fun reduce(
             state.copy(selection = emptySet(), selectionAnchor = null).withLiveConfirm()
         }
 
-        is TrashResult.ConfirmAsked -> {
-            state.copy(confirm = result.confirm).withLiveConfirm()
+        is TrashResult.SelectionQueued -> {
+            state.copy(selection = state.selection - result.keys).withoutStaleAnchor().withLiveConfirm()
+        }
+
+        TrashResult.DeleteAsked -> {
+            state.copy(confirm = TrashConfirm.DeleteSelected).withLiveConfirm()
+        }
+
+        TrashResult.EmptyAsked -> {
+            state.copy(confirm = TrashConfirm.EmptyTrash(state.items.mapTo(HashSet()) { it.key })).withLiveConfirm()
         }
 
         TrashResult.ConfirmClosed -> {
@@ -50,13 +58,10 @@ fun reduce(
 private fun TrashUiState.listing(result: TrashResult.Listed): TrashUiState {
     val byVolume = result.items.groupBy { it.place.volume }
     val groups = result.volumes.mapNotNull { volume -> byVolume[volume.id]?.let { TrashGroup(volume.label, it) } }
-    val listing = copy(groups = groups)
-    // Keeps what is still listed: `selectedItems` holds no other item.
-    return listing
-        .copy(selection = listing.selectedItems.mapTo(HashSet()) { it.key })
-        .withoutStaleAnchor()
-        .withLiveConfirm()
+    return copy(groups = groups).withoutUnlistedSelection().withoutStaleAnchor().withLiveConfirm()
 }
+
+private fun TrashUiState.withoutUnlistedSelection() = copy(selection = selectedItems.mapTo(HashSet()) { it.key })
 
 private fun TrashUiState.toggling(key: EntryKey): TrashUiState =
     when {
@@ -77,12 +82,4 @@ private fun TrashUiState.selectingTo(key: EntryKey): TrashUiState {
 private fun TrashUiState.withoutStaleAnchor() = if (selectionAnchor in selection) this else copy(selectionAnchor = null)
 
 /** Closes the dialog once nothing is left of what it asks about. */
-private fun TrashUiState.withLiveConfirm(): TrashUiState {
-    val live =
-        when (confirm) {
-            TrashConfirm.DeleteSelected -> selecting
-            TrashConfirm.EmptyTrash -> items.isNotEmpty()
-            null -> true
-        }
-    return if (live) this else copy(confirm = null)
-}
+private fun TrashUiState.withLiveConfirm() = if (confirmItems.isEmpty()) copy(confirm = null) else this

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -45,8 +46,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 
-/** What the user can do with the selected items. */
-private enum class TrashAction(
+private enum class SelectionAction(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
     val intent: TrashIntent,
@@ -56,10 +56,8 @@ private enum class TrashAction(
     DeleteForever(R.string.trash_delete_forever, R.drawable.ic_delete, TrashIntent.DeleteForever, danger = true),
 }
 
-/** Restore is off while an item of unknown origin is selected. */
-private fun TrashUiState.allows(action: TrashAction): Boolean = action != TrashAction.Restore || canRestore
+private fun TrashUiState.allows(action: SelectionAction): Boolean = action != SelectionAction.Restore || canRestore
 
-/** Deleting is drawn in `danger`, with its icon and label (design-system §5). A disabled action is tertiary. */
 @Composable
 private fun actionColor(
     enabled: Boolean,
@@ -100,15 +98,15 @@ internal fun TrashTopBar(
                 if (selecting) {
                     BarIcon(R.drawable.ic_select_all, R.string.trash_select_all, { onIntent(TrashIntent.SelectAll) })
                     if (wide) {
-                        TrashAction.entries.forEach { action ->
+                        SelectionAction.entries.forEach { action ->
                             val enabled = state.allows(action)
-                            BarButton(action.icon, action.label, action.danger, enabled) {
+                            LabeledBarButton(action.icon, action.label, action.danger, enabled) {
                                 onIntent(action.intent)
                             }
                         }
                     }
                 } else if (state.items.isNotEmpty()) {
-                    BarButton(R.drawable.ic_delete, R.string.trash_empty, danger = true) {
+                    LabeledBarButton(R.drawable.ic_delete, R.string.trash_empty, danger = true) {
                         onIntent(TrashIntent.EmptyTrash)
                     }
                 }
@@ -137,7 +135,6 @@ private fun ScreenTitle(wide: Boolean) {
     )
 }
 
-/** The count, over the screen's name on a phone, as in the Browser. */
 @Composable
 private fun SelectionTitle(
     state: TrashUiState,
@@ -146,7 +143,7 @@ private fun SelectionTitle(
     Column {
         Text(
             text = selectionTitle(state.selectedItems.summary()),
-            style = HemisphereTheme.typography.heading.merge(TABULAR),
+            style = HemisphereTheme.typography.heading.merge(EQUAL_WIDTH_DIGITS),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -161,8 +158,10 @@ private fun SelectionTitle(
     }
 }
 
-/** Digits of equal width, so the count does not shift as it changes. */
-private val TABULAR = TextStyle(fontFeatureSettings = "tnum")
+private val EQUAL_WIDTH_DIGITS = TextStyle(fontFeatureSettings = "tnum")
+
+/** A focus ring no taller than the lowest app bar, which would cut off one around the 48dp touch target. */
+private fun Modifier.barFocusRing() = focusRing().sizeIn(maxHeight = HemisphereSizes.topBar)
 
 @Composable
 private fun BarIcon(
@@ -171,14 +170,13 @@ private fun BarIcon(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.focusRing()) {
+    IconButton(onClick = onClick, modifier = modifier.barFocusRing()) {
         Icon(painterResource(icon), stringResource(label), tint = HemisphereTheme.colors.textSecondary)
     }
 }
 
-/** A button in the app bar: its icon beside its label. */
 @Composable
-private fun BarButton(
+private fun LabeledBarButton(
     @DrawableRes icon: Int,
     @StringRes label: Int,
     danger: Boolean,
@@ -191,7 +189,7 @@ private fun BarButton(
         enabled = enabled,
         shape = HemisphereShapes.row,
         contentPadding = PaddingValues(horizontal = HemisphereSpacing.m),
-        modifier = Modifier.focusRing(),
+        modifier = Modifier.barFocusRing(),
     ) {
         Icon(painterResource(icon), contentDescription = null, Modifier.size(HemisphereSizes.buttonIcon), tint = color)
         Spacer(Modifier.width(HemisphereSpacing.s))
@@ -220,7 +218,7 @@ internal fun TrashActionBar(
             modifier = Modifier.fillMaxWidth().padding(vertical = HemisphereSpacing.xs),
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            TrashAction.entries.forEach { action ->
+            SelectionAction.entries.forEach { action ->
                 val enabled = state.allows(action)
                 val color = actionColor(enabled, action.danger)
                 TextButton(

@@ -37,6 +37,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
+import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 
 /** The Trash screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
@@ -109,10 +110,10 @@ private fun ConfirmDialog(
     onIntent: (TrashIntent) -> Unit,
 ) {
     val confirm = state.confirm ?: return
-    val emptying = confirm == TrashConfirm.EmptyTrash
+    val emptying = confirm is TrashConfirm.EmptyTrash
     DangerDialog(
         title = stringResource(if (emptying) R.string.trash_empty_title else R.string.trash_delete_title),
-        text = deleteText((if (emptying) state.items else state.selectedItems).summary()),
+        text = deleteText(state.confirmItems.summary()),
         action =
             DangerAction(
                 label = stringResource(if (emptying) R.string.trash_empty else R.string.trash_delete_forever),
@@ -123,7 +124,6 @@ private fun ConfirmDialog(
     )
 }
 
-/** The Browser's empty state (prototype `.empty`): a centred block at the top. */
 @Composable
 private fun EmptyState(modifier: Modifier = Modifier) {
     Column(
@@ -160,15 +160,10 @@ private fun ShowMessage(
         when (shown.kind) {
             TrashMessage.Kind.InUse -> stringResource(R.string.trash_in_use)
             TrashMessage.Kind.SomeInUse -> stringResource(R.string.trash_some_in_use)
-            TrashMessage.Kind.Failed -> stringResource(R.string.trash_failed)
+            TrashMessage.Kind.NotSaved -> stringResource(R.string.trash_failed)
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(shown.id) {
-        try {
-            snackbars.showSnackbar(text)
-        } finally {
-            // Also when the screen leaves before the time is up: the message must not show again on return.
-            currentOnIntent(TrashIntent.MessageShown(shown.id))
-        }
+        snackbars.showOnce(text) { currentOnIntent(TrashIntent.MessageShown(shown.id)) }
     }
 }

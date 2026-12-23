@@ -87,31 +87,46 @@ class TrashReducerTest {
 
         val withLost = TrashSamples.state(zip, lost)
         assertFalse(withLost.canRestore)
-        val asked = withLost.after(TrashResult.ConfirmAsked(TrashConfirm.DeleteSelected))
+        val asked = withLost.after(TrashResult.DeleteAsked)
         assertEquals(TrashConfirm.DeleteSelected, asked.confirm)
         assertTrue(asked.after(TrashResult.Toggled(lost.key)).canRestore)
     }
 
     @Test
     fun `deleting and emptying ask first, only when there is something to delete`() {
-        val askDelete = TrashResult.ConfirmAsked(TrashConfirm.DeleteSelected)
-        val askEmpty = TrashResult.ConfirmAsked(TrashConfirm.EmptyTrash)
+        val askDelete = TrashResult.DeleteAsked
+        val askEmpty = TrashResult.EmptyAsked
 
         assertNull(listed.after(askDelete).confirm)
         assertNull(TrashUiState().after(askEmpty).confirm)
         val emptying = listed.after(askEmpty)
-        assertEquals(TrashConfirm.EmptyTrash, emptying.confirm)
+        assertEquals(items.toSet(), emptying.confirmItems.toSet())
         assertNull(emptying.after(TrashResult.ConfirmClosed).confirm)
     }
 
     @Test
     fun `a dialog closes when what it asks about leaves Trash`() {
-        val deleting = TrashSamples.state(iso).after(TrashResult.ConfirmAsked(TrashConfirm.DeleteSelected))
+        val deleting = TrashSamples.state(iso).after(TrashResult.DeleteAsked)
         assertNull(deleting.after(TrashResult.Listed(items, listOf(internal))).confirm)
 
-        val emptying = listed.after(TrashResult.ConfirmAsked(TrashConfirm.EmptyTrash))
-        assertEquals(TrashConfirm.EmptyTrash, emptying.after(TrashResult.Listed(items, listOf(sdCard))).confirm)
+        val emptying = listed.after(TrashResult.EmptyAsked)
+        assertEquals(listOf(iso, lost), emptying.after(TrashResult.Listed(items, listOf(sdCard))).confirmItems)
         assertNull(emptying.after(TrashResult.Listed(emptyList(), volumes)).confirm)
+    }
+
+    @Test
+    fun `an item trashed while the Empty Trash dialog is open is not in it`() {
+        val asked = listed.after(TrashResult.Listed(items - zip, volumes), TrashResult.EmptyAsked)
+        val later = asked.after(TrashResult.Listed(items, volumes))
+        assertEquals(listed.items, later.items)
+        assertEquals(listed.items - zip, later.confirmItems)
+    }
+
+    @Test
+    fun `a queued job takes only its own items out of the selection`() {
+        val queued = TrashSamples.state(zip, iso).after(TrashResult.SelectionQueued(selected(zip)))
+        assertEquals(selected(iso), queued.selection)
+        assertFalse(queued.after(TrashResult.SelectionQueued(selected(iso))).selecting)
     }
 
     @Test

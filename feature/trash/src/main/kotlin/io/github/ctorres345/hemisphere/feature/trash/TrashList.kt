@@ -100,7 +100,6 @@ private data class RowLook(
     val showDivider: Boolean,
 )
 
-/** One item: its name over the folder it was in, and its size over the day it was deleted. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TrashRow(
