@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.places
 
+import android.view.View
+import android.view.ViewTreeObserver.OnTouchModeChangeListener
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -11,10 +13,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
@@ -67,6 +71,7 @@ class PlacesScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val intents = mutableListOf<BrowserIntent>()
+    private lateinit var view: View
     private var trash = 0
     private var settings = 0
     private val sdCard = VolumeId("sd")
@@ -83,6 +88,7 @@ class PlacesScreenTest {
         this.mode = mode
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides this.mode) {
+                view = LocalView.current
                 val modes = LocalInputModeManager.current
                 val showsFocus = LocalInputMode.current.showsFocus
                 LaunchedEffect(modes, showsFocus) { if (showsFocus) modes.requestInputMode(Keyboard) }
@@ -109,6 +115,12 @@ class PlacesScreenTest {
                 .volume
                 .root()
         state = reduce(state, BrowserResult.Pane(state.shell.activePane, PaneResult.Opened(root, intent.leaving)))
+    }
+
+    /** What a finger-down does on a device: Android tells the Compose view, and `MainActivity` the app. */
+    private fun switchToTouch() {
+        compose.runOnUiThread { (view as OnTouchModeChangeListener).onTouchModeChanged(true) }
+        mode = InputMode.Touch
     }
 
     private fun activate(pane: PaneId) {
@@ -245,8 +257,9 @@ class PlacesScreenTest {
         compose.onNodeWithContentDescription("SD card").requestFocus()
 
         clickableRow("SD card").performTouchInput { down(center) }
-        mode = InputMode.Touch
+        switchToTouch()
         compose.waitForIdle()
+        clickableRow("SD card").assertIsNotFocused()
         clickableRow("SD card").performTouchInput { up() }
         compose.waitForIdle()
 

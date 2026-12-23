@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -62,8 +64,8 @@ internal fun PlacesRail(
 ) {
     var tapped by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    val showsFocus by rememberUpdatedState(LocalInputMode.current.showsFocus)
-    val expanded by rememberUpdatedState(tapped || (focused && showsFocus))
+    val expanded by rememberUpdatedState(tapped || (focused && LocalInputMode.current.showsFocus))
+    val inputModes = LocalInputModeManager.current
     val currentOnExpanded by rememberUpdatedState(onExpanded)
     LaunchedEffect(expanded) { if (expanded) currentOnExpanded() }
     val width by animateDpAsState(if (expanded) HemisphereSizes.drawer else HemisphereSizes.rail, label = "rail")
@@ -82,7 +84,8 @@ internal fun PlacesRail(
                 .pointerInput(Unit) { detectTapGestures { tapped = true } }
                 .onTouchDown { if (expanded) tapped = true }
                 .onFocusChanged {
-                    if (focused && !it.hasFocus && showsFocus) tapped = false
+                    val leftByTouch = inputModes.inputMode == InputMode.Touch
+                    if (focused && !it.hasFocus && !leftByTouch) tapped = false
                     focused = it.hasFocus
                 }.semantics {
                     paneTitle = title
@@ -126,10 +129,7 @@ private fun KeepFocusAsRowsChange(
     LaunchedEffect(volumes) { if (focusedBefore && !currentFocused) focus.requestFocus() }
 }
 
-/**
- * Runs [action] before a row sees the touch. A touch ends the gamepad's focus mode, which would collapse
- * the rail under the finger.
- */
+/** Runs [action] before a row sees the touch, and leaves the touch to the row. */
 private fun Modifier.onTouchDown(action: () -> Unit) =
     pointerInput(Unit) {
         awaitEachGesture {
