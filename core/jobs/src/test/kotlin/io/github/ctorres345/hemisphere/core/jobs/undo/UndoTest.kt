@@ -325,7 +325,7 @@ class UndoTest {
             val first = kit.run(trash(kit.sd.child("c.bin")))
             val before = kit.tree()
             val second = kit.run(trash(roms))
-            kit.run(copy(games, games.child("other.bin")), ConflictChoice.KeepBoth)
+            kit.run(copy(games, games.child("other.bin")))
             kit.queue.clearFinished()
 
             assertNull(kit.queue.undo(first))

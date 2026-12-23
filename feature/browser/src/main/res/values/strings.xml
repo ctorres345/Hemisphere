@@ -78,6 +78,45 @@
     <string name="name_error_access_denied">Hemisphere can\'t change files in this folder.</string>
     <string name="name_error_read_only">This storage is read-only.</string>
     <string name="name_error_generic">Something went wrong. Try again.</string>
+    <string name="clipboard_title">Clipboard</string>
+    <!-- On the clipboard tray: how many items, and what pasting does with them. -->
+    <plurals name="clipboard_items_copy">
+        <item quantity="one">%1$d item · Copy</item>
+        <item quantity="other">%1$d items · Copy</item>
+    </plurals>
+    <plurals name="clipboard_items_move">
+        <item quantity="one">%1$d item · Move</item>
+        <item quantity="other">%1$d items · Move</item>
+    </plurals>
+    <!-- %1$s is a folder name, %2$s a size such as "1.2 GB". -->
+    <string name="clipboard_from">From %1$s</string>
+    <string name="clipboard_from_size">From %1$s · %2$s</string>
+    <string name="clipboard_paste">Paste here</string>
+    <string name="clipboard_clear">Clear clipboard</string>
+    <plurals name="clipboard_filled">
+        <item quantity="one">%1$d item on the clipboard. Go to a folder and paste.</item>
+        <item quantity="other">%1$d items on the clipboard. Go to a folder and paste.</item>
+    </plurals>
+    <!-- %2$s is a folder name. -->
+    <plurals name="clipboard_copying">
+        <item quantity="one">Copying %1$d item to %2$s</item>
+        <item quantity="other">Copying %1$d items to %2$s</item>
+    </plurals>
+    <plurals name="clipboard_moving">
+        <item quantity="one">Moving %1$d item to %2$s</item>
+        <item quantity="other">Moving %1$d items to %2$s</item>
+    </plurals>
+    <!-- After the message above, for items deleted while they were on the clipboard. -->
+    <plurals name="clipboard_skipped">
+        <item quantity="one">Skipped %1$d that no longer exists.</item>
+        <item quantity="other">Skipped %1$d that no longer exist.</item>
+    </plurals>
+    <!-- "Copying 2 items to ROMs. Skipped 1 that no longer exists." -->
+    <string name="clipboard_started_skipped">%1$s. %2$s</string>
+    <string name="clipboard_gone">The items on the clipboard no longer exist.</string>
+    <string name="clipboard_copy_into_itself">A folder can\'t be copied into itself.</string>
+    <string name="clipboard_move_into_itself">A folder can\'t be moved into itself.</string>
+    <string name="clipboard_already_there">The items are already in that folder.</string>
     <string name="sort_open">Sort</string>
     <string name="sort_name">Name</string>
     <string name="sort_size">Size</string>

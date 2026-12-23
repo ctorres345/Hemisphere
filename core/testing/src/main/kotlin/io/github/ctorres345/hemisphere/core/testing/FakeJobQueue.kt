@@ -39,7 +39,14 @@ class FakeJobQueue : JobQueue {
 
     var refuseNext = false
 
+    /** Set it to make the next enqueue throw it, as a queue that cannot write its database. */
+    var failNext: RuntimeException? = null
+
     override suspend fun enqueue(request: JobRequest): EnqueueResult {
+        failNext?.let {
+            failNext = null
+            throw it
+        }
         if (refuseNext) {
             refuseNext = false
             return EnqueueResult.InUse

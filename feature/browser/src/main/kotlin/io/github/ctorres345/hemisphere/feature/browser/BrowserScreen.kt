@@ -61,7 +61,6 @@ import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogHost
-import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionActionBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
@@ -141,8 +140,7 @@ fun BrowserScreen(
             },
             snackbarHost = { HemisphereSnackbarHost(snackbars) },
             bottomBar = {
-                val folder = tab?.folder
-                if (singleSelection != null && folder != null) SelectionActionBar(singleSelection, folder, onPaneIntent)
+                if (tab != null && !dual) SingleBottomBar(state, tab, singleSelection, onPaneIntent, onIntent)
             },
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding)) {

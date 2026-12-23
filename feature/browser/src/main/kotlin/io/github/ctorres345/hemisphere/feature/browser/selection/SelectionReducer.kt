@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.selection
 
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -85,6 +86,10 @@ private fun TabState.rangeTo(key: EntryKey): List<EntryKey> {
     if (!selecting || from < 0 || to < 0) return listOf(key)
     return listed.subList(minOf(from, to), maxOf(from, to) + 1)
 }
+
+/** This tab with [entries], rows of the open folder, no longer selected. */
+internal fun TabState.withoutSelected(entries: List<Entry>): TabState =
+    copy(selection = selection - entries.mapTo(HashSet(), ::keyOf)).withoutStaleAnchor()
 
 /** The anchor only names a selected row; with nothing selected there is none. */
 internal fun TabState.withoutStaleAnchor(): TabState =

@@ -147,6 +147,9 @@ object HemisphereSizes {
     /** Height of the handle on top of a phone's bottom sheet (prototype .grab). */
     val sheetGrab: Dp = ThemeTokens.sizeSheetGrab
 
+    /** The clipboard tray's least height (prototype .tray). */
+    val clipboardTray: Dp = ThemeTokens.sizeClipboardTray
+
     /** Height of a text button (prototype .btn). */
     val button: Dp = ThemeTokens.sizeButton
 

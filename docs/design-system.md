@@ -280,9 +280,10 @@ PHONE (Single)                         HANDHELD (Dual)
 
 - The selection header shows **"3 selected · 1.2 GB"**.
 - Action bar: at the bottom on phone, in the active pane's header in Dual.
-- **Dual**: one-step **Copy → other pane** and **Move → other pane**, without the clipboard.
-- **Single**: Copy or Cut puts items in the **clipboard tray**, which stays at the bottom across
-  tabs and places: `⧉ 3 items · 1.2 GB  [Paste here]  ✕`.
+- **Dual**: one-step **Copy → other pane** and **Move → other pane**, without the clipboard. A snackbar
+  confirms it with the target: "Copying 2 items to Music".
+- **Single**: Copy or Move puts items in the **clipboard tray**, which stays at the bottom across
+  tabs and places: `⧉ 3 items · Copy  [Paste here]  ✕`, with "From ROMs · 1.2 GB" under it (section 13).
 - Drag and drop between panes on touch.
 - **Conflicts**: one sheet with Skip / Replace / Keep both + "apply to all", comparing size
   and date side by side. It opens from the chip, from Answer in the queue sheet and from Answer in the
@@ -384,6 +385,14 @@ folder and shows the top of the list. A locked folder has no sort button.
 pane's header in Dual. It lists New folder; the prototype's other items come with their tickets. A locked
 folder has no More button.
 
+**Clipboard tray** (HEM-59, prototype `.tray`): Single only, under the list, at least `size.clipboardTray` =
+56dp high, in `surface.overlay` with the sheet radius. The icon of Copy or Move, "2 items · Copy" over
+"From ROMs · 1.2 GB" (no size when a folder is among them), Paste here (filled) and Clear. While selecting, the
+action bar takes its place. Switching to Dual hides it and keeps what is on it. Copy or Move again replaces it, and
+a paste empties it. Paste reads the source folder again first: items deleted since are skipped, and the
+snackbar says how many. A refusal ("A folder can't be moved into itself.") is a snackbar too, and what was
+chosen stays on the tray, or selected in Dual. Pasting a copy into the items' own folder keeps both without asking.
+
 **Name dialogs** (HEM-61, Rename and New folder): a centered dialog in `surface.overlay`, sheet radius, up to
 `size.sheetWidth` = 520dp wide. Title, the name, a line for what is wrong with it (it keeps its height
 when empty, so the buttons stay in place), then Cancel (outlined) and
@@ -464,7 +473,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Event | Announcement |
 |---|---|
 | Selection changes | "3 selected, 1.2 GB" |
-| Copy or Cut | "3 items on the clipboard" |
+| Copy or Move, Single | "3 items on the clipboard. Go to a folder and paste." |
 | Operation starts / ends | "Copying 3 items to ROMs" / "Copied 3 items to ROMs" |
 | Delete | "Moved 1 item to Trash. Undo available" (the snackbar stays while TalkBack is on) |
 | Layout switch | "Dual layout" / "Single layout" |

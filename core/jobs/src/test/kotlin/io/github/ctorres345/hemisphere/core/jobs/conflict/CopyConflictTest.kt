@@ -128,15 +128,18 @@ class CopyConflictTest {
         }
 
     @Test
-    fun `a file copied into its own folder is a conflict without Replace, as it would replace itself`() =
+    fun `entries copied into their own folder are kept beside themselves without asking`() =
         runBlocking<Unit> {
             kit.memory.putFile(src.child("a.txt"), bytes(9))
-            val id = kit.enqueue(copyRequest(src.child("a.txt"), to = src))
-
-            assertEquals(setOf(Skip, KeepBoth), kit.queue.answer(id, KeepBoth).choices)
+            kit.memory.putFile(src.child("a (2).txt"), bytes(5))
+            kit.memory.putFile(src.child("Folder").child("b.txt"), bytes(9))
+            val id = kit.enqueue(copyRequest(src.child("a.txt"), src.child("Folder"), to = src))
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
-            assertEquals(listOf("a (2).txt", "a.txt"), kit.names(src))
+
+            assertEquals(listOf("Folder", "Folder (2)", "a (2).txt", "a (3).txt", "a.txt"), kit.names(src))
+            assertEquals(listOf("b.txt"), kit.names(src.child("Folder (2)")))
+            assertArrayEquals(bytes(9), kit.memory.bytesOf(src.child("a (3).txt")))
         }
 
     @Test

@@ -519,7 +519,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   between the two steps is settled and recorded by the next run or by the cancel, not hidden.
 - **Folder conflicts**: copying or moving a folder onto an existing folder merges them. Each file
   inside that already exists is its own conflict. Replace never applies to a whole folder: a file onto a
-  folder, or a folder onto a file, offers only Skip and Keep both, and so does an entry copied onto itself.
+  folder, or a folder onto a file, offers only Skip and Keep both. An entry copied into its own folder is
+  not asked about: it is kept beside itself, as Keep both would, unless no numbered name is allowed (HEM-59).
 - **Pause** stops at the next chunk boundary, flushes the sink and saves `bytesDone`.
   **Resume** continues the current file when both providers have the `resume` capability and
   the source's size and modified time have not changed. It continues from the temp file's

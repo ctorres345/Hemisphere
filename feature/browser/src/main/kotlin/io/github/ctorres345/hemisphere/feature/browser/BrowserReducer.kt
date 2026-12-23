@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
@@ -19,10 +20,7 @@ private fun reduceResult(
 ): BrowserUiState =
     when (result) {
         is BrowserResult.Pane -> {
-            val pane = state.panes[result.pane] ?: return state
-            val next = state.copy(panes = state.panes + (result.pane to reducePane(pane, result.result)))
-            val refused = result.result is PaneResult.Selection && pane.tab.meetsLocked(result.result.result)
-            if (refused) next.withMessage(BrowserMessage.Kind.FolderIsPrivate) else next
+            state.withPane(result)
         }
 
         is BrowserResult.VolumesChanged -> {
@@ -31,6 +29,10 @@ private fun reduceResult(
 
         is BrowserResult.Naming -> {
             reduceNaming(state, result.result)
+        }
+
+        is BrowserResult.Clipboard -> {
+            reduceClipboard(state, result.result)
         }
 
         BrowserResult.PathCopied -> {
@@ -56,6 +58,13 @@ private fun reduceResult(
             state.copy(shell = state.shell.copy(activePane = result.pane))
         }
     }
+
+private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState {
+    val pane = panes[result.pane] ?: return this
+    val next = copy(panes = panes + (result.pane to reducePane(pane, result.result)))
+    val refused = result.result is PaneResult.Selection && pane.tab.meetsLocked(result.result.result)
+    return if (refused) next.withMessage(BrowserMessage.Kind.FolderIsPrivate) else next
+}
 
 /**
  * The new places, with every folder on a volume that can no longer be read out of the panes' history. A
