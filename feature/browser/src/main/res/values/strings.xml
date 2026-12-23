@@ -53,4 +53,10 @@
     <string name="breadcrumb_separator" translatable="false">›</string>
     <string name="breadcrumb_copy_path">Copy path</string>
     <string name="breadcrumb_path_copied">Path copied</string>
+    <string name="sort_open">Sort</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">Size</string>
+    <string name="sort_date">Date modified</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
 </resources>

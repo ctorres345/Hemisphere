@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -7,9 +8,11 @@ import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Settings
@@ -24,6 +27,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import kotlinx.coroutines.Job
@@ -47,7 +51,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BrowserViewModel
     @Inject
-    @Suppress("LongParameterList") // One ViewModel per screen (architecture §6.1).
+    @Suppress("LongParameterList") // One use case per action (architecture §6.2), and Hilt fills them in.
     constructor(
         savedState: SavedStateHandle,
         getHomeFolder: GetHomeFolderUseCase,
@@ -56,6 +60,7 @@ class BrowserViewModel
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
+        private val setFolderSort: SetFolderSortUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
             ::reduce,
@@ -157,12 +162,7 @@ class BrowserViewModel
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
                 }
 
-                // A row of the open folder's listing only: a second tap that lands before the list recomposes
-                // still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the
-                // folder, not the entry, also holds when a child has the same name and metadata (a/a).
-                intent is PaneIntent.OpenEntry &&
-                    intent.entry.kind == Entry.Kind.Folder &&
-                    intent.from == tab.folder -> {
+                intent is PaneIntent.OpenEntry && tab.opensFolder(intent) -> {
                     emit(
                         BrowserResult.Pane(
                             pane,
@@ -187,6 +187,10 @@ class BrowserViewModel
                     list(pane)
                 }
 
+                intent is PaneIntent.Sort && intent.from == tab.folder -> {
+                    sort(intent.from, intent.sort)
+                }
+
                 // HEM-59, 60 and 61 run the action on this target; null drops a tap from a folder left since.
                 intent is PaneIntent.Act -> {
                     tab.actionTarget(intent)
@@ -194,6 +198,19 @@ class BrowserViewModel
 
                 // Opening files comes with HEM-68; back at the root is left to the system.
                 else -> {}
+            }
+        }
+
+        private fun sort(
+            folder: FsPath,
+            sort: FolderSort,
+        ) {
+            viewModelScope.launch {
+                // A failed write keeps the order shown; the user can choose again.
+                try {
+                    setFolderSort(folder, sort)
+                } catch (ignored: SQLException) {
+                }
             }
         }
 
@@ -221,6 +238,14 @@ class BrowserViewModel
         }
 
         private companion object {
+            /**
+             * True for a folder row of the open folder's listing. A second tap that lands before the list recomposes
+             * still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the
+             * folder, not the entry, also holds when a child has the same name and metadata (a/a).
+             */
+            private fun TabState.opensFolder(intent: PaneIntent.OpenEntry): Boolean =
+                intent.entry.kind == Entry.Kind.Folder && intent.from == folder
+
             /** The saved shell and panes when Android restored them, else both panes on the home folder. */
             private fun initialState(
                 savedState: SavedStateHandle,

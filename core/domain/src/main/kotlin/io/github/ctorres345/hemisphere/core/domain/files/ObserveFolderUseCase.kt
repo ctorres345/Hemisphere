@@ -38,8 +38,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Streams a folder as [Listing]s (architecture §3): every entry read so far, in the folder's saved
- * sort (folders first), with `complete = false` until the last batch. The app's own entries (Trash,
- * temp files) are hidden. An error part-way keeps what was read and ends that reading.
+ * sort (folders first), with that sort and `complete = false` until the last batch. The app's own
+ * entries (Trash, temp files) are hidden. An error part-way keeps what was read and ends that reading.
  *
  * When the folder's sort changes, the last listing is sent again in the new order. The folder is read
  * again, 300 ms after the last of a run of changes ([REFRESH_DEBOUNCE]), when the provider signals a
@@ -61,19 +61,16 @@ class ObserveFolderUseCase
             resumed: Flow<Unit> = emptyFlow(),
         ): Flow<Listing> = flow { emitAll(sorted(dir, resumed, SortAsRead())) }.flowOn(defaultDispatcher)
 
-        /** Each listing as read, in the latest saved order; a new order re-sorts the last listing. */
+        /** Each listing as read, in the latest saved sort; a new sort re-sorts the last listing. */
         private fun sorted(
             dir: FsPath,
             resumed: Flow<Unit>,
             sorter: SortAsRead,
-        ): Flow<Listing> = combine(readAndRefresh(dir, resumed), sortOrder(dir), sorter::sorted)
+        ): Flow<Listing> = combine(readAndRefresh(dir, resumed), savedSort(dir), sorter::sorted)
 
-        /** The folder's saved order, one comparator per change. A sort that cannot be read uses the default. */
-        private fun sortOrder(dir: FsPath): Flow<Comparator<Entry>> =
-            folderViews
-                .observe(dir)
-                .catch { emit(FolderSort.DEFAULT) }
-                .map { it.comparator() }
+        /** The folder's saved sort. One that cannot be read uses the default. */
+        private fun savedSort(dir: FsPath): Flow<FolderSort> =
+            folderViews.observe(dir).catch { emit(FolderSort.DEFAULT) }
 
         /**
          * The first reading as it streams, then one complete listing per refresh. A refresh waits for the

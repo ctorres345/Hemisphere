@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.designsystem.FocusFillRipple
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
@@ -74,13 +75,12 @@ internal fun Breadcrumbs(
     val copyPath = rememberCopyPath(labels, onPathCopied)
     val currentCopyPath by rememberUpdatedState(copyPath)
     val copyLabel = stringResource(R.string.breadcrumb_copy_path)
-    val gamepad = LocalInputMode.current == InputMode.Gamepad
     val path = stringResource(R.string.breadcrumb_path, labels.joinToString())
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(if (gamepad) HemisphereSizes.crumbBarGamepad else HemisphereRowHeight.default)
+                .height(LocalInputMode.current.crumbBarHeight)
                 .semantics {
                     isTraversalGroup = true
                     contentDescription = path
@@ -108,6 +108,10 @@ internal fun Breadcrumbs(
         }
     }
 }
+
+/** The breadcrumb row's height in this mode: lower for a gamepad, which needs no touch target. */
+internal val InputMode.crumbBarHeight: Dp
+    get() = if (this == InputMode.Gamepad) HemisphereSizes.crumbBarGamepad else HemisphereRowHeight.default
 
 @Composable
 private fun rememberScrollAtEnd(folder: FsPath): ScrollState {

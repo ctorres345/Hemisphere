@@ -2,10 +2,12 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
+import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
@@ -34,6 +36,7 @@ abstract class BrowserViewModelFixture {
     protected val music = home.child("Music")
 
     protected val settings = FakeSettingsRepository()
+    protected open val folderViews: FolderViewRepository = FakeFolderViewRepository()
 
     /** A 1080p handheld in landscape: Auto shows Dual. */
     protected val handheld = BrowserWindow(Dp(960f), Orientation.Landscape)
@@ -46,9 +49,10 @@ abstract class BrowserViewModelFixture {
         GetHomeFolderUseCase(volumes),
         ObserveSettingsUseCase(settings),
         ObserveVolumesUseCase(volumes),
-        ObserveFolderUseCase(volumes, FakeFolderViewRepository(), FakeJobQueue(), main.dispatcher),
+        ObserveFolderUseCase(volumes, folderViews, FakeJobQueue(), main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),
+        SetFolderSortUseCase(folderViews),
     )
 
     protected val BrowserViewModel.tab: TabState get() = state.value.activePane!!.tab

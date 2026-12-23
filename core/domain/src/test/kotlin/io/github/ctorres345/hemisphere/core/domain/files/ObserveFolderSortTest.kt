@@ -10,9 +10,13 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,6 +73,42 @@ class ObserveFolderSortTest {
             assertEquals(listOf("a", "b", "file2", "File1", "file10"), seen.last().names())
             assertEquals(true, seen.last().complete)
         }
+
+    @Test
+    fun `each listing names the saved sort it is in`() =
+        runTest(dispatcher) {
+            val bySize = FolderSort(FolderSort.Field.Size)
+            val seen = mutableListOf<Listing>()
+            val job = launch { observe(home).collect { seen += it } }
+            advanceUntilIdle()
+            assertEquals(FolderSort.DEFAULT, seen.last().sort)
+
+            views.setSort(home, bySize)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(bySize, seen.last().sort)
+        }
+
+    @Test
+    fun `a new sort of a 10,000-entry folder waits for the default dispatcher, never the collector's`() {
+        // Its own scheduler, so sorting moves on only when the test runs it.
+        val sorting = StandardTestDispatcher(TestCoroutineScheduler())
+        val large = InMemoryProvider().apply { addFolder(home, *Array(10_000) { file("$it", size = it.toLong()) }) }
+        val observeLarge = ObserveFolderUseCase(FakeVolumeRepository(large, home), views, FakeJobQueue(), sorting)
+        val collector = CoroutineScope(UnconfinedTestDispatcher())
+        val seen = mutableListOf<Listing>()
+        collector.launch { observeLarge(home).collect { seen += it } }
+        sorting.scheduler.advanceUntilIdle()
+        assertEquals("0", seen.last().names().first())
+
+        collector.launch { views.setSort(home, FolderSort(FolderSort.Field.Size, descending = true)) }
+        assertEquals("0", seen.last().names().first())
+        sorting.scheduler.advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals("9999", seen.last().names().first())
+    }
 
     @Test
     fun `the natural order is total, so sorting never throws and ties keep a fixed order`() {

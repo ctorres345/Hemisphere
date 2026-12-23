@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -39,6 +42,7 @@ import io.github.ctorres345.hemisphere.feature.browser.ListPosition
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbBarHeight
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
@@ -46,6 +50,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /**
  * The panes on screen: in Single the active pane alone, in Dual both side by side, the left one first
@@ -146,21 +151,45 @@ private fun Pane(
                 }
             }
         }
-        val folder = tab.folder
-        val accessDenied = tab.listing.error == FsError.AccessDenied
-        val crumbs = remember(folder, look.volume, accessDenied) { crumbsOf(folder, look.volume, accessDenied) }
         val position = remember { ListPosition() }
-        val onOpenCrumb: (FsPath) -> Unit =
-            remember(folder, position, onPaneIntent) {
-                { onPaneIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
-            }
+        PathRow(
+            tab = tab,
+            look = look,
+            position = position,
+            onPathCopied = { onIntent(BrowserIntent.PathCopied) },
+            onIntent = onPaneIntent,
+        )
+        SteppedDownText(enabled = !look.active) { TabContent(tab, onPaneIntent, Modifier.weight(1f), position) }
+    }
+}
+
+/** The breadcrumbs of [tab]'s folder and, in Dual, the pane's sort button after them. */
+@Composable
+private fun PathRow(
+    tab: TabState,
+    look: PaneLook,
+    position: ListPosition,
+    onPathCopied: () -> Unit,
+    onIntent: (PaneIntent) -> Unit,
+) {
+    val folder = tab.folder
+    val accessDenied = tab.listing.error == FsError.AccessDenied
+    val crumbs = remember(folder, look.volume, accessDenied) { crumbsOf(folder, look.volume, accessDenied) }
+    val onOpenCrumb: (FsPath) -> Unit =
+        remember(folder, position, onIntent) {
+            { onIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
+        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         SteppedDownText(enabled = !look.active) {
-            Breadcrumbs(
-                crumbs = crumbs,
-                onOpen = onOpenCrumb,
-                onPathCopied = { onIntent(BrowserIntent.PathCopied) },
+            Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
+        }
+        if (look.dual) {
+            SortButton(
+                tab = tab,
+                onIntent = onIntent,
+                modifier = Modifier.size(LocalInputMode.current.crumbBarHeight),
+                active = look.active,
             )
-            TabContent(tab, onPaneIntent, Modifier.weight(1f), position)
         }
     }
 }

@@ -70,6 +70,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.secondaryClick
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
+import io.github.ctorres345.hemisphere.feature.browser.sort.ScrollToTopOnNewSort
 
 /**
  * The open folder's rows. Opening a folder hands the pane the anchor of the folder being left; when the
@@ -91,6 +92,7 @@ internal fun EntryList(
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focusAnchor = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focusAnchor)
+    ScrollToTopOnNewSort(tab.listing.sort, listState)
     // TabContent already keys EntryList on the folder; tab.folder here keeps `from` right without that.
     val onOpen: (Int) -> Unit =
         remember(tab.folder, tab.listing.entries, keys, listState, onIntent) {

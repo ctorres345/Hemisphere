@@ -114,21 +114,27 @@ class ObserveFolderUseCaseTest {
 
             val listing = observe(provider)(home).first { it.complete }
 
-            assertEquals(Listing(listOf(file("a")), complete = true, error = FsError.Io("disk")), listing)
+            assertEquals(Listing(listOf(file("a")), complete = true, FsError.Io("disk"), FolderSort.DEFAULT), listing)
         }
 
     @Test
     fun `an empty folder completes with no entries`() =
         test {
             val provider = InMemoryProvider().apply { addFolder(home) }
-            assertEquals(listOf(Listing(emptyList(), complete = true)), observe(provider)(home).take(1).toList())
+            assertEquals(
+                listOf(Listing(emptyList(), complete = true, sort = FolderSort.DEFAULT)),
+                observe(provider)(home).take(1).toList(),
+            )
         }
 
     @Test
     fun `a folder on an unknown volume is VolumeUnavailable`() =
         test {
             val listing = observe(InMemoryProvider())(FsPath.root(VolumeId("gone"))).take(1).toList()
-            assertEquals(listOf(Listing(emptyList(), complete = true, error = FsError.VolumeUnavailable)), listing)
+            assertEquals(
+                listOf(Listing(emptyList(), complete = true, FsError.VolumeUnavailable, FolderSort.DEFAULT)),
+                listing,
+            )
         }
 
     @OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle
