@@ -8,6 +8,10 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.Clipboard
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardIntent
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardNotice
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardResult
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialog
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -27,6 +31,8 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
  *
  * [naming] is the open rename or new folder dialog, if any.
  *
+ * [deleting] is the open question before a delete for good, if any.
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
@@ -36,6 +42,7 @@ data class BrowserUiState(
     val places: List<Place> = emptyList(),
     val volumes: List<Volume> = emptyList(),
     val naming: NameDialog? = null,
+    val deleting: DeleteDialog? = null,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -78,6 +85,11 @@ data class BrowserMessage(
         /** What Copy, Move or Paste did. */
         data class Clipboard(
             val notice: ClipboardNotice,
+        ) : Kind
+
+        /** What Delete or Undo did. */
+        data class Delete(
+            val notice: DeleteNotice,
         ) : Kind
     }
 }
@@ -133,6 +145,11 @@ sealed interface BrowserIntent {
         val intent: ClipboardIntent,
     ) : BrowserIntent
 
+    /** What the user did in the danger dialog, or on the message after a delete. */
+    data class Delete(
+        val intent: DeleteIntent,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -174,6 +191,11 @@ sealed interface BrowserResult {
     /** Copy, Move or the clipboard tray did something. */
     data class Clipboard(
         val result: ClipboardResult,
+    ) : BrowserResult
+
+    /** Delete, its danger dialog or Undo did something. */
+    data class Delete(
+        val result: DeleteResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

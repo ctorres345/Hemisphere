@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
@@ -14,11 +15,13 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
@@ -63,6 +66,8 @@ abstract class BrowserViewModelFixture {
         CreateFolderUseCase(jobs, volumes),
         CopyEntriesUseCase(jobs),
         MoveEntriesUseCase(jobs),
+        DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
+        UndoLastUseCase(jobs),
         ObserveFolderUseCase(volumes, folderViews, jobs, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),

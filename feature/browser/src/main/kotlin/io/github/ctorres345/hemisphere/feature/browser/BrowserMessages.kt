@@ -5,9 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.ctorres345.hemisphere.core.designsystem.exploresByTouch
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.text
+import io.github.ctorres345.hemisphere.feature.browser.delete.action
+import io.github.ctorres345.hemisphere.feature.browser.delete.text
 
 /** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
 @Composable
@@ -23,9 +27,14 @@ internal fun ShowMessage(
             BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
             BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
             is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
+            is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
+    val action = (shown.kind as? BrowserMessage.Kind.Delete)?.notice?.action { currentOnIntent(it) }
+    val context = LocalContext.current
     LaunchedEffect(shown.id) {
-        snackbars.showOnce(text) { currentOnIntent(BrowserIntent.MessageShown(shown.id)) }
+        snackbars.showOnce(text, action, stays = context.exploresByTouch()) {
+            currentOnIntent(BrowserIntent.MessageShown(shown.id))
+        }
     }
 }

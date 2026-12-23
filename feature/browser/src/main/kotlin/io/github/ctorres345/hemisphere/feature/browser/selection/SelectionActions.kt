@@ -16,7 +16,7 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.Move -> R.string.action_move
         SelectionAction.Delete -> R.string.action_delete
         SelectionAction.Rename -> R.string.action_rename
-        SelectionAction.More -> R.string.action_more
+        SelectionAction.DeleteForever -> R.string.action_delete_forever
     }
 
 @DrawableRes
@@ -24,17 +24,16 @@ internal fun SelectionAction.icon(): Int =
     when (this) {
         SelectionAction.Copy -> R.drawable.ic_copy
         SelectionAction.Move -> R.drawable.ic_move
-        SelectionAction.Delete -> R.drawable.ic_delete
+        SelectionAction.Delete, SelectionAction.DeleteForever -> R.drawable.ic_delete
         SelectionAction.Rename -> R.drawable.ic_rename
-        SelectionAction.More -> R.drawable.ic_more
     }
 
-/** Delete is drawn in `danger`, with its icon and label (design-system §10). A disabled action is tertiary. */
+/** A delete is drawn in `danger`, with its icon and label (design-system §10). A disabled action is tertiary. */
 @Composable
 internal fun SelectionAction.color(enabled: Boolean) =
     when {
         !enabled -> HemisphereTheme.colors.textTertiary
-        this == SelectionAction.Delete -> HemisphereTheme.colors.danger
+        deletes -> HemisphereTheme.colors.danger
         else -> HemisphereTheme.colors.textPrimary
     }
 
@@ -59,9 +58,7 @@ internal fun SelectionMenu(
         }
         actions.forEach { action ->
             val color = action.color(enabled = true)
-            // Danger colours Delete's icon too; the others keep a quieter icon (prototype `.menu svg`).
-            val icon = if (action == SelectionAction.Delete) color else HemisphereTheme.colors.textSecondary
-            val colors = MenuDefaults.itemColors(textColor = color, leadingIconColor = icon)
+            val colors = MenuDefaults.itemColors(textColor = color, leadingIconColor = action.menuIconColor())
             MenuItem(action.label(), action.icon(), colors) {
                 onDismiss()
                 onAction(action)
@@ -69,3 +66,7 @@ internal fun SelectionMenu(
         }
     }
 }
+
+@Composable
+private fun SelectionAction.menuIconColor() =
+    if (deletes) HemisphereTheme.colors.danger else HemisphereTheme.colors.textSecondary

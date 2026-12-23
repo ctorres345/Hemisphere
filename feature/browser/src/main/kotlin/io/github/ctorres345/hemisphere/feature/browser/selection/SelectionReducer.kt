@@ -2,7 +2,10 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
@@ -94,3 +97,13 @@ internal fun TabState.withoutSelected(entries: List<Entry>): TabState =
 /** The anchor only names a selected row; with nothing selected there is none. */
 internal fun TabState.withoutStaleAnchor(): TabState =
     if (selectionAnchor != null && selectionAnchor !in selection) copy(selectionAnchor = null) else this
+
+/** This state with [entries], rows of [folder], no longer selected in [pane], unless it shows another folder by now. */
+internal fun BrowserUiState.withoutSelected(
+    pane: PaneId,
+    folder: FsPath,
+    entries: List<Entry>,
+): BrowserUiState {
+    val shown = panes[pane]?.takeIf { it.tab.folder == folder } ?: return this
+    return copy(panes = panes + (pane to shown.withTab(shown.tab.withoutSelected(entries))))
+}

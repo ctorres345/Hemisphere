@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
@@ -15,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -28,6 +30,8 @@ import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardActions
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
+import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
@@ -75,6 +79,8 @@ class BrowserViewModel
         createFolder: CreateFolderUseCase,
         copyEntries: CopyEntriesUseCase,
         moveEntries: MoveEntriesUseCase,
+        deleteEntries: DeleteEntriesUseCase,
+        undoLast: UndoLastUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
@@ -113,6 +119,15 @@ class BrowserViewModel
                 sender = ClipboardSender(copyEntries, moveEntries, observeFolder, getFolderLock),
                 state = { state.value },
                 emit = { emit(BrowserResult.Clipboard(it)) },
+            )
+
+        private val deletes =
+            DeleteActions(
+                scope = viewModelScope,
+                deleteEntries = deleteEntries,
+                undoLast = undoLast,
+                state = { state.value },
+                emit = { emit(BrowserResult.Delete(it)) },
             )
 
         private val freeSpaceRefreshes =
@@ -174,6 +189,10 @@ class BrowserViewModel
                     clipboard.onIntent(intent.intent)
                 }
 
+                is BrowserIntent.Delete -> {
+                    deletes.onIntent(intent.intent)
+                }
+
                 BrowserIntent.PathCopied -> {
                     emit(BrowserResult.PathCopied)
                 }
@@ -183,13 +202,17 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.Resumed -> {
-                    if (openingResumeSeen) {
-                        resumes.tryEmit(Unit)
-                        freeSpaceRefreshes.tryEmit(Unit)
-                    } else {
-                        openingResumeSeen = true
-                    }
+                    onResumed()
                 }
+            }
+        }
+
+        private fun onResumed() {
+            if (openingResumeSeen) {
+                resumes.tryEmit(Unit)
+                freeSpaceRefreshes.tryEmit(Unit)
+            } else {
+                openingResumeSeen = true
             }
         }
 
@@ -248,6 +271,7 @@ class BrowserViewModel
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
             val chosen = tab.clipboardFor(intent)
+            val delete = tab.deleteRequestFor(pane, intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -266,6 +290,10 @@ class BrowserViewModel
                     clipboard.start(pane, chosen)
                 }
 
+                delete != null -> {
+                    deletes.start(delete)
+                }
+
                 intent is PaneIntent.Retry -> {
                     list(pane)
                 }
@@ -278,7 +306,7 @@ class BrowserViewModel
                     emit(BrowserResult.Pane(pane, PaneResult.Revealed(intent.name)))
                 }
 
-                // HEM-60 brings Delete, HEM-68 opening files; back at the root is left to the system.
+                // HEM-68 brings opening files; back at the root is left to the system.
                 else -> {}
             }
         }

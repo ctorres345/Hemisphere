@@ -771,7 +771,7 @@ between ViewModels.
 | `ObserveFolderUseCase` | Streams a folder's entries, sorted and filtered by its saved view settings |
 | `CopyEntriesUseCase`, `MoveEntriesUseCase` | Checks the target and enqueues a job |
 | `RenameEntryUseCase`, `CreateFolderUseCase` | Checks the name and enqueues a short job |
-| `DeleteEntriesUseCase` | Sends entries to Trash; on a volume without Trash it returns "needs confirmation" so the screen shows the `danger` dialog first |
+| `DeleteEntriesUseCase` | Sends entries to Trash; on a volume without Trash it returns "needs confirmation" so the screen shows the `danger` dialog first. A confirmed call deletes for good on any volume. A volume that is gone or cannot be changed is an error, never "no Trash" |
 | `RestoreFromTrashUseCase` | Enqueues a restore job |
 | `ObserveJobsUseCase`, `ResolveConflictUseCase` | Job progress and conflict answers |
 | `ObservePlacesUseCase`, `RequestVolumeGrantUseCase` | The volumes Places lists, with their free space, and "Grant access" on one |

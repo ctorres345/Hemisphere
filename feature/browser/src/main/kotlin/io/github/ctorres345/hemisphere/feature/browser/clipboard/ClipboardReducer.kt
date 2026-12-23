@@ -15,7 +15,7 @@ internal fun reduceClipboard(
         is ClipboardResult.Filled -> {
             state
                 .copy(shell = state.shell.copy(clipboard = result.clipboard))
-                .withoutSelected(result.pane, result.clipboard)
+                .withoutSelected(result.pane, result.clipboard.from, result.clipboard.entries)
                 .withNotice(ClipboardNotice.Filled(result.clipboard.entries.size))
         }
 
@@ -26,7 +26,7 @@ internal fun reduceClipboard(
                 if (result.pane == null) {
                     state.withoutOnTray(result.clipboard)
                 } else {
-                    state.withoutSelected(result.pane, result.clipboard)
+                    state.withoutSelected(result.pane, result.clipboard.from, result.clipboard.entries)
                 }
             sent.withNotice(notice)
         }
@@ -46,11 +46,3 @@ private fun BrowserUiState.withoutOnTray(done: Clipboard): BrowserUiState =
 
 private fun BrowserUiState.withNotice(notice: ClipboardNotice): BrowserUiState =
     withMessage(BrowserMessage.Kind.Clipboard(notice))
-
-private fun BrowserUiState.withoutSelected(
-    pane: PaneId,
-    clipboard: Clipboard,
-): BrowserUiState {
-    val shown = panes[pane]?.takeIf { it.tab.folder == clipboard.from } ?: return this
-    return copy(panes = panes + (pane to shown.withTab(shown.tab.withoutSelected(clipboard.entries))))
-}

@@ -44,8 +44,7 @@ sealed interface PaneIntent {
 
     /**
      * [action] on the selection, from the action bar, or on [entry] alone, from its row's menu, both
-     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`). More and
-     * Delete do nothing yet (HEM-60 brings Delete).
+     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`).
      */
     data class Act(
         val action: SelectionAction,

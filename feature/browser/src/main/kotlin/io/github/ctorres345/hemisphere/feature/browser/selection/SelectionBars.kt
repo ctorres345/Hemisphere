@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -135,64 +132,9 @@ private fun LeaveSelection(
     }
 }
 
-/** The phone's action bar at the bottom while selecting (prototype `.actbar`): icon over label. */
-@Composable
-internal fun SelectionActionBar(
-    summary: SelectionSummary,
-    from: FsPath,
-    onIntent: (PaneIntent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = HemisphereTheme.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(colors.surfaceRaised)
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-            ),
-    ) {
-        HorizontalDivider(thickness = HemisphereSizes.border, color = colors.borderDefault)
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = HemisphereSpacing.xs),
-            horizontalArrangement = Arrangement.SpaceAround,
-        ) {
-            SelectionAction.entries.forEach { action -> BarAction(action, summary.allows(action), from, onIntent) }
-        }
-    }
-}
-
-@Composable
-private fun BarAction(
-    action: SelectionAction,
-    enabled: Boolean,
-    from: FsPath,
-    onIntent: (PaneIntent) -> Unit,
-) {
-    val color = action.color(enabled)
-    TextButton(
-        onClick = { onIntent(PaneIntent.Act(action, from)) },
-        enabled = enabled,
-        shape = HemisphereShapes.row,
-        contentPadding = PaddingValues(horizontal = HemisphereSpacing.s, vertical = HemisphereSpacing.xs),
-        modifier =
-            Modifier
-                .widthIn(min = HemisphereSizes.actionMinWidth)
-                .focusRing(),
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painter = painterResource(action.icon()), contentDescription = null, tint = color)
-            Text(text = stringResource(action.label()), style = HemisphereTheme.typography.caption, color = color)
-        }
-    }
-}
-
 /**
  * The active pane's selection row in Dual (prototype `.psel`): Leave selection, the count, Copy →
- * and Move → to the other pane, Delete, and an overflow with Select all, Rename and More. A narrow pane
+ * and Move → to the other pane, Delete, and an overflow with Select all, Rename and Delete forever. A narrow pane
  * (a 640dp handheld) shows Copy and Move as icons, so the count keeps its room.
  */
 @Composable
@@ -308,7 +250,6 @@ private fun HeaderAction(
     }
 }
 
-/** The header's More button: Select all, Rename (one item only) and the further actions. */
 @Composable
 private fun HeaderOverflow(
     summary: SelectionSummary,
@@ -332,7 +273,7 @@ private fun HeaderOverflow(
             expanded = open,
             onDismiss = { open = false },
             onSelectAll = { onIntent(PaneIntent.SelectAll) },
-            actions = listOf(SelectionAction.Rename, SelectionAction.More).filter(summary::allows),
+            actions = listOf(SelectionAction.Rename, SelectionAction.DeleteForever).filter(summary::allows),
             onAction = { onIntent(PaneIntent.Act(it, from)) },
         )
     }
