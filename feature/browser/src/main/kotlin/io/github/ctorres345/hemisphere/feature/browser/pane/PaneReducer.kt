@@ -12,19 +12,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.withoutLocked
 fun reducePane(
     pane: PaneState,
     result: PaneResult,
-): PaneState =
-    pane.copy(
-        tabs =
-            pane.tabs.mapIndexed { i, tab ->
-                if (i ==
-                    pane.activeTab
-                ) {
-                    reduceTab(tab, result)
-                } else {
-                    tab
-                }
-            },
-    )
+): PaneState = pane.withTab(reduceTab(pane.tab, result))
 
 private fun reduceTab(
     tab: TabState,
@@ -85,6 +73,10 @@ private fun reduceTab(
             } else {
                 tab.prunedTo(result.listing).copy(listing = result.listing).withoutLocked()
             }
+        }
+
+        is PaneResult.Revealed -> {
+            if (tab.reveal == result.name) tab.copy(reveal = null) else tab
         }
 
         is PaneResult.Selection -> {

@@ -11,8 +11,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -27,6 +25,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.rememberMenuOpen
 
 /**
  * The button that opens [tab]'s sort menu: in the app bar in Single, in each pane's header in Dual. A
@@ -44,8 +43,7 @@ internal fun SortButton(
     if (tab.lock.locked) return
     val colors = HemisphereTheme.colors
     val sort = tab.listing.sort
-    // Keyed by folder: a pulled card moves the pane home, where its open menu must not come back.
-    var open by remember(tab.folder) { mutableStateOf(false) }
+    var open by rememberMenuOpen(tab.folder)
     Box {
         IconButton(onClick = { open = true }, enabled = sort != null, modifier = modifier.focusRing()) {
             Icon(

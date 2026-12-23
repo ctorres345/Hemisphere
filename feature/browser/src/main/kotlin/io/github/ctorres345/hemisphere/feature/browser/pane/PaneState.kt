@@ -15,6 +15,9 @@ data class PaneState(
 ) {
     val tab: TabState get() = tabs[activeTab]
 
+    /** This pane with [tab] in place of the one shown. */
+    fun withTab(tab: TabState): PaneState = copy(tabs = tabs.mapIndexed { i, old -> if (i == activeTab) tab else old })
+
     companion object {
         /** A pane with one tab on [folder]. */
         fun on(folder: FsPath): PaneState = PaneState(tabs = listOf(TabState(backStack = listOf(folder))))
@@ -27,7 +30,9 @@ data class PaneState(
  * keeps the open folder, or some of its children, private.
  *
  * [selection] holds keys of the open folder's rows; [selectionAnchor] is the row a long-press on a
- * second row selects the range from (`selection/SelectionReducer.kt`). A new folder starts with none.
+ * second row selects the range from (`selection/SelectionReducer.kt`). Opening a folder starts with none.
+ *
+ * [reveal] is the name of a row the user just made or renamed: the list goes to it once it is listed.
  */
 data class TabState(
     val backStack: List<FsPath>,
@@ -36,6 +41,7 @@ data class TabState(
     val selection: Set<EntryKey> = emptySet(),
     val selectionAnchor: EntryKey? = null,
     val lock: FolderLock = FolderLock.NONE,
+    val reveal: String? = null,
 ) {
     init {
         require(backStack.isNotEmpty()) { "a tab always has a folder open" }

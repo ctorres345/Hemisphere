@@ -87,5 +87,5 @@ private fun TabState.rangeTo(key: EntryKey): List<EntryKey> {
 }
 
 /** The anchor only names a selected row; with nothing selected there is none. */
-private fun TabState.withoutStaleAnchor(): TabState =
+internal fun TabState.withoutStaleAnchor(): TabState =
     if (selectionAnchor != null && selectionAnchor !in selection) copy(selectionAnchor = null) else this

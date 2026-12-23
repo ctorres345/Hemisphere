@@ -60,12 +60,12 @@ import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionActionBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
-import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
@@ -134,9 +134,8 @@ fun BrowserScreen(
                     BrowserTopBar(
                         name = name,
                         dual = dual,
-                        onIntent = onIntent,
                         places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
-                        sort = { if (tab != null) SortButton(tab, onPaneIntent) },
+                        actions = { TopBarActions(tab, dual, onPaneIntent) { onIntent(BrowserIntent.ToggleLayout) } },
                     )
                 }
             },
@@ -156,6 +155,7 @@ fun BrowserScreen(
             }
         }
         if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
+        NameDialogHost(state, onIntent)
     }
 }
 

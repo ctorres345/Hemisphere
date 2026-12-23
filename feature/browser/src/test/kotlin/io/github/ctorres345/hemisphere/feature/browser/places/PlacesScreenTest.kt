@@ -485,10 +485,10 @@ class PlacesScreenTest {
         clickableRow("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").requestFocus()
 
-        // Each pane has its breadcrumb and its sort button above the rows.
-        repeat(3) { press(Key.Tab) }
-        compose.onNodeWithText("Albums").assertIsFocused()
+        // Each pane has its breadcrumb, its sort button and its More button above the rows.
         repeat(4) { press(Key.Tab) }
+        compose.onNodeWithText("Albums").assertIsFocused()
+        repeat(5) { press(Key.Tab) }
         compose.onNodeWithText("ROMs").assertIsFocused()
     }
 

@@ -135,6 +135,9 @@ object HemisphereSizes {
     /** Height of a job's progress bar in the queue sheet (prototype .prog). */
     val queueProgress: Dp = ThemeTokens.sizeQueueProgress
 
+    /** Least width of a menu (prototype .menu). */
+    val menuMinWidth: Dp = ThemeTokens.sizeMenuMinWidth
+
     /** Width of a sheet on a handheld, where it is a centered dialog (prototype .dev[data-d=handheld] .sheet). */
     val sheetWidth: Dp = ThemeTokens.sizeSheetWidth
 

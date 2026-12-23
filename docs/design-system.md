@@ -374,6 +374,20 @@ in Dual. The menu lists Name, Size and Date modified, a divider, then Ascending 
 the saved field and direction. Folders always come first. A choice closes the menu, is remembered for that
 folder and shows the top of the list. A locked folder has no sort button.
 
+**More menu** (HEM-61): a `more` icon button, last in the app bar in Single and after the sort button in each
+pane's header in Dual. It lists New folder; the prototype's other items come with their tickets. A locked
+folder has no More button.
+
+**Name dialogs** (HEM-61, Rename and New folder): a centered dialog in `surface.overlay`, sheet radius, up to
+`size.sheetWidth` = 520dp wide. Title, the name, a line for what is wrong with it (it keeps its height
+when empty, so the buttons stay in place), then Cancel (outlined) and
+Rename or Create (filled). The name has focus at once: a file's name is selected without its extension, a
+folder's in full. It is checked as the user types; a problem shows in `danger` with the `info` icon and turns
+the filled button off. A refusal that comes after confirming ("In use by a job") keeps the button on, so the
+user can try again. D-pad Up and Down leave the text field. After it closes, the list goes to the new or
+renamed row, with focus on a gamepad unless the user has moved to the other pane. A row that takes more than
+5 seconds to come is not gone to.
+
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
 

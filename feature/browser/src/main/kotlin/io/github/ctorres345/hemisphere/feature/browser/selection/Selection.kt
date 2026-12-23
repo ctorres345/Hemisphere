@@ -7,7 +7,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
  * What the user can do with the selected rows, in the order the action bar, the Dual header and a row's
- * menu show them, Delete last as the prototype's action bar. Each only sends an intent until HEM-59, 60 and 61.
+ * menu show them, Delete last as the prototype's action bar. All but Rename only send an intent until HEM-59 and 60.
  */
 enum class SelectionAction { Copy, Move, Rename, More, Delete }
 

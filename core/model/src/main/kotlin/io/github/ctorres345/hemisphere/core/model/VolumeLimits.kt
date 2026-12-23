@@ -26,7 +26,14 @@ data class VolumeLimits(
             else -> null
         }
 
+    /** Whether [name] is short enough: by [maxNameLength], or by [MAX_NAME_BYTES] on a volume that states no limit. */
+    fun fitsLength(name: String): Boolean =
+        maxNameLength?.let { name.length <= it } ?: (name.toByteArray().size <= MAX_NAME_BYTES)
+
     companion object {
+        /** The longest name, in UTF-8 bytes, on Android's own file systems (ext4, f2fs). */
+        private const val MAX_NAME_BYTES = 255
+
         /** No file system allows these in a name: `/` separates segments and NUL ends the name. */
         val ALWAYS_FORBIDDEN = setOf('/', '\u0000')
 

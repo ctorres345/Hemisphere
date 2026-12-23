@@ -438,6 +438,13 @@
       },
       "$description": "Height of a job's progress bar in the queue sheet (prototype .prog)."
     },
+    "menuMinWidth": {
+      "$value": {
+        "value": 220,
+        "unit": "px"
+      },
+      "$description": "Least width of a menu (prototype .menu)."
+    },
     "sheetWidth": {
       "$value": {
         "value": 520,

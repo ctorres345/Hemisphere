@@ -9,9 +9,6 @@ package io.github.ctorres345.hemisphere.core.model
 object KeepBothNames {
     private const val FIRST = 2
 
-    /** The longest name, in UTF-8 bytes, on a volume that states no limit of its own (ext4, f2fs). */
-    private const val MAX_BYTES = 255
-
     /**
      * The first name after [name] that [limits] allow and [isTaken] does not know, or `null` when no
      * numbered form of [name] is allowed. [isTaken] compares by `EntryKey`, as the volume does.
@@ -48,10 +45,5 @@ object KeepBothNames {
         generateSequence(stem) { it.dropLast(if (it.last().isLowSurrogate()) 2 else 1) }
             .takeWhile { it.isNotEmpty() }
             .map { it + tail }
-            .firstOrNull { fits(it, limits) }
-
-    private fun fits(
-        name: String,
-        limits: VolumeLimits,
-    ): Boolean = limits.maxNameLength?.let { name.length <= it } ?: (name.toByteArray().size <= MAX_BYTES)
+            .firstOrNull(limits::fitsLength)
 }
