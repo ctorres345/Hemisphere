@@ -3,7 +3,6 @@ package io.github.ctorres345.hemisphere.feature.browser.rename
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,15 +12,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -54,7 +50,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
@@ -65,9 +60,13 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.feature.browser.BUTTON_PADDING
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.CompactButtons
+import io.github.ctorres345.hemisphere.feature.browser.FilledButton
 import io.github.ctorres345.hemisphere.feature.browser.R
+import io.github.ctorres345.hemisphere.feature.browser.buttonModifier
 
 /** Shows the rename or new folder dialog while one is open. */
 @Composable
@@ -126,11 +125,11 @@ private fun NameDialogContent(
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
         ) {
             CancelButton(onClick = { onIntent(NameIntent.Dismiss) })
-            ConfirmButton(
+            FilledButton(
                 text = stringResource(if (renames) R.string.action_rename else R.string.name_create),
-                enabled = problem == null,
                 onClick = { onIntent(NameIntent.Confirm) },
                 modifier = Modifier.focusRequester(confirm),
+                enabled = problem == null,
             )
         }
     }
@@ -231,32 +230,3 @@ private fun CancelButton(onClick: () -> Unit) {
         ) { Text(stringResource(R.string.name_cancel), color = HemisphereTheme.colors.textPrimary) }
     }
 }
-
-@Composable
-private fun ConfirmButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    CompactButtons {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            shape = HemisphereShapes.row,
-            contentPadding = BUTTON_PADDING,
-            modifier = modifier.then(buttonModifier),
-        ) { Text(text) }
-    }
-}
-
-/** Material would reserve 48dp around the 40dp button and the ring would float; touch reaches 48dp anyway. */
-@Composable
-private fun CompactButtons(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content)
-}
-
-private val buttonModifier =
-    Modifier.focusRing(placement = FocusRingPlacement.Outside).heightIn(min = HemisphereSizes.button)
-
-private val BUTTON_PADDING = PaddingValues(horizontal = HemisphereSpacing.l)

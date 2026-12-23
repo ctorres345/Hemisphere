@@ -3,9 +3,11 @@ package io.github.ctorres345.hemisphere.feature.browser
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
+import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
@@ -59,6 +61,8 @@ abstract class BrowserViewModelFixture {
         ObserveVolumesUseCase(volumes),
         RenameEntryUseCase(jobs, volumes),
         CreateFolderUseCase(jobs, volumes),
+        CopyEntriesUseCase(jobs),
+        MoveEntriesUseCase(jobs),
         ObserveFolderUseCase(volumes, folderViews, jobs, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),

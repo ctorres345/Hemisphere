@@ -466,6 +466,13 @@
       },
       "$description": "Height of the handle on top of a phone's bottom sheet (prototype .grab)."
     },
+    "clipboardTray": {
+      "$value": {
+        "value": 56,
+        "unit": "px"
+      },
+      "$description": "The clipboard tray's least height (prototype .tray)."
+    },
     "button": {
       "$value": {
         "value": 40,

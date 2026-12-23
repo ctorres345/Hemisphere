@@ -7,7 +7,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
  * What the user can do with the selected rows, in the order the action bar, the Dual header and a row's
- * menu show them, Delete last as the prototype's action bar. All but Rename only send an intent until HEM-59 and 60.
+ * menu show them, Delete last as the prototype's action bar. More and Delete only send an intent yet.
  */
 enum class SelectionAction { Copy, Move, Rename, More, Delete }
 
@@ -58,11 +58,15 @@ val TabState.selecting: Boolean get() = selection.isNotEmpty()
 /** The header and action bar for this tab's selection. */
 fun TabState.selectionSummary(): SelectionSummary {
     val selected = listing.entries.filter { keyOf(it) in selection }
-    val sizes = selected.map { if (it.kind == Entry.Kind.File) it.size else null }
     // While a refresh has not read every selected row yet, a sum would leave some out.
-    val known = selection.isNotEmpty() && selected.size == selection.size && sizes.all { it != null }
-    val bytes = if (known) sizes.sumOf { it ?: 0L } else null
-    return SelectionSummary(count = selection.size, fileBytes = bytes)
+    val allRead = selecting && selected.size == selection.size
+    return SelectionSummary(count = selection.size, fileBytes = if (allRead) selected.fileBytes() else null)
+}
+
+/** The size of these entries when all are files of known size, else null: folder sizes are not counted. */
+internal fun List<Entry>.fileBytes(): Long? {
+    val sizes = map { if (it.kind == Entry.Kind.File) it.size else null }
+    return if (sizes.all { it != null }) sizes.sumOf { it ?: 0L } else null
 }
 
 /**

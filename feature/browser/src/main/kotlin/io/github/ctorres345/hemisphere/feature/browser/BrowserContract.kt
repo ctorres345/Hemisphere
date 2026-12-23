@@ -4,6 +4,10 @@ import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.Clipboard
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardIntent
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardNotice
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -46,10 +50,14 @@ data class BrowserUiState(
     fun nameOf(folder: FsPath): String? = folder.name ?: volumes.firstOrNull { it.id == folder.volume }?.label
 }
 
-/** Screen-wide state: which pane is active and the layout shown. The clipboard tray comes later. */
+/**
+ * Screen-wide state: which pane is active and the layout shown. [clipboard] is what the tray holds in Single;
+ * Dual keeps it but has no tray.
+ */
 data class ShellState(
     val activePane: PaneId = PaneId.Left,
     val layout: PaneLayout = PaneLayout.Single,
+    val clipboard: Clipboard? = null,
 )
 
 /** A one-off message. A new [id] each time, so a repeated one shows again for its full time. */
@@ -57,15 +65,20 @@ data class BrowserMessage(
     val id: Int,
     val kind: Kind,
 ) {
-    enum class Kind {
+    sealed interface Kind {
         /** The user tried to select a folder Android keeps private. */
-        FolderIsPrivate,
+        data object FolderIsPrivate : Kind
 
         /** The volume a pane on screen showed was removed, so the pane went to the home folder. */
-        VolumeRemoved,
+        data object VolumeRemoved : Kind
 
         /** The user copied a folder's path. */
-        PathCopied,
+        data object PathCopied : Kind
+
+        /** What Copy, Move or Paste did. */
+        data class Clipboard(
+            val notice: ClipboardNotice,
+        ) : Kind
     }
 }
 
@@ -115,6 +128,11 @@ sealed interface BrowserIntent {
         val intent: NameIntent,
     ) : BrowserIntent
 
+    /** What the user did on the clipboard tray. */
+    data class Clipboard(
+        val intent: ClipboardIntent,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -151,6 +169,11 @@ sealed interface BrowserResult {
     /** The rename or new folder dialog opened, changed or closed. */
     data class Naming(
         val result: NameResult,
+    ) : BrowserResult
+
+    /** Copy, Move or the clipboard tray did something. */
+    data class Clipboard(
+        val result: ClipboardResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobConflict
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 
@@ -94,15 +95,18 @@ internal class ConflictDesk(
             .toMap()
 
     /**
-     * The answer an earlier "apply to all" gives to [details], or `null` when the user has to be asked:
-     * there is none, this conflict does not offer it, or it would delete for good and was not given for that.
+     * The answer [details] has without asking, or `null` when the user has to be asked. An entry copied into
+     * its own folder is kept beside itself. Else it is an earlier "apply to all", unless this conflict does not
+     * offer it, or it would delete for good and was not given for that.
      */
     suspend fun standing(
         id: JobId,
         details: ConflictDetails,
     ): ConflictChoice? {
         val row = jobs.byId(id.value)
-        val choice = conflictChoice(row?.applyToAll)?.takeIf { it in details.choices }
+        val ontoItself = details.keepBothName != null && details.target.isSamePlaceAs(details.source)
+        val given = if (ontoItself) ConflictChoice.KeepBoth else conflictChoice(row?.applyToAll)
+        val choice = given?.takeIf { it in details.choices }
         val asksAgain = choice == ConflictChoice.Replace && details.permanent && row?.applyToAllPermanent != true
         if (choice == null || asksAgain) return null
         if (choice != ConflictChoice.Skip) database.withTransaction { save(id, details, choice) }

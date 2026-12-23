@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.res.stringResource
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.text
 
 /** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
 @Composable
@@ -21,6 +22,7 @@ internal fun ShowMessage(
             BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
             BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
             BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
+            is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(shown.id) {

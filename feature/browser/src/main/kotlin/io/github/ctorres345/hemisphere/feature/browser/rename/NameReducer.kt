@@ -1,12 +1,10 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
-import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
-import io.github.ctorres345.hemisphere.feature.browser.selection.withoutStaleAnchor
+import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
 
 /** Pure: no I/O, no coroutines, no clock. A result for a dialog that is closed changes nothing. */
@@ -43,7 +41,4 @@ private fun BrowserUiState.withQueued(dialog: NameDialog): BrowserUiState {
 }
 
 private fun TabState.revealing(dialog: NameDialog): TabState =
-    (dialog.entry?.let(::withoutSelected) ?: this).copy(reveal = dialog.name)
-
-private fun TabState.withoutSelected(entry: Entry): TabState =
-    copy(selection = selection - keyOf(entry)).withoutStaleAnchor()
+    (dialog.entry?.let { withoutSelected(listOf(it)) } ?: this).copy(reveal = dialog.name)

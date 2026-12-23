@@ -4,9 +4,11 @@ import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
@@ -23,6 +25,9 @@ import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardActions
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
@@ -68,6 +73,8 @@ class BrowserViewModel
         observeVolumes: ObserveVolumesUseCase,
         renameEntry: RenameEntryUseCase,
         createFolder: CreateFolderUseCase,
+        copyEntries: CopyEntriesUseCase,
+        moveEntries: MoveEntriesUseCase,
         private val observeFolder: ObserveFolderUseCase,
         private val getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
@@ -98,6 +105,14 @@ class BrowserViewModel
                 state = { state.value },
                 emit = { emit(BrowserResult.Naming(it)) },
                 stopReveal = { pane, name -> emit(BrowserResult.Pane(pane, PaneResult.Revealed(name))) },
+            )
+
+        private val clipboard =
+            ClipboardActions(
+                scope = viewModelScope,
+                sender = ClipboardSender(copyEntries, moveEntries, observeFolder, getFolderLock),
+                state = { state.value },
+                emit = { emit(BrowserResult.Clipboard(it)) },
             )
 
         private val freeSpaceRefreshes =
@@ -153,6 +168,10 @@ class BrowserViewModel
 
                 is BrowserIntent.Naming -> {
                     nameDialogs.onIntent(intent.intent)
+                }
+
+                is BrowserIntent.Clipboard -> {
+                    clipboard.onIntent(intent.intent)
                 }
 
                 BrowserIntent.PathCopied -> {
@@ -228,6 +247,7 @@ class BrowserViewModel
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
+            val chosen = tab.clipboardFor(intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -242,6 +262,10 @@ class BrowserViewModel
                     nameDialogs.open(naming)
                 }
 
+                chosen != null -> {
+                    clipboard.start(pane, chosen)
+                }
+
                 intent is PaneIntent.Retry -> {
                     list(pane)
                 }
@@ -254,7 +278,7 @@ class BrowserViewModel
                     emit(BrowserResult.Pane(pane, PaneResult.Revealed(intent.name)))
                 }
 
-                // HEM-59 and 60 bring the other actions, HEM-68 opening files; back at the root is left to the system.
+                // HEM-60 brings Delete, HEM-68 opening files; back at the root is left to the system.
                 else -> {}
             }
         }
