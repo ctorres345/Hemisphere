@@ -72,6 +72,7 @@ internal class RoomJobQueue(
     private val dao: JobsDao = database.jobs(),
 ) : JobQueue {
     private val undoLog = UndoLog(database)
+    private val failures = FailureLog(database.failures())
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private val requests = mutableMapOf<JobId, JobRequest>()
@@ -87,6 +88,7 @@ internal class RoomJobQueue(
     @Volatile private var ready: Deferred<Unit> = loadAsync()
 
     init {
+        ready.start()
         scope.launch { cards.volumes.removals().collect { pauseJobsOnMissingVolumes(it) } }
     }
 
@@ -199,6 +201,13 @@ internal class RoomJobQueue(
                 }
         }.await()
 
+    override suspend fun markFailuresSeen(ids: Set<JobId>) =
+        locked {
+            val shown = states.value.filter { it.id in ids && it.hasFailures }.mapTo(mutableSetOf()) { it.id }
+            failures.seen(shown)
+            states.update { list -> list.map { if (it.id in shown) it.copy(failureSeen = true) else it } }
+        }
+
     override suspend fun clearFinished() =
         locked {
             // By the ids shown as finished, so a job whose final status write failed goes too.
@@ -288,11 +297,16 @@ internal class RoomJobQueue(
         awaitLoaded()
         return lock.withLock {
             unsaved.save()
+            failures.save()
             block()
         }
     }
 
-    private fun loadAsync(): Deferred<Unit> = scope.async { lock.withLock { load() } }
+    /**
+     * Loads the saved jobs once started. Start it only when [ready] holds it: a job it schedules can end
+     * at once, and its end waits for [ready].
+     */
+    private fun loadAsync(): Deferred<Unit> = scope.async(start = CoroutineStart.LAZY) { lock.withLock { load() } }
 
     /** A failed load (a locked or full disk) is rethrown to this caller and tried again by the next. */
     private suspend fun awaitLoaded() {
@@ -300,7 +314,10 @@ internal class RoomJobQueue(
         try {
             loading.await()
         } catch (e: SQLiteException) {
-            if (ready === loading) ready = loadAsync()
+            if (ready === loading) {
+                ready = loadAsync()
+                ready.start()
+            }
             throw e
         }
     }
@@ -310,11 +327,12 @@ internal class RoomJobQueue(
         dao.pauseRunning()
         undoLog.dropLeftovers()
         val conflicts = desk.unanswered()
+        val failed = failures.counts()
         states.value =
             dao.all().map { row ->
                 val request = row.savedRequest()
                 val asked = conflicts[JobId(row.id)].takeUnless { row.savedStatus().isFinished }
-                val state = row.toState(request).copy(conflict = asked)
+                val state = row.toState(request).copy(conflict = asked).leaving(failed[JobId(row.id)])
                 when {
                     request != null -> {
                         state.also { requests[it.id] = request }
@@ -465,11 +483,26 @@ internal class RoomJobQueue(
             }
 
             else -> {
-                undoLog.ending(id, context.request) { unsaved.writeOrKeep(id, ended, error) }
+                val message = messageShowingItemsFailed(id, error)
+                undoLog.ending(id, context.request) { unsaved.writeOrKeep(id, ended, message) }
                 if (ended == JobStatus.Failed) cleanup.releaseLater(id)
             }
         }
         schedule()
+    }
+
+    /**
+     * The message job [id] ends with: its own [error], or why the first item it could not do failed. It also shows
+     * how many items those are, and how many originals a move left behind. Call it before the job is shown as
+     * done, so that it is never seen done with nothing left out.
+     */
+    private suspend fun messageShowingItemsFailed(
+        id: JobId,
+        error: String?,
+    ): String? {
+        val failed = failures.of(id) ?: return error
+        states.patch(id) { it.leaving(failed) }
+        return error ?: failed.reason
     }
 
     private companion object {
@@ -479,6 +512,10 @@ internal class RoomJobQueue(
         const val MAX_SQL_VARIABLES = 999
     }
 }
+
+/** This state with what the job left undone. */
+private fun JobState.leaving(failed: FailedItems?): JobState =
+    copy(itemsFailed = failed?.count ?: 0, originalsKept = failed?.originalsKept ?: 0)
 
 /** Replaces job [id]'s state with [change] of it. */
 private fun MutableStateFlow<List<JobState>>.patch(

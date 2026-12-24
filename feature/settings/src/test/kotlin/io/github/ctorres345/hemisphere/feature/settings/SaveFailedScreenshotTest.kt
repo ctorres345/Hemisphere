@@ -44,7 +44,7 @@ class SaveFailedScreenshotTest(
                     state = SettingsUiState(settings = Settings.DEFAULT, saveFailed = 1, failedSaves = 1),
                     device = SettingsDevice(version = "0.1.0"),
                     onIntent = {},
-                    onBack = {},
+                    exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
                 )
             }
         }

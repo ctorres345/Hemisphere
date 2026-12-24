@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
@@ -128,6 +129,103 @@ class ObserveFolderRefreshTest {
         }
 
     @Test
+    fun `a folder that keeps changing relists every 2 s, and once more when it goes quiet`() =
+        runTest(dispatcher) {
+            val provider = provider(watch = true)
+            val job = collect(provider)
+
+            repeat(50) {
+                provider.signals.emit(Unit)
+                advanceTimeBy(100)
+            }
+            runCurrent()
+            assertEquals(1 + 2, provider.memory.listCalls)
+
+            advanceUntilIdle()
+            assertEquals(1 + 3, provider.memory.listCalls)
+            job.cancel()
+        }
+
+    @Test
+    fun `a job that finishes in a busy folder relists it at once`() =
+        runTest(dispatcher) {
+            val provider = provider(watch = true)
+            val job = collect(provider)
+            enqueueRename()
+            repeat(3) {
+                provider.signals.emit(Unit)
+                advanceTimeBy(100)
+            }
+            assertEquals(1, provider.memory.listCalls)
+
+            jobs.finishAll()
+            provider.signals.emit(Unit)
+            runCurrent()
+
+            assertEquals(2, provider.memory.listCalls)
+            job.cancel()
+        }
+
+    @Test
+    fun `a job's relist also covers the changes before it`() =
+        runTest(dispatcher) {
+            val provider = provider(watch = true)
+            val job = collect(provider)
+            enqueueRename()
+            repeat(3) {
+                provider.signals.emit(Unit)
+                advanceTimeBy(if (it < 2) 100 else 50)
+            }
+
+            jobs.finishAll()
+            runCurrent()
+            assertEquals(2, provider.memory.listCalls)
+
+            advanceUntilIdle()
+            assertEquals(2, provider.memory.listCalls)
+            job.cancel()
+        }
+
+    @Test
+    fun `a job that finishes while the folder is read has it read once more after that`() =
+        runTest(dispatcher) {
+            val provider = provider(watch = true)
+            val job = collect(provider)
+            enqueueRename()
+            val slowRead = provider.memory.stallNext(FsCall.List)
+            provider.signals.emit(Unit)
+            advanceUntilIdle()
+            assertEquals(2, provider.memory.listCalls)
+
+            jobs.finishAll()
+            advanceUntilIdle()
+            assertEquals(2, provider.memory.listCalls)
+            slowRead.release()
+            advanceUntilIdle()
+
+            assertEquals(3, provider.memory.listCalls)
+            job.cancel()
+        }
+
+    @Test
+    fun `a cancelled job relists after a wait, so its clean-up is seen`() =
+        runTest(dispatcher) {
+            val provider = provider(watch = false)
+            val job = collect(provider)
+            enqueueRename()
+
+            jobs.finishAll(JobStatus.Cancelled)
+            runCurrent()
+            assertEquals(1, provider.memory.listCalls)
+            provider.memory.putFile(home.child("put back"), byteArrayOf())
+            advanceUntilIdle()
+
+            assertEquals(2, provider.memory.listCalls)
+            assertTrue("put back" in seen.last().names())
+            job.cancel()
+        }
+
+    @Test
     fun `without watch, a finished job relists its folder and not another folder`() =
         runTest(dispatcher) {
             val provider = provider(watch = false)
@@ -229,6 +327,9 @@ class ObserveFolderRefreshTest {
         assertFalse(elsewhereOnly.touches(open))
     }
 
-    private fun FakeJobQueue.finishAll() =
-        observe().value.forEach { state: JobState -> setState(state.copy(status = JobStatus.Done)) }
+    private suspend fun enqueueRename() =
+        jobs.enqueue(JobRequest(JobKind.Rename, listOf(home.child("b")), newName = "c"))
+
+    private fun FakeJobQueue.finishAll(status: JobStatus = JobStatus.Done) =
+        observe().value.forEach { state: JobState -> setState(state.copy(status = status)) }
 }

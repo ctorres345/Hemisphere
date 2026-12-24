@@ -2,12 +2,15 @@ package io.github.ctorres345.hemisphere.core.jobs.copy
 
 import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.fs.testing.StreamFault
+import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.OLD
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.bytes
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.copyRequest
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.dst
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.root
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit.Companion.src
+import io.github.ctorres345.hemisphere.core.jobs.failure
+import io.github.ctorres345.hemisphere.core.jobs.onlyJob
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -139,6 +142,24 @@ class CopyJobRunnerTest {
         }
 
     @Test
+    fun `a folder whose every file fails says how many and why, also after a restart`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(src.child("a.bin"), bytes(4))
+            kit.memory.addFolder(dst.child("src"))
+            kit.memory.failNext(FsCall.OpenWrite, FsError.ReadOnly)
+
+            val (id, status) = kit.copyAndWait(copyRequest(src))
+
+            assertEquals(JobStatus.Done, status)
+            val restarted = kit.jobs.queue()
+            restarted.awaitStatus(id, JobStatus.Done)
+            listOf(kit.state(), restarted.onlyJob()).forEach {
+                assertEquals(1, it.itemsFailed)
+                assertEquals(FsError.ReadOnly, it.failure)
+            }
+        }
+
+    @Test
     fun `an empty folder copies and the job is done`() =
         runBlocking<Unit> {
             kit.memory.addFolder(src)
@@ -195,6 +216,7 @@ class CopyJobRunnerTest {
             assertEquals(JobStatus.Done, status)
             assertEquals(listOf("b.bin"), kit.names(dst.child("src")))
             assertEquals("I/O error", kit.records(id).single().detail)
+            assertEquals(1 to "I/O error", kit.state().let { it.itemsFailed to it.error })
             assertNull(kit.memory.bytesOf(dst.child("src").child("a.bin")))
         }
 

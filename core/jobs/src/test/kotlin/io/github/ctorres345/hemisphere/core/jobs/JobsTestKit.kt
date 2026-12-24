@@ -41,6 +41,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.robolectric.RuntimeEnvironment
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 
 /** Builds queues over one in-memory `state.db`, with runners that wait for the test to release them. */
 internal class JobsTestKit {
@@ -61,9 +62,10 @@ internal class JobsTestKit {
         runners: Map<JobKind, JobRunner> = JobKind.entries.associateWith { runner },
         volumes: VolumeRepository = EveryVolume,
         leftovers: LeftoverTemps = leftovers(volumes),
+        context: CoroutineContext = Dispatchers.IO,
         clock: () -> Long = { 0L },
     ): RoomJobQueue {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also(scopes::add)
+        val scope = CoroutineScope(SupervisorJob() + context).also(scopes::add)
         return RoomJobQueue(database, runners, scope, clock, QueueCards(volumes, leftovers), dao)
     }
 

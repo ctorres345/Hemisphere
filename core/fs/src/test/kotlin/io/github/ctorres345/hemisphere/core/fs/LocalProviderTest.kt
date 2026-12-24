@@ -81,6 +81,16 @@ class LocalProviderTest {
         }
 
     @Test
+    fun `a folder is synced, and a missing one is NotFound`() =
+        test {
+            temp.newFolder("Music")
+            val root = FsPath.root(volume)
+
+            assertEquals(FsResult.Ok(Unit), provider().syncFolder(root.child("Music")))
+            assertEquals(FsResult.Err(FsError.NotFound), provider().syncFolder(root.child("gone")))
+        }
+
+    @Test
     fun `a missing folder is NotFound`() =
         test {
             val result = provider().list(FsPath.root(volume).child("gone")).toList()

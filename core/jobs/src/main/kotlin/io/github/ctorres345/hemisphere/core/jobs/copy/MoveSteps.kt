@@ -36,6 +36,7 @@ internal interface MoveSteps {
      * landed in this run (no Undo step saved yet), so a copy of the wrong size is this job's own and
      * is deleted. With [due], the cursor an earlier run saved with the Undo step, the source must
      * still have the size and time saved there, and nothing is deleted.
+     * Before it answers that a source that is still there may go, it has the copy's folder synced.
      */
     suspend fun check(
         provider: FileSystemProvider,

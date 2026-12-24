@@ -12,7 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * Reads the merged manifest of the debug and release variants (the build merges them before this
  * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002, the no-INTERNET
- * rule of ADR 0008, the job service and the `FileProvider`, including anything a library merges in.
+ * rule of ADR 0008, the backup rules, the job service and the `FileProvider`, including anything a library merges in.
  */
 class MergedManifestTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -76,6 +76,21 @@ class MergedManifestTest {
         }
 
     @Test
+    fun `backup follows the allowlist rules`() =
+        forEachVariant { variant, manifest ->
+            val application = manifest.getElementsByTagName("application").item(0) as Element
+            mapOf(
+                "allowBackup" to "true",
+                "dataExtractionRules" to "@xml/data_extraction_rules",
+                "fullBackupContent" to "@xml/full_backup_content",
+                // An agent of its own would skip the rule files.
+                "backupAgent" to "",
+            ).forEach { (name, value) ->
+                assertEquals("$variant $name", value, application.getAttributeNS(android, name))
+            }
+        }
+
+    @Test
     fun `the job service is private and may run as dataSync`() =
         forEachVariant { variant, manifest ->
             listOf("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK").forEach {
@@ -108,6 +123,14 @@ class MergedManifestTest {
             )
             val paths = provider.getElementsByTagName("meta-data").item(0) as Element
             assertEquals("@xml/share_paths", paths.getAttributeNS(android, "resource"))
+        }
+
+    @Test
+    fun `may hand an app's file to Android's installer, and not install by itself`() =
+        forEachVariant { variant, manifest ->
+            val permissions = manifest.permissions()
+            assertTrue(variant, "android.permission.REQUEST_INSTALL_PACKAGES" in permissions)
+            assertFalse(variant, "android.permission.INSTALL_PACKAGES" in permissions)
         }
 
     @Test

@@ -67,12 +67,12 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data` |
-| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation | `core:fs` |
+| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the license list the build puts in the APK | `core:fs` |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
 | `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
 | `feature:browser` | The Browser screen: shell (Single and Dual), panes, file list, selection, clipboard tray | `core:domain`, `core:designsystem`, `core:input`, `core:platform`, `core:mvi` |
 | `feature:jobs` | Progress chip, queue sheet, conflict sheet. `app` shows them above every screen (Browser, Trash, Settings), so a conflict can be answered from anywhere. | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
-| `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
+| `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:trash` | The Trash screen: list, restore, empty | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 
 Rules:
@@ -209,8 +209,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   key, so gamepad focus stays on the same entry while later batches land. An error part-way
   through keeps the entries read so far, sets `error`, and the screen shows them with a Retry
   banner. Change signals from `observe` are debounced (300 ms) before a relist, so a copy into
-  the open folder does not relist on every file. A job that touched the folder (its destination,
-  or the folder that holds one of its roots) also relists it when it finishes, and a provider
+  the open folder does not relist on every file; a folder that never goes quiet still relists every
+  2 s. A job that touched the folder (its destination, or the folder that holds one of its roots)
+  relists it at once when it finishes, after any read already running (a cancelled job after the
+  300 ms, as it cleans up after its status), and a provider
   without `watch` (SAF) relists only then and when the screen resumes. A relist is sent once,
   complete, so rows keep their keys and focus does not jump. The Browser stops watching 5 s after its
   screen hides, and reads each shown folder once when it shows again. Budget: in a 10,000-entry folder the first
@@ -222,8 +224,12 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   storage and `/storage` only (`share_paths.xml` in `core:fs`), never the app's private folders, so the
   app's own `home` folder is refused. The `Intent` grants read access only. The Browser keeps the tapped
   file in its state (`opening`) until the screen has started the chooser, and drops it if the pane leaves
-  the folder first. An APK is not handed over: Android's installer closes without a message for an app that
-  does not declare `REQUEST_INSTALL_PACKAGES`, so the Browser says so instead.
+  the folder first. An APK goes to Android's installer the same way. That needs
+  `REQUEST_INSTALL_PACKAGES`: without it the installer closes without a message. The installer asks the
+  user before it installs anything. The first APK leads the user to Android's "Install unknown
+  apps" switch. Android 11 is reported to close the app when that switch is turned on; a job running
+  then ends as any job does on process death (§4), so most come back as `Paused` (not yet tried on a
+  device; HEM-67).
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
   `VolumeRepository` lists volumes and emits when one is mounted or removed.
@@ -495,7 +501,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   renamed into place (rename-due) with no Undo step saved is deleted from the destination, as the
   source still holds it; a root moved whole with no Undo step saved is moved back. When a volume
   is missing at that moment, the item is recorded as possibly in both places. `NotFound` counts as
-  gone only when the folder can be listed without the entry (a pulled card answers `NotFound` too). A check that fails keeps the source and
+  gone only when the folder can be listed without the entry (a pulled card answers `NotFound` too). Before a source is deleted the copy's folder is synced (`FileSystemProvider.syncFolder`, an `fsync` of the folder on Local, best effort): Android writes names on an SD card at once but on internal storage seconds later, so without it a power cut could leave the source removed and the copy still under its temp name (HEM-96). A check that fails keeps the source and
   records a failure; a copy of the wrong size is this job's own and is deleted. A source that cannot be deleted (a
   read-only card) is recorded as "copied, source kept" (`SourceKept`); the copy stays and the job
   still ends Done. Source folders are removed after the walk, deepest first, each with
@@ -567,6 +573,12 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   job's speed (over its last 5 seconds) and time left. `QueueHost` (`feature:jobs`) wraps the nav host in
   `app`, so the chip and the queue sheet belong to no screen. A job that ends within one sample is only seen
   finished, so a quick rename does not make the chip flash.
+- **Failures on screen** (HEM-94): a job that failed, or ended `Done` with `Failure` records
+  (`JobState.itemsFailed`), keeps the chip up, saying how many failed and why, until the user closes the
+  queue sheet that listed them. That is saved with the job (`failure_seen` in `state.db`), so a failure
+  in the background is still said after the app was closed, and only once. A move that ended `Done` with
+  `SourceKept` files (`JobState.originalsKept`) does the same (HEM-100). A kept folder is not counted: on SAF
+  every emptied source folder is kept.
 - **The job service**: the queue does not know about it. `JobServiceHost` (`app`) watches the queue
   and starts `JobService` when a long job is queued or running. The service stops itself when no
   long job is queued, running or waiting for an answer. A waiting job alone never starts it: after
@@ -818,7 +830,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
                              right: [ /SD ] → [ /SD/ROMs ] → [ /SD/ROMs/GBA ]
 ```
 
-- Top-level screens (Browser, Settings, Trash) are `NavKey`s on the app back stack in `app`.
+- Top-level screens (Browser, Settings, Licenses, Trash) are `NavKey`s on the app back stack in `app`. Licenses opens
+  from Settings; a license text is state of the Licenses screen, not a key.
 - Access is a gate, not history (HEM-39, ADR 0002): until storage access is granted the stack is
   only `[ Access ]`. A change of access replaces the whole stack, so a grant opens Browser and a
   revoke (read again each time the app comes to the foreground) puts Access back. `StorageAccess`
@@ -861,7 +874,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   Android backup works on whole files, so the split is what makes the rules below possible.
 - Backup rules (`dataExtractionRules` on Android 12+, `fullBackupContent` below) are an
   allowlist: only the files named here are backed up, so files added later (logs, crash reports)
-  stay on the device.
+  stay on the device. They live in `app/src/main/res/xml` and `xml-v28`; `BackupRulesTest` checks
+  them against the file names in the code.
   - The DataStore settings file: cloud backup and device-to-device transfer. It holds no paths.
   - `user.db` with its `-wal` and `-shm` files: device-to-device transfer only, never cloud
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot

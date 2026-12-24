@@ -31,9 +31,31 @@ internal fun FsError?.messageRes(): Int =
 /** What TalkBack says when the job starts, ends or needs the user. */
 internal fun ObservedJob.announcement(context: Context): String {
     val title = state.title(context)
-    val state = if (state.status == JobStatus.Failed) R.string.queue_failed else needText
-    return if (state == null) title else context.getString(R.string.queue_announcement, title, context.getString(state))
+    val news = if (state.hasFailures) state.allThatFailed(context) else needText?.let(context::getString)
+    return if (news == null) title else context.getString(R.string.queue_announcement, title, news)
 }
+
+/** [failedText], and the originals left behind when that does not say them. */
+private fun JobState.allThatFailed(context: Context): String {
+    val failed = failedText(context)
+    val isSaid = originalsKept == 0 || hasOnlyKeptOriginals
+    return if (isSaid) {
+        failed
+    } else {
+        context.resources.getQuantityString(R.plurals.queue_label_kept, originalsKept, originalsKept, failed)
+    }
+}
+
+/** "Failed"; when the job did the rest, "3 items failed" or, after a move, "3 originals not deleted". */
+internal fun JobState.failedText(context: Context): String =
+    when {
+        status == JobStatus.Failed -> context.getString(R.string.queue_failed)
+        hasOnlyKeptOriginals -> keptText(context)
+        else -> context.resources.getQuantityString(R.plurals.queue_items_failed, itemsFailed, itemsFailed)
+    }
+
+internal fun JobState.keptText(context: Context): String =
+    context.resources.getQuantityString(R.plurals.queue_originals_kept, originalsKept, originalsKept)
 
 /** What the job waits for from the user, or null. */
 @get:StringRes

@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.settings
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,10 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -57,16 +59,16 @@ import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
 import io.github.ctorres345.hemisphere.core.model.FaceButtons
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
-
-/** Where "Open-source licenses" goes: the license files in the public repository. */
-private const val LICENSES_URL = "https://github.com/ctorres345/Hemisphere/blob/HEAD/LICENSE"
+import io.github.ctorres345.hemisphere.core.model.layoutFor
 
 /** The Settings screen bound to its ViewModel. It reads the app version and the connected pad. */
 @Composable
 fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -78,7 +80,7 @@ fun SettingsRoute(
         state = state,
         device = device,
         onIntent = viewModel::onIntent,
-        onBack = onBack,
+        exits = SettingsExits(onBack, onOpenLicenses),
         modifier = modifier,
     )
 }
@@ -94,17 +96,27 @@ fun SettingsScreen(
     state: SettingsUiState,
     device: SettingsDevice,
     onIntent: (SettingsIntent) -> Unit,
-    onBack: () -> Unit,
+    exits: SettingsExits,
     modifier: Modifier = Modifier,
 ) {
     val snackbars = remember { SnackbarHostState() }
     ShowSaveError(state.saveFailed, snackbars, onIntent)
     var snackbarHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // A handheld's wide screen: the Dual top bar, and more room at the sides (prototype `.dev.handheld`).
+        // A handheld's wide screen has more room at the sides (prototype `.dev.handheld`), whatever the pin.
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
-            topBar = { SettingsTopBar(wide, onBack) },
+            // Like the sections, drawn only once the saved pin is read, so the bar never changes height.
+            topBar = {
+                state.settings?.let { settings ->
+                    val layout = layoutFor(settings.pinFor(currentOrientation()), wideEnough = wide)
+                    SettingsTopBar(
+                        title = stringResource(R.string.settings_title),
+                        dual = layout == PaneLayout.Dual,
+                        onBack = exits.onBack,
+                    )
+                }
+            },
             snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.onSizeChanged { snackbarHeight = it.height }) },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -120,7 +132,7 @@ fun SettingsScreen(
                     .padding(bottom = HemisphereSpacing.l),
             ) {
                 // Rendered only once the saved values are read, so a chip never flashes the default first.
-                state.settings?.let { SettingsSections(it, device, onIntent) }
+                state.settings?.let { SettingsSections(it, device, onIntent, exits.onOpenLicenses) }
             }
         }
     }
@@ -141,22 +153,31 @@ private fun ShowSaveError(
     }
 }
 
+@Composable
+private fun currentOrientation(): Orientation =
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        Orientation.Landscape
+    } else {
+        Orientation.Portrait
+    }
+
 /**
- * Single: the app bar with Back (prototype `.appbar`). Wide: the Dual layout's lower top bar, with a
+ * Single: the app bar with Back (prototype `.appbar`). Dual: the lower top bar, with a
  * border under it (prototype `.topbar`) and Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsTopBar(
-    wide: Boolean,
+internal fun SettingsTopBar(
+    title: String,
+    dual: Boolean,
     onBack: () -> Unit,
 ) {
     Column {
         TopAppBar(
             title = {
                 Text(
-                    text = stringResource(R.string.settings_title),
-                    style = if (wide) HemisphereTheme.typography.heading else LocalTextStyle.current,
+                    text = title,
+                    style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
                 )
             },
             navigationIcon = {
@@ -168,10 +189,10 @@ private fun SettingsTopBar(
                     )
                 }
             },
-            expandedHeight = if (wide) HemisphereSizes.topBar else HemisphereSizes.appBar,
+            expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         )
-        if (wide) HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
+        if (dual) HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
     }
 }
 
@@ -180,8 +201,8 @@ private fun SettingsSections(
     settings: Settings,
     device: SettingsDevice,
     onIntent: (SettingsIntent) -> Unit,
+    onOpenLicenses: () -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
     val themeFocus = rememberStartFocus()
     SectionHeader(stringResource(R.string.settings_section_appearance))
     SettingRow(stringResource(R.string.settings_theme), hint = stringResource(R.string.settings_theme_hint))
@@ -232,16 +253,27 @@ private fun SettingsSections(
 
     SectionHeader(stringResource(R.string.settings_section_about))
     SettingRow(stringResource(R.string.settings_version), value = device.version)
+    LicensesLink(onOpenLicenses)
+}
+
+/** Back from the licenses, a gamepad user goes on from this row. */
+@Composable
+private fun LicensesLink(onOpen: () -> Unit) {
+    var left by rememberSaveable { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val showsFocus = LocalInputMode.current.showsFocus
+    LaunchedEffect(Unit) {
+        if (left && showsFocus) focus.requestFocus()
+        left = false
+    }
     SettingLink(
         title = stringResource(R.string.settings_licenses),
         hint = stringResource(R.string.settings_licenses_hint),
         onClick = {
-            try {
-                uriHandler.openUri(LICENSES_URL)
-            } catch (_: IllegalArgumentException) {
-                // No browser on the device: nothing can open the page, so the row does nothing.
-            }
+            left = true
+            onOpen()
         },
+        modifier = Modifier.focusRequester(focus),
     )
 }
 
@@ -278,7 +310,7 @@ private fun SettingsPreview(
             state = SettingsUiState(settings = Settings.DEFAULT),
             device = SettingsDevice(version = "0.1.0"),
             onIntent = {},
-            onBack = {},
+            exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
         )
     }
 }

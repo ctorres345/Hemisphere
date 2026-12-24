@@ -11,4 +11,5 @@ dependencies {
     implementation(project(":core:mvi"))
     implementation(libs.compose.material3)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.activity.compose)
 }

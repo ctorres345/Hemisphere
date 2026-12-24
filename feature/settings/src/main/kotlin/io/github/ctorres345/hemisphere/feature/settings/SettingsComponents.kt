@@ -71,6 +71,7 @@ internal fun SettingLink(
     title: String,
     hint: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     value: String? = null,
 ) {
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
@@ -79,7 +80,7 @@ internal fun SettingLink(
             hint = hint,
             value = value,
             modifier =
-                Modifier
+                modifier
                     .focusRing(fill = true)
                     .clip(HemisphereShapes.row)
                     .clickable(role = Role.Button, onClick = onClick),

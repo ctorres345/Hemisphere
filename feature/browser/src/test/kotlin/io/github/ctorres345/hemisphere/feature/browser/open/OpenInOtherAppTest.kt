@@ -75,7 +75,7 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         provider.addFolder(home, file("photo.jpg"))
     }
 
-    private fun installViewer() {
+    private fun installViewer(type: String = "image/*") {
         val viewer = ComponentName("viewer", "viewer.Main")
         val packages = shadowOf(compose.activity.packageManager)
         packages.addActivityIfNotPresent(viewer)
@@ -84,7 +84,7 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
             IntentFilter(Intent.ACTION_VIEW).apply {
                 addCategory(Intent.CATEGORY_DEFAULT)
                 addDataScheme("content")
-                addDataType("image/*")
+                addDataType(type)
             },
         )
         // The chooser is part of Android; Robolectric has none until it is added.
@@ -117,13 +117,13 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
 
     private fun started(): Intent? = shadowOf(compose.activity).nextStartedActivity
 
-    private fun assertOffersViewer() {
+    private fun assertOffersViewer(type: String = "image/jpeg") {
         val chooser = started()!!
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         val view = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
         assertEquals(Intent.ACTION_VIEW, view.action)
         assertEquals(uri, view.data)
-        assertEquals("image/jpeg", view.type)
+        assertEquals(type, view.type)
         // Read and nothing else: no write, no persistable grant.
         assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, view.flags)
         assertNull("opened twice", started())
@@ -177,8 +177,8 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
     }
 
     @Test
-    fun `an app's file says it can't be installed, instead of an installer that closes at once`() {
-        installViewer()
+    fun `an app's file goes to Android's installer, for reading only`() {
+        installViewer(APK_TYPE)
         shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("apk", APK_TYPE)
         provider.addFolder(home, file("game.apk"))
         show()
@@ -186,8 +186,8 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.onNodeWithText("game.apk").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Hemisphere can't install apps yet.").assertIsDisplayed()
-        assertNull(started())
+        assertEquals(listOf(home.child("game.apk")), asked)
+        assertOffersViewer(APK_TYPE)
     }
 
     @Test
@@ -217,5 +217,9 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
         assertOffersViewer()
+    }
+
+    private companion object {
+        const val APK_TYPE = "application/vnd.android.package-archive"
     }
 }

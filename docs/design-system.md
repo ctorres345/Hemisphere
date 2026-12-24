@@ -48,6 +48,8 @@ Auto:  window width ≥ 600dp → Dual
 - The pin is stored per device, so one backup restores correctly on a phone and on a handheld.
 - A toolbar toggle switches the mode; on gamepad it's the Select button.
 - In Dual, each pane has its own view mode, tabs, and back stack.
+- Settings follows the layout pin too: its app bar is the Single or the Dual one by this same rule. Its side
+  margins follow the window width alone.
 
 ---
 
@@ -292,12 +294,20 @@ PHONE (Single)                         HANDHELD (Dual)
   focus. It says what Replace does with the old file (in `danger` where there is no Trash) and the
   name Keep both would give. "Do this for all remaining conflicts" starts unticked, as the job does not know
   how many are left. Closing the sheet leaves the job waiting and shows the queue sheet.
-- **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause,
-  or cancel) and a system notification. The chip has its own row above every screen, at the end, only while
-  a job is queued, running, paused or waiting; it covers nothing. The list is a bottom sheet on a phone and a
-  centered 520dp dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place
-  of the percent, and opens that question over the list. A job that needs the user says so in words with an icon: "Waiting for
-  answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
+- **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause, or
+  cancel) and a system notification. The chip has its own row above every screen, at the end, while a job is
+  queued, running, paused or waiting; it covers nothing. After a failure the chip stays, also when no job is
+  left and after the app restarts, until the user has opened and closed the list, or cleared it. Then it
+  says "1 failed" and why ("There is not enough space.") in `danger` on `surface.raised`, on two lines if it
+  must. The reason is left out when the failures do not share a known one. Next to active jobs it adds "1
+  failed" to their count. A job that did only some of its items counts as failed too; the list says "2 items
+  failed" and why. A move that copied files but could not delete the originals says "2 originals not
+  deleted" and why instead, in `warning`, as nothing is lost. When items failed too, the chip counts the job
+  as failed, and the list and TalkBack say both. The list is a bottom sheet on a phone and a centered 520dp
+  dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place of the
+  percent, and opens that question over the list. A job that needs the user says so in words with an icon:
+  "Waiting for answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until
+  cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
   copy. Where that isn't possible (read-only or SAF-limited volumes, network shares), delete is
@@ -457,7 +467,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
 | Pane | "Left pane, active" / "Right pane" |
 | Tab chip | "ROMs, tab 1 of 2, selected" |
-| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question" |
+| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question"; after a failure, "1 operation failed. There is not enough space. Open queue"; after a move that left originals behind, "2 originals not deleted. This storage is read-only. Open queue" |
 | Accent swatch | its color name ("Teal"), as a radio button |
 | File-type icon | not read (the type is in the name and the row label) |
 

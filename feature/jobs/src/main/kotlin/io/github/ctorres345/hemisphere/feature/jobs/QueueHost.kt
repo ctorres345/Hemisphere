@@ -36,9 +36,9 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 
 /**
  * The job queue around every screen (architecture §2): `app` puts it once at its root. While a job is
- * active the progress chip has its own row above [content], so it covers nothing on any screen; the row
- * goes away with the last active job. The chip opens the queue sheet, or the conflict sheet over it while a
- * job waits for an answer.
+ * active the progress chip has its own row above [content], so it covers nothing on any screen. The row goes
+ * away with the last active job; after a failure it stays until the user has seen that. The chip opens the
+ * queue sheet, or the conflict sheet over it while a job waits for an answer.
  *
  * [askedFor] is the job whose question the user wants to answer from outside the app's screens (the
  * notification); [onAskedForShown] says that it was taken, so it is not shown twice.

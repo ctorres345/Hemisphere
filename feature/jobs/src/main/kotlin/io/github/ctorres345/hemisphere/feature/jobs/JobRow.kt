@@ -1,7 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -152,14 +151,33 @@ internal fun FinishedJobRow(
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
         ) {
             JobTitle(remember(job.state, context) { job.state.title(context) }, Modifier.weight(1f))
-            when (job.state.status) {
-                JobStatus.Failed -> IconStateLabel(Tone.Danger, R.string.queue_failed)
-                JobStatus.Cancelled -> IconStateLabel(Tone.Plain, R.string.queue_cancelled)
+            when {
+                // On its own line, as it is too long to sit next to the title on a phone.
+                job.state.hasOnlyKeptOriginals -> Unit
+
+                job.state.hasFailures -> IconStateLabel(Tone.Danger, job.state.failedText(context))
+
+                job.state.status == JobStatus.Cancelled -> IconStateLabel(Tone.Plain, R.string.queue_cancelled)
+
                 else -> IconStateLabel(Tone.Success, R.string.queue_finished)
             }
         }
-        if (job.state.status == JobStatus.Failed) MetaText(stringResource(job.failure.messageRes()))
+        WhatTheJobLeft(job)
         JobDetails(job)
+    }
+}
+
+/** Why some of the job was not done, and the originals a move left behind. */
+@Composable
+private fun WhatTheJobLeft(job: ObservedJob) {
+    val state = job.state
+    val context = LocalContext.current
+    if (state.hasOnlyKeptOriginals) {
+        IconStateLabel(Tone.Warning, state.keptText(context))
+        if (job.failure != null) MetaText(stringResource(job.failure.messageRes()))
+    } else if (state.hasFailures) {
+        MetaText(stringResource(job.failure.messageRes()))
+        if (state.originalsKept > 0) MetaText(state.keptText(context))
     }
 }
 
@@ -217,39 +235,6 @@ internal fun MetaText(text: String) {
         style = HemisphereTheme.typography.meta,
         color = HemisphereTheme.colors.textSecondary,
     )
-}
-
-internal enum class Tone(
-    @param:DrawableRes val icon: Int,
-) {
-    Success(R.drawable.ic_ok),
-    Warning(R.drawable.ic_info),
-    Danger(R.drawable.ic_info),
-    Plain(R.drawable.ic_info),
-}
-
-@Composable
-internal fun IconStateLabel(
-    tone: Tone,
-    @StringRes text: Int,
-    modifier: Modifier = Modifier,
-) {
-    val colors = HemisphereTheme.colors
-    val color =
-        when (tone) {
-            Tone.Success -> colors.success
-            Tone.Warning -> colors.warning
-            Tone.Danger -> colors.danger
-            Tone.Plain -> colors.textSecondary
-        }
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
-    ) {
-        Icon(painterResource(tone.icon), contentDescription = null, tint = color)
-        Text(stringResource(text), style = HemisphereTheme.typography.meta, color = color)
-    }
 }
 
 @Composable

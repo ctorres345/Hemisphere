@@ -1,6 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -21,11 +23,17 @@ class QueueReducerTest {
     }
 
     @Test
-    fun `the chip shows for a queued, running, paused or waiting job only`() {
+    fun `the chip shows for a queued, running, paused or waiting job, and for one that failed`() {
         JobStatus.entries.forEach { status ->
             val chip = JobSamples.state(ObservedJob(JobSamples.job(1, JobKind.Copy, status))).chip
 
-            assertEquals(status.name, if (status.isFinished) null else ChipState(jobs = 1, percent = null), chip)
+            val expected =
+                when (status) {
+                    JobStatus.Failed -> ChipState(jobs = 0, percent = null, failed = 1)
+                    JobStatus.Done, JobStatus.Cancelled -> null
+                    else -> ChipState(jobs = 1, percent = null)
+                }
+            assertEquals(status.name, expected, chip)
         }
         assertEquals(ChipState(jobs = 1, percent = 10, waiting = true), JobSamples.state(JobSamples.waiting).chip)
         assertNull(JobSamples.state().chip)
@@ -38,6 +46,85 @@ class QueueReducerTest {
         val uncounted = ObservedJob(JobSamples.job(3, JobKind.Move, JobStatus.Queued))
 
         assertEquals(ChipState(jobs = 3, percent = 20), JobSamples.state(big, small, uncounted).chip)
+    }
+
+    @Test
+    fun `a copy that failed stays on the chip until the sheet was opened and closed`() {
+        val copying = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        val failed = reduce(copying, QueueResult.JobsLoaded(listOf(JobSamples.failedCopy)))
+        val said = ChipState(jobs = 0, percent = null, failed = 1, failure = FsError.NoSpace)
+        assertEquals(said, failed.chip)
+
+        val open = reduce(failed, QueueResult.SheetOpened)
+        assertEquals(said, open.chip)
+
+        val closed = reduce(open, QueueResult.SheetClosed)
+        assertNull(closed.chip)
+        assertEquals(listOf(JobSamples.failedCopy.state.id), closed.finished.map { it.state.id })
+    }
+
+    @Test
+    fun `a list read before the seen failure was saved does not bring it back, and a new failure shows`() {
+        val old = listOf(JobSamples.running, JobSamples.failedCopy)
+        val closed = reduce(JobSamples.state(*old.toTypedArray()), QueueResult.SheetClosed)
+
+        val stale = reduce(closed, QueueResult.JobsLoaded(old))
+        assertEquals(ChipState(jobs = 1, percent = 46), stale.chip)
+
+        assertEquals(1, reduce(stale, QueueResult.JobsLoaded(old + JobSamples.partlyFailed)).chip?.failed)
+    }
+
+    @Test
+    fun `the failures of an earlier run show on the chip, except the ones already seen`() {
+        val seen = JobSamples.failed.copy(state = JobSamples.failed.state.copy(failureSeen = true))
+
+        assertEquals(1, JobSamples.state(seen, JobSamples.failedCopy).chip?.failed)
+        assertNull(JobSamples.state(seen).chip)
+    }
+
+    @Test
+    fun `failures count next to the active jobs, and have a reason only when they share it`() {
+        val sameReason = JobSamples.failedCopy.copy(state = JobSamples.failedCopy.state.copy(id = JobId(11)))
+        val same = with(JobSamples) { state(running, failedCopy, sameReason) }.chip
+        assertEquals(ChipState(jobs = 1, percent = 46, failed = 2, failure = FsError.NoSpace), same)
+
+        val mixed = with(JobSamples) { state(failed, failedCopy) }.chip
+        assertEquals(ChipState(jobs = 0, percent = null, failed = 2), mixed)
+    }
+
+    @Test
+    fun `a copy that left files out is a failure on the chip and for TalkBack`() {
+        val copying = JobSamples.partlyFailed.withStatus(JobStatus.Running)
+        val ended = reduce(JobSamples.state(copying), QueueResult.JobsLoaded(listOf(JobSamples.partlyFailed)))
+        val said = ChipState(jobs = 0, percent = null, failed = 1, failure = FsError.AccessDenied)
+
+        assertEquals(said, ended.chip)
+        assertEquals(JobSamples.partlyFailed, ended.announced)
+        assertNull(reduce(ended, QueueResult.SheetClosed).chip)
+    }
+
+    @Test
+    fun `originals that moves left behind are counted on the chip until the sheet was closed`() {
+        val other = JobSamples.keptOriginals.copy(state = JobSamples.keptOriginals.state.copy(id = JobId(14)))
+        val ended = with(JobSamples) { state(keptOriginals, other) }
+        val said = ChipState(0, percent = null, failed = 2, originalsKept = 6, failure = FsError.ReadOnly)
+
+        assertEquals(said, ended.chip)
+        assertNull(reduce(ended, QueueResult.SheetClosed).chip)
+    }
+
+    @Test
+    fun `originals left behind next to a real failure are one more failed job on the chip`() {
+        val mixed = with(JobSamples) { state(keptOriginals, failedCopy) }.chip
+
+        assertEquals(ChipState(jobs = 0, percent = null, failed = 2), mixed)
+    }
+
+    @Test
+    fun `clearing takes the failure off the chip`() {
+        val failed = JobSamples.state(JobSamples.failedCopy)
+
+        assertNull(reduce(failed, QueueResult.JobsLoaded(emptyList())).chip)
     }
 
     @Test
