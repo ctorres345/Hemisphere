@@ -20,6 +20,8 @@ import io.github.ctorres345.hemisphere.core.model.JobId
  * @param answered the last conflict that was answered. A list of jobs read before the answer still asks it.
  * @param following the job that was just answered: its next question opens by itself, until the user leaves
  * or changes the queue.
+ * @param seenFailures the jobs whose failures the closed queue sheet showed. A list of jobs read before that was
+ * saved still has them as new.
  */
 data class QueueUiState(
     val active: List<ObservedJob> = emptyList(),
@@ -33,6 +35,7 @@ data class QueueUiState(
     val startOn: JobId? = null,
     val answered: ConflictId? = null,
     val following: JobId? = null,
+    val seenFailures: Set<JobId> = emptySet(),
 )
 
 /**

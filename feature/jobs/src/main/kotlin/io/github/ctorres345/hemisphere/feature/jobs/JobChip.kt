@@ -102,7 +102,7 @@ private fun ChipState.text(): String {
             percent == null -> jobs.toString()
             else -> stringResource(R.string.queue_chip_percent, jobs, percent)
         }
-    val failures = if (failed > 0) stringResource(R.string.queue_chip_failed, failed) else null
+    val failures = if (failed > 0) pluralStringResource(R.plurals.queue_chip_failed, failed, failed) else null
     val reason = if (jobs == 0) failure?.let { stringResource(it.messageRes()) } else null
     return listOfNotNull(progress, failures, reason).joinToString(stringResource(R.string.queue_separator))
 }

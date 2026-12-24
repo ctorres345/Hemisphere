@@ -64,6 +64,17 @@ class QueueReducerTest {
     }
 
     @Test
+    fun `a list read before the seen failure was saved does not bring it back, and a new failure shows`() {
+        val old = listOf(JobSamples.running, JobSamples.failedCopy)
+        val closed = reduce(JobSamples.state(*old.toTypedArray()), QueueResult.SheetClosed)
+
+        val stale = reduce(closed, QueueResult.JobsLoaded(old))
+        assertEquals(ChipState(jobs = 1, percent = 46), stale.chip)
+
+        assertEquals(1, reduce(stale, QueueResult.JobsLoaded(old + JobSamples.partlyFailed)).chip?.failed)
+    }
+
+    @Test
     fun `the failures of an earlier run show on the chip, except the ones already seen`() {
         val seen = JobSamples.failed.copy(state = JobSamples.failed.state.copy(failureSeen = true))
 

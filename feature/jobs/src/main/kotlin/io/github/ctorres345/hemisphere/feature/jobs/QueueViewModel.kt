@@ -61,7 +61,7 @@ class QueueViewModel
                 try {
                     markFailuresSeen(failed)
                 } catch (_: SQLiteException) {
-                    // The sheet is closed, and the user asked for no change that could fail.
+                    return@launch
                 }
             }
         }

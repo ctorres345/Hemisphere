@@ -24,7 +24,10 @@
         <item quantity="other">%1$d operations. Waiting for answer. Open question</item>
     </plurals>
     <!-- Operations that failed, on the progress chip: "1 failed", also after how far the others are. -->
-    <string name="queue_chip_failed">%1$d failed</string>
+    <plurals name="queue_chip_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
     <!-- Read by TalkBack on the progress chip once nothing runs any more. -->
     <plurals name="queue_chip_label_failed">
         <item quantity="one">%1$d operation failed. Open queue</item>

@@ -3,7 +3,6 @@ package io.github.ctorres345.hemisphere.feature.jobs
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.JobId
-import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 
 /** The only place [QueueUiState] changes. Pure: no I/O, no coroutines, no clock. */
@@ -73,7 +72,7 @@ private fun QueueUiState.withAnswer(answer: QueueResult.Answered): QueueUiState 
 }
 
 private fun QueueUiState.withJobs(read: List<ObservedJob>): QueueUiState {
-    val jobs = read.map { it.withoutAnswered(answered) }
+    val jobs = read.map { it.withoutAnswered(answered).withFailureSeen(seenFailures) }
     val (finished, active) = jobs.partition { it.state.status.isFinished }
     val asked = active.mapNotNull { it.question() }
     val open = question?.takeIf { open -> asked.any { it.conflict.id == open.conflict.id } }
@@ -90,30 +89,14 @@ private fun QueueUiState.withJobs(read: List<ObservedJob>): QueueUiState {
     )
 }
 
-/** Null when there is nothing to say: no job is active, and the user has seen every failure. */
-private fun chipOf(
-    active: List<ObservedJob>,
-    finished: List<ObservedJob>,
-): ChipState? {
-    val failed = finished.filter { it.isNewFailure }
-    if (active.isEmpty() && failed.isEmpty()) return null
-    return ChipState(
-        jobs = active.size,
-        percent = active.map { it.state.progress }.percentOfCountedJobs(),
-        waiting = active.any { it.question() != null },
-        failed = failed.size,
-        failure = failed.map { it.failure }.distinct().singleOrNull(),
-    )
-}
-
 private fun QueueUiState.withFailuresSeen(): QueueUiState {
-    val seen = finished.map { if (it.isNewFailure) it.copy(state = it.state.copy(failureSeen = true)) else it }
-    return copy(finished = seen, chip = chipOf(active, seen))
+    val seen = seenFailures + finished.filter { it.isNewFailure }.map { it.state.id }
+    val shown = finished.map { it.withFailureSeen(seen) }
+    return copy(finished = shown, chip = chipOf(active, shown), seenFailures = seen)
 }
 
-/** Whether this job, or some of its items, failed and the user has not seen that yet. */
-internal val ObservedJob.isNewFailure: Boolean
-    get() = state.hasFailures && !state.failureSeen
+private fun ObservedJob.withFailureSeen(seen: Set<JobId>): ObservedJob =
+    if (isNewFailure && state.id in seen) copy(state = state.copy(failureSeen = true)) else this
 
 /** An answered question is never offered again, also when a list read before the answer still has it. */
 private fun ObservedJob.withoutAnswered(answered: ConflictId?): ObservedJob =
@@ -175,14 +158,3 @@ private val ObservedJob.announcedStep: AnnouncedStep
                 if (need != null) AnnouncedStep.NeedsUser else AnnouncedStep.Start
             }
         }
-
-private fun List<JobProgress>.percentOfCountedJobs(): Int? {
-    val withBytes = filter { (it.bytesTotal ?: 0) > 0 }
-    val withItems = filter { it.itemsTotal != null }
-    return JobProgress(
-        itemsDone = withItems.sumOf { it.itemsDone },
-        itemsTotal = withItems.sumOf { it.itemsTotal ?: 0 },
-        bytesDone = withBytes.sumOf { it.bytesDone },
-        bytesTotal = withBytes.sumOf { it.bytesTotal ?: 0 },
-    ).percent
-}
