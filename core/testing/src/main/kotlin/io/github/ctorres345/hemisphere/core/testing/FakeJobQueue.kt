@@ -14,10 +14,12 @@ import io.github.ctorres345.hemisphere.core.model.UndoableJob
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.queuedState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 /**
  * A queue that runs nothing: enqueued jobs stay `Queued` until a test moves them with [setState].
@@ -42,10 +44,16 @@ class FakeJobQueue : JobQueue {
     /** Set it to make the next enqueue throw it, as a queue that cannot write its database. */
     var failNext: RuntimeException? = null
 
+    /** Set it to hold the next enqueue until it completes, as a write that a cancelled caller cannot stop. */
+    var saving: Job = Job().apply { complete() }
+
     override suspend fun enqueue(request: JobRequest): EnqueueResult {
-        failNext?.let {
-            failNext = null
-            throw it
+        withContext(NonCancellable) {
+            saving.join()
+            failNext?.let {
+                failNext = null
+                throw it
+            }
         }
         if (refuseNext) {
             refuseNext = false

@@ -29,6 +29,9 @@ sealed interface NameProblem {
     /** A job that is not finished uses the entry or the name. */
     data object InUse : NameProblem
 
+    /** The app could not save the job, as when the device's storage is full. Nothing was queued. */
+    data object NotSaved : NameProblem
+
     /** The volume could not be read or changed. */
     data class Failed(
         val error: FsError,

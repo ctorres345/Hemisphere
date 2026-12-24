@@ -25,6 +25,7 @@ internal fun NameProblem.messageRes(): Int =
         NameProblem.NotAllowed -> R.string.name_error_not_allowed
         NameProblem.Taken -> R.string.name_error_taken
         NameProblem.InUse -> R.string.name_error_in_use
+        NameProblem.NotSaved -> R.string.name_error_generic
         is NameProblem.Failed -> error.writeMessageRes()
     }
 
