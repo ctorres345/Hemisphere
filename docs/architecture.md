@@ -440,9 +440,12 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   The conflict check skips the entry being renamed: on a case-insensitive volume `a.txt` to
   `A.txt` has the same `EntryKey`, so it is a case-only rename, not a conflict. A case-only
   rename goes through a temp name (`.hemisphere-rename-<job>`), because some file systems ignore
-  a rename to a name that differs only in case. The job records each step, and stores the path
-  the provider returned after the first step (SAF may return a new document id), as for temp
-  files; the second step renames that path and then checks the final name. If the app dies
+  a rename to a name that differs only in case. On a volume whose limits do not fold case, the job
+  first asks the volume: when it finds an entry under the new name that the folder does not list, the
+  volume folds case after all (Android's internal storage) and the rename is case-only too. The job
+  records each step, and stores the path the provider returned after the first step (SAF may return
+  a new document id), as for temp files; the second step renames that path and then checks the final
+  name in the folder's listing. If the app dies
   between the steps, the rename finishes when the job's volume is next mounted. This is the one
   exception to "Nothing resumes silently" below, because until then the user's file is hidden.
   Rename temps are never deleted by temp-file cleanup. The first step saves the temp path it

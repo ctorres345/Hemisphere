@@ -62,7 +62,8 @@ internal fun isInside(
 /**
  * `Files.move` without `REPLACE_EXISTING` refuses a taken name. On a case-folding file system a
  * case-only rename looks taken, by the entry itself: `Files.move` would then do nothing, so that
- * one case goes through `rename(2)` directly.
+ * one case goes through `rename(2)` directly. Some file systems answer that it worked and keep the old
+ * name (seen on an AYN Odin 2 Portal), so the folder is read afterwards and a kept name is an error.
  */
 internal fun moveWithoutReplacing(
     source: Path,
@@ -71,10 +72,19 @@ internal fun moveWithoutReplacing(
 ) {
     if (isCaseOnlyRename(source, target, attributes)) {
         if (!source.toFile().renameTo(target.toFile())) throw IOException("rename to ${target.fileName} failed")
+        if (isListed(source)) throw IOException("the file system kept the old name")
     } else {
         Files.move(source, target)
     }
 }
+
+/** Whether [path]'s folder lists its exact name: asking for the path itself would fold case. */
+private fun isListed(path: Path): Boolean =
+    path.parent
+        .toFile()
+        .list()
+        .orEmpty()
+        .contains(path.fileName.toString())
 
 private fun isCaseOnlyRename(
     source: Path,

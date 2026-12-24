@@ -19,6 +19,7 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.andThen
 import io.github.ctorres345.hemisphere.core.model.encode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -29,15 +30,17 @@ import java.util.concurrent.ConcurrentHashMap
  * Rename and new-folder runners over an [InMemoryProvider] seen through [CaseIgnoringProvider], behind
  * a real queue on an in-memory `state.db`. Long kinds get the [JobsTestKit.runner] gate, so a test
  * can hold a copy running. With [caseInsensitive] the volume folds names like exFAT; with [idAddressed]
- * entries have refs that follow them through renames, as on SAF.
+ * entries have refs that follow them through renames, as on SAF. With [foldsUnannounced] the volume
+ * folds names while its limits and paths say it does not, as Android's internal storage does.
  */
 internal class RenameTestKit(
     caseInsensitive: Boolean = false,
     idAddressed: Boolean = false,
+    foldsUnannounced: Boolean = false,
 ) {
     val root: FsPath = FsPath.root(VOLUME, caseInsensitive, idAddressed)
-    val memory = InMemoryProvider(caseInsensitive = caseInsensitive, idAddressed = idAddressed)
-    val provider = CaseIgnoringProvider(memory)
+    val memory = InMemoryProvider(caseInsensitive = caseInsensitive || foldsUnannounced, idAddressed = idAddressed)
+    val provider = CaseIgnoringProvider(memory, folds = caseInsensitive || foldsUnannounced)
     val volumes =
         FakeVolumeRepository(provider, root, if (caseInsensitive) VolumeLimits.EXFAT else VolumeLimits.NONE)
     val locks = VolumeLocks()
@@ -103,10 +106,12 @@ internal class RenameTestKit(
 /**
  * Some file systems accept a rename that only changes case and leave the name as it was. With
  * [ignoreCaseOnly] this provider does the same, so a test proves the temp-name step is needed.
+ * It reports the name it was asked for, as a provider that works by path does.
  * [renames] counts every rename call.
  */
 internal class CaseIgnoringProvider(
     private val inner: InMemoryProvider,
+    private val folds: Boolean,
 ) : FileSystemProvider by inner {
     @Volatile var ignoreCaseOnly = true
 
@@ -117,6 +122,9 @@ internal class CaseIgnoringProvider(
 
     /** The next rename to a name that is not a temp name lands under this name instead, as SAF may do. */
     @Volatile var keepNameOnce: String? = null
+
+    /** The name in [keepNameOnce] is not reported: the caller hears that it got the name it asked for. */
+    @Volatile var hidesKeptName = false
 
     @Volatile private var hold: RenameHold? = null
 
@@ -134,8 +142,8 @@ internal class CaseIgnoringProvider(
         val result =
             when {
                 failRenamesTo.remove(newName) -> FsResult.Err(FsError.Io("injected"))
-                kept != null -> inner.rename(path, kept)
-                ignoreCaseOnly && isCaseOnly(path, newName) -> inner.stat(path)
+                kept != null -> inner.rename(path, kept).reportedAs(if (hidesKeptName) newName else kept)
+                ignoreCaseOnly && isCaseOnly(path, newName) -> inner.stat(path).reportedAs(newName)
                 else -> inner.rename(path, newName)
             }
         held?.let {
@@ -145,12 +153,15 @@ internal class CaseIgnoringProvider(
         return result
     }
 
+    private fun FsResult<Entry>.reportedAs(name: String): FsResult<Entry> =
+        andThen { FsResult.Ok(it.copy(name = name)) }
+
     private fun isCaseOnly(
         path: FsPath,
         newName: String,
     ): Boolean {
         val old = path.name ?: return false
-        return old != newName && path.caseInsensitive &&
+        return old != newName && folds &&
             EntryKey.of(path.volume, listOf(old), true) == EntryKey.of(path.volume, listOf(newName), true)
     }
 }

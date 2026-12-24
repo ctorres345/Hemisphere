@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -241,5 +242,19 @@ class LocalProviderTest {
     fun `an empty folder emits nothing`() =
         test {
             assertEquals(emptyList<FsResult<List<Entry>>>(), provider().list(FsPath.root(volume)).toList())
+        }
+
+    // Two hard links to one file are the case where Linux too reports a rename as done and changes nothing.
+    @Test
+    fun `a case-only rename that the file system ignores is an error`() =
+        test {
+            val old = File(temp.root, "a.txt").apply { writeText("x") }
+            val new = File(temp.root, "A.txt")
+            assumeFalse("this file system folds case, so it cannot hold both links", new.exists())
+            Files.createLink(new.toPath(), old.toPath())
+
+            val renamed = provider().rename(FsPath.root(volume).child("a.txt"), "A.txt")
+
+            assertEquals(FsResult.Err(FsError.Io("the file system kept the old name")), renamed)
         }
 }
