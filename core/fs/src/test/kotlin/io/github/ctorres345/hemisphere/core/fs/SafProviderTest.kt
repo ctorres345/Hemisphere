@@ -122,6 +122,50 @@ class SafProviderTest : FileSystemProviderContract() {
         }
 
     @Test
+    fun `a case-only rename does not trust a lookup that still finds the old entry`() =
+        runTest {
+            write(root.child("a.txt"), "x")
+
+            assertEquals("A.txt", cardProvider(PathTree(store)).rename(root.child("a.txt"), "A.txt").value().name)
+            assertEquals(listOf("A.txt"), store.allNames())
+        }
+
+    @Test
+    fun `the second step of the rename job does not trust a remembered lookup either`() =
+        runTest {
+            write(root.child("a.txt"), "x")
+            val saf = cardProvider(PathTree(store))
+            saf.stat(root.child("A.txt")).value()
+
+            saf.rename(root.child("a.txt"), ".hemisphere-rename-7").value()
+            assertEquals("A.txt", saf.rename(root.child(".hemisphere-rename-7"), "A.txt").value().name)
+        }
+
+    @Test
+    fun `a case-only rename onto another entry is AlreadyExists and changes neither`() =
+        runTest {
+            write(root.child("a.txt"), "x")
+
+            for (pathIds in listOf(true, false)) {
+                val saf = cardProvider(PathTree(store, twin = "A.txt"), pathIds)
+                assertError(FsError.AlreadyExists, saf.rename(root.child("a.txt"), "A.txt"))
+            }
+            assertEquals(listOf("a.txt"), store.allNames())
+            assertTrue("rename" !in store.calls)
+        }
+
+    private fun cardProvider(
+        documents: DocumentStore,
+        pathIds: Boolean = true,
+    ) = SafProvider(
+        volume,
+        documents,
+        SafRoot(store.rootId, pathIds = pathIds),
+        VolumeLimits.EXFAT,
+        Dispatchers.Unconfined,
+    )
+
+    @Test
     fun `a move whose move step throws after the rename puts the name back`() =
         runTest {
             write(root.child("a"), "moving")
@@ -237,6 +281,38 @@ class SafProviderTest : FileSystemProviderContract() {
             id: String,
             name: String,
         ): String = if (renames++ == 0) inner.rename(id, name) else error("undo refused")
+    }
+
+    /**
+     * The files right under [inner]'s root with Android-style ids (`root/a.txt`), so a rename changes the id. A
+     * lookup folds case, and an id that was found once is found again after its file has moved away, as
+     * Android's storage provider does now and then. [twin] is one more file, which only the listing shows.
+     */
+    private class PathTree(
+        private val inner: FakeDocumentStore,
+        private val twin: String? = null,
+    ) : DocumentStore by inner {
+        private val found = mutableMapOf<String, DocumentRow>()
+
+        private fun idOf(name: String) = "${inner.rootId}/$name"
+
+        private fun fileAt(id: String) =
+            inner.children(inner.rootId).firstOrNull { idOf(it.name).equals(id, ignoreCase = true) }
+
+        override fun query(id: String): DocumentRow? {
+            if (id == inner.rootId) return inner.query(id)
+            fileAt(id)?.let { found[id] = it.copy(id = id, name = id.substringAfter('/')) }
+            return found[id]
+        }
+
+        override fun children(id: String): List<DocumentRow> =
+            inner.children(id).map { it.copy(id = idOf(it.name)) } +
+                listOfNotNull(twin).map { DocumentRow(idOf(it), it, isFolder = false) }
+
+        override fun rename(
+            id: String,
+            name: String,
+        ): String = idOf(inner.query(inner.rename(fileAt(id)!!.id, name))!!.name)
     }
 
     /** Android-style ids (`card:Music/deep`), with only the two documents the lookup needs. */

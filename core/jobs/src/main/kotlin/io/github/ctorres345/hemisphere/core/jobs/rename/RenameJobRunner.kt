@@ -41,11 +41,11 @@ import javax.inject.Inject
  *
  * A case-only rename (`a.txt` to `A.txt` on a volume that folds case) goes through the temp name
  * `.hemisphere-rename-<job>`, because some file systems ignore a rename that only changes case. The
- * volume's limits may not say that it folds case (Android's internal storage), so the volume is asked
- * too. The temp path is saved before the first step and again as the provider returned it, so a kill
- * between the steps can be finished from the cursor (see [RenameRecovery]). Once the temp path is
- * saved, both steps run even if the job is being stopped, and so does a resumed job's finish, so a
- * pause never leaves the file hidden.
+ * volume's limits may not say that it folds case (Android's internal storage), so the rename goes that
+ * way on every volume, unless the folder lists the new name as another entry. The temp path is saved
+ * before the first step and again as the provider returned it, so a kill between the steps can be
+ * finished from the cursor (see [RenameRecovery]). Once the temp path is saved, both steps run even if
+ * the job is being stopped, and so does a resumed job's finish, so a pause never leaves the file hidden.
  *
  * A resumed job with a saved temp path finishes from it before the name is checked again, since
  * the file may be hidden until then. A name taken by another entry is a conflict that offers Skip and
@@ -178,9 +178,12 @@ internal class RenameJobRunner
     }
 
 /**
- * Whether renaming [entry] to [newName] gives the same entry other letter case. [limits] may say that a
- * volume keeps case apart when it does not, so there the volume is asked: it folds case when it finds
- * an entry under [newName] that the folder does not list.
+ * Whether renaming [entry] to [newName] gives the same entry other letter case, and not the name of
+ * another entry, which some volumes allow. Where the [limits] fold case that name fails the job, as folded
+ * keys cannot tell the two entries apart in a conflict question. Else the limits decide only when the folder
+ * cannot be listed, as they may say that a volume keeps case apart when it does not. Only the listing may
+ * answer: once [newName] itself was asked for, Android 13 fails about 1 in 50 of the folder renames that
+ * follow with `NotFound` (HEM-110).
  */
 private suspend fun FileSystemProvider.changesOnlyCase(
     entry: FsPath,
@@ -191,18 +194,18 @@ private suspend fun FileSystemProvider.changesOnlyCase(
     val sameLetters =
         old != null && old != newName &&
             EntryKey.of(entry.volume, listOf(old), true) == EntryKey.of(entry.volume, listOf(newName), true)
-    return sameLetters &&
-        (
-            limits.caseInsensitive ||
-                (stat(entry.parent().child(newName)) is FsResult.Ok && lacks(entry.parent(), newName))
-        )
+    if (!sameLetters) return false
+    val names = entries(entry.parent(), missingIsEmpty = false)?.map { it.name }
+    val another = names?.let { old in it && newName in it } ?: !limits.caseInsensitive
+    if (another && limits.caseInsensitive) FsError.AlreadyExists.fail()
+    return !another
 }
 
-/** Whether [folder] can be listed and no entry in it has exactly this [name]. */
-private suspend fun FileSystemProvider.lacks(
+/** Whether an entry in [folder] has exactly this [name]; `null` when the folder cannot be listed. */
+private suspend fun FileSystemProvider.lists(
     folder: FsPath,
     name: String,
-): Boolean = entries(folder, missingIsEmpty = false)?.none { it.name == name } == true
+): Boolean? = entries(folder, missingIsEmpty = false)?.any { it.name == name }
 
 private class RenameSteps(
     private val job: JobContext,
@@ -251,7 +254,8 @@ private class RenameSteps(
     /**
      * Resumes from a saved temp path. When it holds no temp, either the kill came before the first
      * step (the entry still has its old name, so the rename starts again) or after the second (the
-     * new name is there). An error that says neither fails the job with that error.
+     * new name is there). An error that says neither fails the job with that error. The new name is asked
+     * for only once the old one is gone, for the reason in [changesOnlyCase].
      */
     suspend fun finishFrom(temp: FsPath) {
         when (val state = provider.tempState(temp)) {
@@ -262,13 +266,10 @@ private class RenameSteps(
     }
 
     private suspend fun resumeWithoutTemp() {
-        val old = entryAt(entry)
+        if (entryAt(entry)?.name == entry.name) return throughTemp()
         val renamed = entryAt(target())
-        when {
-            old?.name == entry.name -> throughTemp()
-            renamed?.name == newName -> done(entry.parent().child(renamed.name, renamed.ref), renamed)
-            else -> FsError.NotFound.fail()
-        }
+        if (renamed?.name != newName) FsError.NotFound.fail()
+        done(entry.parent().child(renamed.name, renamed.ref), renamed)
     }
 
     /**
@@ -280,7 +281,7 @@ private class RenameSteps(
         when (val renamed = provider.rename(temp, newName)) {
             is FsResult.Ok -> {
                 val now = temp.parent().child(renamed.value.name, renamed.value.ref)
-                if (renamed.value.name == newName && !provider.lacks(temp.parent(), newName)) {
+                if (renamed.value.name == newName && provider.lists(temp.parent(), newName) != false) {
                     done(now, renamed.value)
                 } else {
                     restore(now)

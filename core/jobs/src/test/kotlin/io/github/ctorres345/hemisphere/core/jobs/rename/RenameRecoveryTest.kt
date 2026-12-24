@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -81,6 +82,7 @@ class RenameRecoveryTest {
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("A.txt"), kit.names())
+            assertFalse("A.txt" in kit.provider.asked)
         }
 
     @Test

@@ -31,16 +31,20 @@ import java.util.concurrent.ConcurrentHashMap
  * a real queue on an in-memory `state.db`. Long kinds get the [JobsTestKit.runner] gate, so a test
  * can hold a copy running. With [caseInsensitive] the volume folds names like exFAT; with [idAddressed]
  * entries have refs that follow them through renames, as on SAF. With [foldsUnannounced] the volume
- * folds names while its limits and paths say it does not, as Android's internal storage does.
+ * folds names while its limits and paths say it does not, as Android's internal storage does. With
+ * [keepsCaseApart] it holds `a` and `A` while its limits say it folds case, as a granted folder of a
+ * cloud provider may.
  */
 internal class RenameTestKit(
     caseInsensitive: Boolean = false,
     idAddressed: Boolean = false,
     foldsUnannounced: Boolean = false,
+    keepsCaseApart: Boolean = false,
 ) {
+    private val folds = (caseInsensitive || foldsUnannounced) && !keepsCaseApart
     val root: FsPath = FsPath.root(VOLUME, caseInsensitive, idAddressed)
-    val memory = InMemoryProvider(caseInsensitive = caseInsensitive || foldsUnannounced, idAddressed = idAddressed)
-    val provider = CaseIgnoringProvider(memory, folds = caseInsensitive || foldsUnannounced)
+    val memory = InMemoryProvider(caseInsensitive = folds, idAddressed = idAddressed)
+    val provider = CaseIgnoringProvider(memory, folds)
     val volumes =
         FakeVolumeRepository(provider, root, if (caseInsensitive) VolumeLimits.EXFAT else VolumeLimits.NONE)
     val locks = VolumeLocks()
@@ -127,6 +131,14 @@ internal class CaseIgnoringProvider(
     @Volatile var hidesKeptName = false
 
     @Volatile private var hold: RenameHold? = null
+
+    /** Every name a stat asked for. */
+    val asked: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    override suspend fun stat(path: FsPath): FsResult<Entry> {
+        path.name?.let { asked += it }
+        return inner.stat(path)
+    }
 
     /** Holds the next rename after it reached the disk, until the test releases it. */
     fun holdNextRename(): RenameHold = RenameHold().also { hold = it }
