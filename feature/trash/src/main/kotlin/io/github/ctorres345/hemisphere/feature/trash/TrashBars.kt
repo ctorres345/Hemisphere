@@ -69,14 +69,24 @@ private fun actionColor(
 }
 
 /**
- * Back, the title and Empty Trash; while selecting, Leave selection, the count, Select all and, on a [wide]
- * screen, the actions. The first button is one and the same, so a gamepad's focus stays on it when it changes.
+ * How the top bar looks: the lower bar of [dual], and whether it holds the selection's actions. It does not with
+ * Dual pinned on a narrow screen, where they do not fit beside the count.
+ */
+internal data class TopBarLayout(
+    val dual: Boolean,
+    val holdsActions: Boolean,
+)
+
+/**
+ * Back, the title and Empty Trash; while selecting, Leave selection, the count, Select all and, where the
+ * [layout] has room for them, the actions. The first button is one and the same, so a gamepad's focus stays
+ * on it when it changes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrashTopBar(
     state: TrashUiState,
-    wide: Boolean,
+    layout: TopBarLayout,
     onIntent: (TrashIntent) -> Unit,
     onBack: () -> Unit,
     back: FocusRequester,
@@ -85,7 +95,7 @@ internal fun TrashTopBar(
     val selecting = state.selecting
     Column {
         TopAppBar(
-            title = { if (selecting) SelectionTitle(state, wide) else ScreenTitle(wide) },
+            title = { if (selecting) SelectionTitle(state, layout.dual) else ScreenTitle(layout.dual) },
             navigationIcon = {
                 BarIcon(
                     icon = if (selecting) R.drawable.ic_close else R.drawable.ic_back,
@@ -97,7 +107,7 @@ internal fun TrashTopBar(
             actions = {
                 if (selecting) {
                     BarIcon(R.drawable.ic_select_all, R.string.trash_select_all, { onIntent(TrashIntent.SelectAll) })
-                    if (wide) {
+                    if (layout.holdsActions) {
                         SelectionAction.entries.forEach { action ->
                             val enabled = state.allows(action)
                             LabeledBarButton(action.icon, action.label, action.danger, enabled) {
@@ -111,7 +121,7 @@ internal fun TrashTopBar(
                     }
                 }
             },
-            expandedHeight = if (wide) HemisphereSizes.topBar else HemisphereSizes.appBar,
+            expandedHeight = if (layout.dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             colors =
                 if (selecting) {
@@ -123,22 +133,22 @@ internal fun TrashTopBar(
                     TopAppBarDefaults.topAppBarColors()
                 },
         )
-        if (wide) HorizontalDivider(thickness = HemisphereSizes.border, color = colors.borderDefault)
+        if (layout.dual) HorizontalDivider(thickness = HemisphereSizes.border, color = colors.borderDefault)
     }
 }
 
 @Composable
-private fun ScreenTitle(wide: Boolean) {
+private fun ScreenTitle(dual: Boolean) {
     Text(
         text = stringResource(R.string.trash_title),
-        style = if (wide) HemisphereTheme.typography.heading else LocalTextStyle.current,
+        style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
     )
 }
 
 @Composable
 private fun SelectionTitle(
     state: TrashUiState,
-    wide: Boolean,
+    dual: Boolean,
 ) {
     Column {
         Text(
@@ -148,7 +158,7 @@ private fun SelectionTitle(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        if (!wide) {
+        if (!dual) {
             Text(
                 text = stringResource(R.string.trash_title),
                 style = HemisphereTheme.typography.meta,
@@ -196,7 +206,7 @@ private fun LabeledBarButton(
     }
 }
 
-/** The phone's action bar at the bottom while selecting (prototype `.actbar`): icon over label. */
+/** The action bar at the bottom while selecting (prototype `.actbar`): icon over label. */
 @Composable
 internal fun TrashActionBar(
     state: TrashUiState,

@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.trash
 import android.database.sqlite.SQLiteException
 import androidx.lifecycle.viewModelScope
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.DeleteFromTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.EmptyTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.ObserveTrashUseCase
@@ -13,8 +14,12 @@ import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.LayoutPin
+import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeTrashRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.folder
@@ -45,12 +50,14 @@ class TrashViewModelTest {
         FakeVolumeRepository().apply {
             TrashSamples.volumes.forEach { mount(it, InMemoryProvider()) }
         }
+    private val settings = FakeSettingsRepository()
     private val jobs = FakeJobQueue()
 
     private fun viewModel(queue: JobQueue = jobs) =
         TrashViewModel(
             ObserveTrashUseCase(trash),
             ObserveVolumesUseCase(volumes),
+            ObserveSettingsUseCase(settings),
             RestoreFromTrashUseCase(queue),
             DeleteFromTrashUseCase(queue),
             EmptyTrashUseCase(queue),
@@ -71,6 +78,16 @@ class TrashViewModelTest {
 
             trash.items.value = emptyList()
             assertEquals(emptyList<TrashGroup>(), viewModel.state.value.groups)
+        }
+
+    @Test
+    fun `the screen follows the saved settings`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            assertEquals(Settings.DEFAULT, viewModel.state.value.settings)
+
+            settings.setLayoutPin(Orientation.Landscape, LayoutPin.Single)
+            assertEquals(Settings(layoutPinLandscape = LayoutPin.Single), viewModel.state.value.settings)
         }
 
     @Test

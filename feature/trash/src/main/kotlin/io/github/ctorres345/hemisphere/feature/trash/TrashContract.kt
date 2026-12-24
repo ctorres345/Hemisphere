@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.trash
 
 import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.model.Volume
 
@@ -8,6 +9,9 @@ import io.github.ctorres345.hemisphere.core.model.Volume
  * Everything the Trash screen shows. [groups] is null until Trash is read, so "Trash is empty" never flashes
  * first. [selection] holds the keys of the selected items' [places][TrashItem.place], and [selectionAnchor] is
  * where a long-press range starts. [confirm] is the danger dialog on screen, about [confirmItems].
+ *
+ * [settings] is null until the saved settings are read; the layout pin in them picks the bars, so
+ * the screen draws neither bars nor items until then, and the bar never changes height.
  *
  * [message] is the one-off message to show in the snackbar, cleared by [TrashIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
@@ -17,6 +21,7 @@ data class TrashUiState(
     val selection: Set<EntryKey> = emptySet(),
     val selectionAnchor: EntryKey? = null,
     val confirm: TrashConfirm? = null,
+    val settings: Settings? = null,
     val message: TrashMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -130,6 +135,11 @@ sealed interface TrashResult {
     data class Listed(
         val items: List<TrashItem>,
         val volumes: List<Volume>,
+    ) : TrashResult
+
+    /** The saved settings changed, or were read for the first time. */
+    data class SettingsLoaded(
+        val settings: Settings,
     ) : TrashResult
 
     data class Toggled(

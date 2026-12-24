@@ -48,8 +48,8 @@ Auto:  window width ≥ 600dp → Dual
 - The pin is stored per device, so one backup restores correctly on a phone and on a handheld.
 - A toolbar toggle switches the mode; on gamepad it's the Select button.
 - In Dual, each pane has its own view mode, tabs, and back stack.
-- Settings follows the layout pin too: its app bar is the Single or the Dual one by this same rule. Its side
-  margins follow the window width alone.
+- Settings and Trash follow the layout pin too: their app bar is the Single or the Dual one by this same rule.
+  The side margins of Settings follow the window width alone.
 
 ---
 
@@ -414,8 +414,9 @@ renamed row, with focus on a gamepad unless the user has moved to the other pane
 under each volume's name, last deleted first. A row is 56dp: the name over the folder it was in, the size
 over the day it was deleted. An item whose origin is not known says "Unknown origin"; while it is selected,
 Restore is off. There is nothing to open, so a tap (or Ⓐ) selects, and a long-press selects a range. While
-selecting, the app bar is the selection header; Restore and Delete forever are in the action bar on a phone
-and in the app bar on a handheld. Delete forever and Empty Trash ask first. Items of a card that is out are
+selecting, the app bar is the selection header; Restore and Delete forever are in the action bar in Single
+and in the app bar in Dual. Dual pinned below 600dp keeps them in the action bar, as they do not fit beside the
+count. Delete forever and Empty Trash ask first. Items of a card that is out are
 hidden until it is back.
 
 **Danger dialog** (`DangerDialog`): `surface.overlay`, sheet radius. It says how many items go, their size (not
