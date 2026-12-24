@@ -99,6 +99,16 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `a copy that left files out says how many and why in the sheet, not that it finished`() {
+        state = JobSamples.state(JobSamples.partlyFailed)
+        showSheet()
+
+        compose.onNodeWithText("2 items failed", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `failures with no shared reason are only counted, also next to the active jobs`() {
         state = with(JobSamples) { state(failed, failedCopy) }.copy(sheetOpen = false)
         showFrame()
@@ -323,6 +333,7 @@ class QueueScreenTest {
             JobSamples.waiting to "Copying 5 items to Backups: Waiting for answer",
             JobSamples.done to "Copied 12 items to Backups",
             JobSamples.failed to "Moving 1 item to Trash: Failed",
+            JobSamples.partlyFailed to "Copying 5 items to Backups: 2 items failed",
         ).forEach { (job, words) ->
             state = QueueUiState(announced = job)
             compose

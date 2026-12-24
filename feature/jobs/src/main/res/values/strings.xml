@@ -126,6 +126,11 @@
     <string name="queue_paused">Paused</string>
     <string name="queue_finished">Finished</string>
     <string name="queue_failed">Failed</string>
+    <!-- The operation did the rest of its items. -->
+    <plurals name="queue_items_failed">
+        <item quantity="one">%1$d item failed</item>
+        <item quantity="other">%1$d items failed</item>
+    </plurals>
     <string name="queue_error_not_found">The files are not there any more.</string>
     <string name="queue_error_access_denied">Hemisphere can\'t change files in this folder.</string>
     <string name="queue_error_no_space">There is not enough space.</string>

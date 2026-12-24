@@ -82,8 +82,8 @@ interface JobQueue {
     suspend fun undo(id: JobId): EnqueueResult?
 
     /**
-     * Saves that the user was shown that jobs [ids] failed ([JobState.failureSeen]), so that no later run of the
-     * app shows them as news. A job that did not fail is left as it is.
+     * Saves that the user was shown that jobs [ids] failed, or left items out ([JobState.failureSeen]), so that no
+     * later run of the app shows them as news. A job without failures is left as it is.
      */
     suspend fun markFailuresSeen(ids: Set<JobId>)
 

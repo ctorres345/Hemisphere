@@ -82,6 +82,17 @@ class QueueReducerTest {
     }
 
     @Test
+    fun `a copy that left files out is a failure on the chip and for TalkBack`() {
+        val copying = JobSamples.partlyFailed.withStatus(JobStatus.Running)
+        val ended = reduce(JobSamples.state(copying), QueueResult.JobsLoaded(listOf(JobSamples.partlyFailed)))
+        val said = ChipState(jobs = 0, percent = null, failed = 1, failure = FsError.AccessDenied)
+
+        assertEquals(said, ended.chip)
+        assertEquals(JobSamples.partlyFailed, ended.announced)
+        assertNull(reduce(ended, QueueResult.SheetClosed).chip)
+    }
+
+    @Test
     fun `clearing takes the failure off the chip`() {
         val failed = JobSamples.state(JobSamples.failedCopy)
 

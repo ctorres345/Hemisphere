@@ -49,23 +49,15 @@ internal fun JobChip(
     val percent = chip.percent.takeUnless { chip.waiting }
     val onlyFailed = chip.jobs == 0
     val content = if (onlyFailed) colors.danger else colors.textPrimary
-    val label = chip.label()
+    val label = chip.talkBackLabel()
     Row(
         modifier =
             modifier
                 // 32dp in layout; touch still reaches 48dp, since Compose widens a small target's hit area.
                 .focusRing(shape = shape, placement = FocusRingPlacement.Outside)
                 .clip(shape)
-                .then(
-                    if (onlyFailed) {
-                        // `danger` is only checked for contrast on the surfaces, not on `accent.tint`.
-                        Modifier
-                            .background(colors.surfaceRaised)
-                            .border(HemisphereSizes.border, colors.borderStrong, shape)
-                    } else {
-                        Modifier.background(colors.accent.tint)
-                    },
-                ).clickable(role = Role.Button, onClick = onClick)
+                .then(if (onlyFailed) Modifier.dangerSurface() else Modifier.background(colors.accent.tint))
+                .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label }
                 .heightIn(min = HemisphereSizes.queueChip)
                 .padding(horizontal = HemisphereSpacing.m)
@@ -82,8 +74,7 @@ internal fun JobChip(
             text = chip.text(),
             style = HemisphereTheme.typography.meta,
             color = content,
-            // A reason can take two lines on a narrow phone.
-            maxLines = if (onlyFailed) 2 else 1,
+            maxLines = if (onlyFailed) MAX_LINES_WITH_REASON else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -94,6 +85,12 @@ internal fun JobChip(
             )
         }
     }
+}
+
+@Composable
+private fun Modifier.dangerSurface(): Modifier {
+    val colors = HemisphereTheme.colors
+    return background(colors.surfaceRaised).border(HemisphereSizes.border, colors.borderStrong, HemisphereShapes.chip)
 }
 
 @Composable
@@ -110,9 +107,8 @@ private fun ChipState.text(): String {
     return listOfNotNull(progress, failures, reason).joinToString(stringResource(R.string.queue_separator))
 }
 
-/** What TalkBack reads on the chip. */
 @Composable
-private fun ChipState.label(): String =
+private fun ChipState.talkBackLabel(): String =
     when {
         jobs == 0 -> failedLabel()
         failed == 0 -> activeLabel()
@@ -150,3 +146,4 @@ internal fun ProgressTrack(
 }
 
 internal const val FULL = 100f
+private const val MAX_LINES_WITH_REASON = 2

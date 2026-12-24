@@ -37,7 +37,7 @@ class QueueViewModel
         override fun onIntent(intent: QueueIntent) {
             when (intent) {
                 QueueIntent.Open -> emit(QueueResult.SheetOpened)
-                QueueIntent.Close -> close()
+                QueueIntent.Close -> closeAndMarkFailuresSeen()
                 is QueueIntent.Pause -> change { pauseJob(intent.id) }
                 is QueueIntent.Resume -> change { resumeJob(intent.id) }
                 is QueueIntent.ConfirmCard -> change { resumeJob(intent.id, sameCard = true) }
@@ -50,14 +50,20 @@ class QueueViewModel
             }
         }
 
-        /** Closing the sheet is what makes its failures seen: until then the app may still go away. */
-        private fun close() {
+        private fun closeAndMarkFailuresSeen() {
             val failed =
                 state.value.finished
                     .filter { it.isNewFailure }
                     .mapTo(mutableSetOf()) { it.state.id }
             emit(QueueResult.SheetClosed)
-            if (failed.isNotEmpty()) change { markFailuresSeen(failed) }
+            if (failed.isEmpty()) return
+            viewModelScope.launch {
+                try {
+                    markFailuresSeen(failed)
+                } catch (_: SQLiteException) {
+                    // The sheet is closed, and the user asked for no change that could fail.
+                }
+            }
         }
 
         private fun answer(answer: QueueIntent.Answer) =

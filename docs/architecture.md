@@ -566,9 +566,10 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   job's speed (over its last 5 seconds) and time left. `QueueHost` (`feature:jobs`) wraps the nav host in
   `app`, so the chip and the queue sheet belong to no screen. A job that ends within one sample is only seen
   finished, so a quick rename does not make the chip flash.
-- **Failures on screen** (HEM-94): a failed job keeps the chip up, saying how many failed and why, until the user
-  closes the queue sheet that listed them. That is saved with the job (`failure_seen` in `state.db`), so a
-  failure in the background is still said after the app was closed, and only once.
+- **Failures on screen** (HEM-94): a job that failed, or ended `Done` with `Failure` records
+  (`JobState.itemsFailed`), keeps the chip up, saying how many failed and why, until the user closes the
+  queue sheet that listed them. That is saved with the job (`failure_seen` in `state.db`), so a failure
+  in the background is still said after the app was closed, and only once.
 - **The job service**: the queue does not know about it. `JobServiceHost` (`app`) watches the queue
   and starts `JobService` when a long job is queued or running. The service stops itself when no
   long job is queued, running or waiting for an answer. A waiting job alone never starts it: after

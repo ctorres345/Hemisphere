@@ -101,13 +101,13 @@ class QueueViewModelTest {
             viewModel.onIntent(QueueIntent.Open)
             delay(LONGER_THAN_ONE_SAMPLE)
             assertEquals(1, viewModel.failedOnChip())
-            assertEquals(1, afterRestart()?.failed)
+            assertEquals(1, chipAfterRestart()?.failed)
 
             viewModel.onIntent(QueueIntent.Close)
             assertNull(viewModel.state.value.chip)
             delay(LONGER_THAN_ONE_SAMPLE)
             assertNull(viewModel.state.value.chip)
-            assertNull(afterRestart())
+            assertNull(chipAfterRestart())
             assertEquals(
                 listOf(id),
                 viewModel.state.value.finished
@@ -131,6 +131,7 @@ class QueueViewModelTest {
 
             assertFalse(viewModel.state.value.sheetOpen)
             assertNull(viewModel.state.value.chip)
+            assertFalse(viewModel.state.value.changeFailed)
         }
 
     @Test
@@ -196,8 +197,7 @@ class QueueViewModelTest {
 
     private fun QueueViewModel.failedOnChip() = state.value.chip?.failed
 
-    /** The chip of a new ViewModel over the same queue, as when the app starts again. */
-    private suspend fun afterRestart(): ChipState? {
+    private suspend fun chipAfterRestart(): ChipState? {
         val viewModel = viewModel()
         delay(LONGER_THAN_ONE_SAMPLE)
         return viewModel.state.value.chip

@@ -106,15 +106,14 @@ private fun chipOf(
     )
 }
 
-/** The queue sheet showed the failures, so the chip stops saying them. */
 private fun QueueUiState.withFailuresSeen(): QueueUiState {
     val seen = finished.map { if (it.isNewFailure) it.copy(state = it.state.copy(failureSeen = true)) else it }
     return copy(finished = seen, chip = chipOf(active, seen))
 }
 
-/** Whether this job failed and the user has not seen that yet. */
+/** Whether this job, or some of its items, failed and the user has not seen that yet. */
 internal val ObservedJob.isNewFailure: Boolean
-    get() = state.status == JobStatus.Failed && !state.failureSeen
+    get() = state.hasFailures && !state.failureSeen
 
 /** An answered question is never offered again, also when a list read before the answer still has it. */
 private fun ObservedJob.withoutAnswered(answered: ConflictId?): ObservedJob =
@@ -157,7 +156,7 @@ private val ObservedJob.announcedStep: AnnouncedStep
     get() =
         when (state.status) {
             JobStatus.Done -> {
-                AnnouncedStep.Done
+                if (state.hasFailures) AnnouncedStep.Failed else AnnouncedStep.Done
             }
 
             JobStatus.Failed -> {

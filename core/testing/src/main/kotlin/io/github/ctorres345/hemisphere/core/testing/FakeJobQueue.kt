@@ -115,7 +115,7 @@ class FakeJobQueue : JobQueue {
 
     override suspend fun markFailuresSeen(ids: Set<JobId>) =
         states.update { list ->
-            list.map { if (it.id in ids && it.status == JobStatus.Failed) it.copy(failureSeen = true) else it }
+            list.map { if (it.id in ids && it.hasFailures) it.copy(failureSeen = true) else it }
         }
 
     override suspend fun clearFinished() = states.update { list -> list.filterNot { it.status.isFinished } }

@@ -7,10 +7,10 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 
-/** "Copying 3 items to ROMs"; once done, "Copied 3 items to ROMs". */
+/** "Copying 3 items to ROMs"; once all of it is done, "Copied 3 items to ROMs". */
 internal fun JobState.title(context: Context): String {
     if (roots.isEmpty()) return context.getString(R.string.queue_unknown)
-    return when (val words = if (status == JobStatus.Done) kind.doneWords() else kind.liveWords()) {
+    return when (val words = if (status == JobStatus.Done && !hasFailures) kind.doneWords() else kind.liveWords()) {
         is TitleWords.Plain -> {
             context.getString(words.text)
         }

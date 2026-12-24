@@ -141,7 +141,10 @@ class QueueScreenshotTest(
 
     @Test
     fun finishedSheet() =
-        captureSheet("QueueSheet_finished", with(JobSamples) { state(needsCard, done, failed, cancelled) })
+        captureSheet(
+            "QueueSheet_finished",
+            with(JobSamples) { state(needsCard, done, partlyFailed, failed, cancelled) },
+        )
 
     @Test
     fun emptySheet() = captureSheet("QueueSheet_empty", JobSamples.state())

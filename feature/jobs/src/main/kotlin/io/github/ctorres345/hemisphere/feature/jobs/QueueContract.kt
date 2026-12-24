@@ -37,8 +37,9 @@ data class QueueUiState(
 
 /**
  * The progress chip: how many jobs are active and how far they are together, null until that is known.
- * [waiting] is set while a job waits for the answer to a conflict. [failed] counts the jobs that failed since
- * the user last closed the queue sheet, and [failure] is why, when they all failed for the same known reason.
+ * [waiting] is set while a job waits for the answer to a conflict. [failed] counts the jobs that failed, in
+ * full or in part, since the user last closed the queue sheet, and [failure] is why, when they all have the same
+ * known reason.
  */
 data class ChipState(
     val jobs: Int,
