@@ -98,6 +98,7 @@ data class JobRequest(
  * are empty for a saved job whose request cannot be read. [conflict] is what a `WaitingForConflict` job
  * asks. A job paused before the answer keeps it, and asks again once it runs. [needsVolumeConfirmation] is set on a
  * paused job when the user has to say that the card now mounted is the one the job was using, before it can resume.
+ * [failureSeen] is set on a failed job once the user was shown that it failed.
  */
 data class JobState(
     val id: JobId,
@@ -110,6 +111,7 @@ data class JobState(
     val destination: FsPath? = null,
     val conflict: JobConflict? = null,
     val needsVolumeConfirmation: Boolean = false,
+    val failureSeen: Boolean = false,
 )
 
 /** This request as the queue shows it right after [id] is saved. */

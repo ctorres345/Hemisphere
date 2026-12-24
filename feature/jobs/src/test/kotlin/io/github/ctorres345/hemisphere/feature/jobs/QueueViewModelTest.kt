@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.jobs
 import android.database.sqlite.SQLiteFullException
 import io.github.ctorres345.hemisphere.core.domain.jobs.CancelJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ClearFinishedUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.MarkFailuresSeenUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObserveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
@@ -90,6 +91,49 @@ class QueueViewModelTest {
         }
 
     @Test
+    fun `closing the sheet saves that its failures were seen, for the next start of the app too`() =
+        runTest(main.dispatcher) {
+            val id = enqueueFailed()
+            val viewModel = viewModel()
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertEquals(1, viewModel.failedOnChip())
+
+            viewModel.onIntent(QueueIntent.Open)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertEquals(1, viewModel.failedOnChip())
+            assertEquals(1, afterRestart()?.failed)
+
+            viewModel.onIntent(QueueIntent.Close)
+            assertNull(viewModel.state.value.chip)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertNull(viewModel.state.value.chip)
+            assertNull(afterRestart())
+            assertEquals(
+                listOf(id),
+                viewModel.state.value.finished
+                    .map { it.state.id },
+            )
+        }
+
+    @Test
+    fun `a failure that cannot be saved as seen still closes the sheet`() =
+        runTest(main.dispatcher) {
+            enqueueFailed()
+            val full =
+                object : JobQueue by queue {
+                    override suspend fun markFailuresSeen(ids: Set<JobId>) = throw SQLiteFullException()
+                }
+            val viewModel = viewModel(full)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            viewModel.onIntent(QueueIntent.Open)
+
+            viewModel.onIntent(QueueIntent.Close)
+
+            assertFalse(viewModel.state.value.sheetOpen)
+            assertNull(viewModel.state.value.chip)
+        }
+
+    @Test
     fun `a change that cannot be saved is said, until one is saved`() =
         runTest(main.dispatcher) {
             val id = enqueue()
@@ -147,6 +191,18 @@ class QueueViewModelTest {
             )
         }
 
+    private suspend fun enqueueFailed(): JobId =
+        enqueue().also { queue.setState(JobSamples.failedCopy.state.copy(id = it)) }
+
+    private fun QueueViewModel.failedOnChip() = state.value.chip?.failed
+
+    /** The chip of a new ViewModel over the same queue, as when the app starts again. */
+    private suspend fun afterRestart(): ChipState? {
+        val viewModel = viewModel()
+        delay(LONGER_THAN_ONE_SAMPLE)
+        return viewModel.state.value.chip
+    }
+
     private suspend fun enqueueWaiting(): JobId =
         enqueue().also { queue.setState(JobSamples.waiting.state.copy(id = it)) }
 
@@ -169,6 +225,7 @@ class QueueViewModelTest {
             CancelJobUseCase(queue),
             ClearFinishedUseCase(queue),
             ResolveConflictUseCase(queue),
+            MarkFailuresSeenUseCase(queue),
         )
 
     private companion object {

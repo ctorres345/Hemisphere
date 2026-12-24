@@ -199,6 +199,16 @@ internal class RoomJobQueue(
                 }
         }.await()
 
+    override suspend fun markFailuresSeen(ids: Set<JobId>) =
+        locked {
+            val failed =
+                states.value.filter { it.id in ids && it.status == JobStatus.Failed }.mapTo(mutableSetOf()) { it.id }
+            database.withTransaction {
+                failed.map { it.value }.chunked(MAX_SQL_VARIABLES).forEach { dao.setFailureSeen(it) }
+            }
+            states.update { list -> list.map { if (it.id in failed) it.copy(failureSeen = true) else it } }
+        }
+
     override suspend fun clearFinished() =
         locked {
             // By the ids shown as finished, so a job whose final status write failed goes too.

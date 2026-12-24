@@ -23,6 +23,23 @@
         <item quantity="one">%1$d operation. Waiting for answer. Open question</item>
         <item quantity="other">%1$d operations. Waiting for answer. Open question</item>
     </plurals>
+    <!-- Operations that failed, on the progress chip: "1 failed", also after how far the others are. -->
+    <string name="queue_chip_failed">%1$d failed</string>
+    <!-- Read by TalkBack on the progress chip once nothing runs any more. -->
+    <plurals name="queue_chip_label_failed">
+        <item quantity="one">%1$d operation failed. Open queue</item>
+        <item quantity="other">%1$d operations failed. Open queue</item>
+    </plurals>
+    <!-- %2$s is a whole sentence: "There is not enough space." -->
+    <plurals name="queue_chip_label_failed_why">
+        <item quantity="one">%1$d operation failed. %2$s Open queue</item>
+        <item quantity="other">%1$d operations failed. %2$s Open queue</item>
+    </plurals>
+    <!-- %2$s is what the chip says about the running ones: "2 operations, 46 percent. Open queue". -->
+    <plurals name="queue_chip_label_and_failed">
+        <item quantity="one">%1$d operation failed. %2$s</item>
+        <item quantity="other">%1$d operations failed. %2$s</item>
+    </plurals>
     <plurals name="queue_copy">
         <item quantity="one">Copying %1$d item</item>
         <item quantity="other">Copying %1$d items</item>

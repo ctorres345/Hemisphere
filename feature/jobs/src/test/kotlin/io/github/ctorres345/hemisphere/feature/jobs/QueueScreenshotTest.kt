@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,6 +93,30 @@ class QueueScreenshotTest(
         capture("JobChip_waiting") {
             Box(Modifier.background(HemisphereTheme.colors.surfaceCanvas).padding(HemisphereSpacing.l)) {
                 JobChip(ChipState(jobs = 2, percent = 40, waiting = true), onClick = {})
+            }
+        }
+
+    /** Over a screen, as nothing else says that the copy failed. */
+    @Test
+    fun chipFailed() =
+        capture("JobChip_failed") {
+            QueueFrame(JobSamples.state(JobSamples.failedCopy).copy(sheetOpen = false), {}) {
+                Box(Modifier.fillMaxSize().background(HemisphereTheme.colors.surfaceCanvas))
+            }
+        }
+
+    /** A failure while another job runs, then one with focus. */
+    @Test
+    fun chipFailedStates() =
+        capture("JobChip_failed_states") {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Column(
+                Modifier.background(HemisphereTheme.colors.surfaceCanvas).padding(HemisphereSpacing.l),
+                verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.l),
+            ) {
+                JobChip(ChipState(jobs = 2, percent = 40, failed = 1), onClick = {})
+                JobChip(ChipState(jobs = 0, percent = null, failed = 2), onClick = {}, Modifier.focusRequester(focus))
             }
         }
 

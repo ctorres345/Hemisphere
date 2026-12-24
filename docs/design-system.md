@@ -293,10 +293,13 @@ PHONE (Single)                         HANDHELD (Dual)
   name Keep both would give. "Do this for all remaining conflicts" starts unticked, as the job does not know
   how many are left. Closing the sheet leaves the job waiting and shows the queue sheet.
 - **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause,
-  or cancel) and a system notification. The chip has its own row above every screen, at the end, only while
-  a job is queued, running, paused or waiting; it covers nothing. The list is a bottom sheet on a phone and a
-  centered 520dp dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place
-  of the percent, and opens that question over the list. A job that needs the user says so in words with an icon: "Waiting for
+  or cancel) and a system notification. The chip has its own row above every screen, at the end, while
+  a job is queued, running, paused or waiting; it covers nothing. After a failure the chip stays, also when no
+  job is left and after the app restarts, until the user has opened and closed the list, or cleared it. Then it says
+  "1 failed" and why ("There is not enough space.") in `danger` on `surface.raised`, on two lines if it must. The
+  reason is left out when the failures do not share a known one. Next to active jobs it adds "1 failed" to their
+  count. The list is a bottom sheet on a phone and a centered 520dp dialog on a handheld. While a job waits for
+  an answer the chip says "Waiting for answer" in place of the percent, and opens that question over the list. A job that needs the user says so in words with an icon: "Waiting for
   answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
@@ -457,7 +460,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
 | Pane | "Left pane, active" / "Right pane" |
 | Tab chip | "ROMs, tab 1 of 2, selected" |
-| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question" |
+| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question"; after a failure, "1 operation failed. There is not enough space. Open queue" |
 | Accent swatch | its color name ("Teal"), as a radio button |
 | File-type icon | not read (the type is in the name and the row label) |
 

@@ -48,6 +48,8 @@ internal data class JobEntity(
     @ColumnInfo(name = "bytes_total") val bytesTotal: Long? = null,
     @ColumnInfo(name = "current_item") val currentItem: String? = null,
     val error: String? = null,
+    /** Whether the user was shown that this job failed. */
+    @ColumnInfo(name = "failure_seen", defaultValue = "0") val failureSeen: Boolean = false,
 )
 
 /** One failure, skip, Replace or Undo step of a job, written with the cursor that passed it. */
@@ -209,6 +211,9 @@ internal interface JobsDao {
         status: String,
         error: String? = null,
     )
+
+    @Query("UPDATE jobs SET failure_seen = 1 WHERE id IN (:ids)")
+    suspend fun setFailureSeen(ids: List<Long>)
 
     /** Saves progress only while the job runs, so a late write never undoes a status change. */
     @Query(

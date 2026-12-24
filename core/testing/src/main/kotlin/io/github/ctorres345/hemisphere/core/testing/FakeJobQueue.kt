@@ -113,6 +113,11 @@ class FakeJobQueue : JobQueue {
         return enqueue(JobRequest(JobKind.Undo, roots)).also { if (it is EnqueueResult.Accepted) lastUndoable = null }
     }
 
+    override suspend fun markFailuresSeen(ids: Set<JobId>) =
+        states.update { list ->
+            list.map { if (it.id in ids && it.status == JobStatus.Failed) it.copy(failureSeen = true) else it }
+        }
+
     override suspend fun clearFinished() = states.update { list -> list.filterNot { it.status.isFinished } }
 
     /** Replaces the state of job [state].id, as a runner would. */
