@@ -35,23 +35,24 @@ class SettingsViewModel
         }
 
         override fun onIntent(intent: SettingsIntent) {
-            viewModelScope.launch {
-                try {
-                    save(intent)
-                } catch (_: IOException) {
-                    // The write failed (a full disk, say). The screen shows the saved values, so the
-                    // old choice stays selected and the user can try again.
-                }
+            when (intent) {
+                is SettingsIntent.ThemeChosen -> save { setTheme(intent.theme) }
+                is SettingsIntent.AccentChosen -> save { setAccent(intent.accent) }
+                is SettingsIntent.LayoutPinChosen -> save { setLayoutPin(intent.orientation, intent.pin) }
+                is SettingsIntent.FaceButtonsChosen -> save { setFaceButtons(intent.faceButtons) }
+                is SettingsIntent.TrashRetentionChosen -> save { setTrashRetention(intent.days) }
+                is SettingsIntent.SaveErrorShown -> emit(SettingsResult.SaveErrorCleared(intent.number))
             }
         }
 
-        private suspend fun save(intent: SettingsIntent) {
-            when (intent) {
-                is SettingsIntent.ThemeChosen -> setTheme(intent.theme)
-                is SettingsIntent.AccentChosen -> setAccent(intent.accent)
-                is SettingsIntent.LayoutPinChosen -> setLayoutPin(intent.orientation, intent.pin)
-                is SettingsIntent.FaceButtonsChosen -> setFaceButtons(intent.faceButtons)
-                is SettingsIntent.TrashRetentionChosen -> setTrashRetention(intent.days)
+        private fun save(write: suspend () -> Unit) {
+            viewModelScope.launch {
+                try {
+                    write()
+                } catch (_: IOException) {
+                    // The screen shows the saved values, so the old choice stays selected and the user can try again.
+                    emit(SettingsResult.SaveFailed)
+                }
             }
         }
     }

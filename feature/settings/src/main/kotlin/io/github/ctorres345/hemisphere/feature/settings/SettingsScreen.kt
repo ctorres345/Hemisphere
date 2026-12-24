@@ -19,18 +19,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -39,12 +44,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 import io.github.ctorres345.hemisphere.core.input.FaceButtonLayoutResolver
 import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
 import io.github.ctorres345.hemisphere.core.model.FaceButtons
@@ -90,11 +97,15 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbars = remember { SnackbarHostState() }
+    ShowSaveError(state.saveFailed, snackbars, onIntent)
+    var snackbarHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         // A handheld's wide screen: the Dual top bar, and more room at the sides (prototype `.dev.handheld`).
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
             topBar = { SettingsTopBar(wide, onBack) },
+            snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.onSizeChanged { snackbarHeight = it.height }) },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
             Column(
@@ -102,6 +113,8 @@ fun SettingsScreen(
                     .padding(padding)
                     .consumeWindowInsets(padding)
                     .fillMaxSize()
+                    // The list ends above the snackbar, so its last rows can still be reached.
+                    .padding(bottom = with(LocalDensity.current) { snackbarHeight.toDp() })
                     .verticalScroll(rememberScrollState())
                     .then(if (wide) Modifier.padding(horizontal = HemisphereSpacing.xl) else Modifier)
                     .padding(bottom = HemisphereSpacing.l),
@@ -110,6 +123,21 @@ fun SettingsScreen(
                 state.settings?.let { SettingsSections(it, device, onIntent) }
             }
         }
+    }
+}
+
+/** Tells the user that a choice was not saved, once per failed save, and the ViewModel when it is done. */
+@Composable
+private fun ShowSaveError(
+    saveFailed: Int?,
+    snackbars: SnackbarHostState,
+    onIntent: (SettingsIntent) -> Unit,
+) {
+    val number = saveFailed ?: return
+    val text = stringResource(R.string.settings_save_failed)
+    val currentOnIntent by rememberUpdatedState(onIntent)
+    LaunchedEffect(number) {
+        snackbars.showOnce(text) { currentOnIntent(SettingsIntent.SaveErrorShown(number)) }
     }
 }
 

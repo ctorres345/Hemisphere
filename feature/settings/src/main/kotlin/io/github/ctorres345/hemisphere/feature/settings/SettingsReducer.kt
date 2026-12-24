@@ -6,5 +6,16 @@ fun reduce(
     result: SettingsResult,
 ): SettingsUiState =
     when (result) {
-        is SettingsResult.SettingsLoaded -> state.copy(settings = result.settings)
+        is SettingsResult.SettingsLoaded -> {
+            state.copy(settings = result.settings)
+        }
+
+        SettingsResult.SaveFailed -> {
+            val number = state.failedSaves + 1
+            state.copy(saveFailed = number, failedSaves = number)
+        }
+
+        is SettingsResult.SaveErrorCleared -> {
+            if (state.saveFailed == result.number) state.copy(saveFailed = null) else state
+        }
     }

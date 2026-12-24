@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -57,6 +58,42 @@ class SettingsViewModelTest {
                     layoutPinLandscape = LayoutPin.Dual,
                 )
             assertEquals(expected, viewModel.state.value.settings)
+        }
+
+    @Test
+    fun `a failed save reports it once`() =
+        runTest(main.dispatcher) {
+            val saved = Settings(theme = ThemeSetting.Dark)
+            val repository = FakeSettingsRepository(saved).apply { failWrites = true }
+            val viewModel = viewModel(repository)
+
+            viewModel.onIntent(SettingsIntent.ThemeChosen(ThemeSetting.AMOLED))
+
+            val failed = checkNotNull(viewModel.state.value.saveFailed)
+            assertEquals(saved, viewModel.state.value.settings)
+
+            viewModel.onIntent(SettingsIntent.SaveErrorShown(failed))
+
+            assertNull(viewModel.state.value.saveFailed)
+            assertEquals(saved, viewModel.state.value.settings)
+        }
+
+    @Test
+    fun `every kind of choice reports a failed save`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel(FakeSettingsRepository().apply { failWrites = true })
+            val choices =
+                listOf(
+                    SettingsIntent.ThemeChosen(ThemeSetting.AMOLED),
+                    SettingsIntent.AccentChosen(Accent.Teal),
+                    SettingsIntent.LayoutPinChosen(Orientation.Landscape, LayoutPin.Dual),
+                    SettingsIntent.FaceButtonsChosen(FaceButtons.Xbox),
+                    SettingsIntent.TrashRetentionChosen(90),
+                )
+
+            choices.forEach(viewModel::onIntent)
+
+            assertEquals(choices.size, viewModel.state.value.failedSaves)
         }
 
     private fun viewModel(repository: FakeSettingsRepository) =
