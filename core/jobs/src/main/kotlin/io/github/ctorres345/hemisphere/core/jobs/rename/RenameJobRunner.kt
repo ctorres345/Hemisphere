@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
+import io.github.ctorres345.hemisphere.core.jobs.trash.entries
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoProblem
 import io.github.ctorres345.hemisphere.core.jobs.undo.left
 import io.github.ctorres345.hemisphere.core.jobs.undo.problemAt
@@ -38,9 +39,10 @@ import javax.inject.Inject
  * Renames the request's one root to its `newName` (architecture §4 "Rename"). A short job: it runs
  * at once, holding its volume's job lock so the mount scan never sees it half done.
  *
- * A case-only rename (`a.txt` to `A.txt` on a case-insensitive volume) goes through the temp name
+ * A case-only rename (`a.txt` to `A.txt` on a volume that folds case) goes through the temp name
  * `.hemisphere-rename-<job>`, because some file systems ignore a rename that only changes case. The
- * temp path is saved before the first step and again as the provider returned it, so a kill
+ * volume's limits may not say that it folds case (Android's internal storage), so the volume is asked
+ * too. The temp path is saved before the first step and again as the provider returned it, so a kill
  * between the steps can be finished from the cursor (see [RenameRecovery]). Once the temp path is
  * saved, both steps run even if the job is being stopped, and so does a resumed job's finish, so a
  * pause never leaves the file hidden.
@@ -79,7 +81,7 @@ internal class RenameJobRunner
             InternalEntries.checkName(newName, limits)?.fail()
             val undoId = job.request.undoId
             if (undoId != null) stopIfChanged(provider, entry, undoId)
-            if (isCaseOnly(entry, newName, limits)) {
+            if (provider.changesOnlyCase(entry, newName, limits)) {
                 locks.withVolumes(setOf(entry.volume)) { RenameSteps(job, provider, entry, newName).throughTemp() }
             } else if (undoId != null) {
                 val steps = RenameSteps(job, provider, entry, newName)
@@ -175,17 +177,32 @@ internal class RenameJobRunner
         }
     }
 
-/** Whether renaming [entry] to [newName] only changes the case: same key on this volume, other text. */
-internal fun isCaseOnly(
+/**
+ * Whether renaming [entry] to [newName] gives the same entry other letter case. [limits] may say that a
+ * volume keeps case apart when it does not, so there the volume is asked: it folds case when it finds
+ * an entry under [newName] that the folder does not list.
+ */
+private suspend fun FileSystemProvider.changesOnlyCase(
     entry: FsPath,
     newName: String,
     limits: VolumeLimits,
 ): Boolean {
-    val old = entry.name ?: return false
-    return old != newName &&
-        EntryKey.of(entry.volume, listOf(old), limits.caseInsensitive) ==
-        EntryKey.of(entry.volume, listOf(newName), limits.caseInsensitive)
+    val old = entry.name
+    val sameLetters =
+        old != null && old != newName &&
+            EntryKey.of(entry.volume, listOf(old), true) == EntryKey.of(entry.volume, listOf(newName), true)
+    return sameLetters &&
+        (
+            limits.caseInsensitive ||
+                (stat(entry.parent().child(newName)) is FsResult.Ok && lacks(entry.parent(), newName))
+        )
 }
+
+/** Whether [folder] can be listed and no entry in it has exactly this [name]. */
+private suspend fun FileSystemProvider.lacks(
+    folder: FsPath,
+    name: String,
+): Boolean = entries(folder, missingIsEmpty = false)?.none { it.name == name } == true
 
 private class RenameSteps(
     private val job: JobContext,
@@ -255,14 +272,15 @@ private class RenameSteps(
     }
 
     /**
-     * Renames the temp to the new name. If that fails, or the provider kept another name, the entry
-     * gets its old name back and the saved temp path is cleared, so the file is not left hidden.
+     * Renames the temp to the new name, then reads the folder, as a provider may report the name it was
+     * asked for. If the rename fails, or the entry has another name, the entry gets its old name back and
+     * the saved temp path is cleared, so the file is not left hidden.
      */
     private suspend fun second(temp: FsPath) {
         when (val renamed = provider.rename(temp, newName)) {
             is FsResult.Ok -> {
                 val now = temp.parent().child(renamed.value.name, renamed.value.ref)
-                if (renamed.value.name == newName) {
+                if (renamed.value.name == newName && !provider.lacks(temp.parent(), newName)) {
                     done(now, renamed.value)
                 } else {
                     restore(now)

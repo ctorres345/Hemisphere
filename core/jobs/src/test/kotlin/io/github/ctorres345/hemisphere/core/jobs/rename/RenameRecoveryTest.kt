@@ -56,6 +56,21 @@ class RenameRecoveryTest {
         }
 
     @Test
+    fun `a killed rename finishes on a volume that folds case without saying so`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(foldsUnannounced = true)
+            val temp = kit.root.child(".hemisphere-rename-1")
+            kit.memory.putFile(temp, DATA)
+            val id = kit.savedRename(kit.rename(entry, "A.txt"), JobStatus.Running, temp)
+
+            kit.recovery.onMount(RenameTestKit.VOLUME)
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
+        }
+
+    @Test
     fun `a rename killed before its first step starts again on the next mount`() =
         runBlocking<Unit> {
             kit.memory.putFile(entry, DATA)

@@ -1,7 +1,9 @@
 package io.github.ctorres345.hemisphere.core.jobs.rename
 
+import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameTestKit.Companion.DATA
+import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -48,6 +50,54 @@ class CaseRenameTest {
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("A.txt"), kit.names())
             assertEquals(1, kit.provider.renames)
+        }
+
+    @Test
+    fun `a case-only rename works on a volume that folds case without saying so`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(foldsUnannounced = true)
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.memory.putFile(kit.root.child("roms").child("b.txt"), DATA)
+
+            val file = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+            assertEquals(JobStatus.Done, kit.awaitEnd(file))
+            val folder = kit.queue.enqueue(kit.rename(kit.root.child("roms"), "ROMs")).id()
+            assertEquals(JobStatus.Done, kit.awaitEnd(folder))
+
+            assertEquals(listOf("A.txt", "ROMs"), kit.names())
+            assertArrayEquals(DATA, kit.memory.bytesOf(kit.root.child("ROMs").child("b.txt")))
+        }
+
+    @Test
+    fun `another file with the same letters is a conflict on a case-sensitive volume`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(caseInsensitive = false)
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.memory.putFile(kit.root.child("A.txt"), byteArrayOf(9))
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+            kit.queue.answer(id, ConflictChoice.Skip)
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt", "a.txt"), kit.names())
+            assertEquals(0, kit.provider.renames)
+        }
+
+    @Test
+    fun `a new name that the folder does not list fails the rename and puts the old name back`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.provider.keepNameOnce = "a.TXT"
+            kit.provider.hidesKeptName = true
+            kit.provider.ignoreCaseOnly = false
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("a.txt"), kit.names())
+            assertEquals(null, kit.jobs.row(id).tempPath)
         }
 
     @Test
