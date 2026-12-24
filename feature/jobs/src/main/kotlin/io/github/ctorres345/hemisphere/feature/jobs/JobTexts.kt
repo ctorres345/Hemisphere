@@ -31,9 +31,17 @@ internal fun FsError?.messageRes(): Int =
 /** What TalkBack says when the job starts, ends or needs the user. */
 internal fun ObservedJob.announcement(context: Context): String {
     val title = state.title(context)
-    val state = if (state.status == JobStatus.Failed) R.string.queue_failed else needText
-    return if (state == null) title else context.getString(R.string.queue_announcement, title, context.getString(state))
+    val news = if (state.hasFailures) state.failedText(context) else needText?.let(context::getString)
+    return if (news == null) title else context.getString(R.string.queue_announcement, title, news)
 }
+
+/** "Failed", or "3 items failed" when the job did the rest. */
+internal fun JobState.failedText(context: Context): String =
+    if (status == JobStatus.Failed) {
+        context.getString(R.string.queue_failed)
+    } else {
+        context.resources.getQuantityString(R.plurals.queue_items_failed, itemsFailed, itemsFailed)
+    }
 
 /** What the job waits for from the user, or null. */
 @get:StringRes

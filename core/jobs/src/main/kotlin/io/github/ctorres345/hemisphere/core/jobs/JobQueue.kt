@@ -82,6 +82,12 @@ interface JobQueue {
     suspend fun undo(id: JobId): EnqueueResult?
 
     /**
+     * Saves that the user was shown that jobs [ids] failed, or left items out ([JobState.failureSeen]), so that no
+     * later run of the app shows them as news. A job without failures is left as it is.
+     */
+    suspend fun markFailuresSeen(ids: Set<JobId>)
+
+    /**
      * Removes Done, Failed and Cancelled jobs and their records. Undo rows are kept, and so is a
      * finished rename whose temp path is still saved: it is the only record of a hidden file, so it
      * stays until the mount scan settles it. So does a finished copy or move whose temp file is still

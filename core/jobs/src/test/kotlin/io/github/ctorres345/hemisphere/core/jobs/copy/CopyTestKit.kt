@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeout
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -188,6 +189,22 @@ internal class TestProvider(
     }
 
     @Volatile var claimsFreeSpace = false
+
+    /** Every `syncFolder` and `delete` in the order they came, as `"sync <path>"` and `"delete <path>"`. */
+    val syncsAndDeletes: MutableList<String> = CopyOnWriteArrayList()
+
+    /** What every `syncFolder` answers instead of syncing. */
+    @Volatile var syncError: FsError? = null
+
+    override suspend fun syncFolder(path: FsPath): FsResult<Unit> {
+        syncsAndDeletes += "sync $path"
+        return syncError?.let { FsResult.Err(it) } ?: inner.syncFolder(path)
+    }
+
+    override suspend fun delete(path: FsPath): FsResult<Unit> {
+        syncsAndDeletes += "delete $path"
+        return inner.delete(path)
+    }
 
     override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> =
         if (claimsFreeSpace) FsResult.Ok(Long.MAX_VALUE) else inner.freeSpace(volume)

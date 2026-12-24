@@ -318,6 +318,21 @@ internal class LocalProvider(
             }
         }
 
+    /**
+     * One `fsync` of the folder, through a read-only channel on it. A file system that cannot sync a folder
+     * (`EINVAL`) has nothing to wait for: `Ok`.
+     */
+    override suspend fun syncFolder(path: FsPath): FsResult<Unit> =
+        io {
+            resolve(path).andThen { folder ->
+                if (!Files.isDirectory(folder)) return@andThen notFound()
+                FileChannel.open(folder, StandardOpenOption.READ).use { channel ->
+                    syncIfSupported { channel.force(true) }
+                }
+                FsResult.Ok(Unit)
+            }
+        }
+
     override suspend fun isLink(path: FsPath): Boolean =
         (io { resolve(path).andThen { FsResult.Ok(Files.isSymbolicLink(it)) } } as? FsResult.Ok)?.value == true
 

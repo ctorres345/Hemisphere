@@ -23,6 +23,26 @@
         <item quantity="one">%1$d operation. Waiting for answer. Open question</item>
         <item quantity="other">%1$d operations. Waiting for answer. Open question</item>
     </plurals>
+    <!-- Operations that failed, on the progress chip: "1 failed", also after how far the others are. -->
+    <plurals name="queue_chip_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <!-- Read by TalkBack on the progress chip once nothing runs any more. -->
+    <plurals name="queue_chip_label_failed">
+        <item quantity="one">%1$d operation failed. Open queue</item>
+        <item quantity="other">%1$d operations failed. Open queue</item>
+    </plurals>
+    <!-- %2$s is a whole sentence: "There is not enough space." -->
+    <plurals name="queue_chip_label_failed_why">
+        <item quantity="one">%1$d operation failed. %2$s Open queue</item>
+        <item quantity="other">%1$d operations failed. %2$s Open queue</item>
+    </plurals>
+    <!-- %2$s is what the chip says about the running ones: "2 operations, 46 percent. Open queue". -->
+    <plurals name="queue_chip_label_and_failed">
+        <item quantity="one">%1$d operation failed. %2$s</item>
+        <item quantity="other">%1$d operations failed. %2$s</item>
+    </plurals>
     <plurals name="queue_copy">
         <item quantity="one">Copying %1$d item</item>
         <item quantity="other">Copying %1$d items</item>
@@ -109,6 +129,11 @@
     <string name="queue_paused">Paused</string>
     <string name="queue_finished">Finished</string>
     <string name="queue_failed">Failed</string>
+    <!-- The operation did the rest of its items. -->
+    <plurals name="queue_items_failed">
+        <item quantity="one">%1$d item failed</item>
+        <item quantity="other">%1$d items failed</item>
+    </plurals>
     <string name="queue_error_not_found">The files are not there any more.</string>
     <string name="queue_error_access_denied">Hemisphere can\'t change files in this folder.</string>
     <string name="queue_error_no_space">There is not enough space.</string>

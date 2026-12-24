@@ -5,6 +5,11 @@ Usage:
   session_report.py decide KEY --decision T --why T --rejected T --evidence POINTER --result T
                     [--supersedes ID] [--lesson T] [--held REASON] [--unverified T] [--term "word: meaning"]
                     [--adr TITLE] [--name N [--new]] [--date YYYY-MM-DD]
+  session_report.py finding KEY --round N --kind full|delta --reviewer AGENT --id ID --severity high|med|low
+                    --confidence 0-100|none --class SLUG --problem T
+                    --outcome fixed|rejected|follow-up|note|open [--reason T]
+  session_report.py finding KEY --round N --kind full|delta --reviewer AGENT --none
+  session_report.py findings-table KEY
   session_report.py render [--name N] [--date YYYY-MM-DD] [--prs FILE] [--proofs FILE]
   session_report.py watch add --slug S --ticket KEY --evidence POINTER --note T [--harness | --project] [--new]
                     [--date YYYY-MM-DD]
@@ -26,7 +31,18 @@ unless it gives its own: only Cesar releases a held door. --evidence is a pointe
 INCONCLUSIVE). --adr TITLE flags a decision that meets the ADR bar (the delete-comments skill states it); the
 review loop's ADR step turns it into docs/adr/NNNN-<slug>.md. A held entry, or a correction of one, gets no --adr.
 A refused `decide` names every bad field and the key at once, with one example line.
-`render` warns on stderr when a SHA or path does not resolve; PRs and URLs are not checked.
+`decide` refuses a SHA or path that does not resolve (NFX-202): a file must exist (from the repo root, absolute or
+~), and a SHA must be a commit on a remote branch when the repo has a remote, since an unpushed one is gone after an
+amend. PRs and URLs are not checked. `render` checks again: it still writes the report, names each dead pointer on
+stderr and exits 3, unless a later entry supersedes that one.
+
+`finding` appends what became of one review finding to findings.jsonl in the ticket's report folder, or with --none
+a round that found nothing (NFX-344), so rounds can be judged from records. --reason is needed unless the outcome is
+fixed; it and --problem are your own words and never quote code. --class is the kind of mistake, a kebab slug. IDs are
+kept as reported and entries are never merged. `render` does not read it.
+
+`findings-table` prints that log as the Markdown table for the PR body (NFX-202), so a retro needs no transcript: one
+row per finding, with a `Correction:` entry in place of the one it corrects. It writes no file.
 
 `watch` keeps the watch-item ledger (NFX-272), so a retro counts a mistake across tickets and projects. Rows go
 to <root>/<project>/watch.jsonl (--project) or the literal <root>/NousFX/watch.jsonl (--harness: the fix belongs
@@ -38,7 +54,7 @@ and its first note as its meaning; 2 or more is a `class`, harness slugs countin
 --prs FILE is a JSON list of {number, url, title, state}; without it `render` asks `gh pr list`.
 --proofs FILE is pasted into the report as is (for example the proof table).
 
-Exit 0 done, 1 other error, 2 refused input (nothing written).
+Exit 0 done, 1 other error, 2 refused input (nothing written), 3 report written but evidence does not resolve.
 """
 import argparse
 import datetime
@@ -68,7 +84,7 @@ SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 PR_RE = re.compile(r"^#[1-9][0-9]*$")
 URL_RE = re.compile(r"^https?://\S+$")
 EXAMPLE = ('session_report.py decide NFX-191 --decision "Use JSONL" --why "Appending is crash safe" '
-           '--rejected "One JSON file" --evidence scripts/report.py:40 --result "tests green"')
+           '--rejected "One JSON file" --evidence "#37" --result "tests green"')
 
 
 def die(message, code=1):
@@ -153,6 +169,11 @@ def append_line(path, line):
         os.close(fd)
 
 
+def findings_only(folder):
+    names = set(os.listdir(folder)) if os.path.isdir(folder) else set()
+    return "findings.jsonl" in names and not names & {"decisions.jsonl", "report.md"}
+
+
 def report_dir(args, repo, key=None, guess=None, refuse_unknown=False):
     parent = os.path.join(report_root(), project_name(repo) or "project", "reports")
     refuse_inside_checkout(parent, repo)
@@ -160,6 +181,8 @@ def report_dir(args, repo, key=None, guess=None, refuse_unknown=False):
     if not args.date:  # a name keeps one folder across days: the newest one made for it
         for candidate in (name, guess):  # guess: render's ticket key from the branch, tried only with no name
             same = dated_folders(parent, candidate) if candidate else []
+            if not name:
+                same = [d for d in same if not findings_only(os.path.join(parent, d))]
             if same:
                 return os.path.join(parent, same[-1])
             if name:
@@ -168,7 +191,8 @@ def report_dir(args, repo, key=None, guess=None, refuse_unknown=False):
     if not DATE_RE.match(date):
         die("--date must look like 2026-11-19.", 2)
     if not name:  # render: take the one report of that date
-        found = sorted(d for d in os.listdir(parent) if d.startswith(date + "-")) if os.path.isdir(parent) else []
+        found = sorted(d for d in os.listdir(parent) if d.startswith(date + "-")
+                       and not findings_only(os.path.join(parent, d))) if os.path.isdir(parent) else []
         if len(found) != 1:
             die("%d reports for %s; pass --name." % (len(found), date), 2)
         name = found[0][len(date) + 1:]
@@ -194,13 +218,20 @@ def cmd_decide(args):
         problems.append("--adr is empty: give the ADR's title, or leave the flag out.")
     if entry["held"] and entry["adr"]:
         problems.append("--held with --adr: a held door is not decided yet, so it gets no ADR.")
-    problems += [p for p in [evidence_problem(entry["evidence"])] if p]
+    prose = evidence_problem(entry["evidence"])
+    problems += [prose] if prose else []
+    repo = repo_paths()
     if any(has_secret(v) for v in list(entry.values()) + [args.name or ""]):
         problems.append("a value looks like a secret. Nothing was written.")
+    elif entry["evidence"] and not prose:
+        dead = unresolved(entry["evidence"], repo[0] or os.getcwd(), pushed=True)
+        if dead:
+            problems.append("--evidence %s does not resolve: %s. Use a file:line from the repo root, an absolute path, "
+                            "#PR, a URL or a pushed commit." % (entry["evidence"], dead))
     if problems:
         die("\n".join(problems + ["A decision needs what, why, the alternative you rejected, evidence and a result.",
                                   "Example: " + EXAMPLE]), 2)
-    directory = report_dir(args, repo_paths(), args.key,
+    directory = report_dir(args, repo, args.key,
                            refuse_unknown=bool(args.name and args.name != args.key and not args.new))
     existing, lines, _bad = read_log(directory)
     ids = {e["id"] for e in existing}
@@ -225,6 +256,125 @@ def cmd_decide(args):
     path = os.path.join(directory, "decisions.jsonl")
     append_line(path, json.dumps(entry, ensure_ascii=False))
     print(path)
+    return 0
+
+
+KINDS = ("full", "delta")
+SEVERITIES = ("high", "med", "low")
+OUTCOMES = ("fixed", "rejected", "follow-up", "note", "open")
+NONE_REFUSES = ("id", "severity", "confidence", "class", "problem", "outcome", "reason")
+FINDING_EXAMPLE = ('session_report.py finding NFX-344 --round 2 --kind full --reviewer reviewer-high --id=\'H1\' '
+                   '--severity high --confidence 85 --class missing-guard --problem=\'An empty list crashes the parser\' '
+                   '--outcome rejected --reason=\'The caller already checks it\'')
+
+
+def finding_problems(key, values, none):
+    """The refusal line for each bad field. A value is never echoed: it may be a secret."""
+    problems = []
+    if not KEY_RE.match(key):
+        problems.append("KEY is not a ticket key like NFX-344.")
+    if not re.fullmatch(r"[1-9][0-9]?", values["round"]):
+        problems.append("--round is a whole number from 1 to 99.")
+    if values["kind"] not in KINDS:
+        problems.append("--kind is one of: %s." % ", ".join(KINDS))
+    if not SLUG_RE.match(values["reviewer"]) or len(values["reviewer"]) > 64:
+        problems.append("--reviewer is the agent's name in kebab case, at most 64 characters.")
+    if none:
+        problems += ["--none logs a round with no findings, so it takes no --%s." % f for f in NONE_REFUSES if values[f]]
+        return problems
+    if not re.fullmatch(r"[^\s`]{1,128}", values["id"]) or not values["id"].isprintable():
+        problems.append("--id is the finding's ID as reported: at most 128 characters, no spaces or backticks.")
+    if values["severity"] not in SEVERITIES:
+        problems.append("--severity is one of: %s." % ", ".join(SEVERITIES))
+    if not re.fullmatch(r"[0-9]{1,2}|100|none", values["confidence"]):
+        problems.append("--confidence is a whole number from 0 to 100, or none when the source gives none.")
+    if not SLUG_RE.match(values["class"]) or len(values["class"]) > 64:
+        problems.append("--class is the kind of mistake in kebab case, at most 64 characters.")
+    if not values["problem"]:
+        problems.append("--problem is empty: say in one line what is wrong.")
+    if values["outcome"] not in OUTCOMES:
+        problems.append("--outcome is one of: %s." % ", ".join(OUTCOMES))
+    reason = values["reason"]
+    if not reason and values["outcome"] != "fixed":
+        problems.append("--reason is empty: every outcome but fixed needs one.")
+    for field in ("problem", "reason"):
+        if len(values[field]) > 300 or "`" in values[field] or not values[field].isprintable():
+            problems.append("--%s is one printable line of at most 300 characters, with no backticks: never quote code."
+                            % field)
+    return problems
+
+
+def cmd_finding(args):
+    key = (args.key or "").strip()
+    values = {f: (getattr(args, f) or "").strip() for f in ("round", "kind", "reviewer") + NONE_REFUSES}
+    problems = finding_problems(key, values, args.none)
+    if any(has_secret(v) for v in [key] + list(values.values())):
+        problems.append("a value looks like a secret. Nothing was written.")
+    refuse(problems, "Example: " + FINDING_EXAMPLE)
+    entry = dict(key=key, time=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                 round=int(values["round"]), kind=values["kind"], reviewer=values["reviewer"],
+                 id=values["id"] or None, severity=values["severity"] or None,
+                 confidence=int(values["confidence"]) if values["confidence"].isdigit() else None,
+                 **{"class": values["class"] or None}, problem=values["problem"],
+                 outcome=values["outcome"] or "none", reason=values["reason"])
+    try:
+        path = os.path.join(report_dir(args, repo_paths(), key), "findings.jsonl")
+        append_line(path, json.dumps(entry, ensure_ascii=False))
+    except OSError as e:
+        die("the finding was not logged: %s" % e)
+    print(path)
+    return 0
+
+
+def final_findings(rows):
+    """The finding entries in log order, each `Correction:` in the place of the newest one it matches: with the same
+    problem if there is one, since two bugs can share an ID."""
+    def same(row):
+        return tuple(row.get(f) for f in ("round", "kind", "reviewer", "id"))
+    out = []
+    for row in rows:
+        at = [i for i, old in enumerate(out) if same(old) == same(row)]
+        at = [i for i in at if out[i].get("problem") == row.get("problem")] or at
+        if at and str(row.get("reason")).startswith("Correction:"):
+            out[at[-1]] = row
+        else:
+            out.append(row)
+    return out
+
+
+def table_cell(value, code=False):
+    """One cell of the PR table. `code` is for free text: in a code span nothing pings, links or closes an issue.
+    A backslash is literal there, so cell()'s doubling would show; one right before a pipe would undo its escape."""
+    text = re.sub(r"\s+", " ", str(value or "")).strip()
+    if has_secret(text):
+        text = REDACTED
+    text = text.replace("`", "'").replace("\\|", "\\ |").replace("|", "\\|")
+    return "`%s`" % text if code and text else text or "-"
+
+
+def cmd_findings_table(args):
+    if not KEY_RE.match(args.key):
+        die("KEY is not a ticket key like NFX-344.", 2)
+    path = os.path.join(report_dir(args, repo_paths(), args.key), "findings.jsonl")
+    rows = list(read_jsonl(path))
+    if not rows:
+        die("no findings log for %s (%s)." % (args.key, path))
+    good = [r for r in rows if isinstance(r, dict) and r.get("outcome")]
+    found = final_findings([r for r in good if r["outcome"] != "none"])
+    out = ["## Review findings"]
+    if found:
+        out += ["| ID | severity | class | problem | disposition |", "| --- | --- | --- | --- | --- |"]
+        out += ["| %s | %s | %s | %s | %s |" % (
+            table_cell(r.get("id"), code=True), table_cell(r.get("severity")), table_cell(r.get("class")),
+            table_cell(r.get("problem"), code=True), table_cell(r["outcome"])) for r in found]
+    elif good:
+        out.append("No findings in %d logged reviewer call%s." % (len(good), "" if len(good) == 1 else "s"))
+    bad = len(rows) - len(good)
+    if bad:
+        out += ["", "%d unreadable log line%s skipped: this table may miss findings."
+                % (bad, " was" if bad == 1 else "s were")]
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("\n".join(out))
     return 0
 
 
@@ -266,18 +416,27 @@ def current_entries(entries):
     return [e for e in entries if e["id"] not in replaced]
 
 
-def unresolved(evidence, top):
-    """True when a SHA or path named by `evidence` is not there. PRs and URLs are not checked."""
+def unresolved(evidence, top, pushed=False):
+    """Why the SHA or path named by `evidence` is not there, or None. PRs and URLs are not checked. With `pushed`, a
+    commit must also be on a remote branch, if the repo has a remote."""
     if PR_RE.match(evidence) or URL_RE.match(evidence):
-        return False
-    if SHA_RE.match(evidence):
-        try:
-            return subprocess.run(["git", "cat-file", "-e", evidence + "^{commit}"], cwd=top,
-                                  capture_output=True, timeout=60).returncode != 0
-        except (OSError, subprocess.TimeoutExpired):
-            return True
-    path = re.sub(r":\d+(-\d+)?$", "", evidence)
-    return not os.path.exists(os.path.join(top, path))
+        return None
+    if not SHA_RE.match(evidence):
+        path = os.path.expanduser(re.sub(r":\d+(-\d+)?$", "", evidence))
+        return None if path and os.path.exists(os.path.join(top, path)) else "no such file"
+
+    def git(*args):
+        r = subprocess.run(["git", *args], cwd=top, capture_output=True, text=True, timeout=60)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    try:
+        if not git("rev-parse", "--verify", "--quiet", evidence + "^{commit}"):
+            kind = git("cat-file", "-t", evidence)
+            return "it is a %s, not a commit (a review gate stamp is a tree)" % kind if kind else "no such commit"
+        if pushed and git("remote") and not git("branch", "-r", "--contains", evidence):
+            return "no remote branch this clone tracks has the commit (push it, or name the #PR)"
+    except (OSError, subprocess.TimeoutExpired):
+        return "git did not answer"
+    return None
 
 
 def cell(text):
@@ -352,6 +511,7 @@ def cmd_render(args):
         out += ["| PR | title | state |", "| --- | --- | --- |"]
         out += ["| [#%s](%s) | %s | %s |" % (p.get("number"), p.get("url"), cell(p.get("title")), cell(p.get("state")))
                 for p in prs]
+    dead_ends = 0
     out += ["", "## Decisions"]
     if bad:
         out += ["%d unreadable log lines were skipped; the report may be missing decisions." % bad, ""]
@@ -362,14 +522,18 @@ def cmd_render(args):
         out += ["| id | ticket | decision | why | rejected alternative | evidence | result | lesson |",
                 "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for e in entries:
-            bad = e["evidence"] != REDACTED and unresolved(e["evidence"], top)
-            if bad:
-                print("Warning: entry %s evidence does not resolve: %s" % (e["id"], e["evidence"]), file=sys.stderr)
+            dead = None if e["evidence"] == REDACTED else unresolved(e["evidence"], top)
+            if dead and e["id"] not in replaced:
+                dead_ends += 1
+                repeat = " ".join("--" + f for f in ("lesson", "unverified", "term", "adr") if e.get(f))
+                print("Error: entry %s evidence does not resolve: %s (%s)%s" % (
+                    e["id"], e["evidence"], dead, ". Its correction must repeat %s" % repeat if repeat else ""),
+                    file=sys.stderr)
             ident = str(e["id"]) + (" (replaces %s)" % e["supersedes"] if e.get("supersedes") else "")
             result = cell(e["result"]) + (" (superseded by %s)" % replaced[e["id"]] if e["id"] in replaced else "")
             out.append("| %s | %s | %s | %s | %s | `%s`%s | %s | %s |" % (
                 ident, e["key"], cell(e["decision"]), cell(e["why"]), cell(e["rejected"]), cell(e["evidence"]),
-                " (unresolved)" if bad else "", result, cell(e.get("lesson"))))
+                " (unresolved)" if dead else "", result, cell(e.get("lesson"))))
     current = current_entries(entries)  # a replaced entry stays only in the table
     out += ["", "## Held for Cesar (one-way doors)"]
     held = [e for e in current if e.get("held")]
@@ -394,7 +558,12 @@ def cmd_render(args):
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     print(path)
+    if dead_ends:
+        print("Correct each one: `decide` the same decision again with --supersedes <entry> and evidence that resolves. "
+              "Only --held carries over: a flag you leave out is gone from the report.", file=sys.stderr)
+        return 3
     return 0
+
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 HARNESS_LEDGER_DIR = "NousFX"
@@ -648,6 +817,17 @@ def main():
     for field in FIELDS:
         d.add_argument("--" + field)
     d.set_defaults(func=cmd_decide)
+    f = sub.add_parser("finding", formatter_class=argparse.RawDescriptionHelpFormatter, description=(
+        "Append what became of one review finding, or with --none a round that found nothing.\n"
+        "A refusal names every bad field at once and writes nothing.\n\nExample:\n  " + FINDING_EXAMPLE))
+    f.add_argument("key", nargs="?")  # and no choices or types below: argparse stops at the first bad field
+    for field in ("round", "kind", "reviewer") + NONE_REFUSES:
+        f.add_argument("--" + field, nargs="?")
+    f.add_argument("--none", action="store_true", help="the round had no findings")
+    f.set_defaults(func=cmd_finding, name=None, date=None)
+    t = sub.add_parser("findings-table", description="Print the ticket's findings log as the table for the PR body.")
+    t.add_argument("key")
+    t.set_defaults(func=cmd_findings_table, name=None, date=None)
     r = sub.add_parser("render")
     r.set_defaults(func=cmd_render)
     r.add_argument("--prs")
