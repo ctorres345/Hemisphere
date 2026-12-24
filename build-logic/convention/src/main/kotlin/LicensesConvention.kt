@@ -5,6 +5,7 @@ import com.mikepenz.aboutlibraries.plugin.StrictMode
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.provider.Provider
@@ -71,18 +72,23 @@ internal fun Project.configureLicenses() {
     }
 }
 
-/** `group:name:version` of every library file on [classpath], to the `group:name` it may be listed under. */
+/**
+ * `group:name:version` of every library file on [classpath], to the `group:name` it may be listed under. A file
+ * that is no Maven library (`files("x.jar")`) keeps its file name, so the check reports it.
+ */
 private fun shippedLibraries(classpath: Configuration): Provider<Map<String, String>> {
     val publishedAs = classpath.incoming.resolutionResult.rootComponent.map(::publishedAs)
     val files =
         classpath.incoming
-            .artifactView { componentFilter { it is ModuleComponentIdentifier } }
+            .artifactView { componentFilter { it !is ProjectComponentIdentifier } }
             .artifacts.resolvedArtifacts
     return files.zip(publishedAs) { artifacts, names ->
         artifacts
             .map { it.id.componentIdentifier }
-            .filterIsInstance<ModuleComponentIdentifier>()
-            .associate { "${it.group}:${it.module}:${it.version}" to (names[it.moduleId] ?: it.moduleId) }
+            .associate { id ->
+                val listedAs = (id as? ModuleComponentIdentifier)?.moduleId ?: id.displayName
+                id.displayName to (names[listedAs] ?: listedAs)
+            }
     }
 }
 

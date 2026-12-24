@@ -25,6 +25,26 @@ class LicenseTextTest {
     }
 
     @Test
+    fun `list items stay apart`() {
+        val text =
+            """
+            |    * Redistributions of source code must retain the above copyright
+            |notice, this list of conditions and the following disclaimer.
+            |    * Redistributions in binary form must reproduce the above
+            |copyright notice.
+            """.trimMargin()
+
+        assertEquals(
+            listOf(
+                "* Redistributions of source code must retain the above copyright notice, " +
+                    "this list of conditions and the following disclaimer.\n" +
+                    "* Redistributions in binary form must reproduce the above copyright notice.",
+            ),
+            licenseParagraphs(text),
+        )
+    }
+
+    @Test
     fun `the lines of a title stay apart`() {
         assertEquals(
             listOf("GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007"),

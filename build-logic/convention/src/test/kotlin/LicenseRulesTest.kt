@@ -32,6 +32,11 @@ class LicenseRulesTest {
     }
 
     @Test
+    fun `a local file is a problem`() {
+        assertEquals(listOf("local.jar ships but is not listed."), LicenseRules.problems(mapOf("local.jar" to "local.jar"), listing("g:a:1.0")))
+    }
+
+    @Test
     fun `a license without a text is a problem`() {
         assertEquals(
             listOf("Apache-2.0 has no text. Add config/aboutlibraries/licenses/Apache-2.0.json."),

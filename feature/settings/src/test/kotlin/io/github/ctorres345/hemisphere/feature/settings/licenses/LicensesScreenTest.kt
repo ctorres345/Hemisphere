@@ -14,9 +14,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -52,8 +54,10 @@ class LicensesScreenTest {
     private var state by mutableStateOf(LicensesUiState(Licenses(longText, libraries)))
     private var backs = 0
 
+    private val restoration = StateRestorationTester(compose)
+
     private fun show(mode: InputMode = InputMode.Touch) {
-        compose.setContent {
+        restoration.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {
                 val modes = LocalInputModeManager.current
                 LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
@@ -131,6 +135,33 @@ class LicensesScreenTest {
         press(Key.DirectionCenter)
 
         compose.onNodeWithText("Library 30").assertIsFocused()
+    }
+
+    @Test
+    fun `after a rotation focus is on the row it was on, not the one opened last`() {
+        show(InputMode.Gamepad)
+        repeat(30) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter)
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        repeat(28) { press(Key.DirectionUp) }
+        compose.onNodeWithText("Library 2").assertIsFocused()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Library 2").assertIsFocused()
+    }
+
+    @Test
+    fun `a rotation that leaves the row out of view scrolls back to it`() {
+        show(InputMode.Gamepad)
+        repeat(30) { press(Key.DirectionDown) }
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Hemisphere Explorer"))
+        compose.onNodeWithText("Library 30").assertIsNotDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Library 30").assertIsFocused().assertIsDisplayed()
     }
 
     @Test

@@ -18,12 +18,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -69,8 +71,8 @@ fun LicensesScreen(
     BackHandler(enabled = texts != null) { onIntent(LicensesIntent.Close) }
     val list = rememberLazyListState()
     val content = remember { FocusRequester() }
-    // The library whose text was opened last; null is the app's own row, where a gamepad starts.
-    var lastOpened by rememberSaveable { mutableStateOf<String?>(null) }
+    // The library whose row had focus or was opened last; null is the app's own row, where a gamepad starts.
+    var lastLibrary by rememberSaveable { mutableStateOf<String?>(null) }
     BoxWithConstraints(modifier.fillMaxSize().returnFocusTo(content, enabled = state.licenses != null)) {
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
@@ -97,13 +99,18 @@ fun LicensesScreen(
                 }
 
                 else -> {
-                    FocusOnStart(content)
-                    val focused = lastOpened?.let(LicenseOwner::Library) ?: LicenseOwner.App
+                    val libraries = state.licenses.libraries
+                    val current = lastLibrary?.let(LicenseOwner::Library) ?: LicenseOwner.App
+                    FocusOnStart(content) { list.reveal(libraries.indexOfFirst { it.id == lastLibrary }) }
                     LicenseList(
                         licenses = state.licenses,
-                        rowModifier = { if (it == focused) Modifier.focusRequester(content) else Modifier },
+                        rowModifier = { owner ->
+                            Modifier
+                                .then(if (owner == current) Modifier.focusRequester(content) else Modifier)
+                                .onFocusChanged { if (it.isFocused) lastLibrary = owner.libraryId }
+                        },
                         onOpen = {
-                            lastOpened = (it as? LicenseOwner.Library)?.id
+                            lastLibrary = it.libraryId
                             onIntent(LicensesIntent.Open(it))
                         },
                         modifier = area,
@@ -174,13 +181,34 @@ private fun LicenseList(
     }
 }
 
-/** With a gamepad or a keyboard, focus starts on [target] each time its content opens. */
+private val LicenseOwner.libraryId get() = (this as? LicenseOwner.Library)?.id
+
+/** The app's row and the header of the libraries. */
+private const val ROWS_BEFORE_LIBRARIES = 2
+
+/**
+ * Scrolls to a library's row, or to the app's when [library] is -1, unless it shows. After a rotation the list
+ * can start at a place where that row does not fit, and a row that is not laid out takes no focus.
+ */
+private suspend fun LazyListState.reveal(library: Int) {
+    val row = if (library < 0) 0 else library + ROWS_BEFORE_LIBRARIES
+    if (layoutInfo.visibleItemsInfo.none { it.index == row }) scrollToItem(row)
+}
+
+/** With a gamepad or a keyboard, focus starts on [target] each time its content opens, after [reveal]. */
 @Composable
-internal fun FocusOnStart(target: FocusRequester) {
+internal fun FocusOnStart(
+    target: FocusRequester,
+    reveal: suspend () -> Unit = {},
+) {
+    val currentReveal by rememberUpdatedState(reveal)
     val showsFocus = LocalInputMode.current.showsFocus
     LaunchedEffect(Unit) {
         withFrameNanos {}
-        if (showsFocus) target.requestFocus()
+        if (showsFocus) {
+            currentReveal()
+            target.requestFocus()
+        }
     }
 }
 
