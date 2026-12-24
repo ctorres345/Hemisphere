@@ -92,3 +92,14 @@ private fun isCaseOnlyRename(
     val key = attributes.read(source, followLinks = false).fileKey()
     return key != null && key == attributes.read(target, followLinks = false).fileKey()
 }
+
+private const val CANNOT_SYNC = "Invalid argument"
+
+/** Runs [sync], an `fsync`; a file system that has none for that entry answers `EINVAL`, and is left as it is. */
+internal inline fun syncIfSupported(sync: () -> Unit) {
+    try {
+        sync()
+    } catch (e: IOException) {
+        if (e.message?.contains(CANNOT_SYNC, ignoreCase = true) != true) throw e
+    }
+}

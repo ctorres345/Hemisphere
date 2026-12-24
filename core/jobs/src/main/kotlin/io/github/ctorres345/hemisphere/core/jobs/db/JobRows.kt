@@ -72,6 +72,7 @@ internal fun JobEntity.toState(request: JobRequest?): JobState =
         error,
         roots = request?.roots.orEmpty(),
         destination = request?.destination,
+        failureSeen = failureSeen,
     )
 
 internal fun JobRecord.toEntity(job: JobId): RecordEntity =
