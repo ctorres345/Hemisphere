@@ -245,10 +245,21 @@ class MoveCrossVolumeTest {
                 types,
             )
             assertEquals("Copied, source kept: ReadOnly", kit.records(id)[2].detail)
-            // The folder that stays is recorded too, but only the file is counted (HEM-100).
+        }
+
+    @Test
+    fun `a move that could not delete an original counts it and says why, also after a restart`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(roms.child("a.bin"), first, OLD)
+            kit.memory.addFolder(games)
+            kit.memory.failNext(FsCall.Delete, FsError.ReadOnly)
+
+            val (id, _) = kit.moveAndWait(moveRequest(games, roms))
+
             val restarted = kit.jobs.queue()
             restarted.awaitStatus(id, JobStatus.Done)
             listOf(kit.queue.onlyJob(), restarted.onlyJob()).forEach {
+                // The folder that stays is recorded too, but only the file is counted.
                 assertEquals(0 to 1, it.itemsFailed to it.originalsKept)
                 assertEquals(FsError.ReadOnly, it.failure)
             }
