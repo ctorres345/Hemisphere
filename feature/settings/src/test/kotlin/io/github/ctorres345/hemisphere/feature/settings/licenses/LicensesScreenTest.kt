@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -53,6 +55,7 @@ class LicensesScreenTest {
     private val longText = (1..200).joinToString("\n\n") { "Paragraph $it" }
     private var state by mutableStateOf(LicensesUiState(Licenses(longText, libraries)))
     private var backs = 0
+    private lateinit var inputModes: InputModeManager
 
     private val restoration = StateRestorationTester(compose)
 
@@ -60,7 +63,10 @@ class LicensesScreenTest {
         restoration.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {
                 val modes = LocalInputModeManager.current
-                LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
+                LaunchedEffect(modes) {
+                    inputModes = modes
+                    if (mode.showsFocus) modes.requestInputMode(Keyboard)
+                }
                 HemisphereTheme { LicensesScreen(state, ::reduceIntent, onBack = { backs++ }) }
             }
         }
@@ -162,6 +168,18 @@ class LicensesScreenTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("Library 30").assertIsFocused().assertIsDisplayed()
+    }
+
+    @Test
+    fun `after a scroll by touch the D-pad starts at a row in view, not at Back`() {
+        show()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Library 30"))
+        compose.onNodeWithText("Hemisphere Explorer").assertDoesNotExist()
+
+        compose.runOnUiThread { inputModes.requestInputMode(Keyboard) }
+        press(Key.DirectionDown)
+
+        compose.onNode(isFocused()).assert(hasText("Library", substring = true)).assertIsDisplayed()
     }
 
     @Test

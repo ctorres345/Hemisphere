@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import android.os.Bundle
 import androidx.core.os.bundleOf
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.ShellState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 

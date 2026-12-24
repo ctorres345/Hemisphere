@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +80,7 @@ fun LicensesScreen(
             topBar = {
                 SettingsTopBar(
                     title = texts?.title ?: stringResource(R.string.settings_licenses),
-                    wide = wide,
+                    dual = wide,
                     onBack = { if (texts != null) onIntent(LicensesIntent.Close) else onBack() },
                 )
             },
@@ -100,13 +101,15 @@ fun LicensesScreen(
 
                 else -> {
                     val libraries = state.licenses.libraries
-                    val current = lastLibrary?.let(LicenseOwner::Library) ?: LicenseOwner.App
-                    FocusOnStart(content) { list.reveal(libraries.indexOfFirst { it.id == lastLibrary }) }
+                    val lastRow = libraries.rowOf(lastLibrary)
+                    val focusRow by remember(lastRow) { derivedStateOf { list.focusRow(lastRow) } }
+                    val target = libraries.getOrNull(focusRow - ROWS_BEFORE_LIBRARIES)?.id
+                    FocusOnStart(content) { list.reveal(lastRow) }
                     LicenseList(
                         licenses = state.licenses,
                         rowModifier = { owner ->
                             Modifier
-                                .then(if (owner == current) Modifier.focusRequester(content) else Modifier)
+                                .then(if (owner.libraryId == target) Modifier.focusRequester(content) else Modifier)
                                 .onFocusChanged { if (it.isFocused) lastLibrary = owner.libraryId }
                         },
                         onOpen = {
@@ -186,13 +189,29 @@ private val LicenseOwner.libraryId get() = (this as? LicenseOwner.Library)?.id
 /** The app's row and the header of the libraries. */
 private const val ROWS_BEFORE_LIBRARIES = 2
 
+/** The row of the library [id] in the list, or the app's row. */
+private fun List<LicensedLibrary>.rowOf(id: String?): Int {
+    val library = indexOfFirst { it.id == id }
+    return if (library < 0) 0 else library + ROWS_BEFORE_LIBRARIES
+}
+
 /**
- * Scrolls to a library's row, or to the app's when [library] is -1, unless it shows. After a rotation the list
- * can start at a place where that row does not fit, and a row that is not laid out takes no focus.
+ * The row the next D-pad press lands on: [last], or the first one in view when a finger scrolled [last] away. A
+ * row that is not laid out takes no focus.
  */
-private suspend fun LazyListState.reveal(library: Int) {
-    val row = if (library < 0) 0 else library + ROWS_BEFORE_LIBRARIES
-    if (layoutInfo.visibleItemsInfo.none { it.index == row }) scrollToItem(row)
+private fun LazyListState.focusRow(last: Int): Int {
+    val visible = layoutInfo.visibleItemsInfo
+    if (visible.isEmpty() || visible.any { it.index == last }) return last
+    val rows = visible.filter { it.index != ROWS_BEFORE_LIBRARIES - 1 }
+    return (rows.firstOrNull { it.offset >= 0 } ?: rows.firstOrNull())?.index ?: last
+}
+
+/** Scrolls to [row] unless it shows. After a rotation the list can start at a place where it does not fit. */
+private suspend fun LazyListState.reveal(row: Int) {
+    if (layoutInfo.visibleItemsInfo.any { it.index == row }) return
+    scrollToItem(row)
+    // The row takes the focus requester in the next composition.
+    withFrameNanos {}
 }
 
 /** With a gamepad or a keyboard, focus starts on [target] each time its content opens, after [reveal]. */

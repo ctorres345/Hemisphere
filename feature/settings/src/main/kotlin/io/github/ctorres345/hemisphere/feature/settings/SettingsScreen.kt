@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.settings
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,7 +59,9 @@ import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
 import io.github.ctorres345.hemisphere.core.model.FaceButtons
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
+import io.github.ctorres345.hemisphere.core.model.layoutFor
 
 /** The Settings screen bound to its ViewModel. It reads the app version and the connected pad. */
 @Composable
@@ -99,10 +103,20 @@ fun SettingsScreen(
     ShowSaveError(state.saveFailed, snackbars, onIntent)
     var snackbarHeight by remember { mutableIntStateOf(0) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // A handheld's wide screen: the Dual top bar, and more room at the sides (prototype `.dev.handheld`).
+        // A handheld's wide screen has more room at the sides (prototype `.dev.handheld`), whatever the pin.
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
-            topBar = { SettingsTopBar(stringResource(R.string.settings_title), wide, exits.onBack) },
+            // Like the sections, drawn only once the saved pin is read, so the bar never changes height.
+            topBar = {
+                state.settings?.let { settings ->
+                    val layout = layoutFor(settings.pinFor(currentOrientation()), wideEnough = wide)
+                    SettingsTopBar(
+                        title = stringResource(R.string.settings_title),
+                        dual = layout == PaneLayout.Dual,
+                        onBack = exits.onBack,
+                    )
+                }
+            },
             snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.onSizeChanged { snackbarHeight = it.height }) },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -139,15 +153,23 @@ private fun ShowSaveError(
     }
 }
 
+@Composable
+private fun currentOrientation(): Orientation =
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        Orientation.Landscape
+    } else {
+        Orientation.Portrait
+    }
+
 /**
- * Single: the app bar with Back (prototype `.appbar`). Wide: the Dual layout's lower top bar, with a
+ * Single: the app bar with Back (prototype `.appbar`). Dual: the lower top bar, with a
  * border under it (prototype `.topbar`) and Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsTopBar(
     title: String,
-    wide: Boolean,
+    dual: Boolean,
     onBack: () -> Unit,
 ) {
     Column {
@@ -155,7 +177,7 @@ internal fun SettingsTopBar(
             title = {
                 Text(
                     text = title,
-                    style = if (wide) HemisphereTheme.typography.heading else LocalTextStyle.current,
+                    style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
                 )
             },
             navigationIcon = {
@@ -167,10 +189,10 @@ internal fun SettingsTopBar(
                     )
                 }
             },
-            expandedHeight = if (wide) HemisphereSizes.topBar else HemisphereSizes.appBar,
+            expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
             windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         )
-        if (wide) HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
+        if (dual) HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
     }
 }
 

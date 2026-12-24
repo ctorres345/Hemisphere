@@ -45,6 +45,18 @@ class LicenseTextTest {
     }
 
     @Test
+    fun `a copyright line stays apart from what follows and what precedes it`() {
+        val header =
+            "Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>\n" +
+                "Everyone is permitted to copy and distribute verbatim copies"
+        val appendix =
+            "<one line to give the program's name and a brief idea of what it does.>\n" +
+                "Copyright (C) <year>  <name of author>"
+
+        assertEquals(listOf(header, appendix), licenseParagraphs("$header\n\n$appendix"))
+    }
+
+    @Test
     fun `the lines of a title stay apart`() {
         assertEquals(
             listOf("GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007"),

@@ -23,7 +23,9 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
+import io.github.ctorres345.hemisphere.core.model.layoutFor
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
@@ -33,9 +35,7 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
 import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
-import io.github.ctorres345.hemisphere.feature.browser.layout.layoutFor
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
 import io.github.ctorres345.hemisphere.feature.browser.open.fileToOpen
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -245,7 +245,7 @@ class BrowserViewModel
         private fun relayout() {
             val shown = window
             val pin = shown?.let { settings?.pinFor(it.orientation) } ?: return
-            val next = layoutFor(pin, shown.width)
+            val next = layoutFor(pin, shown.wideEnough)
             if (next == state.value.shell.layout) return
             val before = state.value.shownPanes
             emit(BrowserResult.LayoutChanged(next))
