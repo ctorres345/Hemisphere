@@ -131,6 +131,43 @@ class DeleteReducerTest : BrowserViewModelFixture() {
         }
 
     @Test
+    fun `opening Trash takes the message with Undo away, and no other message`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            viewModel.act(SelectionAction.Delete, entry = a)
+
+            viewModel.tell(DeleteIntent.OpenTrash)
+            assertNull(viewModel.state.value.message)
+
+            viewModel.onIntent(BrowserIntent.PathCopied)
+            viewModel.tell(DeleteIntent.OpenTrash)
+            assertEquals(
+                BrowserMessage.Kind.PathCopied,
+                viewModel.state.value.message
+                    ?.kind,
+            )
+        }
+
+    @Test
+    fun `opening Trash while a delete is being queued takes its message away too, but not a refusal`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            val trash = holdTrashLookup(findsTrash = true)
+            viewModel.act(SelectionAction.Delete, entry = a)
+            viewModel.tell(DeleteIntent.OpenTrash)
+
+            trash.release()
+
+            assertEquals(listOf(JobKind.Trash), jobs.enqueued.map { it.kind })
+            assertNull(viewModel.state.value.message)
+
+            jobs.refuseNext = true
+            viewModel.act(SelectionAction.Delete, entry = b)
+            viewModel.tell(DeleteIntent.OpenTrash)
+            assertEquals(refused(DeleteRefusal.InUse), viewModel.notice)
+        }
+
+    @Test
     fun `an Undo that meets another job, or cannot be saved, says so and can be tried again`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel()

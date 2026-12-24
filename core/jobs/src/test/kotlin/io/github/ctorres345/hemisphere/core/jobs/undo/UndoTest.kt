@@ -295,6 +295,19 @@ class UndoTest {
         }
 
     @Test
+    fun `undo of a delete after its files were restored from Trash changes nothing`() =
+        runBlocking<Unit> {
+            seed()
+            val before = kit.tree()
+            val job = kit.run(trash(roms, kit.sd.child("c.bin")))
+            kit.restoreAll()
+
+            assertEquals(JobStatus.Failed, kit.undo(job).status)
+
+            assertEquals(before, kit.tree())
+        }
+
+    @Test
     fun `undo of a copy with Replace stops when the new file was edited`() =
         runBlocking<Unit> {
             seed()

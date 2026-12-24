@@ -26,12 +26,7 @@ internal fun DeleteNotice.text(): String =
 /** Undo, on the message after a delete to Trash, and on one about an Undo that can be tried again. */
 @Composable
 internal fun DeleteNotice.action(onIntent: (BrowserIntent) -> Unit): SnackbarAction? {
-    val job =
-        when (this) {
-            is DeleteNotice.Trashed -> job
-            is DeleteNotice.Refused -> undo
-            is DeleteNotice.DeletedForever, DeleteNotice.UndoQueued -> null
-        } ?: return null
+    val job = undoes ?: return null
     return SnackbarAction(
         stringResource(R.string.delete_undo),
     ) { onIntent(BrowserIntent.Delete(DeleteIntent.Undo(job))) }

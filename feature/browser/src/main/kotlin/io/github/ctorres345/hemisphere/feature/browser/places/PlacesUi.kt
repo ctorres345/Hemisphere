@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
+import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -76,6 +77,7 @@ internal fun rememberOnChoice(
                 }
 
                 PlaceChoice.Trash -> {
+                    onIntent(BrowserIntent.Delete(DeleteIntent.OpenTrash))
                     exits.onOpenTrash()
                 }
 

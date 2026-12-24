@@ -44,6 +44,9 @@ sealed interface DeleteIntent {
     data class Undo(
         val job: JobId,
     ) : DeleteIntent
+
+    /** The user went to the Trash screen, where what was deleted can be put back or deleted for good. */
+    data object OpenTrash : DeleteIntent
 }
 
 /** What a delete can change. Wrapped in `BrowserResult.Delete`. */
@@ -75,6 +78,9 @@ sealed interface DeleteResult {
 
     /** A job puts back what was deleted. */
     data object UndoQueued : DeleteResult
+
+    /** The Trash screen opened: from now on Undo may be out of date, so the message with it goes. */
+    data object TrashOpened : DeleteResult
 }
 
 /** Why nothing was deleted, or put back. */
@@ -99,11 +105,16 @@ sealed interface DeleteRefusal {
 
 /** What a message about a delete says. */
 sealed interface DeleteNotice {
+    /** The job its Undo button is for; null for a message without one. */
+    val undoes: JobId? get() = null
+
     /** With Undo for [job]. */
     data class Trashed(
         val count: Int,
         val job: JobId,
-    ) : DeleteNotice
+    ) : DeleteNotice {
+        override val undoes get() = job
+    }
 
     data class DeletedForever(
         val count: Int,
@@ -113,7 +124,9 @@ sealed interface DeleteNotice {
     data class Refused(
         val reason: DeleteRefusal,
         val undo: JobId? = null,
-    ) : DeleteNotice
+    ) : DeleteNotice {
+        override val undoes get() = undo
+    }
 
     data object UndoQueued : DeleteNotice
 }

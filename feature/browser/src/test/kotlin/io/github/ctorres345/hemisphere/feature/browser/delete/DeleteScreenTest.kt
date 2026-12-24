@@ -141,6 +141,22 @@ class DeleteScreenTest : BrowserViewModelFixture() {
     }
 
     @Test
+    fun `once Trash was opened, the message with Undo does not come back`() {
+        show()
+        longPress("a.txt")
+        button("Delete").performClick()
+        compose.onNodeWithContentDescription("Places").performClick()
+        button("Trash").performClick()
+
+        compose.runOnIdle { recreations++ }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1 item moved to Trash").assertDoesNotExist()
+        button("Undo").assertDoesNotExist()
+        assertEquals(listOf(JobKind.Trash), jobs.enqueued.map { it.kind })
+    }
+
+    @Test
     fun `the message outlasts one without a button, then goes`() {
         compose.mainClock.autoAdvance = false
         show()
