@@ -231,22 +231,27 @@ private fun SettingsSections(
 
     SectionHeader(stringResource(R.string.settings_section_about))
     SettingRow(stringResource(R.string.settings_version), value = device.version)
-    var leftForLicenses by rememberSaveable { mutableStateOf(false) }
-    val licensesFocus = remember { FocusRequester() }
+    LicensesLink(onOpenLicenses)
+}
+
+/** Back from the licenses, a gamepad user goes on from this row. */
+@Composable
+private fun LicensesLink(onOpen: () -> Unit) {
+    var left by rememberSaveable { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
     val showsFocus = LocalInputMode.current.showsFocus
     LaunchedEffect(Unit) {
-        // Back from the licenses, a gamepad user goes on from the row they pressed.
-        if (leftForLicenses && showsFocus) licensesFocus.requestFocus()
-        leftForLicenses = false
+        if (left && showsFocus) focus.requestFocus()
+        left = false
     }
     SettingLink(
         title = stringResource(R.string.settings_licenses),
         hint = stringResource(R.string.settings_licenses_hint),
         onClick = {
-            leftForLicenses = true
-            onOpenLicenses()
+            left = true
+            onOpen()
         },
-        modifier = Modifier.focusRequester(licensesFocus),
+        modifier = Modifier.focusRequester(focus),
     )
 }
 
