@@ -23,3 +23,12 @@ When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the 
 | `needs-assets` | The ticket needs images or SVGs; it must have a filled `## Assets` section (see the ticket template) | `/via spec` adds the section; a later `/via assets` mode will make the files |
 
 Every non-Epic ticket has exactly one `env-*` label. The nightly queue takes `ready-for-agent` with `env-none`, and skips `fable-review` and tickets with an unfinished blocker. A ticket with `needs-assets` needs a filled `## Assets` section before it gets `ready-for-agent`. The jira-sync audit flags the reverse (`assets-no-label`, low): real Assets rows with no `needs-assets` label.
+
+## GitHub PR labels
+
+These are labels on GitHub pull requests, not in Jira.
+
+| Label | Meaning |
+| --- | --- |
+| `review-skip` | Cesar allows this PR to merge with a skipped review. Without it, the `review-gate` check fails a `Review-Gate:` line that says `skipped:`. |
+| `via-skip` | The PR's `/via check` was skipped. No check in this repo reads it yet. |

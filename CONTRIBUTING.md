@@ -59,6 +59,10 @@ downloads it if it is missing) and the Android SDK with API 36. To run the same 
 ./gradlew ktlintFormat    # fix formatting
 ```
 
+The `review-gate` check looks for a `Review-Gate:` line in the PR description. It records that the
+maintainers' review ran on exactly this code. Please don't add it yourself: the check stays red until
+a maintainer has reviewed the PR and added the line.
+
 ## Sign your commits (DCO)
 
 Every commit must be signed off under the [Developer Certificate of Origin](https://developercertificate.org/).
@@ -79,8 +83,12 @@ git rebase --signoff upstream/mvp
 git push --force-with-lease
 ```
 
-Maintainers check the sign-offs before merging; a PR with unsigned commits waits until they are
-signed.
+The `dco` check fails a PR that has a commit without your sign-off. Merge commits don't need one. To
+run the same check locally:
+
+```sh
+python3 tools/dco/check_signoff.py --base upstream/mvp --head HEAD
+```
 
 ## Licenses
 
