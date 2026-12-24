@@ -32,7 +32,6 @@
     <string name="browser_error_generic">Something went wrong while reading this folder.</string>
     <!-- The messages after a tap on a file that did not open. -->
     <string name="open_no_app">No app can open this file</string>
-    <string name="open_cannot_install">Hemisphere can\'t install apps yet.</string>
     <string name="open_not_found">This file no longer exists.</string>
     <string name="open_failed">Hemisphere can\'t open this file.</string>
     <string name="access_reason">Hemisphere needs access to your files to show and manage them.</string>

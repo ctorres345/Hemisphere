@@ -19,6 +19,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- A tapped APK opens Android's installer, which asks the user before it installs anything. Without this
+         permission the installer closes without a message. Hemisphere itself installs nothing. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Backup stays off until the persistence ticket adds the allowlist rules in
          docs/architecture.md §8 (dataExtractionRules and fullBackupContent). -->
     <application

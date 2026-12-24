@@ -111,6 +111,14 @@ class MergedManifestTest {
         }
 
     @Test
+    fun `may hand an app's file to Android's installer, and not install by itself`() =
+        forEachVariant { variant, manifest ->
+            val permissions = manifest.permissions()
+            assertTrue(variant, "android.permission.REQUEST_INSTALL_PACKAGES" in permissions)
+            assertFalse(variant, "android.permission.INSTALL_PACKAGES" in permissions)
+        }
+
+    @Test
     fun `asks to see the apps that can open a file, and no others`() =
         forEachVariant { variant, manifest ->
             val queries = manifest.getElementsByTagName("queries").item(0) as Element

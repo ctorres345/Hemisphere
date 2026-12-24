@@ -78,7 +78,6 @@ internal fun Context.view(
     uri: Uri,
     mimeType: String,
 ): OpenProblem? {
-    if (mimeType == APK_TYPE) return OpenProblem.CannotInstall
     val view =
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mimeType)
@@ -100,7 +99,6 @@ internal fun OpenProblem.text(): String =
     stringResource(
         when (this) {
             OpenProblem.NoApp -> R.string.open_no_app
-            OpenProblem.CannotInstall -> R.string.open_cannot_install
             OpenProblem.Failed(FsError.NotFound) -> R.string.open_not_found
             OpenProblem.Failed(FsError.VolumeUnavailable) -> R.string.browser_error_volume_unavailable
             is OpenProblem.Failed -> R.string.open_failed
