@@ -860,7 +860,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   Android backup works on whole files, so the split is what makes the rules below possible.
 - Backup rules (`dataExtractionRules` on Android 12+, `fullBackupContent` below) are an
   allowlist: only the files named here are backed up, so files added later (logs, crash reports)
-  stay on the device.
+  stay on the device. They live in `app/src/main/res/xml` and `xml-v28`; `BackupRulesTest` checks
+  them against the file names in the code.
   - The DataStore settings file: cloud backup and device-to-device transfer. It holds no paths.
   - `user.db` with its `-wal` and `-shm` files: device-to-device transfer only, never cloud
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot
