@@ -36,11 +36,12 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import org.junit.Rule
 
 /** Real use cases over the in-memory provider, shared by the Browser ViewModel tests. No mocks. */
-abstract class BrowserViewModelFixture {
+abstract class BrowserViewModelFixture(
+    protected val provider: InMemoryProvider = InMemoryProvider(),
+) {
     @get:Rule
     val main = MainDispatcherRule()
 
-    protected val provider = InMemoryProvider()
     protected val volumes = FakeVolumeRepository(provider)
     protected val home: FsPath = volumes.homeFolder()
     protected val music = home.child("Music")
