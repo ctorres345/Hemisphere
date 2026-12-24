@@ -97,15 +97,18 @@ class VolumeRepositoryTest {
         }
 
     @Test
-    fun `observeVolumes lists app files, and internal storage once access is granted`() =
+    fun `internal storage is listed as needing a grant until access is granted`() =
         runTest {
             val access = TestStorageAccess(StorageAccessState.Denied)
             val repo = repository(access)
 
-            assertEquals(listOf(AppHomeVolume), repo.observeVolumes().first().map { it.id })
+            suspend fun listed() = repo.observeVolumes().first().map { it.id to it.access }
+
+            val home = AppHomeVolume to Volume.Access.Ready
+            assertEquals(listOf(PrimaryVolume to Volume.Access.NeedsGrant, home), listed())
 
             access.set(StorageAccessState.Granted)
-            assertEquals(listOf(PrimaryVolume, AppHomeVolume), repo.observeVolumes().first().map { it.id })
+            assertEquals(listOf(PrimaryVolume to Volume.Access.Ready, home), listed())
         }
 
     @Test
@@ -541,7 +544,14 @@ class VolumeRepositoryTest {
 
             val volume = repo.observeVolumes().first().single { it.id == id }
             assertEquals(
-                Volume(id, "Notes", Volume.Kind.GrantedFolder, VolumeLimits.EXFAT, Capabilities(move = true)),
+                Volume(
+                    id,
+                    "Notes",
+                    Volume.Kind.GrantedFolder,
+                    VolumeLimits.EXFAT,
+                    Capabilities(move = true),
+                    pickedFolder = FsPath.root(id, caseInsensitive = true),
+                ),
                 volume,
             )
             assertEquals(FsPath.root(id, caseInsensitive = true), repo.homeFolder())
@@ -551,6 +561,37 @@ class VolumeRepositoryTest {
             assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
             // Internal storage now serves those files: the folder is left out, so they have one id.
             assertTrue(repo.observeVolumes().first().none { it.id == id })
+        }
+
+    @Test
+    fun `a folder picked in a card that is readable without access is home, or the card's root once it is gone`() =
+        runTest {
+            val store = TestVolumeStore()
+            val source = FakeSource()
+            val mounted = card("1234-ABCD")
+            val roms = File(mounted.path, "Games/ROMs").also { it.mkdirs() }
+            source.volumes.value = listOf(card("9999-0000"), mounted)
+            val repo =
+                device(source, store = store, grants = Grants(access = TestStorageAccess(StorageAccessState.Denied)))
+            val sd = VolumeId("1234-ABCD")
+
+            suspend fun picked() =
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id == sd }
+                    .pickedFolder
+            assertEquals(null, picked())
+
+            store.saveGrant(sd, TreeGrant(tree("1234-ABCD:Games/ROMs")))
+            val root = FsPath.root(sd, caseInsensitive = true)
+            assertEquals(root.child("Games").child("ROMs"), picked())
+            assertEquals(root.child("Games").child("ROMs"), repo.homeFolder())
+
+            source.volumes.value = emptyList()
+            roms.delete()
+            source.volumes.value = listOf(mounted)
+            assertEquals(root, repo.homeFolder())
         }
 
     @Test

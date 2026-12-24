@@ -286,9 +286,11 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
     take the FAT name rules (the storage provider swaps the characters FAT refuses) and fold case.
     A `SecurityException` (grant revoked) is `AccessDenied`, and the volume list then checks its
     grants again: the volume turns `NeedsGrant`. Without all-files access, the app leaves the access
-    screen once a folder granted by hand can be browsed, and that folder is the home folder.
+    screen as section 7 says, and the folder the user picked, else a card, is the home folder.
 
-    **Readable** means the app can list the volume root by path. **Writable** means it can also
+    **Readable** means the app can list the volume root by path. On Android 11+ that normally needs
+    all-files access, but some devices (AYN Odin 2 Portal, Android 13) let every app read and write the
+    SD card root without it. **Writable** means it can also
     create and delete a probe file there. On Android 11+, Local needs both; a readable but not
     writable path gets SAF. On Android 8 to 10, `LegacyRemovableProvider` needs only a readable
     path, because its writes go through SAF. A folder granted by hand is its own volume, rooted
@@ -800,6 +802,7 @@ between ViewModels.
 | `RestoreFromTrashUseCase` | Enqueues a restore job |
 | `ObserveJobsUseCase`, `ResolveConflictUseCase` | Job progress and conflict answers |
 | `ObservePlacesUseCase`, `RequestVolumeGrantUseCase` | The volumes Places lists, with their free space, and "Grant access" on one |
+| `ObserveLimitedBrowsingUseCase`, `BrowseWithoutAccessUseCase` | Whether the app can go on without storage access, and the user's choice to do so |
 | `ObserveSettingsUseCase`, `SetThemeUseCase`… | Settings |
 
 Rules:
@@ -836,7 +839,11 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 - Top-level screens (Browser, Settings, Licenses, Trash) are `NavKey`s on the app back stack in `app`. Licenses opens
   from Settings; a license text is state of the Licenses screen, not a key.
 - Access is a gate, not history (HEM-39, ADR 0002): until storage access is granted the stack is
-  only `[ Access ]`. A change of access replaces the whole stack, so a grant opens Browser and a
+  only `[ Access ]`. Two choices open Browser without it, while there is something to read: a folder or
+  card the user picked, and "Continue without access", which the screen offers when a card can be read
+  anyway (some handhelds let every app read the SD card with no permission). That a card can be read is
+  never enough by itself. A folder picked in a card the app can already read is the home folder
+  (`Volume.pickedFolder`). Nothing is drawn until it is known whether the app can browse. Places then lists internal storage as "Grant access to Internal storage". A change of access replaces the whole stack, so a grant opens Browser and a
   revoke (read again each time the app comes to the foreground) puts Access back. `StorageAccess`
   lives in `core:fs` and its `StorageAccessState` in `core:model`, because `core:domain` cannot see
   `core:platform`.
@@ -859,6 +866,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Data | Store | Why |
 | --- | --- | --- |
 | Settings: theme, accent, Face buttons, density, Trash retention | Preferences DataStore | Small key-value data, observed as `Flow` |
+| "Continue without access" chosen | Preferences DataStore, a file of its own (`access`) | Belongs to one install, like the access itself: never backed up, so a reinstall asks again |
 | Layout pin per orientation | Preferences DataStore, key includes a device-class id | One backup restores correctly on a phone and a handheld |
 | Per-folder view and sort | Room, `user.db` | Many rows, queried by path |
 | Job queue (jobs, cursors, records, Undo) | Room, `state.db` | Must survive process death |
@@ -884,7 +892,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot
     limit a rule to device-to-device (that flag needs Android 9), so there `user.db` is not
     backed up at all.
-  - `state.db`, `volumes.db` and the encrypted credentials: never backed up.
+  - `state.db`, `volumes.db`, the `access` DataStore file and the encrypted credentials: never backed up.
 
 ## 9. Dependency injection
 

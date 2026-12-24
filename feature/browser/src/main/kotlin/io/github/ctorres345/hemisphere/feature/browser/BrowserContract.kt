@@ -152,7 +152,7 @@ sealed interface BrowserIntent {
         val leaving: ScrollAnchor?,
     ) : BrowserIntent
 
-    /** The user picked "Grant access" for [volume] in Places. */
+    /** The user picked "Grant access" for [volume], a card, USB drive or picked folder, in Places. */
     data class RequestGrant(
         val volume: Volume,
     ) : BrowserIntent

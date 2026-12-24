@@ -32,6 +32,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
+import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
 import kotlinx.coroutines.CompletableDeferred
@@ -102,7 +103,13 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
             CompositionLocalProvider(LocalInputMode provides mode) {
                 val modes = LocalInputModeManager.current
                 LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
-                HemisphereTheme { BrowserRoute(viewModel, shareUris, onOpenTrash = {}, onOpenSettings = {}) }
+                HemisphereTheme {
+                    BrowserRoute(
+                        viewModel,
+                        shareUris,
+                        exits = BrowserExits(),
+                    )
+                }
             }
         }
         compose.waitForIdle()

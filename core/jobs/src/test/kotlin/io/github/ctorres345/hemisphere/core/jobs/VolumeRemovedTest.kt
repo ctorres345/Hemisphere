@@ -82,6 +82,19 @@ class VolumeRemovedTest {
         }
 
     @Test
+    fun `losing access to internal storage pauses its jobs, though it stays listed`() =
+        runBlocking<Unit> {
+            val gated = kit.queue(volumes = volumes)
+            val own = gated.enqueue(copy(internal.child("a"), to = internal.child("x"))).id()
+            gated.awaitStatus(own, JobStatus.Running)
+            val listed = Volume(internal.volume, "Internal storage", Volume.Kind.Internal)
+
+            volumes.mount(listed.copy(access = Volume.Access.NeedsGrant), provider)
+
+            kit.waitFor { gated.state(own).let { it.status == JobStatus.Paused && it.error == VOLUME_GONE } }
+        }
+
+    @Test
     fun `a card that is swapped before the queue can act still pauses its jobs`() =
         runBlocking<Unit> {
             val swapped =

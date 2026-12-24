@@ -95,10 +95,11 @@ class BackupRulesTest {
 
         // A new store shows up here: decide in architecture §8 whether it is backed up.
         assertEquals(setOf("state.db", "user.db", "volumes.db"), names("FILE_NAME = \"([^\"]+\\.db)\"").toSet())
-        val store = names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").single()
+        // `access` holds what the user chose about this install's access, so a reinstall asks again.
+        assertEquals(setOf("settings", "access"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
         assertEquals(
             settings("cloud-backup").path,
-            app.preferencesDataStoreFile(store).relativeTo(app.filesDir).path,
+            app.preferencesDataStoreFile("settings").relativeTo(app.filesDir).path,
         )
     }
 }

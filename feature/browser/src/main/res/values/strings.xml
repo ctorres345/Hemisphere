@@ -39,6 +39,7 @@
     <string name="access_grant">Allow access</string>
     <string name="access_open_settings">Open settings</string>
     <string name="access_pick_folder">Pick a folder instead</string>
+    <string name="access_continue">Continue without access</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>

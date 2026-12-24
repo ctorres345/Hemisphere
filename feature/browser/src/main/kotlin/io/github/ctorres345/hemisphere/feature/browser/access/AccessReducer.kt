@@ -31,7 +31,7 @@ fun reduce(
             state.copy(launch = null)
         }
 
-        is AccessResult.FolderReadyChanged -> {
-            state.copy(folderReady = result.ready)
+        is AccessResult.LimitedChanged -> {
+            state.copy(limited = result.limited)
         }
     }

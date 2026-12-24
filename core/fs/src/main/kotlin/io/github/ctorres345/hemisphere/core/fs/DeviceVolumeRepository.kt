@@ -31,7 +31,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Where removable volumes come from: the system's list, the storage permission, the probe and the SDK level. */
 internal class DeviceStorage(
     val source: VolumeSource,
-    /** Re-probes each volume when it changes: Local on a card needs the storage permission too. */
+    /** Re-probes each volume when it changes: on most devices Local on a card needs the storage permission too. */
     val storageAccess: StorageAccess,
     val probe: VolumeProbe,
     val sdkInt: Int,
@@ -121,16 +121,17 @@ internal class DeviceVolumeRepository(
     }
 
     /**
-     * Internal storage once access is granted. Without it, the first folder granted by hand that can
-     * be read, so "Pick a folder instead" opens on that folder.
+     * Internal storage once access is granted. Without it, the first folder the user picked that can be
+     * read, on a volume of its own or in a card, so "Pick a folder instead" opens on that folder.
      */
     override fun homeFolder(): FsPath {
         if (device.storageAccess.state.value == StorageAccessState.Granted) return base.homeFolder()
         return removable
-            .sortedBy { it.volume.kind != Volume.Kind.GrantedFolder }
-            .firstOrNull { it.provider != null }
-            ?.volume
-            ?.root()
+            .filter { it.provider != null }
+            .map { it.volume }
+            .sortedWith(compareBy({ it.kind != Volume.Kind.GrantedFolder }, { it.pickedFolder == null }))
+            .firstOrNull()
+            ?.let { it.pickedFolder ?: it.root() }
             ?: base.homeFolder()
     }
 
@@ -227,7 +228,7 @@ internal class DeviceVolumeRepository(
                             limits = GRANTED_FOLDER_LIMITS,
                             capabilities = provider?.capabilities ?: Capabilities.NONE,
                             access = if (provider != null) Volume.Access.Ready else Volume.Access.NeedsGrant,
-                        ),
+                        ).let { if (provider != null) it.copy(pickedFolder = it.root()) else it },
                         provider,
                     )
                 }
@@ -334,7 +335,18 @@ internal class DeviceVolumeRepository(
                     },
                 matchedByCapacity = mounted.uuid.isNullOrBlank(),
             )
-        return Resolved(volume, provider)
+        return Resolved(volume.copy(pickedFolder = provider?.pickedFolder(volume, held.saved[id])), provider)
+    }
+
+    /** The folder of [volume] that [grant] is for, or the root when that folder is gone. */
+    private suspend fun FileSystemProvider.pickedFolder(
+        volume: Volume,
+        grant: TreeGrant?,
+    ): FsPath? {
+        val tree = grant?.let { TreeRef.parse(it.uri) } ?: return null
+        val names = tree.storagePath.split('/').filter { it.isNotEmpty() }
+        val folder = names.fold(volume.root()) { path, name -> path.child(name) }
+        return if (stat(folder) is FsResult.Ok) folder else volume.root()
     }
 
     private fun rootGrant(

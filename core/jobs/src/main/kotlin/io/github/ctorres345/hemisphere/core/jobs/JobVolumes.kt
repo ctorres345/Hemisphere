@@ -21,9 +21,12 @@ internal val VOLUME_GONE: String = describe(FsError.VolumeUnavailable)
 internal val JobRequest.volumes: Set<VolumeId>
     get() = (roots + listOfNotNull(destination)).mapTo(mutableSetOf()) { it.volume }
 
-/** `false` for a folder granted by hand that cannot be read now: it stays listed while its card is out. */
+/**
+ * `false` for a volume that stays listed while it is away: a folder granted by hand whose card is out, and
+ * internal storage while the app has no access to it. A card is listed only while it is in.
+ */
 internal val Volume.isReachable: Boolean
-    get() = kind != Volume.Kind.GrantedFolder || access != Volume.Access.NeedsGrant
+    get() = kind.removable || access != Volume.Access.NeedsGrant
 
 /** Whether one of [ids] is not mounted now, by the volume list. */
 internal suspend fun VolumeRepository.anyMissing(ids: Set<VolumeId>): Boolean {

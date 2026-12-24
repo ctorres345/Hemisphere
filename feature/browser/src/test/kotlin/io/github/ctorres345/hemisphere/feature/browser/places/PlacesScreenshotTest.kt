@@ -98,6 +98,21 @@ class PlacesScreenshotTest(
         capture("needs_grant_handheld")
     }
 
+    @Test
+    fun needsStoragePhone() {
+        show(PaneLayout.Single, internalAccess = Volume.Access.NeedsGrant)
+        openDrawerWithoutTouch()
+        capture("needs_storage_phone")
+    }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun needsStorageHandheldGamepad() {
+        show(PaneLayout.Dual, InputMode.Gamepad, internalAccess = Volume.Access.NeedsGrant)
+        compose.onNodeWithContentDescription("Grant access to Internal storage").requestFocus()
+        capture("needs_storage_handheld_gamepad")
+    }
+
     private fun openDrawerWithoutTouch() =
         compose.onNodeWithContentDescription("Places").performSemanticsAction(SemanticsActions.OnClick)
 
@@ -105,12 +120,13 @@ class PlacesScreenshotTest(
         layout: PaneLayout,
         mode: InputMode = InputMode.Touch,
         access: Volume.Access = Volume.Access.Ready,
+        internalAccess: Volume.Access = Volume.Access.Ready,
     ) = compose.setContent {
         val modes = LocalInputModeManager.current
         LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
         CompositionLocalProvider(LocalInputMode provides mode) {
             HemisphereTheme(style = style) {
-                BrowserScreen(state = PlacesSamples.state(layout, access), onIntent = {})
+                BrowserScreen(state = PlacesSamples.state(layout, access, internalAccess), onIntent = {})
             }
         }
     }

@@ -3,6 +3,8 @@ package io.github.ctorres345.hemisphere.core.model
 /**
  * One storage root with what it allows and what it can do. [matchedByCapacity] is set for a removable volume
  * without a UUID: its [id] was picked by capacity alone, so it may be another card (architecture §3).
+ * [pickedFolder] is the folder in it, or its root, that the user picked in the system's folder picker: there
+ * browsing starts while the app has no storage access. Null when the user picked none.
  */
 data class Volume(
     val id: VolumeId,
@@ -12,6 +14,7 @@ data class Volume(
     val capabilities: Capabilities = Capabilities.NONE,
     val access: Access = Access.Ready,
     val matchedByCapacity: Boolean = false,
+    val pickedFolder: FsPath? = null,
 ) {
     enum class Kind {
         Internal,
@@ -31,8 +34,8 @@ data class Volume(
 
         /**
          * Mounted, but no provider serves it yet: its path is not readable (or, on Android 11+,
-         * not writable), so it needs a SAF grant. Until then its provider is `AccessDenied`, and
-         * the UI offers "Grant access".
+         * not writable), so it needs a SAF grant; or internal storage without storage access. Until
+         * then its provider is `AccessDenied`, and the UI offers "Grant access".
          */
         NeedsGrant,
 

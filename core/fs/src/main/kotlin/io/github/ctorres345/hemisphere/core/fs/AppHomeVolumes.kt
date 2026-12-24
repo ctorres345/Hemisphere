@@ -116,10 +116,11 @@ internal class AppHomeVolumeRepository(
             }
         }
 
-    /** The app's own folder is always there; internal storage joins once the storage permission is granted. */
+    /** Both are always listed: internal storage needs a grant until the storage permission is there. */
     override fun observeVolumes(): Flow<List<Volume>> =
         storageAccess.state.map { state ->
-            if (state == StorageAccessState.Granted) listOf(primaryVolume, appHomeVolume) else listOf(appHomeVolume)
+            val access = if (state == StorageAccessState.Granted) Volume.Access.Ready else Volume.Access.NeedsGrant
+            listOf(primaryVolume.copy(access = access), appHomeVolume)
         }
 
     override fun limitsFor(volume: VolumeId): FsResult<VolumeLimits> =
