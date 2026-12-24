@@ -1,0 +1,148 @@
+package io.github.ctorres345.hemisphere.feature.settings.licenses
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode.Companion.Keyboard
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.pressKey
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.InputMode
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.model.License
+import io.github.ctorres345.hemisphere.core.model.LicensedLibrary
+import io.github.ctorres345.hemisphere.core.model.Licenses
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** What the user sees, presses and lands on with a gamepad, over the real reducer. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+@RunWith(RobolectricTestRunner::class)
+// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
+@Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
+class LicensesScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val libraries =
+        (1..40).map { LicensedLibrary("g:lib$it", "Library $it", "1.$it", listOf(License("License $it", "Terms $it"))) }
+    private val longText = (1..200).joinToString("\n\n") { "Paragraph $it" }
+    private var state by mutableStateOf(LicensesUiState(Licenses(longText, libraries)))
+    private var backs = 0
+
+    private fun show(mode: InputMode = InputMode.Touch) {
+        compose.setContent {
+            CompositionLocalProvider(LocalInputMode provides mode) {
+                val modes = LocalInputModeManager.current
+                LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
+                HemisphereTheme { LicensesScreen(state, ::reduceIntent, onBack = { backs++ }) }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun reduceIntent(intent: LicensesIntent) {
+        state =
+            reduce(
+                state,
+                when (intent) {
+                    is LicensesIntent.Open -> LicensesResult.Opened(intent.owner)
+                    LicensesIntent.Close -> LicensesResult.Closed
+                },
+            )
+    }
+
+    private fun press(key: Key) {
+        compose.onNode(isRoot()).performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `every library shows with its license and version, under the app's own license`() {
+        show()
+
+        compose.onNodeWithText("Hemisphere Explorer").assert(hasText("no warranty", substring = true))
+        libraries.forEach { library ->
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(library.name))
+            compose
+                .onNodeWithText(library.name)
+                .assert(hasText(library.licenses.single().name))
+                .assert(hasText(library.version))
+        }
+    }
+
+    @Test
+    fun `a library opens its license text, and Back returns to the list, then leaves`() {
+        show()
+        compose.onNodeWithText("Library 2").performClick()
+        compose.onNodeWithText("Terms 2").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Library 2").assertIsDisplayed()
+        assertEquals(0, backs)
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, backs)
+    }
+
+    @Test
+    fun `system Back closes a license text`() {
+        show()
+        compose.onNodeWithText("Hemisphere Explorer").performClick()
+        compose.onNodeWithText("Paragraph 1").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNodeWithText("Library 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the D-pad walks the rows and comes back to the one it opened`() {
+        show(InputMode.Gamepad)
+        compose.onNodeWithText("Hemisphere Explorer").assertIsFocused()
+
+        repeat(30) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Library 30").assertIsFocused()
+        press(Key.DirectionCenter)
+        compose.onNodeWithText("Terms 30").assertIsDisplayed()
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+
+        compose.onNodeWithText("Library 30").assertIsFocused()
+    }
+
+    @Test
+    fun `the D-pad scrolls a long text to its end and back up to the Back button`() {
+        show(InputMode.Gamepad)
+        press(Key.DirectionCenter)
+
+        repeat(40) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Paragraph 200").assertIsDisplayed()
+
+        repeat(41) { press(Key.DirectionUp) }
+        compose.onNodeWithText("Paragraph 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").assertIsFocused()
+    }
+}

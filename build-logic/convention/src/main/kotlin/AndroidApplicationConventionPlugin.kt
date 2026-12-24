@@ -32,6 +32,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             configureQuality()
             configureComposeDependencies()
             registerNoInternetPermissionCheck()
+            configureLicenses()
         }
     }
 }

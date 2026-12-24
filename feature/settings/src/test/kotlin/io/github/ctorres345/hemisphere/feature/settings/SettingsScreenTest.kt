@@ -60,7 +60,7 @@ class SettingsScreenTest {
                         state = SettingsUiState(settings = settings),
                         device = device,
                         onIntent = { sent += it },
-                        onBack = {},
+                        exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
                     )
                 }
             }
@@ -79,6 +79,30 @@ class SettingsScreenTest {
         show(Settings(theme = ThemeSetting.Light))
 
         compose.onNodeWithText("Light").assertIsNotFocused()
+    }
+
+    @Test
+    fun `back from the licenses a gamepad goes on from their row`() {
+        var opened = 0
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            CompositionLocalProvider(LocalInputMode provides InputMode.Gamepad) {
+                HemisphereTheme {
+                    SettingsScreen(
+                        state = SettingsUiState(settings = Settings.DEFAULT),
+                        device = SettingsDevice(version = "0.1.0"),
+                        onIntent = {},
+                        exits = SettingsExits(onBack = {}, onOpenLicenses = { opened++ }),
+                    )
+                }
+            }
+        }
+        press("Open-source licenses")
+        assertEquals(1, opened)
+
+        tester.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Open-source licenses").assertIsFocused().assertIsDisplayed()
     }
 
     private fun press(text: String) {
@@ -159,7 +183,7 @@ class SettingsScreenTest {
                             state = reduce(state, SettingsResult.SaveErrorCleared(it.number))
                         }
                     },
-                    onBack = {},
+                    exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
                 )
             }
         }

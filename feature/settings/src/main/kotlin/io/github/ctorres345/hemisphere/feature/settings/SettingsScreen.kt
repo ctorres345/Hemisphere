@@ -33,10 +33,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,14 +59,12 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 
-/** Where "Open-source licenses" goes: the license files in the public repository. */
-private const val LICENSES_URL = "https://github.com/ctorres345/Hemisphere/blob/HEAD/LICENSE"
-
 /** The Settings screen bound to its ViewModel. It reads the app version and the connected pad. */
 @Composable
 fun SettingsRoute(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -78,7 +76,7 @@ fun SettingsRoute(
         state = state,
         device = device,
         onIntent = viewModel::onIntent,
-        onBack = onBack,
+        exits = SettingsExits(onBack, onOpenLicenses),
         modifier = modifier,
     )
 }
@@ -94,7 +92,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     device: SettingsDevice,
     onIntent: (SettingsIntent) -> Unit,
-    onBack: () -> Unit,
+    exits: SettingsExits,
     modifier: Modifier = Modifier,
 ) {
     val snackbars = remember { SnackbarHostState() }
@@ -104,7 +102,7 @@ fun SettingsScreen(
         // A handheld's wide screen: the Dual top bar, and more room at the sides (prototype `.dev.handheld`).
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
-            topBar = { SettingsTopBar(wide, onBack) },
+            topBar = { SettingsTopBar(stringResource(R.string.settings_title), wide, exits.onBack) },
             snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.onSizeChanged { snackbarHeight = it.height }) },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -120,7 +118,7 @@ fun SettingsScreen(
                     .padding(bottom = HemisphereSpacing.l),
             ) {
                 // Rendered only once the saved values are read, so a chip never flashes the default first.
-                state.settings?.let { SettingsSections(it, device, onIntent) }
+                state.settings?.let { SettingsSections(it, device, onIntent, exits.onOpenLicenses) }
             }
         }
     }
@@ -147,7 +145,8 @@ private fun ShowSaveError(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsTopBar(
+internal fun SettingsTopBar(
+    title: String,
     wide: Boolean,
     onBack: () -> Unit,
 ) {
@@ -155,7 +154,7 @@ private fun SettingsTopBar(
         TopAppBar(
             title = {
                 Text(
-                    text = stringResource(R.string.settings_title),
+                    text = title,
                     style = if (wide) HemisphereTheme.typography.heading else LocalTextStyle.current,
                 )
             },
@@ -180,8 +179,8 @@ private fun SettingsSections(
     settings: Settings,
     device: SettingsDevice,
     onIntent: (SettingsIntent) -> Unit,
+    onOpenLicenses: () -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
     val themeFocus = rememberStartFocus()
     SectionHeader(stringResource(R.string.settings_section_appearance))
     SettingRow(stringResource(R.string.settings_theme), hint = stringResource(R.string.settings_theme_hint))
@@ -232,16 +231,22 @@ private fun SettingsSections(
 
     SectionHeader(stringResource(R.string.settings_section_about))
     SettingRow(stringResource(R.string.settings_version), value = device.version)
+    var leftForLicenses by rememberSaveable { mutableStateOf(false) }
+    val licensesFocus = remember { FocusRequester() }
+    val showsFocus = LocalInputMode.current.showsFocus
+    LaunchedEffect(Unit) {
+        // Back from the licenses, a gamepad user goes on from the row they pressed.
+        if (leftForLicenses && showsFocus) licensesFocus.requestFocus()
+        leftForLicenses = false
+    }
     SettingLink(
         title = stringResource(R.string.settings_licenses),
         hint = stringResource(R.string.settings_licenses_hint),
         onClick = {
-            try {
-                uriHandler.openUri(LICENSES_URL)
-            } catch (_: IllegalArgumentException) {
-                // No browser on the device: nothing can open the page, so the row does nothing.
-            }
+            leftForLicenses = true
+            onOpenLicenses()
         },
+        modifier = Modifier.focusRequester(licensesFocus),
     )
 }
 
@@ -278,7 +283,7 @@ private fun SettingsPreview(
             state = SettingsUiState(settings = Settings.DEFAULT),
             device = SettingsDevice(version = "0.1.0"),
             onIntent = {},
-            onBack = {},
+            exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
         )
     }
 }

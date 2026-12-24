@@ -15,6 +15,10 @@ data object AccessKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
+/** The licenses of the app and its libraries, opened from Settings. */
+@Serializable
+data object LicensesKey : NavKey
+
 /** The Trash screen, opened from Places. */
 @Serializable
 data object TrashKey : NavKey

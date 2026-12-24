@@ -45,5 +45,9 @@
     <string name="settings_save_failed">Couldn\'t save the setting</string>
     <string name="settings_version">Version</string>
     <string name="settings_licenses">Open-source licenses</string>
-    <string name="settings_licenses_hint">GPLv3, with parts under MIT</string>
+    <string name="settings_licenses_hint">GPLv3, and the libraries the app uses</string>
+    <string name="licenses_app">Hemisphere Explorer</string>
+    <string name="licenses_app_notice">Free software under the GNU General Public License, version 3 or later. It comes with no warranty. Source code: https://github.com/ctorres345/Hemisphere</string>
+    <string name="licenses_gpl">GNU General Public License, version 3</string>
+    <string name="licenses_libraries">Libraries in the app</string>
 </resources>

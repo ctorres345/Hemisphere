@@ -32,6 +32,12 @@ data class SettingsDevice(
     val autoFaceButtons: FaceButtonLayout = FaceButtonLayout.Xbox,
 )
 
+/** The ways out of the Settings screen, which `app` turns into navigation. */
+class SettingsExits(
+    val onBack: () -> Unit,
+    val onOpenLicenses: () -> Unit,
+)
+
 /** Everything the Settings screen sends to its ViewModel. Each choice is saved at once. */
 sealed interface SettingsIntent {
     data class ThemeChosen(

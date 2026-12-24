@@ -67,12 +67,12 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data` |
-| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation | `core:fs` |
+| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the license list the build puts in the APK | `core:fs` |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
 | `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
 | `feature:browser` | The Browser screen: shell (Single and Dual), panes, file list, selection, clipboard tray | `core:domain`, `core:designsystem`, `core:input`, `core:platform`, `core:mvi` |
 | `feature:jobs` | Progress chip, queue sheet, conflict sheet. `app` shows them above every screen (Browser, Trash, Settings), so a conflict can be answered from anywhere. | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
-| `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
+| `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:trash` | The Trash screen: list, restore, empty | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 
 Rules:
@@ -818,7 +818,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
                              right: [ /SD ] → [ /SD/ROMs ] → [ /SD/ROMs/GBA ]
 ```
 
-- Top-level screens (Browser, Settings, Trash) are `NavKey`s on the app back stack in `app`.
+- Top-level screens (Browser, Settings, Licenses, Trash) are `NavKey`s on the app back stack in `app`. Licenses opens
+  from Settings; a license text is state of the Licenses screen, not a key.
 - Access is a gate, not history (HEM-39, ADR 0002): until storage access is granted the stack is
   only `[ Access ]`. A change of access replaces the whole stack, so a grant opens Browser and a
   revoke (read again each time the app comes to the foreground) puts Access back. `StorageAccess`

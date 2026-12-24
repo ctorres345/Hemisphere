@@ -59,7 +59,7 @@ class SettingsScreenshotTest(
                     state = SettingsUiState(settings = SAMPLE.copy(theme = style.setting())),
                     device = SettingsDevice(version = "0.1.0"),
                     onIntent = {},
-                    onBack = {},
+                    exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
                 )
             }
         }
