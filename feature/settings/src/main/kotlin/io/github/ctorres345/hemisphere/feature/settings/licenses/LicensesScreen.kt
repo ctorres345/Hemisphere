@@ -41,6 +41,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
 import io.github.ctorres345.hemisphere.core.model.License
 import io.github.ctorres345.hemisphere.core.model.LicensedLibrary
 import io.github.ctorres345.hemisphere.core.model.Licenses
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.feature.settings.R
 import io.github.ctorres345.hemisphere.feature.settings.SectionHeader
 import io.github.ctorres345.hemisphere.feature.settings.SettingLink
@@ -74,15 +75,15 @@ fun LicensesScreen(
     val content = remember { FocusRequester() }
     // The library whose row had focus or was opened last; null is the app's own row, where a gamepad starts.
     var lastLibrary by rememberSaveable { mutableStateOf<String?>(null) }
-    BoxWithConstraints(modifier.fillMaxSize().returnFocusTo(content, enabled = state.licenses != null)) {
+    val ready = state.licenses != null && state.settings != null
+    BoxWithConstraints(modifier.fillMaxSize().returnFocusTo(content, enabled = ready)) {
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
         Scaffold(
             topBar = {
-                SettingsTopBar(
-                    title = texts?.title ?: stringResource(R.string.settings_licenses),
-                    dual = wide,
-                    onBack = { if (texts != null) onIntent(LicensesIntent.Close) else onBack() },
-                )
+                state.settings?.let {
+                    val title = texts?.title ?: stringResource(R.string.settings_licenses)
+                    SettingsTopBar(title, it, wide) { if (texts != null) onIntent(LicensesIntent.Close) else onBack() }
+                }
             },
             contentWindowInsets = WindowInsets.safeDrawing,
         ) { padding ->
@@ -93,7 +94,7 @@ fun LicensesScreen(
                     .fillMaxSize()
                     .then(if (wide) Modifier.padding(horizontal = HemisphereSpacing.xl) else Modifier)
             when {
-                state.licenses == null -> {}
+                !ready -> {}
 
                 texts != null -> {
                     LicenseTexts(texts.licenses, area, content)
@@ -245,6 +246,7 @@ private fun LicensesPreview(
                         "",
                         listOf(LicensedLibrary("androidx.activity:activity", "Activity", "1.13.0", listOf(apache))),
                     ),
+                    settings = Settings.DEFAULT,
                 ),
             onIntent = {},
             onBack = {},
