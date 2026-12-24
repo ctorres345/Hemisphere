@@ -50,6 +50,7 @@ import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.root
+import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserResult
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
@@ -81,6 +82,7 @@ class PlacesScreenTest {
     private lateinit var view: View
     private var trash = 0
     private var settings = 0
+    private var storageGrants = 0
     private val sdCard = VolumeId("sd")
 
     private var state by mutableStateOf(PlacesSamples.state(PaneLayout.Single))
@@ -103,8 +105,12 @@ class PlacesScreenTest {
                     BrowserScreen(
                         state = state,
                         onIntent = ::recordAndReduce,
-                        onOpenTrash = { trash++ },
-                        onOpenSettings = { settings++ },
+                        exits =
+                            BrowserExits(
+                                onOpenTrash = { trash++ },
+                                onOpenSettings = { settings++ },
+                                onGrantStorage = { storageGrants++ },
+                            ),
                     )
                 }
             }
@@ -656,6 +662,20 @@ class PlacesScreenTest {
                 .volume.id,
         )
         clickableRow("Grant access to SD card").assertIsDisplayed()
+    }
+
+    @Test
+    fun `internal storage without access offers Grant access, which asks for storage access and no folder`() {
+        show(PaneLayout.Single)
+        state = PlacesSamples.state(PaneLayout.Single, internalAccess = Volume.Access.NeedsGrant)
+        tap("Places")
+        clickableRow("Internal storage").assertDoesNotExist()
+
+        clickableRow("Grant access to Internal storage").performClick()
+
+        assertEquals(1, storageGrants)
+        assertTrue(intents.none { it is BrowserIntent.RequestGrant })
+        clickableRow("Grant access to Internal storage").assertIsDisplayed()
     }
 
     @Test

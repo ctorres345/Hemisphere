@@ -13,6 +13,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -51,11 +53,10 @@ internal fun rememberOnChoice(
     ui: PlacesUi,
     pane: PaneId,
     onIntent: (BrowserIntent) -> Unit,
-    onOpenTrash: () -> Unit,
-    onOpenSettings: () -> Unit,
+    exits: BrowserExits,
 ): (PlaceChoice) -> Unit {
     val focusManager = LocalFocusManager.current
-    return remember(ui, pane, onIntent, onOpenTrash, onOpenSettings, focusManager) {
+    return remember(ui, pane, onIntent, exits, focusManager) {
         { choice ->
             if (choice.leavesPlaces) ui.drawerOpen = false
             when (choice) {
@@ -67,15 +68,19 @@ internal fun rememberOnChoice(
                 }
 
                 is PlaceChoice.Grant -> {
-                    onIntent(BrowserIntent.RequestGrant(choice.volume))
+                    if (choice.volume.kind == Volume.Kind.Internal) {
+                        exits.onGrantStorage()
+                    } else {
+                        onIntent(BrowserIntent.RequestGrant(choice.volume))
+                    }
                 }
 
                 PlaceChoice.Trash -> {
-                    onOpenTrash()
+                    exits.onOpenTrash()
                 }
 
                 PlaceChoice.Settings -> {
-                    onOpenSettings()
+                    exits.onOpenSettings()
                 }
             }
         }

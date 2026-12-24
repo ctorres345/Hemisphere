@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.access
 
+import io.github.ctorres345.hemisphere.core.domain.files.LimitedBrowsing
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -42,9 +43,10 @@ class AccessReducerTest {
     }
 
     @Test
-    fun `a ready folder is kept apart from the access state`() {
-        val next = reduce(AccessUiState(launch = AccessLaunch.Grant), AccessResult.FolderReadyChanged(ready = true))
+    fun `what can be browsed without access is kept apart from the access state`() {
+        val next =
+            reduce(AccessUiState(launch = AccessLaunch.Grant), AccessResult.LimitedChanged(LimitedBrowsing.Chosen))
 
-        assertEquals(AccessUiState(launch = AccessLaunch.Grant, folderReady = true), next)
+        assertEquals(AccessUiState(launch = AccessLaunch.Grant, limited = LimitedBrowsing.Chosen), next)
     }
 }

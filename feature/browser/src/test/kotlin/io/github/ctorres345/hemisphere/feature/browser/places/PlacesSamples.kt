@@ -26,17 +26,21 @@ internal object PlacesSamples {
     fun state(
         layout: PaneLayout,
         sdAccess: Volume.Access = Volume.Access.Ready,
+        internalAccess: Volume.Access = Volume.Access.Ready,
     ) = BrowserUiState(
         shell = ShellState(layout = layout),
         panes =
             mapOf(
-                PaneId.Left to pane(home, "Albums", "Download"),
+                PaneId.Left to pane(if (internalAccess.browsable) home else SD.root(), "Albums", "Download"),
                 PaneId.Right to pane(USB.root(), "ROMs", "Saves"),
             ),
-        volumes = listOf(INTERNAL, SD.copy(access = sdAccess), USB),
+        volumes = listOf(INTERNAL.copy(access = internalAccess), SD.copy(access = sdAccess), USB),
         places =
             listOf(
-                Place(INTERNAL, freeBytes = 41_000_000_000),
+                Place(
+                    INTERNAL.copy(access = internalAccess),
+                    freeBytes = if (internalAccess.browsable) 41_000_000_000 else null,
+                ),
                 Place(
                     SD.copy(access = sdAccess),
                     freeBytes = if (sdAccess.browsable) 212_000_000_000 else null,

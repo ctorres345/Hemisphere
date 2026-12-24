@@ -1,18 +1,26 @@
 package io.github.ctorres345.hemisphere.feature.browser.access
 
-import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderReadyUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.BrowseWithoutAccessUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.LimitedBrowsing
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveLimitedBrowsingUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveStorageAccessUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.PickFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RecordStoragePermissionResultUseCase
 import io.github.ctorres345.hemisphere.core.fs.GrantRequest
+import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
+import io.github.ctorres345.hemisphere.core.testing.FakeAccessChoiceRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeGrantRequests
 import io.github.ctorres345.hemisphere.core.testing.FakeStorageAccess
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,21 +33,29 @@ class AccessViewModelTest {
 
     private val requests = FakeGrantRequests()
     private val volumes = FakeVolumeRepository()
+    private val choice = FakeAccessChoiceRepository()
+    private val card = Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard)
 
-    private fun viewModel(access: FakeStorageAccess) =
-        AccessViewModel(
-            ObserveStorageAccessUseCase(access),
-            ObserveFolderReadyUseCase(volumes),
-            RecordStoragePermissionResultUseCase(access),
-            PickFolderUseCase(requests),
-        )
+    private fun viewModel(
+        access: FakeStorageAccess,
+        volumes: VolumeRepository = this.volumes,
+    ) = AccessViewModel(
+        ObserveStorageAccessUseCase(access),
+        ObserveLimitedBrowsingUseCase(volumes, choice),
+        RecordStoragePermissionResultUseCase(access),
+        PickFolderUseCase(requests),
+        BrowseWithoutAccessUseCase(choice),
+    )
 
     @Test
     fun `denied access shows the access screen state`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
 
-            assertEquals(AccessUiState(access = StorageAccessState.Denied), viewModel.state.value)
+            assertEquals(
+                AccessUiState(StorageAccessState.Denied, limited = LimitedBrowsing.Unavailable),
+                viewModel.state.value,
+            )
         }
 
     @Test
@@ -105,11 +121,53 @@ class AccessViewModelTest {
     fun `a browsable granted folder lets the app past the access screen`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
-            assertEquals(false, viewModel.state.value.folderReady)
+            assertEquals(false, viewModel.state.value.canBrowse)
 
-            volumes.mount(Volume(VolumeId("content://tree"), "Notes", Volume.Kind.GrantedFolder), InMemoryProvider())
+            val folder = Volume(VolumeId("content://tree"), "Notes", Volume.Kind.GrantedFolder)
+            volumes.mount(folder.copy(pickedFolder = folder.root()), InMemoryProvider())
 
-            assertEquals(true, viewModel.state.value.folderReady)
+            assertEquals(true, viewModel.state.value.canBrowse)
             assertEquals(StorageAccessState.Denied, viewModel.state.value.access)
+        }
+
+    @Test
+    fun `a card that is readable with no permission keeps the access screen until the user goes on without access`() =
+        runTest(main.dispatcher) {
+            volumes.mount(card, InMemoryProvider())
+            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
+            assertEquals(LimitedBrowsing.Offered, viewModel.state.value.limited)
+            assertEquals(false, viewModel.state.value.canBrowse)
+
+            viewModel.onIntent(AccessIntent.ContinueClicked)
+            assertEquals(true, viewModel.state.value.canBrowse)
+
+            val nextLaunch = viewModel(FakeStorageAccess(StorageAccessState.Denied))
+            assertEquals(true, nextLaunch.state.value.canBrowse)
+        }
+
+    @Test
+    fun `what can be browsed is unknown until the volumes are read, and a card that hangs ends the wait`() =
+        runTest(main.dispatcher) {
+            val hanging =
+                object : VolumeRepository by volumes {
+                    override fun observeVolumes(): Flow<List<Volume>> = emptyFlow()
+                }
+            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied), hanging)
+            assertEquals(null, viewModel.state.value.canBrowse)
+
+            advanceTimeBy(3_000)
+            assertEquals(false, viewModel.state.value.canBrowse)
+        }
+
+    @Test
+    fun `a choice that cannot be saved keeps the access screen`() =
+        runTest(main.dispatcher) {
+            volumes.mount(card, InMemoryProvider())
+            choice.failWrites = true
+            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
+
+            viewModel.onIntent(AccessIntent.ContinueClicked)
+
+            assertEquals(LimitedBrowsing.Offered, viewModel.state.value.limited)
         }
 }

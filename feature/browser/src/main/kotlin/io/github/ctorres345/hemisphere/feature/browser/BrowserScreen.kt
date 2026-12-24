@@ -74,8 +74,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummar
 fun BrowserRoute(
     viewModel: BrowserViewModel,
     shareUris: ShareUriProvider,
-    onOpenTrash: () -> Unit,
-    onOpenSettings: () -> Unit,
+    exits: BrowserExits,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -84,8 +83,7 @@ fun BrowserRoute(
         state = state,
         onIntent = viewModel::onIntent,
         modifier = modifier,
-        onOpenTrash = onOpenTrash,
-        onOpenSettings = onOpenSettings,
+        exits = exits,
     )
 }
 
@@ -100,8 +98,7 @@ fun BrowserScreen(
     state: BrowserUiState,
     onIntent: (BrowserIntent) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenTrash: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    exits: BrowserExits = BrowserExits(),
 ) {
     val paneId = state.shell.activePane
     val tab = state.panes[paneId]?.tab
@@ -118,7 +115,7 @@ fun BrowserScreen(
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
     val activePane = placesUi.panes.getValue(paneId)
-    val onChoice = rememberOnChoice(placesUi, paneId, onIntent, onOpenTrash, onOpenSettings)
+    val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
     val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
     val volume = tab?.folder?.volume

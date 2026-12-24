@@ -265,7 +265,7 @@ PHONE (Single)                         HANDHELD (Dual)
 
 | Piece | Behavior |
 |---|---|
-| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. It belongs to the Browser: Settings and Trash show Back in its place |
+| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path |
 | Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
 | Back stack | One per tab; system back follows the active tab |

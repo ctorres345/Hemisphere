@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -22,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +44,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.domain.files.LimitedBrowsing
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.findActivity
@@ -47,16 +52,24 @@ import io.github.ctorres345.hemisphere.feature.browser.findActivity
 private val runtimePermissions =
     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
-/**
- * The access screen bound to its ViewModel. It also opens the system pages the ViewModel asks for,
- * because that needs a Context.
- */
+/** The access screen bound to its ViewModel. */
 @Composable
 fun AccessRoute(
     viewModel: AccessViewModel,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    AccessPages(launch = state.launch, onIntent = viewModel::onIntent)
+    AccessScreen(state = state, onIntent = viewModel::onIntent, modifier = modifier)
+}
+
+/** Draws nothing: opens the system page [launch] asks for, because that needs a Context. */
+@Composable
+fun AccessPages(
+    launch: AccessLaunch?,
+    onIntent: (AccessIntent) -> Unit,
+) {
+    val currentOnIntent by rememberUpdatedState(onIntent)
     val context = LocalContext.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
@@ -67,21 +80,23 @@ fun AccessRoute(
                 context.findActivity()?.let {
                     ActivityCompat.shouldShowRequestPermissionRationale(it, runtimePermissions.first())
                 } ?: true
-            viewModel.onIntent(AccessIntent.PermissionResult(results.values.all { it }, canAskAgain))
+            currentOnIntent(AccessIntent.PermissionResult(results.values.all { it }, canAskAgain))
         }
-    LaunchedEffect(state.launch) {
-        val launch = state.launch ?: return@LaunchedEffect
+    LaunchedEffect(launch) {
+        if (launch == null) return@LaunchedEffect
         when (launch.target(Build.VERSION.SDK_INT)) {
             AccessTarget.RuntimePermission -> permissionLauncher.launch(runtimePermissions)
             AccessTarget.AllFilesSettings -> context.openAllFilesSettings()
             AccessTarget.AppSettings -> context.openAppSettings()
         }
-        viewModel.onIntent(AccessIntent.LaunchHandled)
+        currentOnIntent(AccessIntent.LaunchHandled)
     }
-    AccessScreen(state = state, onIntent = viewModel::onIntent, modifier = modifier)
 }
 
-/** Stateless: state in, intents out. The design system's empty state: icon, one line, one primary button. */
+/**
+ * Stateless: state in, intents out. The design system's empty state: icon, one line, one primary button. It
+ * scrolls, since three buttons do not fit a phone held sideways.
+ */
 @Composable
 fun AccessScreen(
     state: AccessUiState,
@@ -99,6 +114,7 @@ fun AccessScreen(
                     .padding(padding)
                     .consumeWindowInsets(padding)
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(HemisphereSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m, Alignment.CenterVertically),
@@ -129,17 +145,28 @@ fun AccessScreen(
             ) {
                 Text(stringResource(if (needsSettings) R.string.access_open_settings else R.string.access_grant))
             }
-            OutlinedButton(
-                onClick = { onIntent(AccessIntent.PickFolderClicked) },
-                modifier = Modifier.focusRing(placement = FocusRingPlacement.Outside),
-                shape = HemisphereShapes.row,
-                border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textSecondary),
-                contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-            ) {
-                Text(stringResource(R.string.access_pick_folder))
+            SecondaryButton(R.string.access_pick_folder) { onIntent(AccessIntent.PickFolderClicked) }
+            if (state.limited == LimitedBrowsing.Offered) {
+                SecondaryButton(R.string.access_continue) { onIntent(AccessIntent.ContinueClicked) }
             }
         }
+    }
+}
+
+@Composable
+private fun SecondaryButton(
+    @StringRes label: Int,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.focusRing(placement = FocusRingPlacement.Outside),
+        shape = HemisphereShapes.row,
+        border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textSecondary),
+        contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
+    ) {
+        Text(stringResource(label))
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.access
 
+import io.github.ctorres345.hemisphere.core.domain.files.LimitedBrowsing
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 
 /**
@@ -9,9 +10,13 @@ import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 data class AccessUiState(
     val access: StorageAccessState = StorageAccessState.Denied,
     val launch: AccessLaunch? = null,
-    /** A folder granted by hand can be browsed: the app may leave the access screen without all-files access. */
-    val folderReady: Boolean = false,
-)
+    /** Null until it is first read. */
+    val limited: LimitedBrowsing? = null,
+) {
+    /** Whether the app may leave the access screen; null while that is not known yet. */
+    val canBrowse: Boolean?
+        get() = if (access == StorageAccessState.Granted) true else limited?.let { it == LimitedBrowsing.Chosen }
+}
 
 /** Which system page the screen should open next. The screen maps it to an Android intent by API level. */
 enum class AccessLaunch {
@@ -29,6 +34,9 @@ sealed interface AccessIntent {
 
     /** The "Pick a folder instead" button. */
     data object PickFolderClicked : AccessIntent
+
+    /** The "Continue without access" button, there while [AccessUiState.limited] is offered. */
+    data object ContinueClicked : AccessIntent
 
     /** The screen opened the page asked for by [AccessUiState.launch]. */
     data object LaunchHandled : AccessIntent
@@ -56,8 +64,8 @@ sealed interface AccessResult {
     /** The screen handled the pending launch. */
     data object LaunchCleared : AccessResult
 
-    /** A folder granted by hand became browsable, or stopped being so. */
-    data class FolderReadyChanged(
-        val ready: Boolean,
+    /** What can be browsed without storage access changed, or the user chose to go on with it. */
+    data class LimitedChanged(
+        val limited: LimitedBrowsing,
     ) : AccessResult
 }
