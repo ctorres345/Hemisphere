@@ -13,10 +13,16 @@ import androidx.compose.ui.focus.focusProperties
 fun Modifier.returnFocusTo(
     target: FocusRequester,
     enabled: Boolean = true,
+) = returnFocus(enabled) { target.requestFocus() }
+
+/** As [returnFocusTo], for a screen that finds the place itself: [giveFocus] must focus something at once. */
+fun Modifier.returnFocus(
+    enabled: Boolean = true,
+    giveFocus: () -> Unit,
 ) = focusProperties {
     onEnter = {
         // Android asks for Down; a request for one control is Enter, and Tab is Next or Previous.
-        if (enabled && requestedFocusDirection == FocusDirection.Down) target.requestFocus()
+        if (enabled && requestedFocusDirection == FocusDirection.Down) giveFocus()
     }
 }.focusGroup()
 

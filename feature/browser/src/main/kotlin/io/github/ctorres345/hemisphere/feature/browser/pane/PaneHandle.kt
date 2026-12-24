@@ -15,4 +15,14 @@ internal class PaneHandle {
     val focus = FocusRequester()
     var focusWhenListed by mutableStateOf(false)
     val position = ListPosition()
+
+    /**
+     * Takes the focus that a control gave up by leaving the screen, as the selection's Copy button does: first
+     * anywhere in the pane, as it must have a place at once, then on the row that had it last.
+     */
+    fun takeBackFocus() {
+        val row = position.cursor.lastInView()
+        focus.requestFocus()
+        if (row != null) position.cursor.returnTo(row)
+    }
 }

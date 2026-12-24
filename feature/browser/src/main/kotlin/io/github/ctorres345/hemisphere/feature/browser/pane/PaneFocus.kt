@@ -15,13 +15,15 @@ import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 /**
  * Lets the content take focus as a whole while it has no row to: in Dual when the folder is empty, so the
  * D-pad can reach the pane, and in both layouts while the folder loads, so focus stays in the pane. It holds
- * the focus a frame longer, until the first rows are there to take it. One focus target for every case, as
+ * the focus a frame longer, until the first rows are there to take it, and from the moment a folder is
+ * [opening], as one that is read at once never shows as loading. One focus target for every case, as
  * focus moves while the old rows are being taken away, too early for a new one.
  */
 @Composable
 internal fun Modifier.holdFocusWithoutRows(
     tab: TabState,
     dual: Boolean,
+    opening: () -> Boolean,
 ): Modifier {
     val empty = dual && tab.hasNoRows
     val noRows = empty || tab.isLoading
@@ -31,6 +33,6 @@ internal fun Modifier.holdFocusWithoutRows(
         holding = noRows
     }
     return then(if (empty) Modifier.focusRing() else Modifier)
-        .focusProperties { canFocus = noRows || holding }
+        .focusProperties { canFocus = noRows || holding || opening() }
         .focusTarget()
 }

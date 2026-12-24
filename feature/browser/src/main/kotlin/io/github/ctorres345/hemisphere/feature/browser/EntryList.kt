@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,7 +53,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.ctorres345.hemisphere.core.designsystem.FocusFillRipple
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
@@ -60,8 +62,12 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalSteppedDown
 import io.github.ctorres345.hemisphere.core.designsystem.SelectionCheck
 import io.github.ctorres345.hemisphere.core.designsystem.dividerStart
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.feature.browser.gamepad.FollowTarget
+import io.github.ctorres345.hemisphere.feature.browser.gamepad.RowCursor
+import io.github.ctorres345.hemisphere.feature.browser.gamepad.ShownRows
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -86,9 +92,9 @@ internal fun EntryList(
     position: ListPosition = remember { ListPosition() },
 ) {
     val listState = rememberLazyListState()
-    DisposableEffect(position, listState) {
-        position.list = listState
-        onDispose { position.list = null }
+    val cursor = position.cursor
+    DisposableEffect(cursor, listState) {
+        onDispose { cursor.hide(listState) }
     }
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focus = remember { FocusRequester() }
@@ -99,36 +105,22 @@ internal fun EntryList(
             tab.reveal?.let { name -> tab.listing.entries.indexOfFirst { it.name == name } } ?: -1
         }
     val revealed = keys.getOrNull(revealedIndex)
+    val shown =
+        remember(tab.folder, tab.listing, keys) {
+            ShownRows(tab.folder, tab.listing.entries, keys, tab.listing.errorRowCount, tab.listing.complete)
+        }
+    SideEffect { cursor.show(shown, listState, focusGoesElsewhere = revealed != null) }
+    val target = remember { FocusRequester() }
+    FollowTarget(cursor, listState, target)
     if (tab.reveal != null && revealed != null) {
         RevealRow(revealed, revealedIndex + tab.listing.errorRowCount, listState, focus) {
             onIntent(PaneIntent.Revealed(tab.reveal))
         }
     }
-    // TabContent already keys EntryList on the folder; tab.folder here keeps `from` right without that.
-    val onOpen: (Int) -> Unit =
-        remember(tab.folder, tab.listing.entries, keys, listState, onIntent) {
-            { index ->
-                onIntent(
-                    PaneIntent.OpenEntry(
-                        entry = tab.listing.entries[index],
-                        from = tab.folder,
-                        leaving = listState.anchor(focusedRow = keys[index]),
-                    ),
-                )
-            }
-        }
-    val callbacks =
-        remember(tab.folder, tab.listing.entries, onOpen, onIntent) {
-            RowCallbacks(
-                onOpen = onOpen,
-                onLongPress = { index ->
-                    onIntent(PaneIntent.LongPress(tab.listing.entries[index], from = tab.folder))
-                },
-                onAction = { index, action ->
-                    onIntent(PaneIntent.Act(action, from = tab.folder, entry = tab.listing.entries[index]))
-                },
-            )
-        }
+    val callbacks = rememberRowCallbacks(tab, keys, listState, cursor, onIntent)
+    val shownRow = revealed ?: tab.anchor?.focusedRow
+    val shownFocus = remember(shownRow, focus) { RowFocus(focus) { it == shownRow } }
+    val targetFocus = remember(cursor, target) { RowFocus(target) { it == cursor.target } }
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
@@ -140,7 +132,40 @@ internal fun EntryList(
             keys = keys,
             onRetry = { onIntent(PaneIntent.Retry) },
             callbacks = callbacks,
-            focusOn = RowFocus(revealed ?: tab.anchor?.focusedRow, focus),
+            focusOn = listOf(shownFocus, targetFocus),
+        )
+    }
+}
+
+@Composable
+private fun rememberRowCallbacks(
+    tab: TabState,
+    keys: List<String>,
+    listState: LazyListState,
+    cursor: RowCursor,
+    onIntent: (PaneIntent) -> Unit,
+): RowCallbacks {
+    val gamepad = LocalGamepadActions.current
+    // TabContent already keys EntryList on the folder; tab.folder here keeps `from` right without that.
+    return remember(tab.folder, tab.listing.entries, tab.selecting, keys, listState, cursor, onIntent, gamepad) {
+        val folder = tab.folder
+        val entries = tab.listing.entries
+        val selecting = tab.selecting
+        RowCallbacks(
+            onOpen = { index ->
+                val entry = entries[index]
+                val opens = entry.kind == Entry.Kind.Folder && !selecting
+                cursor.opening = if (opens) folder.child(entry.name, entry.ref) else null
+                onIntent(PaneIntent.OpenEntry(entry, folder, leaving = listState.anchor(focusedRow = keys[index])))
+            },
+            onLongPress = { index -> onIntent(PaneIntent.LongPress(entries[index], from = folder)) },
+            onAction = { index, action -> onIntent(PaneIntent.Act(action, from = folder, entry = entries[index])) },
+            onFocusChanged = { index, hasFocus, openMenu ->
+                cursor.onFocusChanged(keys[index], hasFocus, openMenu)
+                if (hasFocus && cursor.ranging && gamepad?.isRangeHeld == true) {
+                    onIntent(PaneIntent.LongPress(entries[index], from = folder))
+                }
+            },
         )
     }
 }
@@ -177,10 +202,10 @@ private fun RestoreAnchor(
 
 private val Listing.errorRowCount: Int get() = if (error != null) 1 else 0
 
-/** Lets [requester] focus the row [key]; no row when null. */
+/** Lets [requester] focus the row whose key [isOn]. A row reads that for itself, so a change redraws only it. */
 internal class RowFocus(
-    val key: String?,
     val requester: FocusRequester,
+    val isOn: (key: String) -> Boolean,
 )
 
 /**
@@ -188,9 +213,9 @@ internal class RowFocus(
  * breadcrumbs. Null while no list shows (loading, empty, locked).
  */
 internal class ListPosition {
-    var list: LazyListState? = null
+    val cursor = RowCursor()
 
-    fun read(): ScrollAnchor? = list?.anchor(focusedRow = null)
+    fun read(): ScrollAnchor? = cursor.list?.anchor(focusedRow = null)
 }
 
 /** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
@@ -204,11 +229,15 @@ private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
     )
 }
 
-/** What a row does on a tap, a long-press and a choice in its menu, by its index in the listing. */
+/**
+ * What a row does on a tap, a long-press and a choice in its menu, by its index in the listing. A row that gets
+ * the focus also hands over how to open its menu.
+ */
 internal class RowCallbacks(
     val onOpen: (Int) -> Unit = {},
     val onLongPress: (Int) -> Unit = {},
     val onAction: (Int, SelectionAction) -> Unit = { _, _ -> },
+    val onFocusChanged: (index: Int, hasFocus: Boolean, openMenu: () -> Unit) -> Unit = { _, _, _ -> },
 )
 
 /** The list's rows: the error row when a listing failed part-way, then one row per entry. */
@@ -217,7 +246,7 @@ internal fun LazyListScope.entryRows(
     keys: List<String> = rowKeys(tab.listing.entries),
     onRetry: () -> Unit = {},
     callbacks: RowCallbacks = RowCallbacks(),
-    focusOn: RowFocus? = null,
+    focusOn: List<RowFocus> = emptyList(),
 ) {
     val selecting = tab.selecting
     tab.listing.error?.let { error ->
@@ -226,7 +255,11 @@ internal fun LazyListScope.entryRows(
         }
     }
     itemsIndexed(tab.listing.entries, key = { index, _ -> keys[index] }) { index, entry ->
-        val focus = if (keys[index] == focusOn?.key) Modifier.focusRequester(focusOn.requester) else Modifier
+        val focus =
+            focusOn.fold<RowFocus, Modifier>(Modifier) { modifier, on ->
+                val isOn by remember(on, keys[index]) { derivedStateOf { on.isOn(keys[index]) } }
+                if (isOn) modifier.focusRequester(on.requester) else modifier
+            }
         val look =
             RowLook(
                 locked = tab.isLocked(entry),
@@ -234,7 +267,7 @@ internal fun LazyListScope.entryRows(
                 selecting = selecting,
                 selected = selecting && tab.keyOf(entry) in tab.selection,
             )
-        EntryRow(entry, look, callbacks.forRow(index), modifier = focus)
+        EntryRow(entry, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
     }
 }
 
@@ -251,6 +284,7 @@ private class RowHandlers(
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
     val onAction: (SelectionAction) -> Unit,
+    val onFocusChanged: (hasFocus: Boolean, openMenu: () -> Unit) -> Unit,
 )
 
 private fun RowCallbacks.forRow(index: Int) =
@@ -258,12 +292,13 @@ private fun RowCallbacks.forRow(index: Int) =
         onClick = { onOpen(index) },
         onLongClick = { onLongPress(index) },
         onAction = { onAction(index, it) },
+        onFocusChanged = { hasFocus, openMenu -> onFocusChanged(index, hasFocus, openMenu) },
     )
 
 /**
  * One file or folder row, as in the prototype's `.row`: name on the left, size or kind on the right. A
  * folder Android keeps private shows a lock. Rows take focus, with the shared ring, for D-pad users.
- * A long-press selects; a secondary click (mouse) or the Menu key opens the row's menu.
+ * A long-press selects; a secondary click (mouse), the Menu key or a gamepad's Ⓧ opens the row's menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -274,9 +309,15 @@ private fun EntryRow(
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val onMenu = remember { { menu = true } }
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
-        Box(modifier = modifier.fillMaxWidth().padding(horizontal = HemisphereSpacing.xs)) {
-            val onMenu = remember { { menu = true } }
+        Box(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { handlers.onFocusChanged(it.hasFocus, onMenu) }
+                    .padding(horizontal = HemisphereSpacing.xs),
+        ) {
             EntryRowContent(entry, look, handlers, onMenu)
             SelectionMenu(expanded = menu, onDismiss = { menu = false }, onAction = handlers.onAction)
         }
@@ -313,7 +354,7 @@ private fun EntryRowContent(
                 )
                 // One screen-reader stop per row (name, then size or kind), as the prototype's aria-label.
                 .semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
-                .heightIn(min = HemisphereRowHeight.default)
+                .heightIn(min = LocalInputMode.current.rowHeight)
                 .padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),

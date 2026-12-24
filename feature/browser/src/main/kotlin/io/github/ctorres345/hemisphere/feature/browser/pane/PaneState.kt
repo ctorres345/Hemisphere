@@ -54,7 +54,10 @@ data class TabState(
     val anchor: ScrollAnchor? get() = anchors[folder.key]
 
     /** The open folder is read and lists nothing: it is empty, or Android keeps it private. */
-    val hasNoRows: Boolean get() = listing.complete && listing.entries.isEmpty() && listing.error == null
+    val hasNoRows: Boolean get() = isDoneWithoutRows && listing.error == null
+
+    /** As [hasNoRows], or reading it failed before the first row. */
+    val isDoneWithoutRows: Boolean get() = listing.complete && listing.entries.isEmpty()
 
     /** The open folder has nothing to show yet. */
     val isLoading: Boolean get() = !listing.complete && listing.entries.isEmpty() && !lock.locked

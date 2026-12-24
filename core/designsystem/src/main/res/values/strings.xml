@@ -3,12 +3,19 @@
     <!-- Gamepad button-hint footer (docs/design-system.md §3). The button glyphs are the pad's own labels, so they are not translated. -->
     <string name="designsystem_hint_open">Open</string>
     <string name="designsystem_hint_back">Back</string>
+    <!-- Presses the focused control, where there is no file to open. -->
+    <string name="designsystem_hint_choose">Choose</string>
+    <!-- Clears the selection. -->
+    <string name="designsystem_hint_clear">Clear</string>
+    <!-- Switches to two panes side by side. -->
+    <string name="designsystem_hint_dual">Dual</string>
     <string name="designsystem_hint_menu">Menu</string>
     <!-- "Mark", not "Select", so it is not confused with the physical Select button. -->
     <string name="designsystem_hint_mark">Mark</string>
     <string name="designsystem_hint_pane">Pane</string>
     <string name="designsystem_glyph_l1" translatable="false">L1</string>
     <string name="designsystem_glyph_r1" translatable="false">R1</string>
+    <string name="designsystem_glyph_select" translatable="false">Select</string>
     <!-- The button that closes a dialog and does nothing. -->
     <string name="designsystem_cancel">Cancel</string>
 </resources>

@@ -38,7 +38,7 @@ enum class GamepadAction {
     /** Right stick down: page down. */
     PageDown,
 
-    /** Start: the actions menu. */
+    /** Start: the job queue. */
     Start,
 
     /** Select: layout mode. */

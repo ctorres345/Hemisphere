@@ -21,7 +21,7 @@ class InputModeEventsTest {
     ) = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, code, 0, 0, NO_DEVICE, 0, flags, source)
 
     private fun touch() =
-        MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 1f, 1f, 0).apply {
+        MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 1f, 1f, 0).apply {
             source = InputDevice.SOURCE_TOUCHSCREEN
         }
 
@@ -60,5 +60,22 @@ class InputModeEventsTest {
     private companion object {
         /** A device id Robolectric does not know, so `KeyEvent.device` is null. */
         const val NO_DEVICE = 99
+    }
+
+    @Test
+    fun aTouchCountsWhenTheFingerLifts() {
+        val tracker = InputModeTracker(InputMode.Gamepad)
+
+        fun touch(action: Int) =
+            tracker.onMotion(
+                MotionEvent.obtain(0L, 0L, action, 1f, 1f, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN },
+            )
+
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_MOVE)
+        assertEquals(InputMode.Gamepad, tracker.mode.value)
+
+        touch(MotionEvent.ACTION_UP)
+        assertEquals(InputMode.Touch, tracker.mode.value)
     }
 }

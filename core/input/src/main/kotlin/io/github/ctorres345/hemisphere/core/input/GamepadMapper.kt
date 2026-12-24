@@ -44,12 +44,30 @@ class GamepadMapper(
     private val padsWithTriggerAxes = mutableSetOf<Int>()
     private var leftStickVertical: Boolean? = null
 
-    /** True while the Mark button is down; a screen can read it to treat D-pad moves as range extension. */
+    /** True while the Mark button is down. */
     val isMarkHeld: Boolean get() = markDownAt != null
+
+    /** True from a [GamepadAction.MarkRange] until Mark is let go: moving the focus now extends the range. */
+    val isRangeHeld: Boolean get() = isMarkHeld && markRangeSent
+
+    /**
+     * True while something is held that only [tick] can finish: a stick that pages, or Mark before its hold time.
+     * Android repeats the directions itself.
+     */
+    val needsTicks: Boolean
+        get() = (isMarkHeld && !markRangeSent) || PAGES.any { heldAxes[it]?.repeating == true }
+
+    /** What the button [keyCode] does in this [layout], or null when it is not one of the mapped keys. */
+    fun actionFor(keyCode: Int): GamepadAction? =
+        if (layout == FaceButtonLayout.Nintendo) {
+            NINTENDO_FACE_KEYS[keyCode] ?: COMMON_KEYS[keyCode]
+        } else {
+            XBOX_FACE_KEYS[keyCode] ?: COMMON_KEYS[keyCode]
+        }
 
     /** Maps one key event. Returns the actions it produces, usually none or one. */
     fun onKey(event: GamepadKeyEvent): List<GamepadAction> {
-        val action = actionForKey(event.keyCode) ?: return emptyList()
+        val action = actionFor(event.keyCode) ?: return emptyList()
         val out = mutableListOf<GamepadAction>()
         when {
             action == GamepadAction.Mark -> {
@@ -173,12 +191,19 @@ class GamepadMapper(
         return down
     }
 
-    /** Adds [action] unless the same action fired within the dedupe window (one press seen twice). */
+    /**
+     * Adds [action] unless the same action fired within the dedupe window (one press seen twice). A direction
+     * while Mark is down first starts the range, from the row the focus is still on.
+     */
     private fun emit(
         action: GamepadAction,
         timeMs: Long,
         out: MutableList<GamepadAction>,
     ) {
+        if (action in DIRECTIONS && isMarkHeld && !markRangeSent) {
+            markRangeSent = true
+            emit(GamepadAction.MarkRange, timeMs, out)
+        }
         val last = lastEmitted[action]
         if (last != null && timeMs - last in 0 until config.dedupeWindowMs) return
         lastEmitted[action] = timeMs
@@ -220,21 +245,15 @@ class GamepadMapper(
         return vertical ?: (y >= x)
     }
 
-    private fun actionForKey(keyCode: Int): GamepadAction? =
-        if (layout == FaceButtonLayout.Nintendo) {
-            NINTENDO_FACE_KEYS[keyCode] ?: COMMON_KEYS[keyCode]
-        } else {
-            XBOX_FACE_KEYS[keyCode] ?: COMMON_KEYS[keyCode]
-        }
+    internal companion object {
+        val PAGES = setOf(GamepadAction.PageUp, GamepadAction.PageDown)
+        private const val TRIGGER_PRESS = 0.5f
+        private const val TRIGGER_RELEASE = 0.3f
+        private const val AXIS_SWITCH_RATIO = 1.2f
+        private val TRIGGER_KEYS = setOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)
+        private val TRIGGER_KEY_ACTIONS = setOf(GamepadAction.PrevTab, GamepadAction.NextTab)
 
-    private companion object {
-        const val TRIGGER_PRESS = 0.5f
-        const val TRIGGER_RELEASE = 0.3f
-        const val AXIS_SWITCH_RATIO = 1.2f
-        val TRIGGER_KEYS = setOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2)
-        val TRIGGER_KEY_ACTIONS = setOf(GamepadAction.PrevTab, GamepadAction.NextTab)
-
-        val XBOX_FACE_KEYS =
+        private val XBOX_FACE_KEYS =
             mapOf(
                 KeyEvent.KEYCODE_BUTTON_A to GamepadAction.Confirm,
                 KeyEvent.KEYCODE_BUTTON_B to GamepadAction.Back,
@@ -243,7 +262,7 @@ class GamepadMapper(
             )
 
         /** Nintendo swaps A with B and X with Y (design-system §3). */
-        val NINTENDO_FACE_KEYS =
+        private val NINTENDO_FACE_KEYS =
             mapOf(
                 KeyEvent.KEYCODE_BUTTON_A to GamepadAction.Back,
                 KeyEvent.KEYCODE_BUTTON_B to GamepadAction.Confirm,
@@ -251,7 +270,7 @@ class GamepadMapper(
                 KeyEvent.KEYCODE_BUTTON_Y to GamepadAction.Menu,
             )
 
-        val COMMON_KEYS =
+        private val COMMON_KEYS =
             mapOf(
                 KeyEvent.KEYCODE_DPAD_CENTER to GamepadAction.Confirm,
                 KeyEvent.KEYCODE_BUTTON_L1 to GamepadAction.PrevPane,
@@ -266,7 +285,7 @@ class GamepadMapper(
                 KeyEvent.KEYCODE_DPAD_RIGHT to GamepadAction.Right,
             )
 
-        val DIRECTIONS = setOf(GamepadAction.Up, GamepadAction.Down, GamepadAction.Left, GamepadAction.Right)
-        val AXIS_ACTIONS = DIRECTIONS + setOf(GamepadAction.PageUp, GamepadAction.PageDown)
+        private val DIRECTIONS = setOf(GamepadAction.Up, GamepadAction.Down, GamepadAction.Left, GamepadAction.Right)
+        private val AXIS_ACTIONS = DIRECTIONS + PAGES
     }
 }
