@@ -852,7 +852,9 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   anyway (some handhelds let every app read the SD card with no permission). That a card can be read is
   never enough by itself. A folder picked in a card the app can already read is the home folder
   (`Volume.pickedFolder`). Nothing is drawn until it is known whether the app can browse. Places then lists internal storage as "Grant access to Internal storage". A change of access replaces the whole stack, so a grant opens Browser and a
-  revoke (read again each time the app comes to the foreground) puts Access back. `StorageAccess`
+  revoke (read again each time the app comes to the foreground) puts Access back. The one exception:
+  once the user chose to browse without access, the stack stays when their card is gone or slow to read, also
+  after process death, because a card often comes back. The pane keeps its folder and Places still offers access. `StorageAccess`
   lives in `core:fs` and its `StorageAccessState` in `core:model`, because `core:domain` cannot see
   `core:platform`.
 - Each tab keeps its own back stack of `FsPath` in `TabState`, saved across process death

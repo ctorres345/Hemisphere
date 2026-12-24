@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -52,6 +53,38 @@ class FocusOrderTest : GamepadScreenFixture() {
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals(PaneId.Left, viewModel.state.value.shell.activePane)
         compose.onNode(isFocused() and hasAnyAncestor(places)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Y held on Places marks nothing when the focus moves into the rows`() {
+        show()
+        row("a.txt").requestFocus()
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.onNode(isFocused() and hasAnyAncestor(places)).assertExists()
+
+        hold(KeyEvent.KEYCODE_BUTTON_Y)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+
+        compose.onNode(isFocused() and hasAnyAncestor(places)).assertDoesNotExist()
+        assertEquals(emptyList<String>(), selectedNames())
+    }
+
+    @Test
+    fun `Y held on Places leaves the marked rows as they were`() {
+        show()
+        row("c.txt").requestFocus()
+        press(KeyEvent.KEYCODE_BUTTON_Y)
+        assertEquals(listOf("c.txt"), selectedNames())
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        compose.onNode(isFocused() and hasAnyAncestor(places)).assertExists()
+
+        hold(KeyEvent.KEYCODE_BUTTON_Y)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+
+        compose.onNode(isFocused() and hasAnyAncestor(places)).assertDoesNotExist()
+        row("c.txt").assertIsNotFocused()
+        assertEquals(listOf("c.txt"), selectedNames())
     }
 
     @Test
