@@ -17,11 +17,11 @@ import io.github.ctorres345.hemisphere.core.fs.testing.folder
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes

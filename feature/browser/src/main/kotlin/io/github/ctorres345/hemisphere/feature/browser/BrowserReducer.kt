@@ -1,9 +1,9 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.open.reduceOpenFile
 import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult

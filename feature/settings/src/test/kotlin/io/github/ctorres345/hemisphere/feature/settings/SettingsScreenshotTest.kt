@@ -17,9 +17,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Golden images of the Settings screen in each theme, on a phone (`Settings_<theme>`) and a handheld
- * (`Settings_handheld_<theme>`). The goldens are Linux renders recorded by CI, as for the Browser goldens
- * (see `BrowserScreenshotTest`): never commit images recorded on a Mac.
+ * Golden images of the Settings screen in each theme, on a phone (`Settings_<theme>`), a handheld
+ * (`Settings_handheld_<theme>`) and a handheld with Single pinned (`Settings_handheld_single_<theme>`).
+ * The goldens are Linux renders recorded by CI, as for the Browser goldens (see `BrowserScreenshotTest`):
+ * never commit images recorded on a Mac.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -33,9 +34,11 @@ class SettingsScreenshotTest(
     enum class Device(
         val qualifiers: String,
         val prefix: String,
+        val landscapePin: LayoutPin = LayoutPin.Dual,
     ) {
         Phone("w411dp-h914dp-port-hdpi", "Settings"),
         Handheld("w960dp-h540dp-land-hdpi", "Settings_handheld"),
+        HandheldSingle("w960dp-h540dp-land-hdpi", "Settings_handheld_single", LayoutPin.Single),
     }
 
     @Test
@@ -56,7 +59,10 @@ class SettingsScreenshotTest(
             // The app theme follows the saved accent, so the screen shows in it.
             HemisphereTheme(style = style, accent = SAMPLE.accent.token()) {
                 SettingsScreen(
-                    state = SettingsUiState(settings = SAMPLE.copy(theme = style.setting())),
+                    state =
+                        SettingsUiState(
+                            settings = SAMPLE.copy(theme = style.setting(), layoutPinLandscape = device.landscapePin),
+                        ),
                     device = SettingsDevice(version = "0.1.0"),
                     onIntent = {},
                     onBack = {},
@@ -84,7 +90,6 @@ class SettingsScreenshotTest(
             Settings(
                 theme = ThemeSetting.AMOLED,
                 accent = Accent.Teal,
-                layoutPinLandscape = LayoutPin.Dual,
             )
     }
 }

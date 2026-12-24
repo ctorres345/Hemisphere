@@ -20,9 +20,9 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

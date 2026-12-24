@@ -1,9 +1,12 @@
 package io.github.ctorres345.hemisphere.feature.settings
 
+import android.content.res.Configuration
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -20,7 +23,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
@@ -208,7 +213,78 @@ class SettingsScreenTest {
         compose.onAllNodesWithText("Single").filterToOne(isSelected()).assertExists()
     }
 
+    /** The bar's height, from the Back button centered in it: Single is taller than Dual. */
+    private fun assertBar(expected: Dp) {
+        val back = compose.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        val center = (back.top + back.bottom) / 2
+        assertEquals((expected / 2).value, center.value, HALF_DP)
+    }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun `a single pin keeps the app bar on a wide screen`() {
+        var settings by mutableStateOf(Settings(layoutPinLandscape = LayoutPin.Single))
+        compose.setContent { HemisphereTheme { Screen(settings) } }
+        assertBar(HemisphereSizes.appBar)
+
+        settings = Settings(layoutPinLandscape = LayoutPin.Auto)
+
+        compose.waitForIdle()
+        assertBar(HemisphereSizes.topBar)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port")
+    fun `a dual pin shows the lower bar on a phone`() {
+        show(Settings(layoutPinPortrait = LayoutPin.Dual))
+
+        assertBar(HemisphereSizes.topBar)
+    }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun `the bar follows the pin of the new orientation after a rotation`() {
+        val portrait = Configuration().apply { orientation = Configuration.ORIENTATION_PORTRAIT }
+        val landscape = Configuration().apply { orientation = Configuration.ORIENTATION_LANDSCAPE }
+        var turned by mutableStateOf(landscape)
+        compose.setContent {
+            CompositionLocalProvider(LocalConfiguration provides turned) {
+                HemisphereTheme {
+                    Screen(Settings(layoutPinPortrait = LayoutPin.Single, layoutPinLandscape = LayoutPin.Dual))
+                }
+            }
+        }
+        assertBar(HemisphereSizes.topBar)
+
+        turned = portrait
+
+        compose.waitForIdle()
+        assertBar(HemisphereSizes.appBar)
+    }
+
+    @Test
+    fun `no bar shows before the saved pin is read`() {
+        compose.setContent { HemisphereTheme { Screen(settings = null) } }
+
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+    }
+
+    @Composable
+    private fun Screen(settings: Settings?) {
+        SettingsScreen(
+            state = SettingsUiState(settings = settings),
+            device = SettingsDevice(version = "0.1.0"),
+            onIntent = {},
+            onBack = {},
+        )
+    }
+
     private companion object {
+        const val HANDHELD = "w960dp-h540dp-land"
+
+        /** Rounding to whole pixels. */
+        const val HALF_DP = 0.5f
+
         const val SAVE_FAILED = "Couldn't save the setting"
 
         /** Longer than a short snackbar and its fade. */
