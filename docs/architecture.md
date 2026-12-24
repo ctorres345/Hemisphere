@@ -454,7 +454,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   exception to "Nothing resumes silently" below, because until then the user's file is hidden.
   Rename temps are never deleted by temp-file cleanup. The first step saves the temp path it
   asks for before it runs, and once it is done the second step runs even if the job is being
-  paused, so only a kill can land between them; a failed second step puts the old name back.
+  paused, so only a kill can land between them; a failed second step puts the old name back. So does a
+  first step that reached the disk although the provider reported an error (HEM-115).
   On mount, under the volume's job lock, the scan looks at every rename job that saved a temp
   path: one that is not finished is resumed and finishes from its cursor. A finished one whose
   temp is still there gets its new name if it failed, or its old name if it was cancelled (a
