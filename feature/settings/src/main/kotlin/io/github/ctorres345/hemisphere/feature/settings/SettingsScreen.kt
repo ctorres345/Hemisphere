@@ -108,14 +108,7 @@ fun SettingsScreen(
         Scaffold(
             // Like the sections, drawn only once the saved pin is read, so the bar never changes height.
             topBar = {
-                state.settings?.let { settings ->
-                    val layout = layoutFor(settings.pinFor(currentOrientation()), wideEnough = wide)
-                    SettingsTopBar(
-                        title = stringResource(R.string.settings_title),
-                        dual = layout == PaneLayout.Dual,
-                        onBack = exits.onBack,
-                    )
-                }
+                state.settings?.let { SettingsTopBar(stringResource(R.string.settings_title), it, wide, exits.onBack) }
             },
             snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.onSizeChanged { snackbarHeight = it.height }) },
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -162,16 +155,18 @@ private fun currentOrientation(): Orientation =
     }
 
 /**
- * Single: the app bar with Back (prototype `.appbar`). Dual: the lower top bar, with a
- * border under it (prototype `.topbar`) and Back.
+ * The app bar of the layout that the pin in [settings] and the window call for. Single: the app bar with Back
+ * (prototype `.appbar`). Dual: the lower top bar, with a border under it (prototype `.topbar`) and Back.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsTopBar(
     title: String,
-    dual: Boolean,
+    settings: Settings,
+    wide: Boolean,
     onBack: () -> Unit,
 ) {
+    val dual = layoutFor(settings.pinFor(currentOrientation()), wideEnough = wide) == PaneLayout.Dual
     Column {
         TopAppBar(
             title = {

@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.settings.licenses
 
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -10,12 +11,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -28,12 +31,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.Dp
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.License
 import io.github.ctorres345.hemisphere.core.model.LicensedLibrary
 import io.github.ctorres345.hemisphere.core.model.Licenses
+import io.github.ctorres345.hemisphere.core.model.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,7 +60,7 @@ class LicensesScreenTest {
     private val libraries =
         (1..40).map { LicensedLibrary("g:lib$it", "Library $it", "1.$it", listOf(License("License $it", "Terms $it"))) }
     private val longText = (1..200).joinToString("\n\n") { "Paragraph $it" }
-    private var state by mutableStateOf(LicensesUiState(Licenses(longText, libraries)))
+    private var state by mutableStateOf(LicensesUiState(Licenses(longText, libraries), settings = Settings.DEFAULT))
     private var backs = 0
     private lateinit var inputModes: InputModeManager
 
@@ -193,5 +200,66 @@ class LicensesScreenTest {
         repeat(41) { press(Key.DirectionUp) }
         compose.onNodeWithText("Paragraph 1").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").assertIsFocused()
+    }
+
+    /** The bar's height, from the Back button centered in it: Single is taller than Dual. */
+    private fun assertBar(expected: Dp) {
+        compose.waitForIdle()
+        val back = compose.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        assertEquals((expected / 2).value, ((back.top + back.bottom) / 2).value, ONE_DP)
+    }
+
+    private fun pin(settings: Settings) {
+        state = reduce(state, LicensesResult.SettingsLoaded(settings))
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = HANDHELD)
+    fun `a single pin keeps the app bar on a wide screen`() {
+        pin(Settings(layoutPinLandscape = LayoutPin.Single))
+        show()
+        assertBar(HemisphereSizes.appBar)
+        compose.onNodeWithText("Library 2").performClick()
+        assertBar(HemisphereSizes.appBar)
+
+        pin(Settings(layoutPinLandscape = LayoutPin.Auto))
+        assertBar(HemisphereSizes.topBar)
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = HANDHELD)
+    fun `the bar follows the pin of the new orientation after a rotation`() {
+        fun turnedTo(value: Int) = Configuration(compose.activity.resources.configuration).apply { orientation = value }
+        pin(Settings(layoutPinPortrait = LayoutPin.Single, layoutPinLandscape = LayoutPin.Dual))
+        var turned by mutableStateOf(turnedTo(Configuration.ORIENTATION_LANDSCAPE))
+        compose.setContent {
+            CompositionLocalProvider(LocalConfiguration provides turned) {
+                HemisphereTheme { LicensesScreen(state, onIntent = {}, onBack = {}) }
+            }
+        }
+        assertBar(HemisphereSizes.topBar)
+
+        turned = turnedTo(Configuration.ORIENTATION_PORTRAIT)
+        assertBar(HemisphereSizes.appBar)
+    }
+
+    @Test
+    fun `nothing shows or takes focus until the saved pin is read`() {
+        state = state.copy(settings = null)
+        show(InputMode.Gamepad)
+        press(Key.DirectionDown)
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithText("Hemisphere Explorer").assertDoesNotExist()
+
+        pin(Settings.DEFAULT)
+        compose.waitForIdle()
+        compose.onNodeWithText("Hemisphere Explorer").assertIsFocused()
+    }
+
+    private companion object {
+        const val HANDHELD = "w960dp-h540dp-land-hdpi"
+
+        /** Rounding to whole pixels. */
+        const val ONE_DP = 1f
     }
 }

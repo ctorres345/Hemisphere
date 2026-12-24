@@ -14,7 +14,10 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.model.LayoutPin
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.testing.FakeLicensesRepository
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,7 +26,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Goldens of the license list and of one license text, with touch and with gamepad focus. Linux renders only. */
+/**
+ * Goldens of the license list and of one license text, with touch and with gamepad focus, and of the list on a
+ * handheld with Single pinned. Linux renders only.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,9 +41,12 @@ class LicensesScreenshotTest(
 ) {
     enum class Device(
         val qualifiers: String,
+        val fileName: String,
+        val landscapePin: LayoutPin = LayoutPin.Auto,
     ) {
-        Phone("w411dp-h914dp-port-hdpi"),
-        Handheld("w960dp-h540dp-land-hdpi"),
+        Phone("w411dp-h914dp-port-hdpi", "phone"),
+        Handheld("w960dp-h540dp-land-hdpi", "handheld"),
+        HandheldSingle("w960dp-h540dp-land-hdpi", "handheld_single", LayoutPin.Single),
     }
 
     // Set before the rule starts its activity, which takes its size from here.
@@ -48,7 +57,8 @@ class LicensesScreenshotTest(
     @get:Rule
     val compose = createComposeRule()
 
-    private val list = LicensesUiState(FakeLicensesRepository.SAMPLE)
+    private val list =
+        LicensesUiState(FakeLicensesRepository.SAMPLE, settings = Settings(layoutPinLandscape = device.landscapePin))
 
     @Test
     fun list() = capture("list", list, InputMode.Touch)
@@ -64,6 +74,7 @@ class LicensesScreenshotTest(
         state: LicensesUiState,
         mode: InputMode,
     ) {
+        assumeTrue(device != Device.HandheldSingle || name == "list")
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {
                 val modes = LocalInputModeManager.current
@@ -73,7 +84,7 @@ class LicensesScreenshotTest(
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage(
-            filePath = "src/test/screenshots/Licenses_${name}_${device.name.lowercase()}_${style.name.lowercase()}.png",
+            filePath = "src/test/screenshots/Licenses_${name}_${device.fileName}_${style.name.lowercase()}.png",
             // Exact match, as the Settings goldens.
             roborazziOptions =
                 RoborazziOptions(

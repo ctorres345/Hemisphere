@@ -7,6 +7,7 @@ fun reduce(
 ): LicensesUiState =
     when (result) {
         is LicensesResult.Loaded -> state.copy(licenses = result.licenses)
+        is LicensesResult.SettingsLoaded -> state.copy(settings = result.settings)
         is LicensesResult.Opened -> state.copy(open = result.owner)
         LicensesResult.Closed -> state.copy(open = null)
     }

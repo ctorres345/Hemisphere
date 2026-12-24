@@ -48,8 +48,8 @@ Auto:  window width ≥ 600dp → Dual
 - The pin is stored per device, so one backup restores correctly on a phone and on a handheld.
 - A toolbar toggle switches the mode; on gamepad it's the Select button.
 - In Dual, each pane has its own view mode, tabs, and back stack.
-- Settings and Trash follow the layout pin too: their app bar is the Single or the Dual one by this same rule.
-  The side margins of Settings follow the window width alone.
+- Settings, its licenses screen and Trash follow the layout pin too: their app bar is the Single or the Dual one
+  by this same rule. The side margins of Settings and the licenses follow the window width alone.
 
 ---
 
