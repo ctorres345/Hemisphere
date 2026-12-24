@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.rename
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.VolumeLocks
@@ -124,6 +125,9 @@ internal class CaseIgnoringProvider(
     /** A rename to one of these names fails with `Io`, once per name. */
     val failRenamesTo: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** The next rename to a temp name reaches the disk but answers with `Io`, as SAF may do. */
+    @Volatile var failAfterTempRename = false
+
     /** The next rename to a name that is not a temp name lands under this name instead, as SAF may do. */
     @Volatile var keepNameOnce: String? = null
 
@@ -161,6 +165,10 @@ internal class CaseIgnoringProvider(
         held?.let {
             it.entered.complete(Unit)
             it.released.await()
+        }
+        if (failAfterTempRename && newName.startsWith(InternalEntries.RENAME_TEMP_PREFIX)) {
+            failAfterTempRename = false
+            return result.andThen { FsResult.Err(FsError.Io("injected after the rename")) }
         }
         return result
     }

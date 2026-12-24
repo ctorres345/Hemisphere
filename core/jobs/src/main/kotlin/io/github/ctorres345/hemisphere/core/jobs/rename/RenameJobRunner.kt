@@ -242,7 +242,7 @@ private class RenameSteps(
             val first =
                 when (val moved = provider.rename(entry, tempName)) {
                     is FsResult.Ok -> moved.value
-                    is FsResult.Err -> forgetUnused(intended, moved.error)
+                    is FsResult.Err -> undoFirstStep(intended, moved.error)
                 }
             val temp = intended.parent().child(first.name, first.ref)
             // Any failed save (not only SQLite's) must still let the second step run.
@@ -311,12 +311,19 @@ private class RenameSteps(
         }
     }
 
-    /** A first step that failed with nothing hidden forgets the temp path, then fails with [error]. */
-    private suspend fun forgetUnused(
+    /**
+     * Fails with [error] after the first step. A provider may report an error for a rename that reached the
+     * disk, so a file found under the temp name is brought back; with none there, the temp path is forgotten.
+     */
+    private suspend fun undoFirstStep(
         intended: FsPath,
         error: FsError,
     ): Nothing {
-        if (provider.tempState(intended) == TempState.Gone) runCatching { job.checkpoint(JobCursor(), JobProgress()) }
+        when (val state = provider.tempState(intended)) {
+            is TempState.Present -> restore(state.path)
+            is TempState.Unknown -> Unit
+            TempState.Gone -> runCatching { job.checkpoint(JobCursor(), JobProgress()) }
+        }
         error.fail()
     }
 
