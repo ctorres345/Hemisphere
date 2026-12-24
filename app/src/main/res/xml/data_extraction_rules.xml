@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup on Android 12 and later (architecture §8). An allowlist: a file not named here stays on the device.
+     Older versions read full_backup_content.xml; keep the two in step. -->
+<data-extraction-rules>
+    <!-- Google Drive: only the settings, which hold no paths (ADR 0008). -->
+    <cloud-backup>
+        <include
+            domain="file"
+            path="datastore/settings.preferences_pb" />
+    </cloud-backup>
+    <!-- Straight to a new device: also the per-folder views. Never state.db (old jobs would come back) or volumes.db. -->
+    <device-transfer>
+        <include
+            domain="file"
+            path="datastore/settings.preferences_pb" />
+        <include
+            domain="database"
+            path="user.db" />
+        <include
+            domain="database"
+            path="user.db-wal" />
+        <include
+            domain="database"
+            path="user.db-shm" />
+    </device-transfer>
+</data-extraction-rules>

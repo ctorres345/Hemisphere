@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup on Android 9 to 11 (architecture §8): the same allowlist as data_extraction_rules.xml. The flag keeps
+     user.db, which holds folder paths, out of cloud backup. -->
+<full-backup-content>
+    <include
+        domain="file"
+        path="datastore/settings.preferences_pb" />
+    <include
+        domain="database"
+        path="user.db"
+        requireFlags="deviceToDeviceTransfer" />
+    <include
+        domain="database"
+        path="user.db-wal"
+        requireFlags="deviceToDeviceTransfer" />
+    <include
+        domain="database"
+        path="user.db-shm"
+        requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

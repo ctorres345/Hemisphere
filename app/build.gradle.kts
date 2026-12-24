@@ -36,6 +36,8 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.compose.ui.test.manifest)
+    // BackupRulesTest asks DataStore where it puts the settings file.
+    testImplementation(libs.androidx.datastore.preferences)
 }
 
 android {

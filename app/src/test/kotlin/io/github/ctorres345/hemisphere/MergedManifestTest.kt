@@ -12,7 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * Reads the merged manifest of the debug and release variants (the build merges them before this
  * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002, the no-INTERNET
- * rule of ADR 0008, the job service and the `FileProvider`, including anything a library merges in.
+ * rule of ADR 0008, the backup rules, the job service and the `FileProvider`, including anything a library merges in.
  */
 class MergedManifestTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -73,6 +73,21 @@ class MergedManifestTest {
                 "true",
                 application.getAttributeNS(android, "requestLegacyExternalStorage"),
             )
+        }
+
+    @Test
+    fun `backup follows the allowlist rules`() =
+        forEachVariant { variant, manifest ->
+            val application = manifest.getElementsByTagName("application").item(0) as Element
+            mapOf(
+                "allowBackup" to "true",
+                "dataExtractionRules" to "@xml/data_extraction_rules",
+                "fullBackupContent" to "@xml/full_backup_content",
+                // An agent of its own would skip the rule files.
+                "backupAgent" to "",
+            ).forEach { (name, value) ->
+                assertEquals("$variant $name", value, application.getAttributeNS(android, name))
+            }
         }
 
     @Test
