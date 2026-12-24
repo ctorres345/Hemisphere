@@ -1,0 +1,87 @@
+name: pr-rules
+
+# Checks what a PR says about itself: every commit is signed off (CONTRIBUTING.md), and the PR body holds the review
+# gate's `Review-Gate:` line for exactly this code. The build and the tests run in android.yml.
+# Both jobs skip the MVP release PR (this repo's own mvp into main): each of its commits came through a PR already,
+# commits from before this check may have no sign-off, and main has no copy of the gate yet.
+on:
+  pull_request:
+    # `edited` and the label events re-run the review-gate job after the PR body or the review-skip label changes.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: dco
+    if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'mvp' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The runner's own Python 3; the check uses only the standard library.
+      - name: Test the sign-off check
+        run: python3 -m unittest discover -s tools/dco -v
+
+      # The live base branch, not the event's base.sha: that one can lag, and mvp's own commits would count as the PR's.
+      - name: Check that every commit is signed off
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: python3 tools/dco/check_signoff.py --base "origin/$BASE_REF" --head "$PR_HEAD" --pr-author "$PR_AUTHOR"
+
+  # An honor-system claim: it proves that a review was recorded for this exact code, not that the review was good.
+  # A Dependabot PR has no review loop, so it passes as long as it holds only Dependabot's own commits.
+  review-gate:
+    name: review-gate
+    if: ${{ !(github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.ref == 'mvp' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The PR's own head, not the merge with the base: the attested tree is the head commit's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The gate comes from the base branch, so a PR cannot edit the script that checks it.
+      - name: Check the Review-Gate line in the PR body
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          SKIP_ALLOWED: ${{ contains(github.event.pull_request.labels.*.name, 'review-skip') }}
+        run: |
+          if [[ "$PR_AUTHOR" == "dependabot[bot]" ]]; then
+            authors="$(git log --no-merges --format=%ae "origin/$BASE_REF..HEAD")"
+            others="$(grep -vxF '49699333+dependabot[bot]@users.noreply.github.com' <<< "$authors" || true)"
+            if [[ -z "$others" ]]; then echo "Only Dependabot's own commits."; exit 0; fi
+          fi
+
+          gate="$RUNNER_TEMP/gate"
+          mkdir -p "$gate"
+          for file in review-gate.py pr_create_parser.py git_refs.py; do
+            git show "origin/$BASE_REF:.claude/hooks/$file" > "$gate/$file"
+          done
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+          # A skipped review counts only with the review-skip label, which only a maintainer can add.
+          if [[ "$SKIP_ALLOWED" != "true" ]]; then
+            sed -i '/Review-Gate:.*skipped:/Id' "$RUNNER_TEMP/pr-body.txt"
+          fi
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          if ! python3 -I -B "$gate/review-gate.py" verify-attestation \
+              --tree "$tree" --text-file "$RUNNER_TEMP/pr-body.txt"; then
+            echo "::error::The PR body has no 'Review-Gate: $tree' line. After the review loop, run 'review-gate.py attest' and paste its lines into the PR body. A line that says 'skipped:' needs the review-skip label."
+            exit 1
+          fi
