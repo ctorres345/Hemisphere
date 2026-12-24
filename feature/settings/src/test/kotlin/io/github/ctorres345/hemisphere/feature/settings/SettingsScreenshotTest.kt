@@ -65,7 +65,7 @@ class SettingsScreenshotTest(
                         ),
                     device = SettingsDevice(version = "0.1.0"),
                     onIntent = {},
-                    onBack = {},
+                    exits = SettingsExits(onBack = {}, onOpenLicenses = {}),
                 )
             }
         }

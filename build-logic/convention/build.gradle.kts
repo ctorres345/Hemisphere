@@ -16,6 +16,7 @@ dependencies {
     compileOnly(libs.ktlint.gradlePlugin)
     compileOnly(libs.hilt.gradlePlugin)
     compileOnly(libs.ksp.gradlePlugin)
+    compileOnly(libs.aboutlibraries.gradlePlugin)
     testImplementation(libs.junit)
 }
 

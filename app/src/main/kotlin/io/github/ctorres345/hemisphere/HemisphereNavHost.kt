@@ -18,6 +18,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
+import io.github.ctorres345.hemisphere.feature.settings.licenses.LicensesRoute
 import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
 
 /**
@@ -69,6 +70,13 @@ fun HemisphereNavHost(
                     SettingsRoute(
                         viewModel = hiltViewModel(),
                         onBack = { backStack.close(SettingsKey) },
+                        onOpenLicenses = { backStack.open(LicensesKey, over = SettingsKey) },
+                    )
+                }
+                entry<LicensesKey> {
+                    LicensesRoute(
+                        viewModel = hiltViewModel(),
+                        onBack = { backStack.close(LicensesKey) },
                     )
                 }
                 entry<TrashKey> {
@@ -81,12 +89,15 @@ fun HemisphereNavHost(
     )
 }
 
-/** Opens [key] over the Browser. A second press during the transition must not stack a second screen. */
-private fun MutableList<NavKey>.open(key: NavKey) {
-    if (lastOrNull() == BrowserKey) add(key)
+/** Opens [key] over the screen it is opened from. A second press during the transition must not stack a second one. */
+private fun MutableList<NavKey>.open(
+    key: NavKey,
+    over: NavKey = BrowserKey,
+) {
+    if (lastOrNull() == over) add(key)
 }
 
-/** Closes [key]. A second press while it leaves must not pop the Browser too. */
+/** Closes [key]. A second press while it leaves must not pop the screen below too. */
 private fun MutableList<NavKey>.close(key: NavKey) {
     if (lastOrNull() == key) removeLastOrNull()
 }
