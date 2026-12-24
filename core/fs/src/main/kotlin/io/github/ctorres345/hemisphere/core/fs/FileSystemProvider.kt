@@ -134,6 +134,15 @@ interface FileSystemProvider {
      */
     suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> = FsResult.Err(FsError.Unsupported)
 
+    /**
+     * Has the names in folder [path] written to storage, so an entry just created in it, or renamed or moved
+     * into it, is still there under that name after a power cut. A move across volumes calls it before it
+     * deletes a source: without it the file system may write the source's removal to one volume before the
+     * copy's new name reaches the other (HEM-96). `Ok` too on a backend with no such call, which is the
+     * default: SAF has none, and Android mounts SD cards and USB drives so that names are written at once.
+     */
+    suspend fun syncFolder(path: FsPath): FsResult<Unit> = FsResult.Ok(Unit)
+
     /** Whether [path] itself is a symbolic link; `false` when it is missing or the backend has no links. */
     suspend fun isLink(path: FsPath): Boolean
 

@@ -16,7 +16,10 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 /**
  * A move's steps on the source (architecture §4 "Fast paths", "Move across volumes"). [target] is
  * the destination volume's provider. A source file is deleted only after the walk saw its copy
- * renamed into place, and a fresh `stat` of both shows two files of one size.
+ * renamed into place, a fresh `stat` of both shows two files of one size, and the copy's folder was
+ * synced ([FileSystemProvider.syncFolder]): the copy's name must reach its volume before the source's
+ * removal reaches the other, or a power cut in between leaves the file under no name the user sees (HEM-96).
+ * The sync is best effort: a folder that cannot be synced does not keep the source.
  */
 internal class SourceMoves(
     private val target: FileSystemProvider,
@@ -57,7 +60,7 @@ internal class SourceMoves(
 
             due != null && !original.unchangedSince(due) -> SOURCE_CHANGED
 
-            copy.size == original.size -> null
+            copy.size == original.size -> null.also { target.syncFolder(landed.parent()) }
 
             due == null -> dropCopy(landed)
 

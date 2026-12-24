@@ -495,7 +495,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   renamed into place (rename-due) with no Undo step saved is deleted from the destination, as the
   source still holds it; a root moved whole with no Undo step saved is moved back. When a volume
   is missing at that moment, the item is recorded as possibly in both places. `NotFound` counts as
-  gone only when the folder can be listed without the entry (a pulled card answers `NotFound` too). A check that fails keeps the source and
+  gone only when the folder can be listed without the entry (a pulled card answers `NotFound` too). Before a source is deleted the copy's folder is synced (`FileSystemProvider.syncFolder`, an `fsync` of the folder on Local, best effort): Android writes names on an SD card at once but on internal storage seconds later, so without it a power cut could leave the source removed and the copy still under its temp name (HEM-96). A check that fails keeps the source and
   records a failure; a copy of the wrong size is this job's own and is deleted. A source that cannot be deleted (a
   read-only card) is recorded as "copied, source kept" (`SourceKept`); the copy stays and the job
   still ends Done. Source folders are removed after the walk, deepest first, each with

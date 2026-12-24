@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.fs
 
 import io.github.ctorres345.hemisphere.core.model.FsError
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -23,6 +24,17 @@ class LocalProviderErrorTest {
     fun `a failed channel write, a bare strerror message, is mapped too`() {
         assertEquals(FsError.NoSpace, fsErrorOf(IOException("No space left on device")))
         assertEquals(FsError.FileTooLarge, fsErrorOf(IOException("File too large")))
+    }
+
+    @Test
+    fun `a sync the file system does not have is skipped`() {
+        syncIfSupported { throw IOException("Invalid argument") }
+        syncIfSupported { throw IOException("fsync failed: EINVAL (Invalid argument)") }
+    }
+
+    @Test
+    fun `a sync that fails is thrown on`() {
+        assertThrows(IOException::class.java) { syncIfSupported { throw IOException("Input/output error") } }
     }
 
     @Test
