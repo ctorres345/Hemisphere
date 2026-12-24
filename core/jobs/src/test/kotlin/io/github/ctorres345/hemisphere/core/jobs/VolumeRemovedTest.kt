@@ -422,6 +422,7 @@ class VolumeRemovedTest {
         kit.waitFor { queue.state(pausedAfterIt).error == VOLUME_GONE }
         gate.release()
         kit.waitFor { kit.row(id).let { it.status == JobStatus.Paused.name && it.error == VOLUME_GONE } }
+        queue.awaitStatus(id, JobStatus.Paused) // shown a moment after it is saved
         return id
     }
 

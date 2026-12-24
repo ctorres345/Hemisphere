@@ -29,9 +29,6 @@ sealed interface OpenProblem {
     /** No app on the device opens this kind of file. */
     data object NoApp : OpenProblem
 
-    /** An app to install: Android refuses that, without a word, to an app that did not ask for the permission. */
-    data object CannotInstall : OpenProblem
-
     /** The file could not be handed to another app. */
     data class Failed(
         val error: FsError,
@@ -72,6 +69,3 @@ private fun mimeTypeOf(name: String): String {
 }
 
 private const val ANY_TYPE = "*/*"
-
-/** The type of an Android app's file. */
-internal const val APK_TYPE = "application/vnd.android.package-archive"

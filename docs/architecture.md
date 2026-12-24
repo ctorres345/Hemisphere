@@ -224,8 +224,12 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   storage and `/storage` only (`share_paths.xml` in `core:fs`), never the app's private folders, so the
   app's own `home` folder is refused. The `Intent` grants read access only. The Browser keeps the tapped
   file in its state (`opening`) until the screen has started the chooser, and drops it if the pane leaves
-  the folder first. An APK is not handed over: Android's installer closes without a message for an app that
-  does not declare `REQUEST_INSTALL_PACKAGES`, so the Browser says so instead.
+  the folder first. An APK goes to Android's installer the same way. That needs
+  `REQUEST_INSTALL_PACKAGES`: without it the installer closes without a message. The installer asks the
+  user before it installs anything. The first APK leads the user to Android's "Install unknown
+  apps" switch. Android 11 is reported to close the app when that switch is turned on; a job running
+  then ends as any job does on process death (§4), so most come back as `Paused` (not yet tried on a
+  device; HEM-67).
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
   `VolumeRepository` lists volumes and emits when one is mounted or removed.

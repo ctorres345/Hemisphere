@@ -88,6 +88,7 @@ internal class RoomJobQueue(
     @Volatile private var ready: Deferred<Unit> = loadAsync()
 
     init {
+        ready.start()
         scope.launch { cards.volumes.removals().collect { pauseJobsOnMissingVolumes(it) } }
     }
 
@@ -301,7 +302,11 @@ internal class RoomJobQueue(
         }
     }
 
-    private fun loadAsync(): Deferred<Unit> = scope.async { lock.withLock { load() } }
+    /**
+     * Loads the saved jobs once started. Start it only when [ready] holds it: a job it schedules can end
+     * at once, and its end waits for [ready].
+     */
+    private fun loadAsync(): Deferred<Unit> = scope.async(start = CoroutineStart.LAZY) { lock.withLock { load() } }
 
     /** A failed load (a locked or full disk) is rethrown to this caller and tried again by the next. */
     private suspend fun awaitLoaded() {
@@ -309,7 +314,10 @@ internal class RoomJobQueue(
         try {
             loading.await()
         } catch (e: SQLiteException) {
-            if (ready === loading) ready = loadAsync()
+            if (ready === loading) {
+                ready = loadAsync()
+                ready.start()
+            }
             throw e
         }
     }
