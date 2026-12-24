@@ -9,8 +9,8 @@ import io.github.ctorres345.hemisphere.core.designsystem.ConfirmDialog
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /**
- * Whether opening [this] can close the app while it has jobs. Android 11, and no other version, closes an app as
- * soon as the user lets it install apps, which the first APK they open leads to (HEM-119).
+ * Whether opening [this] can close the app while it has jobs. Android 11 closes an app as soon as the user lets it
+ * install apps, which the first APK they open leads to; Android 12 no longer does (HEM-119, seen on emulators).
  */
 internal fun FileOpening.mayStopJobs(context: Context): Boolean =
     hasActiveJobs &&
