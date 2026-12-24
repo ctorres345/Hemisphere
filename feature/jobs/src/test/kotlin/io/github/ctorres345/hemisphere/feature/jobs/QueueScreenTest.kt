@@ -33,6 +33,9 @@ import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.input.GamepadAction
+import io.github.ctorres345.hemisphere.core.input.GamepadActions
+import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobKind
@@ -57,6 +60,7 @@ class QueueScreenTest {
     val compose = createComposeRule()
 
     private val intents = mutableListOf<QueueIntent>()
+    private val gamepad = GamepadActions()
     private var state by mutableStateOf(QueueUiState())
     private var mode by mutableStateOf(InputMode.Touch)
 
@@ -479,9 +483,19 @@ class QueueScreenTest {
         assertEquals("File operation", toRoot.copy(roots = emptyList()).title(context))
     }
 
+    @Test
+    fun `Start opens the queue, also when no job is active`() {
+        showFrame()
+
+        assertTrue(compose.runOnIdle { gamepad.dispatch(GamepadAction.Start) })
+        assertFalse(compose.runOnIdle { gamepad.dispatch(GamepadAction.Select) })
+
+        assertEquals(listOf<QueueIntent>(QueueIntent.Open), intents)
+    }
+
     private fun showFrame() =
         compose.setContent {
-            CompositionLocalProvider(LocalInputMode provides mode) {
+            CompositionLocalProvider(LocalInputMode provides mode, LocalGamepadActions provides gamepad) {
                 HemisphereTheme(style = ThemeStyle.Dark) {
                     QueueFrame(state, intents::add) { Text(SCREEN, Modifier.focusable()) }
                 }

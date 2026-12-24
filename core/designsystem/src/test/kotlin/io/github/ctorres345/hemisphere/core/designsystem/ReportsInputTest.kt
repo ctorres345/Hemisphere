@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.designsystem
 
 import android.view.KeyEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -38,8 +39,12 @@ class ReportsInputTest {
 
     private val reporter =
         object : InputReporter {
-            override fun onKey(event: KeyEvent) {
+            override fun onKey(
+                event: KeyEvent,
+                view: View,
+            ): Boolean {
                 keys += event.keyCode
+                return false
             }
 
             override fun onPointer() {
@@ -65,9 +70,11 @@ class ReportsInputTest {
     }
 
     @Test
-    fun aTapIsReported() {
+    fun aTouchIsReportedWhenTheFingerLifts() {
         show()
-        compose.onNodeWithTag("content").performClick()
+        compose.onNodeWithTag("content").performTouchInput { down(center) }
+        assertEquals(0, pointers)
+        compose.onNodeWithTag("content").performTouchInput { up() }
         assertEquals(1, pointers)
     }
 

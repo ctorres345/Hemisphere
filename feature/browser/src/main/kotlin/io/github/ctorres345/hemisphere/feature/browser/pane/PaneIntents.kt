@@ -38,6 +38,12 @@ sealed interface PaneIntent {
         val from: FsPath,
     ) : PaneIntent
 
+    /** Ⓨ on [entry], a row of [from]'s listing: it joins or leaves the selection, which it can start. */
+    data class Mark(
+        val entry: Entry,
+        val from: FsPath,
+    ) : PaneIntent
+
     data object SelectAll : PaneIntent
 
     data object ClearSelection : PaneIntent

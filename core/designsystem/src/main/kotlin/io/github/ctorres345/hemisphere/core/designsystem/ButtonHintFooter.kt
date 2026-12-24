@@ -35,13 +35,16 @@ import androidx.compose.ui.unit.LayoutDirection
  * in [InputMode.Gamepad]; in touch and keyboard mode it takes no space. With [FaceButtonLayout.Nintendo]
  * the glyphs swap A↔B and X↔Y, so each action keeps its physical button.
  *
- * L1 and R1 are physical buttons, so their pair stays in physical order (L1 left of R1) at the end of the
- * footer, also in RTL (design §13).
+ * [hints] says what the buttons do now. At the end, with [dual], L1 and R1 switch the pane; without it, there is
+ * no other pane and Select shows it. L1 and R1 are physical buttons, so their pair stays in physical order (L1
+ * left of R1), also in RTL (design §13).
  */
 @Composable
 fun ButtonHintFooter(
     layout: FaceButtonLayout,
     modifier: Modifier = Modifier,
+    hints: ButtonHints = ButtonHints.Rows,
+    dual: Boolean = true,
 ) {
     if (!LocalInputMode.current.showsHints) return
     val colors = HemisphereTheme.colors
@@ -64,32 +67,64 @@ fun ButtonHintFooter(
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            faceHints(layout).forEach { (glyph, label) -> Hint(glyph = { Glyph(glyph, CircleShape) }, label = label) }
+            faceHints(layout, hints).forEach { (glyph, label) ->
+                Hint(glyph = { Glyph(glyph, CircleShape) }, label = label)
+            }
             Spacer(Modifier.weight(1f))
-            Hint(
-                glyph = {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
-                            Glyph(stringResource(R.string.designsystem_glyph_l1), HemisphereShapes.chip)
-                            Glyph(stringResource(R.string.designsystem_glyph_r1), HemisphereShapes.chip)
-                        }
-                    }
-                },
-                label = R.string.designsystem_hint_pane,
-            )
+            if (dual) PaneHint() else DualHint()
         }
     }
 }
 
-/** The four face-button hints in footer order, as (glyph, label). Each action keeps its physical button. */
-internal fun faceHints(layout: FaceButtonLayout): List<Pair<String, Int>> {
+/** What the face buttons do on the screen above the footer. */
+enum class ButtonHints {
+    /** The focus is among rows that open and can be marked. */
+    Rows,
+
+    /** The same with rows marked: Ⓑ clears them first. */
+    Selection,
+
+    /** There are no rows: Ⓐ presses the focused control. */
+    NoRows,
+}
+
+@Composable
+private fun PaneHint() =
+    Hint(
+        glyph = {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
+                    Glyph(stringResource(R.string.designsystem_glyph_l1), HemisphereShapes.chip)
+                    Glyph(stringResource(R.string.designsystem_glyph_r1), HemisphereShapes.chip)
+                }
+            }
+        },
+        label = R.string.designsystem_hint_pane,
+    )
+
+@Composable
+private fun DualHint() =
+    Hint(
+        glyph = { Glyph(stringResource(R.string.designsystem_glyph_select), HemisphereShapes.chip) },
+        label = R.string.designsystem_hint_dual,
+    )
+
+/** The face-button hints in footer order, as (glyph, label). Each action keeps its physical button. */
+internal fun faceHints(
+    layout: FaceButtonLayout,
+    hints: ButtonHints = ButtonHints.Rows,
+): List<Pair<String, Int>> {
     val confirm = if (layout == FaceButtonLayout.Xbox) "A" else "B"
     val cancel = if (layout == FaceButtonLayout.Xbox) "B" else "A"
     val menu = if (layout == FaceButtonLayout.Xbox) "X" else "Y"
     val mark = if (layout == FaceButtonLayout.Xbox) "Y" else "X"
+    if (hints == ButtonHints.NoRows) {
+        return listOf(confirm to R.string.designsystem_hint_choose, cancel to R.string.designsystem_hint_back)
+    }
+    val back = if (hints == ButtonHints.Selection) R.string.designsystem_hint_clear else R.string.designsystem_hint_back
     return listOf(
         confirm to R.string.designsystem_hint_open,
-        cancel to R.string.designsystem_hint_back,
+        cancel to back,
         menu to R.string.designsystem_hint_menu,
         mark to R.string.designsystem_hint_mark,
     )

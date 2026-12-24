@@ -47,12 +47,13 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
-import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
+import io.github.ctorres345.hemisphere.core.designsystem.returnFocus
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
+import io.github.ctorres345.hemisphere.feature.browser.gamepad.BrowserGamepad
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenInOtherApp
@@ -117,9 +118,10 @@ fun BrowserScreen(
     val activePane = placesUi.panes.getValue(paneId)
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
+    BrowserGamepad(state, placesUi.panes, listsCovered = !dual && placesUi.drawerOpen, onIntent = onIntent)
     val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
     val volume = tab?.folder?.volume
-    Box(modifier.fillMaxSize().returnFocusTo(activePane.focus, enabled = dual || !placesUi.drawerOpen)) {
+    Box(modifier.fillMaxSize().returnFocus(dual || !placesUi.drawerOpen, activePane::takeBackFocus)) {
         Scaffold(
             // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -142,7 +144,7 @@ fun BrowserScreen(
             },
             snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.leavesUpTo(activePane.focus)) },
             bottomBar = {
-                if (tab != null && !dual) SingleBottomBar(state, tab, singleSelection, onPaneIntent, onIntent)
+                if (tab != null) BrowserBottomBar(state, tab, singleSelection, onPaneIntent, onIntent)
             },
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding)) {

@@ -61,7 +61,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `app` | `MainActivity`, Hilt root, top-level Navigation 3 host, the job service, manifest permissions | every module |
 | `core:model` | Plain Kotlin value types shared by every layer: `VolumeId`, `FsPath`, `EntryKey`, `Entry`, `Listing`, `FsResult`, `FsError`, `Capabilities`, job states | nothing (a pure Kotlin/JVM module) |
 | `core:designsystem` | Tokens generated from `tokens/*.json`, `HemisphereTheme`, shared components, the focus ring, `InputMode` and `LocalInputMode`, button-hint glyphs | nothing in the app |
-| `core:input` | Last-input tracking (touch or gamepad), the gamepad map, Face buttons setting, key and axis handling. It sets the value of `LocalInputMode`. | `core:designsystem`, `core:data` |
+| `core:input` | Last-input tracking (touch or gamepad), the gamepad map, Face buttons setting, key and axis handling, `OnGamepadAction` for screens. It sets the value of `LocalInputMode`. | `core:designsystem`, `core:data` |
 | `core:platform` | Small Android-side interfaces a screen needs directly: `ShareUriProvider` (section 3) | `core:model` |
 | `core:mvi` | The shared strict-MVI base (section 6.1): `MviViewModel` and the `Reducer` type. No Compose. | nothing in the app |
 | `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
@@ -785,6 +785,11 @@ Each ViewModel has four types, in one package, named after it (`Browser*` for
 - **Focus**: `core:designsystem` defines `LocalInputMode` (touch or gamepad); `core:input` sets
   its value at the root from the last input. Every interactive component in `core:designsystem`
   reads it to show or hide the focus ring and the hints.
+- **Gamepad**: `MainActivity` hands every key and joystick event to `GamepadInput` (`core:input`). The
+  D-pad and left stick stay Android's own focus moves, Ⓐ becomes the D-pad's center key and Ⓑ system
+  Back, so any control works without gamepad code. The other buttons become a `GamepadAction`, which a
+  screen takes with `OnGamepadAction` (the newest handler is asked first). A menu, dialog or sheet is a
+  window of its own: `reportsInput()` on its content sends its keys the same way, without the actions.
 
 ### 6.2 Domain layer: use cases
 

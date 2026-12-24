@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -122,6 +123,7 @@ private fun RowScope.Pane(
 ) {
     val onPaneIntent: (PaneIntent) -> Unit = remember(id, onIntent) { { onIntent(BrowserIntent.Pane(id, it)) } }
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
+    SideEffect { if (!look.active || tab.isDoneWithoutRows) handle.position.cursor.opening = null }
     // Named by the side it is drawn on: RTL mirrors the row, so the left pane shows on the right.
     val onLeft = (id == PaneId.Left) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     val name = stringResource(if (onLeft) R.string.browser_pane_left else R.string.browser_pane_right)
@@ -171,11 +173,23 @@ private fun RowScope.Pane(
             onIntent = onPaneIntent,
         )
         SteppedDownText(enabled = !look.active) {
-            Box(Modifier.weight(1f).focusRequester(handle.focus).holdFocusWithoutRows(tab, look.dual)) {
+            Box(Modifier.weight(1f).holdsFocus(handle, tab, look)) {
                 TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position)
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.holdsFocus(
+    handle: PaneHandle,
+    tab: TabState,
+    look: PaneLook,
+): Modifier {
+    val cursor = handle.position.cursor
+    return onFocusChanged { cursor.contentFocused = it.hasFocus }
+        .focusRequester(handle.focus)
+        .holdFocusWithoutRows(tab, look.dual, opening = { cursor.opening != null })
 }
 
 @Composable

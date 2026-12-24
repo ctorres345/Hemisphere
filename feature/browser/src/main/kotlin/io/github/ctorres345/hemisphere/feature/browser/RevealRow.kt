@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,15 +29,25 @@ internal fun RevealRow(
     val currentOnShown by rememberUpdatedState(onShown)
     LaunchedEffect(key, index) {
         awaitRowsLaidOut()
-        if (!listState.showsWhole(key)) listState.scrollToItem(index)
+        listState.showRow(key, index)
         if (takesFocus) focus.requestFocus()
         currentOnShown()
     }
 }
 
-private suspend fun awaitRowsLaidOut() = withFrameNanos {}
-
-private fun LazyListState.showsWhole(key: String): Boolean {
-    val row = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return false
-    return row.offset >= layoutInfo.viewportStartOffset && row.offset + row.size <= layoutInfo.viewportEndOffset
+/** Scrolls to the row [key], at [index] in the list, unless all of it is in view. */
+internal suspend fun LazyListState.showRow(
+    key: String,
+    index: Int,
+) {
+    if (!showsWhole(key)) scrollToItem(index)
 }
+
+internal suspend fun awaitRowsLaidOut() = withFrameNanos {}
+
+private fun LazyListState.showsWhole(key: String): Boolean =
+    layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.let(layoutInfo::showsWhole) == true
+
+/** Whether all of [item] is in view. */
+internal fun LazyListLayoutInfo.showsWhole(item: LazyListItemInfo): Boolean =
+    item.offset >= viewportStartOffset && item.offset + item.size <= viewportEndOffset

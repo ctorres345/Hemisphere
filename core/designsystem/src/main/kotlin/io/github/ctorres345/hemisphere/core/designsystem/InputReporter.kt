@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.designsystem
 
 import android.view.KeyEvent
+import android.view.View
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyInputModifierNode
@@ -11,6 +12,7 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
@@ -20,10 +22,16 @@ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
  * its keys and touches skip the Activity's tracker. The app provides it as [LocalInputReporter].
  */
 interface InputReporter {
-    /** A key reached the popup; the reporter classifies it as the Activity does. */
-    fun onKey(event: KeyEvent)
+    /**
+     * A key reached the popup that holds [view]; the reporter classifies it as the Activity does. True when it
+     * took the key, as it does with a gamepad's buttons: the popup must not see it then.
+     */
+    fun onKey(
+        event: KeyEvent,
+        view: View,
+    ): Boolean
 
-    /** A pointer went down in the popup: touch mode. */
+    /** The last finger was lifted from the popup: touch mode. Not before, as rows behind it change height then. */
     fun onPointer()
 }
 
@@ -35,7 +43,7 @@ interface InputReporter {
 val LocalInputReporter = staticCompositionLocalOf<InputReporter?> { null }
 
 /**
- * Reports this subtree's keys and pointer presses to [LocalInputReporter], so last input wins inside a
+ * Reports this subtree's keys and touches to [LocalInputReporter], so last input wins inside a
  * popup window too (docs/design-system.md §3). Put it on the content of every menu, popup and dialog.
  */
 fun Modifier.reportsInput(): Modifier = this then ReportsInputElement
@@ -55,10 +63,8 @@ private class ReportsInputNode :
     KeyInputModifierNode,
     PointerInputModifierNode,
     CompositionLocalConsumerModifierNode {
-    override fun onPreKeyEvent(event: ComposeKeyEvent): Boolean {
-        currentValueOf(LocalInputReporter)?.onKey(event.nativeKeyEvent)
-        return false
-    }
+    override fun onPreKeyEvent(event: ComposeKeyEvent): Boolean =
+        currentValueOf(LocalInputReporter)?.onKey(event.nativeKeyEvent, requireView()) == true
 
     override fun onKeyEvent(event: ComposeKeyEvent): Boolean = false
 
@@ -67,7 +73,8 @@ private class ReportsInputNode :
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
-        if (pass == PointerEventPass.Initial && pointerEvent.type == PointerEventType.Press) {
+        val lifted = pointerEvent.type == PointerEventType.Release && pointerEvent.changes.none { it.pressed }
+        if (pass == PointerEventPass.Initial && lifted) {
             currentValueOf(LocalInputReporter)?.onPointer()
         }
     }

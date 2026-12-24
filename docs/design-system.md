@@ -61,20 +61,25 @@ Touch and gamepad/D-pad are equal, first-class input methods.
 
 | Button | Action |
 |---|---|
-| Ⓐ | Open |
+| Ⓐ | Open, when it is let go |
 | Ⓑ | Leave selection, else back (same as system back) |
 | Ⓧ | Context menu |
 | Ⓨ | Toggle selection (hold + D-pad: range) |
 | L1 / R1 | Switch pane |
 | L2 / R2 | Previous / next tab |
 | Right stick | Page up / down |
-| Start | Actions menu |
+| Start | The job queue |
 | Select | Layout mode |
 
 Buttons bind to Android `KEYCODE_BUTTON_*` codes. The right stick and analog triggers arrive as
 `MotionEvent` axes (`AXIS_Z`/`AXIS_RZ`, `AXIS_LTRIGGER`/`AXIS_RTRIGGER` or `AXIS_BRAKE`/`AXIS_GAS`),
 so they bind by axis with a threshold, falling back to `KEYCODE_BUTTON_L2`/`R2` where a device
 sends keys.
+
+- After a touch nothing has the focus. The next Ⓐ, Ⓧ or Ⓨ only brings it back; every other button acts at once.
+- L1 and R1 put the focus on the row that had it last in that pane. They do nothing in Single.
+- A page is the rows in view less one, and the focus moves as far.
+- In a menu, dialog or sheet only the D-pad, Ⓐ and Ⓑ act.
 
 Handhelds differ in face-button layout, so a **Face buttons** setting (Auto / Xbox / Nintendo)
 swaps A↔B and X↔Y, and the hint footer glyphs follow it. Android doesn't report the layout, so
@@ -83,7 +88,7 @@ Auto is a heuristic: a known-device table keyed by `InputDevice` vendor/product 
 
 ### Input-aware UI
 
-- The app tracks the **last input used**.
+- The app tracks the **last input used**. A touch counts when the finger lifts, so rows never move under it.
   - Touch (touch screen, mouse, stylus): hide the focus ring and button hints, use touch density.
   - Gamepad: show the focus ring and the button-hint footer, use compact density.
   - Keyboard (a hardware keyboard: a device with an alphabetic layout and no gamepad or joystick):
@@ -99,7 +104,9 @@ Auto is a heuristic: a known-device table keyed by `InputDevice` vendor/product 
   3.5 to 3.8:1 in Dark and AMOLED). `border.strong` is never drawn on the tint either (under 3:1 there):
   a control on a selected row uses the accent fill for its boundary.
 - **Button-hint footer**: `Ⓐ Open  Ⓑ Back  Ⓧ Menu  Ⓨ Mark  L1/R1 Pane`. Ⓨ is labeled "Mark" so it can't
-  be confused with the physical Select button (layout mode).
+  be confused with the physical Select button (layout mode). While rows are selected Ⓑ reads "Clear". A
+  folder without rows (empty, or locked as in §13) shows only `Ⓐ Choose` and `Ⓑ Back`. In Single the end
+  of the footer reads `Select Dual` in place of the pane hint.
 
 ---
 
@@ -278,7 +285,7 @@ PHONE (Single)                         HANDHELD (Dual)
 | Input | Start | Range | End |
 |---|---|---|---|
 | Touch | Long-press | Long-press a second item | Back / ✕ |
-| Gamepad | Ⓨ | Hold Ⓨ + D-pad | Ⓑ |
+| Gamepad | Ⓨ | Hold Ⓨ + D-pad (a direction starts the range at once) | Ⓑ |
 
 - The selection header shows **"3 selected · 1.2 GB"**.
 - Action bar: at the bottom on phone, in the active pane's header in Dual.
@@ -484,6 +491,8 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
   sides and the order follows what is on screen.
 - Sheets and dialogs trap focus until closed. On close, focus goes back to the element that opened them.
 - Opening a folder puts focus on its first row. Going up puts focus on the folder you came from.
+- When a folder changes under the user, focus stays on its row. If that row is gone (deleted or moved), the
+  row that took its place gets it, or the new last row.
 - When a folder has no rows (empty or locked), focus stays in its pane: in Dual it goes to that
   pane's first tab, in Single to the Places button. This holds when opening the folder, on L1/R1
   into its pane and on L2/R2 onto its tab, so Ⓐ never flips the layout or opens the queue by accident.

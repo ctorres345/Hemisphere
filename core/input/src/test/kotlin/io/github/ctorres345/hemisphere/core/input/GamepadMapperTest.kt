@@ -109,6 +109,15 @@ class GamepadMapperTest {
     }
 
     @Test
+    fun aHatPushedWhileMarkIsDownStartsTheRangeFirst() {
+        xbox.press(KeyEvent.KEYCODE_BUTTON_Y, 0)
+        assertEquals(listOf(MarkRange, Down), xbox.onMotion(GamepadMotionEvent(50, hatY = 1f)))
+        assertTrue(xbox.isRangeHeld)
+        assertTrue(xbox.release(KeyEvent.KEYCODE_BUTTON_Y, 100).isEmpty())
+        assertFalse(xbox.isRangeHeld)
+    }
+
+    @Test
     fun hatMapsToDirections() {
         assertEquals(listOf(Up), xbox.onMotion(GamepadMotionEvent(0, hatY = -1f)))
         assertEquals(listOf(Left), xbox.onMotion(GamepadMotionEvent(1000, hatX = -1f)))

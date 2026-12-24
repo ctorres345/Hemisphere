@@ -1,0 +1,58 @@
+package io.github.ctorres345.hemisphere.feature.browser.gamepad
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.ctorres345.hemisphere.core.input.GamepadAction
+import io.github.ctorres345.hemisphere.core.input.OnGamepadAction
+import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+
+/**
+ * Does what the gamepad's buttons ask of the Browser ([commandFor]) while it is the screen in front.
+ * [listsCovered] is true while the Places drawer lies over the rows.
+ */
+@Composable
+internal fun BrowserGamepad(
+    state: BrowserUiState,
+    panes: Map<PaneId, PaneHandle>,
+    listsCovered: Boolean,
+    onIntent: (BrowserIntent) -> Unit,
+) {
+    val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    OnGamepadAction { action ->
+        val inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val cursor = panes.getValue(state.shell.activePane).position.cursor
+        val command = if (inFront) state.commandFor(action, cursor.entry, ltr) else null
+        if (action == GamepadAction.MarkRange) {
+            panes.values.forEach { it.position.cursor.ranging = it.position.cursor === cursor }
+        }
+        when (command) {
+            is GamepadCommand.Send -> {
+                onIntent(command.intent)
+                (command.intent as? BrowserIntent.Activate)?.let { panes.getValue(it.pane).takeFocus() }
+            }
+
+            GamepadCommand.OpenRowMenu -> {
+                cursor.openMenu?.invoke()
+            }
+
+            is GamepadCommand.Page -> {
+                if (!listsCovered) cursor.page(command.down)
+            }
+
+            null -> {}
+        }
+        command != null
+    }
+}
+
+/** Without rows to go to, the pane itself takes the focus. */
+private fun PaneHandle.takeFocus() {
+    if (!position.cursor.focusRows()) focus.requestFocus()
+}

@@ -6,11 +6,13 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,15 +24,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.InputReporter
+import io.github.ctorres345.hemisphere.core.designsystem.LocalFaceButtonLayout
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputReporter
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.fs.GrantRequest
 import io.github.ctorres345.hemisphere.core.fs.GrantRequests
 import io.github.ctorres345.hemisphere.core.fs.TreeGrants
+import io.github.ctorres345.hemisphere.core.input.FaceButtonLayoutResolver
+import io.github.ctorres345.hemisphere.core.input.GamepadActions
+import io.github.ctorres345.hemisphere.core.input.GamepadInput
+import io.github.ctorres345.hemisphere.core.input.GamepadWindow
 import io.github.ctorres345.hemisphere.core.input.InputModeTracker
+import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
+import io.github.ctorres345.hemisphere.core.input.PopupWindow
+import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
@@ -39,6 +50,8 @@ import io.github.ctorres345.hemisphere.feature.jobs.QueueHost
 import io.github.ctorres345.hemisphere.jobs.AnswerRequest
 import io.github.ctorres345.hemisphere.jobs.NotificationPermission
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -81,6 +94,9 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var inputModes: InputModeTracker
 
+    private val gamepadActions = GamepadActions()
+    private val gamepad = GamepadInput(lifecycleScope, gamepadActions)
+
     /** The job whose question the notification's Answer button asked for, until it is shown. */
     private var askedFor by mutableStateOf<JobId?>(null)
 
@@ -113,8 +129,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val mode by inputModes.mode.collectAsStateWithLifecycle()
             val settings = remember { splashGate.settingsOrDefaults(observeSettings()) }
+            val buttons by remember { faceButtonLayout() }.collectAsStateWithLifecycle(FaceButtonLayout.Xbox)
+            SideEffect { gamepad.layout = buttons }
             HemisphereAppTheme(settings = settings, onThemed = splashGate::open) {
-                CompositionLocalProvider(LocalInputMode provides mode, LocalInputReporter provides popupInput) {
+                CompositionLocalProvider(
+                    LocalInputMode provides mode,
+                    LocalInputReporter provides popupInput,
+                    LocalGamepadActions provides gamepadActions,
+                    LocalFaceButtonLayout provides buttons,
+                ) {
                     QueueHost(
                         viewModel = hiltViewModel(),
                         askedFor = askedFor,
@@ -130,10 +153,34 @@ class MainActivity : ComponentActivity() {
         AnswerRequest.jobOf(intent)?.let { askedFor = it }
     }
 
+    private fun faceButtonLayout() =
+        FaceButtonLayoutResolver(
+            observeSettings().map { it.faceButtons },
+            connectedGamepadVendorId(this).onEach { gamepad.reset() },
+        ).layout
+
+    private val gamepadWindow =
+        object : GamepadWindow {
+            override val view: View get() = window.decorView
+            override val takesActions = true
+
+            override fun send(event: KeyEvent) {
+                dispatchToWindow(event)
+            }
+
+            override fun back() = onBackPressedDispatcher.onBackPressed()
+        }
+
     /** Input from popup windows (menus), which skips this Activity's dispatch methods. */
     private val popupInput =
         object : InputReporter {
-            override fun onKey(event: KeyEvent) = inputModes.onKey(event)
+            override fun onKey(
+                event: KeyEvent,
+                view: View,
+            ): Boolean {
+                inputModes.onKey(event)
+                return gamepad.onKey(event, PopupWindow(view))
+            }
 
             override fun onPointer() = inputModes.onTouch()
         }
@@ -144,11 +191,20 @@ class MainActivity : ComponentActivity() {
     }
 
     // Activity.dispatchKeyEvent is public platform API; androidx.core's ComponentActivity only marks its
-    // own override restricted. The event goes on to super unchanged.
+    // own override restricted.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         inputModes.onKey(event)
-        return super.dispatchKeyEvent(event)
+        return gamepad.onKey(event, gamepadWindow) || dispatchToWindow(event)
+    }
+
+    @SuppressLint("RestrictedApi") // Public platform API, as for dispatchKeyEvent.
+    private fun dispatchToWindow(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // A menu or dialog opened, or the user left: a button held down is let go of elsewhere.
+        if (!hasFocus) gamepad.reset()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -158,6 +214,7 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         inputModes.onMotion(event)
+        gamepad.onMotion(event, window.decorView)
         return super.dispatchGenericMotionEvent(event)
     }
 

@@ -31,13 +31,27 @@ class InputModeTracker(
         event.inputMode()?.let(::onInput)
     }
 
-    /** A touch, pointer or joystick event reached the app: see [MotionEvent.inputMode]. */
+    /**
+     * A touch, pointer or joystick event reached the app: see [MotionEvent.inputMode]. A touch counts when it
+     * ends: the rows are taller in touch mode, and would move away from under the finger.
+     */
     fun onMotion(event: MotionEvent) {
-        event.inputMode()?.let(::onInput)
+        val mode = event.inputMode() ?: return
+        if (mode != InputMode.Touch || event.actionMasked !in WITH_FINGER_DOWN) onInput(mode)
     }
 
     /** An event of kind [mode] happened. Same kind as now: nothing changes. */
     fun onInput(mode: InputMode) {
         state.value = mode
+    }
+
+    private companion object {
+        val WITH_FINGER_DOWN =
+            setOf(
+                MotionEvent.ACTION_DOWN,
+                MotionEvent.ACTION_MOVE,
+                MotionEvent.ACTION_POINTER_DOWN,
+                MotionEvent.ACTION_POINTER_UP,
+            )
     }
 }

@@ -32,6 +32,8 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.input.GamepadAction
+import io.github.ctorres345.hemisphere.core.input.OnGamepadAction
 import io.github.ctorres345.hemisphere.core.model.JobId
 
 /**
@@ -88,6 +90,7 @@ internal fun QueueFrame(
     content: @Composable () -> Unit,
 ) {
     val chip = state.chip
+    OnGamepadAction { action -> (action == GamepadAction.Start).also { if (it) onIntent(QueueIntent.Open) } }
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
             if (chip != null) {

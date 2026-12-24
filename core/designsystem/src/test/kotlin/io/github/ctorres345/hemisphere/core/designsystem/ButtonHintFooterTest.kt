@@ -59,13 +59,40 @@ class ButtonHintFooterTest {
         assertEquals(HemisphereRowHeight.compact, InputMode.Gamepad.rowHeight)
     }
 
+    @Test
+    fun `while selecting B clears`() {
+        show(InputMode.Gamepad, FaceButtonLayout.Xbox, ButtonHints.Selection)
+        compose.onNodeWithText("Clear").assert(hasText("B"))
+        compose.onNodeWithText("Mark").assertExists()
+    }
+
+    @Test
+    fun `without rows there is only Choose and Back`() {
+        show(InputMode.Gamepad, FaceButtonLayout.Nintendo, ButtonHints.NoRows)
+        compose.onNodeWithText("Choose").assert(hasText("B"))
+        compose.onNodeWithText("Back").assert(hasText("A"))
+        compose.onNodeWithText("Menu").assertDoesNotExist()
+        compose.onNodeWithText("Mark").assertDoesNotExist()
+    }
+
+    @Test
+    fun `in Single, Select shows Dual instead of L1 and R1`() {
+        show(InputMode.Gamepad, FaceButtonLayout.Xbox, dual = false)
+        compose.onNodeWithText("Dual").assert(hasText("Select"))
+        compose.onNodeWithText("Pane").assertDoesNotExist()
+    }
+
     private fun show(
         mode: InputMode,
         layout: FaceButtonLayout,
+        hints: ButtonHints = ButtonHints.Rows,
+        dual: Boolean = true,
     ) {
         compose.setContent {
             HemisphereTheme(style = ThemeStyle.Light) {
-                CompositionLocalProvider(LocalInputMode provides mode) { ButtonHintFooter(layout = layout) }
+                CompositionLocalProvider(LocalInputMode provides mode) {
+                    ButtonHintFooter(layout = layout, hints = hints, dual = dual)
+                }
             }
         }
     }

@@ -24,7 +24,7 @@ sealed interface SelectionResult {
         val key: EntryKey,
     ) : SelectionResult
 
-    /** A row was tapped while selecting: it joins or leaves the selection. */
+    /** A row was tapped while selecting, or marked with Ⓨ: it joins or leaves the selection. */
     data class Toggled(
         val key: EntryKey,
     ) : SelectionResult
@@ -86,6 +86,10 @@ fun TabState.selectionResultFor(intent: PaneIntent): SelectionResult? =
     when {
         intent is PaneIntent.LongPress && intent.from == folder -> {
             SelectionResult.LongPressed(keyOf(intent.entry))
+        }
+
+        intent is PaneIntent.Mark && intent.from == folder -> {
+            SelectionResult.Toggled(keyOf(intent.entry))
         }
 
         intent is PaneIntent.OpenEntry && selecting -> {
