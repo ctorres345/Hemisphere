@@ -35,13 +35,16 @@ internal fun ObservedJob.announcement(context: Context): String {
     return if (news == null) title else context.getString(R.string.queue_announcement, title, news)
 }
 
-/** "Failed", or "3 items failed" when the job did the rest. */
+/** "Failed"; when the job did the rest, "3 items failed" or, after a move, "3 originals not deleted". */
 internal fun JobState.failedText(context: Context): String =
-    if (status == JobStatus.Failed) {
-        context.getString(R.string.queue_failed)
-    } else {
-        context.resources.getQuantityString(R.plurals.queue_items_failed, itemsFailed, itemsFailed)
+    when {
+        status == JobStatus.Failed -> context.getString(R.string.queue_failed)
+        hasOnlyKeptOriginals -> keptText(context)
+        else -> context.resources.getQuantityString(R.plurals.queue_items_failed, itemsFailed, itemsFailed)
     }
+
+internal fun JobState.keptText(context: Context): String =
+    context.resources.getQuantityString(R.plurals.queue_originals_kept, originalsKept, originalsKept)
 
 /** What the job waits for from the user, or null. */
 @get:StringRes

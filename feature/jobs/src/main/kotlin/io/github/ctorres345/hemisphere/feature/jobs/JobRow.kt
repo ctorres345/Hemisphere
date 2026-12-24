@@ -152,13 +152,32 @@ internal fun FinishedJobRow(
         ) {
             JobTitle(remember(job.state, context) { job.state.title(context) }, Modifier.weight(1f))
             when {
+                // On its own line, as it is too long to sit next to the title on a phone.
+                job.state.hasOnlyKeptOriginals -> Unit
+
                 job.state.hasFailures -> IconStateLabel(Tone.Danger, job.state.failedText(context))
+
                 job.state.status == JobStatus.Cancelled -> IconStateLabel(Tone.Plain, R.string.queue_cancelled)
+
                 else -> IconStateLabel(Tone.Success, R.string.queue_finished)
             }
         }
-        if (job.state.hasFailures) MetaText(stringResource(job.failure.messageRes()))
+        WhatTheJobLeft(job)
         JobDetails(job)
+    }
+}
+
+/** Why some of the job was not done, and the originals a move left behind. */
+@Composable
+private fun WhatTheJobLeft(job: ObservedJob) {
+    val state = job.state
+    val context = LocalContext.current
+    if (state.hasOnlyKeptOriginals) {
+        IconStateLabel(Tone.Warning, state.keptText(context))
+        if (job.failure != null) MetaText(stringResource(job.failure.messageRes()))
+    } else if (state.hasFailures) {
+        MetaText(stringResource(job.failure.messageRes()))
+        if (state.originalsKept > 0) MetaText(state.keptText(context))
     }
 }
 

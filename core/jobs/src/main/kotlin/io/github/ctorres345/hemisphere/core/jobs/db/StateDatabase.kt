@@ -187,7 +187,7 @@ internal interface TrashDao {
     suspend fun unfinishedTrashJobs(finished: List<String>): List<JobEntity>
 }
 
-/** How many entries a job recorded as failed. */
+/** How many entries a job recorded as failed, or as copied with their original kept. */
 internal data class FailedCount(
     @ColumnInfo(name = "job_id") val jobId: Long,
     val items: Int,
@@ -203,6 +203,28 @@ internal interface FailuresDao {
 
     @Query("SELECT detail FROM records WHERE type = 'Failure' AND job_id = :jobId ORDER BY id LIMIT 1")
     suspend fun firstDetailOf(jobId: Long): String?
+
+    /**
+     * The files each move copied but could not delete. A kept file comes after its Undo step; a kept folder has none,
+     * and is left out.
+     */
+    @Query(
+        "SELECT job_id, COUNT(DISTINCT path) AS items FROM records WHERE type = 'SourceKept' AND (job_id, path) IN " +
+            "(SELECT job_id, detail FROM records WHERE type = 'UndoStep') GROUP BY job_id",
+    )
+    suspend fun keptCounts(): List<FailedCount>
+
+    @Query(
+        "SELECT COUNT(DISTINCT path) FROM records WHERE type = 'SourceKept' AND job_id = :jobId AND path IN " +
+            "(SELECT detail FROM records WHERE type = 'UndoStep' AND job_id = :jobId)",
+    )
+    suspend fun keptCountOf(jobId: Long): Int
+
+    @Query(
+        "SELECT detail FROM records WHERE type = 'SourceKept' AND job_id = :jobId AND path IN " +
+            "(SELECT detail FROM records WHERE type = 'UndoStep' AND job_id = :jobId) ORDER BY id LIMIT 1",
+    )
+    suspend fun firstKeptDetailOf(jobId: Long): String?
 
     @Query("UPDATE jobs SET failure_seen = 1 WHERE id = :jobId")
     suspend fun setSeen(jobId: Long)
