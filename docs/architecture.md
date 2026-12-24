@@ -227,8 +227,9 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   the folder first. An APK goes to Android's installer the same way. That needs
   `REQUEST_INSTALL_PACKAGES`: without it the installer closes without a message. The installer asks the
   user before it installs anything. The first APK leads the user to Android's "Install unknown
-  apps" switch. Android 11 closes the app when that switch is turned on (seen on emulators; Android 12
-  does not); a job running then ends as any job does on process death (§4), so most come back as `Paused`.
+  apps" switch. Android 11 closes the app when that switch changes, also from never asked to off, which
+  happens as soon as the installer opens for the first time (seen on emulators; Android 12 and 13 do not); a job
+  running then ends as any job does on process death (§4), so most come back as `Paused`.
   So on Android 11, while a job is active and the switch is off, the Browser warns before it opens an APK.
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
