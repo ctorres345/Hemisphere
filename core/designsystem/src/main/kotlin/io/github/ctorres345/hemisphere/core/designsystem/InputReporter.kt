@@ -15,6 +15,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.requireView
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+import androidx.core.view.ViewCompat
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /**
@@ -63,8 +64,20 @@ private class ReportsInputNode :
     KeyInputModifierNode,
     PointerInputModifierNode,
     CompositionLocalConsumerModifierNode {
-    override fun onPreKeyEvent(event: ComposeKeyEvent): Boolean =
-        currentValueOf(LocalInputReporter)?.onKey(event.nativeKeyEvent, requireView()) == true
+    /**
+     * Compose passes a key along to the focused node only, and after a touch the popup has none: Android offers
+     * the window's unhandled keys here, from Android 9 on. One that was reported before and not taken comes twice,
+     * which changes nothing.
+     */
+    private val unhandled = ViewCompat.OnUnhandledKeyEventListenerCompat { _, event -> report(event) }
+
+    override fun onAttach() = ViewCompat.addOnUnhandledKeyEventListener(requireView(), unhandled)
+
+    override fun onDetach() = ViewCompat.removeOnUnhandledKeyEventListener(requireView(), unhandled)
+
+    override fun onPreKeyEvent(event: ComposeKeyEvent): Boolean = report(event.nativeKeyEvent)
+
+    private fun report(event: KeyEvent) = currentValueOf(LocalInputReporter)?.onKey(event, requireView()) == true
 
     override fun onKeyEvent(event: ComposeKeyEvent): Boolean = false
 

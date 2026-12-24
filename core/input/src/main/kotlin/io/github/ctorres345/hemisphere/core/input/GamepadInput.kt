@@ -1,16 +1,25 @@
 package io.github.ctorres345.hemisphere.core.input
 
 import android.app.Dialog
+import android.content.res.Configuration
+import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Android's "Show on-screen keyboard" setting for when a real one is attached. */
+private const val SHOWS_BESIDE_REAL_KEYBOARD = "show_ime_with_hard_keyboard"
 
 /** The window a gamepad button reached: the Activity's, or a popup's (a menu, a dialog, a sheet). */
 interface GamepadWindow {
@@ -25,6 +34,21 @@ interface GamepadWindow {
 
     /** What system Back does in this window. */
     fun back()
+
+    /** Hides the on-screen keyboard over this window, as system Back does first. False when none shows. */
+    fun hideKeyboard(): Boolean {
+        val mayShow =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            } else {
+                // Before Android 11 a dialog's insets leave the keyboard out, but hiding it says whether it showed.
+                // It says so too when a real keyboard kept it away.
+                view.resources.configuration.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_NO ||
+                    Settings.Secure.getInt(view.context.contentResolver, SHOWS_BESIDE_REAL_KEYBOARD, 0) == 1
+            }
+        val keyboard = view.context.getSystemService(InputMethodManager::class.java)
+        return mayShow && keyboard.hideSoftInputFromWindow(view.windowToken, 0)
+    }
 }
 
 /**
@@ -47,8 +71,14 @@ class GamepadInput(
         actions.rangeHeld = { mapper.isRangeHeld }
     }
 
-    /** Which labels the pad's face buttons carry. */
-    var layout: FaceButtonLayout by mapper::layout
+    /** Which labels the pad's face buttons carry. A change lets go of what is held: it now means something else. */
+    var layout: FaceButtonLayout
+        get() = mapper.layout
+        set(value) {
+            if (value == mapper.layout) return
+            mapper.layout = value
+            reset()
+        }
 
     private var ticking: Job? = null
 
@@ -82,7 +112,7 @@ class GamepadInput(
     ) {
         when (action) {
             GamepadAction.Confirm -> onConfirm(event, window)
-            GamepadAction.Back -> if (event.isFirstDown) window.back()
+            GamepadAction.Back -> if (event.isFirstDown && !window.hideKeyboard()) window.back()
             else -> if (window.takesActions) dispatch(mapper.onKey(event.toGamepadKeyEvent()))
         }
     }
