@@ -52,6 +52,13 @@ internal object JobSamples {
             job(8, JobKind.Trash, JobStatus.Failed, items = 1).copy(destination = null),
             failure = FsError.AccessDenied,
         )
+    val failedCopy =
+        ObservedJob(job(10, JobKind.Copy, JobStatus.Failed, items = 3), failure = FsError.NoSpace)
+    val partlyFailed =
+        ObservedJob(
+            job(12, JobKind.Copy, JobStatus.Done, items = 5, bytes(80, 80)).copy(itemsFailed = 2),
+            failure = FsError.AccessDenied,
+        )
     val cancelled = ObservedJob(job(9, JobKind.Move, JobStatus.Cancelled, items = 4))
 
     /** A file or folder that comes in onto [existing], under one name. */

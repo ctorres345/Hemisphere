@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -21,7 +22,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,17 +33,20 @@ import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What the user sees, presses and lands on with a gamepad, on the real composables. */
 @RunWith(RobolectricTestRunner::class)
@@ -78,6 +84,79 @@ class QueueScreenTest {
         val label = "2 operations. Waiting for answer. Open question"
         compose.onNodeWithContentDescription(label).assertIsDisplayed()
         compose.onNodeWithText("2 · Waiting for answer", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `after a copy failed the chip says so and why, and opens the sheet`() {
+        state = JobSamples.state(JobSamples.failedCopy).copy(sheetOpen = false)
+        showFrame()
+
+        compose.onNodeWithText("1 failed · There is not enough space.", useUnmergedTree = true).assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription("1 operation failed. There is not enough space. Open queue")
+            .performClick()
+        assertEquals(listOf<QueueIntent>(QueueIntent.Open), intents)
+    }
+
+    @Test
+    fun `a copy that left files out says how many and why in the sheet, not that it finished`() {
+        state = JobSamples.state(JobSamples.partlyFailed)
+        showSheet()
+
+        compose.onNodeWithText("2 items failed", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `failures with no shared reason are only counted, also next to the active jobs`() {
+        state = with(JobSamples) { state(failed, failedCopy) }.copy(sheetOpen = false)
+        showFrame()
+        compose.onNodeWithText("2 failed", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("2 operations failed. Open queue").assertIsDisplayed()
+
+        state = with(JobSamples) { state(running, failedCopy) }.copy(sheetOpen = false)
+        compose.onNodeWithText("1 · 46% · 1 failed", useUnmergedTree = true).assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription("1 operation failed. 1 operation, 46 percent. Open queue")
+            .assertIsDisplayed()
+
+        state = with(JobSamples) { state(waiting, failedCopy) }.copy(sheetOpen = false)
+        compose.onNodeWithText("1 · Waiting for answer · 1 failed", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-port-hdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the longest reason is not cut off on a narrow phone`() {
+        val gone = JobSamples.failedCopy.copy(failure = FsError.VolumeUnavailable)
+        state = JobSamples.state(gone).copy(sheetOpen = false)
+        showFrame()
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose
+            .onNodeWithText("1 failed · The storage isn't available. Is it still connected?", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().hasVisualOverflow)
+    }
+
+    @Test
+    fun `focus goes from the chip to the screen when closing the sheet takes the failure off it`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.running).copy(sheetOpen = false)
+        showFrame()
+        compose.onNodeWithContentDescription(CHIP).requestFocus()
+
+        state = reduce(state, QueueResult.JobsLoaded(listOf(JobSamples.failedCopy)))
+        compose
+            .onNodeWithContentDescription("1 operation failed. There is not enough space. Open queue")
+            .assertIsFocused()
+
+        state = reduce(state, QueueResult.SheetOpened)
+        compose.onNodeWithText("Close").assertIsFocused()
+        state = reduce(state, QueueResult.SheetClosed)
+        compose.onNodeWithText(SCREEN).assertIsFocused()
     }
 
     @Test
@@ -254,6 +333,7 @@ class QueueScreenTest {
             JobSamples.waiting to "Copying 5 items to Backups: Waiting for answer",
             JobSamples.done to "Copied 12 items to Backups",
             JobSamples.failed to "Moving 1 item to Trash: Failed",
+            JobSamples.partlyFailed to "Copying 5 items to Backups: 2 items failed",
         ).forEach { (job, words) ->
             state = QueueUiState(announced = job)
             compose

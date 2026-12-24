@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "6691cd9f3f850d2cf6fb552be4f32606",
+    "identityHash": "96ce744b0ac3b8f3b5d1bf533fdbf383",
     "entities": [
       {
         "tableName": "jobs",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `roots` TEXT NOT NULL, `destination` TEXT, `options` TEXT NOT NULL, `new_name` TEXT, `cursor_last_item` TEXT, `cursor_bytes` INTEGER NOT NULL, `temp_counter` INTEGER NOT NULL, `temp_path` TEXT, `cursor_item` TEXT, `cursor_source_size` INTEGER, `cursor_source_modified` INTEGER, `cursor_rename_due` INTEGER NOT NULL DEFAULT 0, `cursor_target` TEXT, `cursor_replacing` TEXT, `cursor_replaced` INTEGER NOT NULL DEFAULT 0, `apply_to_all` TEXT, `apply_to_all_permanent` INTEGER NOT NULL DEFAULT 0, `items_done` INTEGER NOT NULL, `items_total` INTEGER, `bytes_done` INTEGER NOT NULL, `bytes_total` INTEGER, `current_item` TEXT, `error` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `status` TEXT NOT NULL, `roots` TEXT NOT NULL, `destination` TEXT, `options` TEXT NOT NULL, `new_name` TEXT, `cursor_last_item` TEXT, `cursor_bytes` INTEGER NOT NULL, `temp_counter` INTEGER NOT NULL, `temp_path` TEXT, `cursor_item` TEXT, `cursor_source_size` INTEGER, `cursor_source_modified` INTEGER, `cursor_rename_due` INTEGER NOT NULL DEFAULT 0, `cursor_target` TEXT, `cursor_replacing` TEXT, `cursor_replaced` INTEGER NOT NULL DEFAULT 0, `apply_to_all` TEXT, `apply_to_all_permanent` INTEGER NOT NULL DEFAULT 0, `items_done` INTEGER NOT NULL, `items_total` INTEGER, `bytes_done` INTEGER NOT NULL, `bytes_total` INTEGER, `current_item` TEXT, `error` TEXT, `failure_seen` INTEGER NOT NULL DEFAULT 0)",
         "fields": [
           {
             "fieldPath": "id",
@@ -152,6 +152,13 @@
             "fieldPath": "error",
             "columnName": "error",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "failureSeen",
+            "columnName": "failure_seen",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -560,7 +567,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6691cd9f3f850d2cf6fb552be4f32606')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '96ce744b0ac3b8f3b5d1bf533fdbf383')"
     ]
   }
 }

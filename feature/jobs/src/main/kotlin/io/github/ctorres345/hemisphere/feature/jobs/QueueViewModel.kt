@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.jobs.CancelJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ClearFinishedUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.MarkFailuresSeenUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObserveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResolveConflictUseCase
@@ -17,6 +18,7 @@ import javax.inject.Inject
 @HiltViewModel
 class QueueViewModel
     @Inject
+    @Suppress("LongParameterList") // One use case per action (architecture §6.2), and Hilt fills them in.
     constructor(
         observeJobs: ObserveJobsUseCase,
         private val pauseJob: PauseJobUseCase,
@@ -24,6 +26,7 @@ class QueueViewModel
         private val cancelJob: CancelJobUseCase,
         private val clearFinished: ClearFinishedUseCase,
         private val resolveConflict: ResolveConflictUseCase,
+        private val markFailuresSeen: MarkFailuresSeenUseCase,
     ) : MviViewModel<QueueUiState, QueueIntent, QueueResult>(QueueUiState(), ::reduce) {
         init {
             viewModelScope.launch {
@@ -34,7 +37,7 @@ class QueueViewModel
         override fun onIntent(intent: QueueIntent) {
             when (intent) {
                 QueueIntent.Open -> emit(QueueResult.SheetOpened)
-                QueueIntent.Close -> emit(QueueResult.SheetClosed)
+                QueueIntent.Close -> closeAndMarkFailuresSeen()
                 is QueueIntent.Pause -> change { pauseJob(intent.id) }
                 is QueueIntent.Resume -> change { resumeJob(intent.id) }
                 is QueueIntent.ConfirmCard -> change { resumeJob(intent.id, sameCard = true) }
@@ -44,6 +47,22 @@ class QueueViewModel
                 QueueIntent.AnswerLater -> emit(QueueResult.QuestionLeft)
                 is QueueIntent.SetApplyToAll -> emit(QueueResult.ApplyToAllSet(intent.on))
                 is QueueIntent.Answer -> answer(intent)
+            }
+        }
+
+        private fun closeAndMarkFailuresSeen() {
+            val failed =
+                state.value.finished
+                    .filter { it.isNewFailure }
+                    .mapTo(mutableSetOf()) { it.state.id }
+            emit(QueueResult.SheetClosed)
+            if (failed.isEmpty()) return
+            viewModelScope.launch {
+                try {
+                    markFailuresSeen(failed)
+                } catch (_: SQLiteException) {
+                    return@launch
+                }
             }
         }
 

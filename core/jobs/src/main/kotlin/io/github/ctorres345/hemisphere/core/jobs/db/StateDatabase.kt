@@ -48,6 +48,8 @@ internal data class JobEntity(
     @ColumnInfo(name = "bytes_total") val bytesTotal: Long? = null,
     @ColumnInfo(name = "current_item") val currentItem: String? = null,
     val error: String? = null,
+    /** Whether the user was shown that this job, or some of its items, failed. */
+    @ColumnInfo(name = "failure_seen", defaultValue = "0") val failureSeen: Boolean = false,
 )
 
 /** One failure, skip, Replace or Undo step of a job, written with the cursor that passed it. */
@@ -185,6 +187,27 @@ internal interface TrashDao {
     suspend fun unfinishedTrashJobs(finished: List<String>): List<JobEntity>
 }
 
+/** How many entries a job recorded as failed. */
+internal data class FailedCount(
+    @ColumnInfo(name = "job_id") val jobId: Long,
+    val items: Int,
+)
+
+@Dao
+internal interface FailuresDao {
+    @Query("SELECT job_id, COUNT(DISTINCT path) AS items FROM records WHERE type = 'Failure' GROUP BY job_id")
+    suspend fun counts(): List<FailedCount>
+
+    @Query("SELECT COUNT(DISTINCT path) FROM records WHERE type = 'Failure' AND job_id = :jobId")
+    suspend fun countOf(jobId: Long): Int
+
+    @Query("SELECT detail FROM records WHERE type = 'Failure' AND job_id = :jobId ORDER BY id LIMIT 1")
+    suspend fun firstDetailOf(jobId: Long): String?
+
+    @Query("UPDATE jobs SET failure_seen = 1 WHERE id = :jobId")
+    suspend fun setSeen(jobId: Long)
+}
+
 @Dao
 internal interface JobsDao {
     @Insert
@@ -306,6 +329,8 @@ internal abstract class StateDatabase : RoomDatabase() {
     abstract fun conflicts(): ConflictsDao
 
     abstract fun undo(): UndoDao
+
+    abstract fun failures(): FailuresDao
 
     companion object {
         const val FILE_NAME = "state.db"

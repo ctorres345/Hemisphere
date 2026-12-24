@@ -93,11 +93,13 @@ data class JobRequest(
 }
 
 /**
- * One job as the progress chip and the queue sheet show it. [error] is the message of a failed or paused job.
+ * One job as the progress chip and the queue sheet show it. [error] is the message of a failed or paused job,
+ * or of the first item a done job could not do; [itemsFailed] counts those items.
  * [roots] and [destination] are the request's, so a screen can tell which folders the job changed; both
  * are empty for a saved job whose request cannot be read. [conflict] is what a `WaitingForConflict` job
  * asks. A job paused before the answer keeps it, and asks again once it runs. [needsVolumeConfirmation] is set on a
  * paused job when the user has to say that the card now mounted is the one the job was using, before it can resume.
+ * [failureSeen] is set once the user was shown that a job [hasFailures].
  */
 data class JobState(
     val id: JobId,
@@ -110,7 +112,12 @@ data class JobState(
     val destination: FsPath? = null,
     val conflict: JobConflict? = null,
     val needsVolumeConfirmation: Boolean = false,
-)
+    val itemsFailed: Int = 0,
+    val failureSeen: Boolean = false,
+) {
+    /** Whether the job ended with something not done: all of it, or some of its items. */
+    val hasFailures: Boolean get() = status == JobStatus.Failed || (status == JobStatus.Done && itemsFailed > 0)
+}
 
 /** This request as the queue shows it right after [id] is saved. */
 fun JobRequest.queuedState(id: JobId): JobState =

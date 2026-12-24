@@ -9,14 +9,12 @@ val JobState.needsCard: Boolean
     get() = status == JobStatus.Paused && (needsVolumeConfirmation || error == VOLUME_GONE)
 
 /**
- * What made this job fail, or null when that is not one of the known errors. The queue saves the error as text
- * that ends with it ("Nothing could be copied: AccessDenied").
+ * What made this job fail, or the first item it could not do; null when that is not one of the known errors. The
+ * queue saves the error as text that ends with it ("Nothing could be copied: AccessDenied").
  */
 val JobState.failure: FsError?
     get() =
-        if (status ==
-            JobStatus.Failed
-        ) {
+        if (hasFailures) {
             KNOWN_FAILURES.firstOrNull { error?.endsWith(describe(it)) == true }
         } else {
             null
