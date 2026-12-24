@@ -72,6 +72,12 @@ internal class AppHomeVolumeRepository(
                     .flowOn(ioDispatcher)
         }
 
+    // With each provider's own capabilities: a volume listed without `move` gets no Trash.
+    private val primaryVolume =
+        Volume(PrimaryVolume, "Internal storage", Volume.Kind.Internal, capabilities = primaryProvider.capabilities)
+    private val appHomeVolume =
+        Volume(AppHomeVolume, "App files", Volume.Kind.Internal, capabilities = provider.capabilities)
+
     /**
      * Runs on the IO dispatcher. Without samples it only makes sure home exists, so a fresh
      * release install lists an empty folder instead of an error. A failed seed is retried on the
@@ -122,11 +128,6 @@ internal class AppHomeVolumeRepository(
         } else {
             FsResult.Err(FsError.VolumeUnavailable)
         }
-
-    private companion object {
-        val primaryVolume = Volume(PrimaryVolume, "Internal storage", Volume.Kind.Internal)
-        val appHomeVolume = Volume(AppHomeVolume, "App files", Volume.Kind.Internal)
-    }
 }
 
 /**
