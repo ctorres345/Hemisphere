@@ -1,6 +1,9 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -9,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.coroutines.CoroutineContext
 
 /** A queue rebuilt from a saved `state.db`, as after process death (HEM-43). */
 @RunWith(RobolectricTestRunner::class)
@@ -73,6 +77,18 @@ class JobQueueRestartTest {
             assertEquals(id, kit.runner.awaitStart())
         }
 
+    /** The app's thread can be held up while it makes the queue, and a restored job can end by then. */
+    @Test
+    fun aSavedJobThatEndsWhileTheQueueIsStillBeingMadeIsDone() =
+        runBlocking<Unit> {
+            val id = kit.saved(delete(path("sd", "a")), JobStatus.Queued)
+            kit.runner.release(id)
+
+            val queue = kit.queue(context = HeldUpCaller(Thread.currentThread()))
+
+            queue.awaitStatus(id, JobStatus.Done)
+        }
+
     @Test
     fun aDamagedRowFailsInsteadOfCrashing() =
         runBlocking<Unit> {
@@ -95,4 +111,26 @@ class JobQueueRestartTest {
             queue.awaitStatus(id, JobStatus.Cancelled)
             queue.enqueue(delete(path("sd", "b"))).id()
         }
+}
+
+/** Runs work on [Dispatchers.IO], and holds up [caller] after the first work it starts, so that work gets ahead. */
+private class HeldUpCaller(
+    private val caller: Thread,
+) : CoroutineDispatcher() {
+    private var held = false
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        Dispatchers.IO.dispatch(context, block)
+        if (Thread.currentThread() === caller && !held) {
+            held = true
+            Thread.sleep(HOLD_MS)
+        }
+    }
+
+    private companion object {
+        const val HOLD_MS = 500L
+    }
 }
