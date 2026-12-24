@@ -42,6 +42,7 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="settings_save_failed">Couldn\'t save the setting</string>
     <string name="settings_version">Version</string>
     <string name="settings_licenses">Open-source licenses</string>
     <string name="settings_licenses_hint">GPLv3, with parts under MIT</string>

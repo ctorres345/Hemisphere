@@ -8,9 +8,17 @@ import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
 
-/** Everything the Settings screen shows: the saved settings, null until they are read. */
+/**
+ * Everything the Settings screen shows: the saved settings, null until they are read.
+ *
+ * [saveFailed] is the number of the failed save to tell the user about, cleared by
+ * [SettingsIntent.SaveErrorShown]. [failedSaves] only grows, so a new failure never has the number of one
+ * already shown.
+ */
 data class SettingsUiState(
     val settings: Settings? = null,
+    val saveFailed: Int? = null,
+    val failedSaves: Int = 0,
 )
 
 /**
@@ -24,7 +32,7 @@ data class SettingsDevice(
     val autoFaceButtons: FaceButtonLayout = FaceButtonLayout.Xbox,
 )
 
-/** Everything the user can do on the Settings screen. Each choice is saved at once. */
+/** Everything the Settings screen sends to its ViewModel. Each choice is saved at once. */
 sealed interface SettingsIntent {
     data class ThemeChosen(
         val theme: ThemeSetting,
@@ -46,6 +54,11 @@ sealed interface SettingsIntent {
     data class TrashRetentionChosen(
         val days: Int,
     ) : SettingsIntent
+
+    /** The snackbar finished telling about the failed save [number]. */
+    data class SaveErrorShown(
+        val number: Int,
+    ) : SettingsIntent
 }
 
 /** Everything that can change [SettingsUiState]. */
@@ -53,5 +66,12 @@ sealed interface SettingsResult {
     /** The saved settings changed, or were read for the first time. */
     data class SettingsLoaded(
         val settings: Settings,
+    ) : SettingsResult
+
+    /** A choice could not be written (a full disk, say). */
+    data object SaveFailed : SettingsResult
+
+    data class SaveErrorCleared(
+        val number: Int,
     ) : SettingsResult
 }

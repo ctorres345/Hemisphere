@@ -1,13 +1,19 @@
 package io.github.ctorres345.hemisphere.feature.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +31,7 @@ import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -138,6 +145,60 @@ class SettingsScreenTest {
         compose.onNodeWithText("Face buttons").assert(hasText("Auto (Nintendo)"))
     }
 
+    /** The screen over the real reducer, starting with one failed save. */
+    private fun failing(): Pair<StateRestorationTester, () -> Unit> {
+        var state by mutableStateOf(reduce(SettingsUiState(Settings.DEFAULT), SettingsResult.SaveFailed))
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            HemisphereTheme {
+                SettingsScreen(
+                    state = state,
+                    device = SettingsDevice(version = "0.1.0"),
+                    onIntent = {
+                        if (it is SettingsIntent.SaveErrorShown) {
+                            state = reduce(state, SettingsResult.SaveErrorCleared(it.number))
+                        }
+                    },
+                    onBack = {},
+                )
+            }
+        }
+        return tester to { state = reduce(state, SettingsResult.SaveFailed) }
+    }
+
+    @Test
+    fun `a failed save shows the snackbar once`() {
+        val (tester, _) = failing()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(SAVE_FAILED).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a second failed save shows the snackbar again`() {
+        val (_, failAgain) = failing()
+        compose.mainClock.advanceTimeBy(SNACKBAR_GONE_MS)
+        compose.onNodeWithText(SAVE_FAILED).assertDoesNotExist()
+
+        failAgain()
+
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun `the last row can be scrolled clear of the snackbar`() {
+        failing()
+
+        compose.onNodeWithText("Open-source licenses").performScrollTo()
+
+        val row = compose.onNodeWithText("Open-source licenses").getUnclippedBoundsInRoot()
+        val snackbar = compose.onNodeWithText(SAVE_FAILED).getUnclippedBoundsInRoot()
+        assertTrue("row $row, snackbar $snackbar", row.bottom <= snackbar.top)
+    }
+
     @Test
     fun `a picker marks the saved choice`() {
         show(Settings(layoutPinLandscape = LayoutPin.Single))
@@ -145,5 +206,12 @@ class SettingsScreenTest {
         press("Landscape")
 
         compose.onAllNodesWithText("Single").filterToOne(isSelected()).assertExists()
+    }
+
+    private companion object {
+        const val SAVE_FAILED = "Couldn't save the setting"
+
+        /** Longer than a short snackbar and its fade. */
+        const val SNACKBAR_GONE_MS = 10_000L
     }
 }
