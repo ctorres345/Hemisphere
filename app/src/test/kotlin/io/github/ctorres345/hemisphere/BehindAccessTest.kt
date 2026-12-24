@@ -111,11 +111,12 @@ class BehindAccessTest {
 
     @Test
     fun `storage access taken away shows the access screen when nothing else was chosen`() {
-        var access by mutableStateOf(AccessUiState(StorageAccessState.Granted, limited = LimitedBrowsing.Offered))
+        // The card was picked to manage its files, not to go without access.
+        var access by mutableStateOf(AccessUiState(StorageAccessState.Granted, limited = LimitedBrowsing.Chosen))
         compose.setContent { BehindAccess(access.canBrowse, access.limitedChosen) { stack = it } }
         compose.runOnIdle { stack?.add(SettingsKey) }
 
-        access = limited(LimitedBrowsing.Offered)
+        access = limited(LimitedBrowsing.Unavailable)
 
         compose.runOnIdle { assertEquals(listOf(AccessKey), stack?.toList()) }
     }
