@@ -60,7 +60,7 @@ fun HemisphereNavHost(
  * The back stack, rooted at Browser when the app [canBrowse] and at the access screen when not. Draws nothing
  * while that is not known yet (null), so a start neither flashes the access screen nor drops a restored stack.
  *
- * Once the user went on without storage access ([limitedChosen]), the stack stays when the card they browse is
+ * While the user goes on without storage access ([limitedChosen]), the stack stays when the card they browse is
  * gone or slow to read, also across process death: it often comes back, and Places offers storage access meanwhile.
  */
 @Composable
@@ -71,7 +71,8 @@ internal fun BehindAccess(
 ) {
     var stays by rememberSaveable { mutableStateOf(false) }
     if (canBrowse == null) return
-    SideEffect { if (limitedChosen) stays = true }
+    // Browsing without that choice means that storage access is granted: taking it away later closes the browser.
+    SideEffect { if (canBrowse) stays = limitedChosen }
     val gate: NavKey = if (canBrowse || stays) BrowserKey else AccessKey
     val backStack = rememberNavBackStack(gate)
     LaunchedEffect(gate) {
