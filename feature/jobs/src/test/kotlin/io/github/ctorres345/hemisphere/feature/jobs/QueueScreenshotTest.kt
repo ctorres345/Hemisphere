@@ -116,6 +116,8 @@ class QueueScreenshotTest(
                 verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.l),
             ) {
                 JobChip(ChipState(jobs = 2, percent = 40, failed = 1), onClick = {})
+                JobChip(ChipState(jobs = 0, percent = null, failed = 1, originalsKept = 3), onClick = {})
+                JobChip(ChipState(jobs = 2, percent = 40, failed = 1, originalsKept = 3), onClick = {})
                 JobChip(ChipState(jobs = 0, percent = null, failed = 2), onClick = {}, Modifier.focusRequester(focus))
             }
         }
@@ -143,7 +145,7 @@ class QueueScreenshotTest(
     fun finishedSheet() =
         captureSheet(
             "QueueSheet_finished",
-            with(JobSamples) { state(needsCard, done, partlyFailed, failed, cancelled) },
+            with(JobSamples) { state(needsCard, done, partlyFailed, keptOriginals, failed, cancelled) },
         )
 
     @Test

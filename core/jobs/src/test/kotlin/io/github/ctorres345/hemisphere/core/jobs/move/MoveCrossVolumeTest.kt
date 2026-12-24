@@ -4,7 +4,9 @@ import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadGate
+import io.github.ctorres345.hemisphere.core.jobs.failure
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.OLD
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.TIMEOUT_MS
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.bytes
@@ -12,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.inte
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.moveRequest
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.sd
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveTestKit.Companion.undo
+import io.github.ctorres345.hemisphere.core.jobs.onlyJob
 import io.github.ctorres345.hemisphere.core.jobs.waitFor
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -25,6 +28,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -215,6 +219,7 @@ class MoveCrossVolumeTest {
             assertNull(kit.entry(moved.child("sub").child("late.txt")))
             val kept = kit.records(id).filter { it.type == RecordType.SourceKept.name }.map { it.path }
             assertEquals(listOf(roms.child("sub").encode(), roms.encode()), kept)
+            assertFalse("only folders stayed", kit.queue.onlyJob().hasFailures)
         }
 
     @Test
@@ -240,6 +245,24 @@ class MoveCrossVolumeTest {
                 types,
             )
             assertEquals("Copied, source kept: ReadOnly", kit.records(id)[2].detail)
+        }
+
+    @Test
+    fun `a move that could not delete an original counts it and says why, also after a restart`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(roms.child("a.bin"), first, OLD)
+            kit.memory.addFolder(games)
+            kit.memory.failNext(FsCall.Delete, FsError.ReadOnly)
+
+            val (id, _) = kit.moveAndWait(moveRequest(games, roms))
+
+            val restarted = kit.jobs.queue()
+            restarted.awaitStatus(id, JobStatus.Done)
+            listOf(kit.queue.onlyJob(), restarted.onlyJob()).forEach {
+                // The folder that stays is recorded too, but only the file is counted.
+                assertEquals(0 to 1, it.itemsFailed to it.originalsKept)
+                assertEquals(FsError.ReadOnly, it.failure)
+            }
         }
 
     @Test

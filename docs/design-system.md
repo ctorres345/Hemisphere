@@ -301,10 +301,13 @@ PHONE (Single)                         HANDHELD (Dual)
   says "1 failed" and why ("There is not enough space.") in `danger` on `surface.raised`, on two lines if it
   must. The reason is left out when the failures do not share a known one. Next to active jobs it adds "1
   failed" to their count. A job that did only some of its items counts as failed too; the list says "2 items
-  failed" and why. The list is a bottom sheet on a phone and a centered 520dp dialog on a handheld. While a
-  job waits for an answer the chip says "Waiting for answer" in place of the percent, and opens that
-  question over the list. A job that needs the user says so in words with an icon: "Waiting for answer",
-  "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
+  failed" and why. A move that copied files but could not delete the originals says "2 originals not
+  deleted" and why instead, in `warning`, as nothing is lost. When items failed too, the chip counts the job
+  as failed, and the list and TalkBack say both. The list is a bottom sheet on a phone and a centered 520dp
+  dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place of the
+  percent, and opens that question over the list. A job that needs the user says so in words with an icon:
+  "Waiting for answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until
+  cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
   copy. Where that isn't possible (read-only or SAF-limited volumes, network shares), delete is
@@ -464,7 +467,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
 | Pane | "Left pane, active" / "Right pane" |
 | Tab chip | "ROMs, tab 1 of 2, selected" |
-| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question"; after a failure, "1 operation failed. There is not enough space. Open queue" |
+| Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question"; after a failure, "1 operation failed. There is not enough space. Open queue"; after a move that left originals behind, "2 originals not deleted. This storage is read-only. Open queue" |
 | Accent swatch | its color name ("Teal"), as a radio button |
 | File-type icon | not read (the type is in the name and the row label) |
 

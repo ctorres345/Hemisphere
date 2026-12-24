@@ -204,6 +204,25 @@ internal interface FailuresDao {
     @Query("SELECT detail FROM records WHERE type = 'Failure' AND job_id = :jobId ORDER BY id LIMIT 1")
     suspend fun firstDetailOf(jobId: Long): String?
 
+    @Query("SELECT DISTINCT job_id FROM records WHERE type = 'SourceKept'")
+    suspend fun jobsThatKept(): List<Long>
+
+    /**
+     * The files move [jobId] copied but could not delete. A kept file comes after its Undo step; a kept folder has
+     * none, and is left out.
+     */
+    @Query(
+        "SELECT COUNT(DISTINCT path) FROM records WHERE type = 'SourceKept' AND job_id = :jobId AND path IN " +
+            "(SELECT detail FROM records WHERE type = 'UndoStep' AND job_id = :jobId)",
+    )
+    suspend fun keptCountOf(jobId: Long): Int
+
+    @Query(
+        "SELECT detail FROM records WHERE type = 'SourceKept' AND job_id = :jobId AND path IN " +
+            "(SELECT detail FROM records WHERE type = 'UndoStep' AND job_id = :jobId) ORDER BY id LIMIT 1",
+    )
+    suspend fun firstKeptDetailOf(jobId: Long): String?
+
     @Query("UPDATE jobs SET failure_seen = 1 WHERE id = :jobId")
     suspend fun setSeen(jobId: Long)
 }

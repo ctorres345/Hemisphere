@@ -109,6 +109,44 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `a move that left originals behind says how many and why in the sheet, not that it finished`() {
+        state = JobSamples.state(JobSamples.keptOriginals)
+        showSheet()
+
+        compose.onNodeWithText("3 originals not deleted", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("This storage is read-only.", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a move with failed items and originals left behind says both in the sheet`() {
+        val both = JobSamples.keptOriginals.run { copy(state = state.copy(itemsFailed = 2, originalsKept = 1)) }
+        state = JobSamples.state(both)
+        showSheet()
+
+        compose.onNodeWithText("2 items failed", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1 original not deleted", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the chip says how many originals a move left behind, also next to an active job`() {
+        state = JobSamples.state(JobSamples.keptOriginals).copy(sheetOpen = false)
+        showFrame()
+        compose
+            .onNodeWithText("3 originals not deleted · This storage is read-only.", useUnmergedTree = true)
+            .assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription("3 originals not deleted. This storage is read-only. Open queue")
+            .assertIsDisplayed()
+
+        state = with(JobSamples) { state(running, keptOriginals) }.copy(sheetOpen = false)
+        compose.onNodeWithText("1 · 46% · 3 originals not deleted", useUnmergedTree = true).assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription("3 originals not deleted. 1 operation, 46 percent. Open queue")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun `failures with no shared reason are only counted, also next to the active jobs`() {
         state = with(JobSamples) { state(failed, failedCopy) }.copy(sheetOpen = false)
         showFrame()
@@ -334,6 +372,9 @@ class QueueScreenTest {
             JobSamples.done to "Copied 12 items to Backups",
             JobSamples.failed to "Moving 1 item to Trash: Failed",
             JobSamples.partlyFailed to "Copying 5 items to Backups: 2 items failed",
+            JobSamples.keptOriginals to "Moving 3 items to Backups: 3 originals not deleted",
+            JobSamples.keptOriginals.run { copy(state = state.copy(itemsFailed = 2)) } to
+                "Moving 3 items to Backups: 3 originals not deleted. 2 items failed",
         ).forEach { (job, words) ->
             state = QueueUiState(announced = job)
             compose
