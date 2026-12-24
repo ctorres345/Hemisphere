@@ -45,6 +45,8 @@ button { font: inherit; color: inherit; }
 .seg button:focus-visible, .pg-link:focus-visible { outline: 2px solid var(--pg-focus); outline-offset: -2px; }
 .wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; justify-content: center;
   padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+/* On a phone the device takes nearly the whole width, so its text stays readable. */
+@media (max-width: 480px) { .wrap { padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: max(4px, env(safe-area-inset-right, 0px)); } .notes { margin-inline: 12px; } }
 .stage { flex: 1 1 520px; min-width: 0; display: flex; justify-content: center; }
 .holder { position: relative; }
 .notes { flex: 0 1 340px; min-width: 0; background: var(--pg-panel); border: 1px solid var(--pg-line); border-radius: 12px; padding: 16px; font-size: 13px; }
@@ -56,6 +58,8 @@ button { font: inherit; color: inherit; }
 .notes code, .keys kbd { font: 12px ui-monospace, "JetBrains Mono", Menlo, monospace; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
 .keys kbd { border: 1px solid var(--pg-line); border-radius: 4px; padding: 0 5px; white-space: nowrap; justify-self: start; }
+.keys kbd, .keys span { font-size: 14px; }
+.keys b { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid currentColor; border-radius: 50%; font-weight: 500; line-height: 1; vertical-align: middle; }
 .pad-status { color: var(--pg-fg2); font-size: 12px; margin-top: 8px; }
 
 /* ---------- App tokens: docs/design-system.md section 5 ---------- */
@@ -129,8 +133,8 @@ button { font: inherit; color: inherit; }
 .ico { width: var(--icon); height: var(--icon); border-radius: var(--r-chip); display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
 .dev[data-in="pad"] .ico svg { width: 18px; height: 18px; }
 .ico svg { width: 20px; height: 20px; }
-.nm { flex: 1; min-width: 0; display: flex; white-space: nowrap; font: var(--f-body); color: var(--t1); }
-.nm .a { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 1ch; }
+.nm { flex: 1; min-width: 0; display: flex; white-space: pre; font: var(--f-body); color: var(--t1); }
+.nm .a { overflow: hidden; flex: 0 1 auto; min-width: 1ch; }
 .nm .b { flex: none; }
 /* HEM-73: a folder Android keeps private (Android/data, Android/obb). The lock stands where the item count would,
    in the meta's color, so it steps down in the inactive pane. A locked row is never selected. */
@@ -438,14 +442,23 @@ const dev = document.getElementById('dev');
 const pad = () => S.input === 'pad';
 function f(id) { return `data-f="${esc(id)}"`; }
 
-// Middle cut: keep the tail (trailing "(Region) (Rev)" groups and the extension), ellipsize the start part.
+const graphemes = n => typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(n)].map(x => x.segment) : Array.from(n);
+
+// Middle cut: keep the tail (trailing "(Region) (Rev)" groups and the extension); cutNames() shortens the start part.
 function middleCut(n) {
   if (n.length <= 26) return `<span class="a">${esc(n)}</span>`;
   const m = n.match(/((?:\s\([^()]*\))*)(\.[A-Za-z0-9]{1,5})?$/);
-  const gs = typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(n)].map(x => x.segment) : Array.from(n);
-  const tail = m && m[0].length >= 4 && m[0].length <= 28 ? m[0] : gs.slice(-12).join(''); // whole graphemes only
-  const head = n.slice(0, n.length - tail.length).trimEnd();
-  return `<span class="a">${esc(head)}</span><span class="b">${esc(tail.startsWith(' ') ? '\u00a0' + tail.trimStart() : tail)}</span>`;
+  const tail = m && m[0].length >= 4 && m[0].length <= 28 ? m[0] : graphemes(n).slice(-12).join(''); // whole graphemes only
+  return `<span class="a">${esc(n.slice(0, n.length - tail.length))}</span><span class="b">${esc(tail)}</span>`;
+}
+// Only a name that does not fit gets an ellipsis, with no space on either side of it. A name that fits keeps its spaces.
+function cutNames() {
+  dev.querySelectorAll('.nm .a').forEach(a => {
+    if (a.scrollWidth <= a.clientWidth) return;
+    const gs = graphemes(a.textContent), b = a.nextElementSibling;
+    if (b) b.textContent = b.textContent.trimStart();
+    do { gs.pop(); a.textContent = gs.join('').trimEnd() + '…'; } while (gs.length > 1 && a.scrollWidth > a.clientWidth);
+  });
 }
 function rowHTML(pi, e, sel) {
   const id = `p${pi}-r-${e.n}`;
@@ -623,6 +636,7 @@ function render() {
   dev.style.setProperty('--a-fill', dark ? a[2] : a[0]); dev.style.setProperty('--a-on', dark ? a[3] : a[1]);
   const main = S.layout === 'dual' ? dualHTML() : (S.settings ? settingsHTML() : singleHTML());
   dev.innerHTML = `<div class="sbar" aria-hidden="true"><span>16:07</span><span>82%</span></div>${main}${hintsHTML()}${S.device === 'phone' ? '<div class="navbar" aria-hidden="true"><i></i></div>' : ''}${overlayHTML()}`;
+  cutNames();
   dev.querySelectorAll('[data-scroll]').forEach(el => { if (saved[el.dataset.scroll] != null) el.scrollTop = saved[el.dataset.scroll]; });
   // A sheet, menu or drawer returns focus to what opened it when it closes.
   if (!lastOverlay && S.overlay) returnFocus = lastFocus;
@@ -652,7 +666,9 @@ function applyFocus(scroll) {
 }
 function keepVisible(el) {
   const sc = el.closest('[data-scroll]'); if (!sc) return;
-  const top = el.offsetTop, h = el.offsetHeight;
+  // Rects are in screen pixels, scrollTop is in dp: divide by the scale fit() set.
+  const r = el.getBoundingClientRect(), box = sc.getBoundingClientRect(), k = box.height / sc.offsetHeight;
+  const top = (r.top - box.top) / k + sc.scrollTop, h = r.height / k;
   if (top < sc.scrollTop) sc.scrollTop = top - 4; else if (top + h > sc.scrollTop + sc.clientHeight) sc.scrollTop = top + h - sc.clientHeight + 4;
 }
 function move(dir) {
@@ -860,7 +876,7 @@ function syncControls() {
 function fit() {
   const st = document.getElementById('stage'), h = document.getElementById('holder');
   const w = dev.offsetWidth, ht = dev.offsetHeight, pad = 20;
-  const avail = Math.max(240, st.clientWidth - pad * 2), maxH = Math.max(420, innerHeight - 40);
+  const avail = Math.max(240, st.clientWidth - (innerWidth <= 480 ? pad : pad * 2)), maxH = Math.max(420, innerHeight - 40);
   const k = Math.min(1, avail / w, S.device === 'phone' ? maxH / ht : 1);
   dev.style.transform = `translate(10px, 10px) scale(${k})`;
   h.style.width = (w * k + pad) + 'px'; h.style.height = (ht * k + pad) + 'px';
@@ -886,7 +902,7 @@ function notes() {
   const n = NOTES[S.screen] || NOTES.single;
   const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
   document.getElementById('notes').innerHTML = `<h2>${n[0]}</h2><p>${n[1]}</p><h3>Values</h3><ul>${n[2].map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-    <h3>Gamepad on a keyboard</h3><div class="keys"><kbd>Arrows</kbd><span>D-pad</span><kbd>Enter</kbd><span>Ⓐ Open</span><kbd>Esc</kbd><span>Ⓑ Back</span><kbd>X</kbd><span>Ⓧ Menu</span><kbd>Y</kbd><span>Ⓨ Mark</span><kbd>Q / E</kbd><span>L1 / R1 Pane</span><kbd>Z / C</kbd><span>L2 / R2 Tab</span><kbd>S</kbd><span>Select: Single ↔ Dual</span><kbd>P</kbd><span>Start: Actions</span></div>
+    <h3>Gamepad on a keyboard</h3><div class="keys"><kbd>Arrows</kbd><span>D-pad</span><kbd>Enter</kbd><span><b>A</b> Open</span><kbd>Esc</kbd><span><b>B</b> Back</span><kbd>X</kbd><span><b>X</b> Menu</span><kbd>Y</kbd><span><b>Y</b> Mark</span><kbd>Q / E</kbd><span>L1 / R1 Pane</span><kbd>Z / C</kbd><span>L2 / R2 Tab</span><kbd>S</kbd><span>Select: Single ↔ Dual</span><kbd>P</kbd><span>Start: Actions</span></div>
     <p class="pad-status">${pads.length ? 'Controller connected. Its buttons work too.' : 'A real controller works too: plug it in and press a button.'} Any key switches to gamepad mode; a tap or click switches back to touch.</p>`;
 }
 
@@ -903,7 +919,7 @@ function notes() {
   if (S.layout === 'dual' && q.get('active') === '1') { S.active = 1; S.focus = null; }
 })();
 render();
-if (document.fonts) document.fonts.ready.then(fit);
+if (document.fonts) document.fonts.ready.then(render);
 </script>
 </body>
 </html>
