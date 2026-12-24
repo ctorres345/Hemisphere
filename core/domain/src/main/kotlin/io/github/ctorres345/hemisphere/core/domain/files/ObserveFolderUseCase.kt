@@ -14,15 +14,16 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobState
+import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.Listing
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -31,10 +32,13 @@ import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Streams a folder as [Listing]s (architecture §3): every entry read so far, in the folder's saved
@@ -42,10 +46,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * entries (Trash, temp files) are hidden. An error part-way keeps what was read and ends that reading.
  *
  * When the folder's sort changes, the last listing is sent again in the new order. The folder is read
- * again, 300 ms after the last of a run of changes ([REFRESH_DEBOUNCE]), when the provider signals a
- * change (only a provider with `watch`), when a job that touched the folder finishes, and on each
- * [resumed] signal when the provider cannot watch. A re-read is sent once, complete, so rows the
- * screen keys by `EntryKey` stay put. The flow never ends; cancelling its collector stops the watch.
+ * again when the provider signals a change (only a provider with `watch`), or on each [resumed] signal
+ * when the provider cannot watch: [REFRESH_DEBOUNCE] after the last of a run of changes, and at least
+ * every [REFRESH_MAX_WAIT] while the run goes on. When a job that touched the folder finishes, it is
+ * read again at once, after a reading that is already running; a cancelled job counts as a change, as
+ * its clean-up comes after its status. A re-read is sent once, complete, so rows the screen keys by
+ * `EntryKey` stay put. The flow never ends; cancelling its collector stops the watch.
  */
 class ObserveFolderUseCase
     @Inject
@@ -76,7 +82,6 @@ class ObserveFolderUseCase
          * The first reading as it streams, then one complete listing per refresh. A refresh waits for the
          * one before it; refreshes asked for meanwhile become one, as a later reading sees every change.
          */
-        @OptIn(FlowPreview::class) // debounce
         private fun readAndRefresh(
             dir: FsPath,
             resumed: Flow<Unit>,
@@ -88,13 +93,10 @@ class ObserveFolderUseCase
                         is FsResult.Err -> return@flow emit(Listing(emptyList(), complete = true, error = found.error))
                         is FsResult.Ok -> found.value
                     }
-                val refreshes =
-                    merge(
-                        if (provider.capabilities.watch) provider.observe(dir) else resumed,
-                        finishedJobsIn(dir),
-                    ).debounce(REFRESH_DEBOUNCE).map { false }
+                val changes = if (provider.capabilities.watch) provider.observe(dir) else resumed
                 emitAll(
-                    refreshes
+                    refreshes(changes, finishedJobsIn(dir))
+                        .map { false }
                         .onStart { emit(true) }
                         .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
                         .transform { first ->
@@ -104,17 +106,50 @@ class ObserveFolderUseCase
             }
 
         /**
+         * When to read the folder again. One coroutine takes the signals in turn, so a refresh ends the run
+         * of [changes] before it, and the next change starts a new one. A signal that a timeout drops needs
+         * no care: the refresh right after it reads later than what it signalled.
+         */
+        private fun refreshes(
+            changes: Flow<Unit>,
+            finishedJobs: Flow<Signal>,
+        ): Flow<Unit> =
+            flow<Unit> {
+                coroutineScope {
+                    val signals =
+                        merge(changes.map { Signal.Changed }, finishedJobs).produceIn(this)
+                    for (first in signals) {
+                        if (first == Signal.Changed) {
+                            withTimeoutOrNull(REFRESH_MAX_WAIT) { signals.awaitQuietOrJob() }
+                        }
+                        emit(Unit)
+                    }
+                }
+            }
+
+        /** Returns once no change came for [REFRESH_DEBOUNCE], or as soon as a job finished. */
+        private suspend fun ReceiveChannel<Signal>.awaitQuietOrJob() {
+            do {
+                val next = withTimeoutOrNull(REFRESH_DEBOUNCE) { receiveCatching().getOrNull() }
+            } while (next == Signal.Changed)
+        }
+
+        /**
          * A signal each time a job that touched [dir] finishes. Jobs finished before collecting are not
          * counted, and each finished job is checked against [dir] once.
          */
-        private fun finishedJobsIn(dir: FsPath): Flow<Unit> =
-            flow {
+        private fun finishedJobsIn(dir: FsPath): Flow<Signal> =
+            flow<Signal> {
                 var known: Set<JobId>? = null
                 jobs.observe().collect { states ->
                     val finished = states.filter { it.status.isFinished }
                     val before = known
                     known = finished.mapTo(HashSet()) { it.id }
-                    if (before != null && finished.any { it.id !in before && it.touches(dir) }) emit(Unit)
+                    if (before != null) {
+                        val ended = finished.filter { it.id !in before && it.touches(dir) }
+                        if (ended.any { it.status != JobStatus.Cancelled }) emit(Signal.JobFinished)
+                        if (ended.any { it.status == JobStatus.Cancelled }) emit(Signal.Changed)
+                    }
                 }
             }
 
@@ -143,9 +178,14 @@ class ObserveFolderUseCase
                 if (!failed) emit(Listing(entries, complete = true))
             }
 
+        private enum class Signal { Changed, JobFinished }
+
         companion object {
-            /** How long the folder must stay quiet before a change relists it, so a camera burst relists once. */
+            /** How long the folder must stay quiet before a change relists it, so a short burst relists once. */
             val REFRESH_DEBOUNCE: Duration = 300.milliseconds
+
+            /** The longest a change waits in a folder that never goes quiet, such as during a long copy. */
+            val REFRESH_MAX_WAIT: Duration = 2.seconds
         }
     }
 
