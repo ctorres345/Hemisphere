@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import android.database.SQLException
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderResult
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryResult
@@ -12,7 +13,9 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -78,7 +81,16 @@ internal class NameDialogs(
             }
     }
 
-    private suspend fun submit(dialog: NameDialog): NameResult {
+    /** Queues the job. A full device cannot save it: the dialog says so, unless it was closed meanwhile. */
+    private suspend fun submit(dialog: NameDialog): NameResult =
+        try {
+            queue(dialog)
+        } catch (ignored: SQLException) {
+            currentCoroutineContext().ensureActive()
+            NameResult.Refused(NameProblem.NotSaved)
+        }
+
+    private suspend fun queue(dialog: NameDialog): NameResult {
         val entry = dialog.entry ?: return createFolder(dialog.folder, dialog.name).toNameResult(dialog.name)
         return renameEntry(dialog.folder.child(entry.name, entry.ref), dialog.name).toNameResult(dialog.name)
     }

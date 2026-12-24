@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import android.database.SQLException
 import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.fs.testing.FsCall
 import io.github.ctorres345.hemisphere.core.fs.testing.file
@@ -29,6 +30,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.reduce
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -337,6 +339,63 @@ class RenameReducerTest : BrowserViewModelFixture() {
             viewModel.name(NameIntent.Confirm)
             assertNull(viewModel.dialog)
             assertEquals(1, jobs.enqueued.size)
+        }
+
+    @Test
+    fun `a rename that cannot be saved stays in the dialog and can be tried again`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            viewModel.startRename("a.txt")
+            viewModel.name(NameIntent.Edit("c.txt"))
+            jobs.failNext = SQLException("disk full")
+
+            viewModel.name(NameIntent.Confirm)
+            assertEquals("c.txt", viewModel.dialog?.name)
+            assertEquals(NameProblem.NotSaved, viewModel.dialog?.refusal)
+            assertEquals(false, viewModel.dialog?.submitting)
+
+            viewModel.name(NameIntent.Confirm)
+            assertNull(viewModel.dialog)
+            assertEquals(1, jobs.enqueued.size)
+        }
+
+    @Test
+    fun `a new folder that cannot be saved stays in the dialog and can be tried again`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            viewModel.startNewFolder("Saves")
+            jobs.failNext = SQLException("disk full")
+
+            viewModel.name(NameIntent.Confirm)
+            assertEquals("Saves", viewModel.dialog?.name)
+            assertEquals(NameProblem.NotSaved, viewModel.dialog?.refusal)
+            assertEquals(false, viewModel.dialog?.submitting)
+
+            viewModel.name(NameIntent.Confirm)
+            assertNull(viewModel.dialog)
+            assertEquals(1, jobs.enqueued.size)
+        }
+
+    @Test
+    fun `a save that fails after its dialog closed shows nothing in the next one`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            viewModel.startNewFolder("Saves")
+            val saving = Job()
+            jobs.saving = saving
+            jobs.failNext = SQLException("disk full")
+            viewModel.name(NameIntent.Confirm)
+            assertEquals(true, viewModel.dialog?.submitting)
+
+            viewModel.name(NameIntent.Dismiss)
+            viewModel.startNewFolder("Music")
+            saving.complete()
+
+            assertNull(jobs.failNext)
+            assertEquals(NameDialog(PaneId.Left, home, entry = null, name = "Music"), viewModel.dialog)
         }
 
     @Test
