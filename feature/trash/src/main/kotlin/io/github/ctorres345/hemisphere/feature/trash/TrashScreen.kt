@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.trash
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +40,9 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
+import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
+import io.github.ctorres345.hemisphere.core.model.layoutFor
 
 /** The Trash screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
@@ -52,8 +57,8 @@ fun TrashRoute(
 
 /**
  * Stateless: state in, intents out. An app bar with Back and Empty Trash over the items, grouped by volume.
- * While selecting, the app bar shows the count; Restore and Delete forever sit in a bar at the bottom of a
- * phone and in the app bar of a wide screen (design-system §10). System back clears the selection first.
+ * While selecting, the app bar shows the count; Restore and Delete forever sit in a bar at the bottom in
+ * Single and in the app bar in Dual (design-system §10). System back clears the selection first.
  */
 @Composable
 fun TrashScreen(
@@ -68,18 +73,21 @@ fun TrashScreen(
     val list = remember { FocusRequester() }
     val back = remember { FocusRequester() }
     val focusTarget = if (state.items.isEmpty()) back else list
-    if (state.groups != null) FocusOnStart(focusTarget)
-    BoxWithConstraints(modifier.fillMaxSize().returnFocusTo(focusTarget)) {
+    val ready = state.groups != null && state.settings != null
+    if (ready) FocusOnStart(focusTarget)
+    BoxWithConstraints(modifier.fillMaxSize().returnFocusTo(focusTarget, enabled = ready)) {
         val wide = maxWidth >= HemisphereSizes.dualMinWidth
+        val dual = state.settings?.let { layoutFor(it.pinFor(currentOrientation()), wide) == PaneLayout.Dual }
+        val actionsInTopBar = dual == true && wide
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = { TrashTopBar(state, wide, onIntent, onBack, back) },
+            topBar = { dual?.let { TrashTopBar(state, TopBarLayout(it, actionsInTopBar), onIntent, onBack, back) } },
             snackbarHost = { HemisphereSnackbarHost(snackbars) },
-            bottomBar = { if (state.selecting && !wide) TrashActionBar(state, onIntent) },
+            bottomBar = { if (state.selecting && !actionsInTopBar) TrashActionBar(state, onIntent) },
         ) { padding ->
             val content = Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()
             when {
-                state.groups == null -> {}
+                state.groups == null || dual == null -> {}
 
                 state.items.isEmpty() -> {
                     EmptyState(content)
@@ -93,6 +101,14 @@ fun TrashScreen(
     }
     ConfirmDialog(state, onIntent)
 }
+
+@Composable
+private fun currentOrientation(): Orientation =
+    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        Orientation.Landscape
+    } else {
+        Orientation.Portrait
+    }
 
 /** With a gamepad or a keyboard, focus starts on the first item, or on Back when Trash is empty. */
 @Composable

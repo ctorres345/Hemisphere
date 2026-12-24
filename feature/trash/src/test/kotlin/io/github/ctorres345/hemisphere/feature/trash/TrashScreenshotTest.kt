@@ -12,9 +12,12 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.model.LayoutPin
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.iso
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.lost
 import io.github.ctorres345.hemisphere.feature.trash.TrashSamples.zip
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -29,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Goldens of the Trash screen: the list, a selection, a selection that cannot be restored, the danger
  * dialog over the screen, and the empty state. On a phone with touch and on a handheld with a gamepad, whose
- * focus ring shows. Linux renders only, recorded by CI: see docs/agents/screenshot-goldens.md.
+ * focus ring shows, also with Single pinned. Linux renders only, recorded by CI: see docs/agents/screenshot-goldens.md.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -42,9 +45,12 @@ class TrashScreenshotTest(
     enum class Device(
         val qualifiers: String,
         val input: InputMode,
+        val landscapePin: LayoutPin = LayoutPin.Auto,
+        val fileName: String,
     ) {
-        Phone("w411dp-h914dp-port-hdpi", InputMode.Touch),
-        Handheld("w960dp-h540dp-land-hdpi", InputMode.Gamepad),
+        Phone("w411dp-h914dp-port-hdpi", InputMode.Touch, fileName = "phone"),
+        Handheld("w960dp-h540dp-land-hdpi", InputMode.Gamepad, fileName = "handheld"),
+        HandheldSingle("w960dp-h540dp-land-hdpi", InputMode.Gamepad, LayoutPin.Single, "handheld_single"),
     }
 
     private val compose = createAndroidComposeRule<ComponentActivity>()
@@ -81,19 +87,21 @@ class TrashScreenshotTest(
         )
 
     @Test
-    fun empty() = capture("empty", reduce(TrashUiState(), TrashResult.Listed(emptyList(), TrashSamples.volumes)))
+    fun empty() = capture("empty", reduce(TrashSamples.unread, TrashResult.Listed(emptyList(), TrashSamples.volumes)))
 
     private fun capture(
         name: String,
         state: TrashUiState,
     ) {
+        assumeTrue(device != Device.HandheldSingle || name in SINGLE_PIN_GOLDENS)
+        val pinned = state.copy(settings = Settings(layoutPinLandscape = device.landscapePin))
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides device.input) {
-                HemisphereTheme(style = style) { TrashScreen(state, onIntent = {}, onBack = {}) }
+                HemisphereTheme(style = style) { TrashScreen(pinned, onIntent = {}, onBack = {}) }
             }
         }
         compose.waitForIdle()
-        captureScreenWithDialogs("Trash_${name}_${device.name.lowercase()}_${style.name.lowercase()}")
+        captureScreenWithDialogs("Trash_${name}_${device.fileName}_${style.name.lowercase()}")
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
@@ -111,6 +119,8 @@ class TrashScreenshotTest(
         )
 
     companion object {
+        private val SINGLE_PIN_GOLDENS = setOf("list", "selection")
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}")
         fun parameters(): List<Array<Any>> =

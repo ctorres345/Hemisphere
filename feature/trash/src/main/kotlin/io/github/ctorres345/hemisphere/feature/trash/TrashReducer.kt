@@ -12,6 +12,10 @@ fun reduce(
             state.listing(result)
         }
 
+        is TrashResult.SettingsLoaded -> {
+            state.copy(settings = result.settings)
+        }
+
         is TrashResult.Toggled -> {
             state.toggling(result.key)
         }

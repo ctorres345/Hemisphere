@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteException
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.DeleteFromTrashResult
 import io.github.ctorres345.hemisphere.core.domain.trash.DeleteFromTrashUseCase
 import io.github.ctorres345.hemisphere.core.domain.trash.EmptyTrashResult
@@ -31,6 +32,7 @@ class TrashViewModel
     constructor(
         observeTrash: ObserveTrashUseCase,
         observeVolumes: ObserveVolumesUseCase,
+        observeSettings: ObserveSettingsUseCase,
         private val restoreFromTrash: RestoreFromTrashUseCase,
         private val deleteFromTrash: DeleteFromTrashUseCase,
         private val emptyTrash: EmptyTrashUseCase,
@@ -40,6 +42,9 @@ class TrashViewModel
         init {
             viewModelScope.launch {
                 combine(observeTrash(), observeVolumes(), TrashResult::Listed).conflate().collect(::emit)
+            }
+            viewModelScope.launch {
+                observeSettings().collect { emit(TrashResult.SettingsLoaded(it)) }
             }
         }
 

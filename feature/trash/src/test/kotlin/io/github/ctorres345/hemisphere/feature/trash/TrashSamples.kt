@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.trash
 
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.TrashItem
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -25,9 +26,12 @@ internal object TrashSamples {
 
     val listed = TrashResult.Listed(items, volumes)
 
+    /** The screen once the settings are read, before Trash is. */
+    val unread = TrashUiState(settings = Settings.DEFAULT)
+
     /** The screen once Trash is read, with [selected] pressed one by one. */
     fun state(vararg selected: TrashItem): TrashUiState =
-        selected.fold(reduce(TrashUiState(), listed)) { state, item -> reduce(state, TrashResult.Toggled(item.key)) }
+        selected.fold(reduce(unread, listed)) { state, item -> reduce(state, TrashResult.Toggled(item.key)) }
 
     private fun item(
         volume: Volume,
