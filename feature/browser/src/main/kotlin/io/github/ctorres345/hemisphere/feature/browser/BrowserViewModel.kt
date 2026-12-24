@@ -40,6 +40,7 @@ import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
 import io.github.ctorres345.hemisphere.feature.browser.open.fileToOpen
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneListings
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
@@ -47,7 +48,6 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
@@ -63,7 +63,7 @@ import javax.inject.Inject
  *
  * The layout follows the user's pin for the window's orientation, or the window width under Auto
  * (design-system §2). Only the shown panes are listed: a pane Single hides keeps its history but reads
- * nothing until it shows again.
+ * nothing until it shows again. With the screen in the background nothing is listed ([PaneListings]).
  *
  * A pane whose volume is removed goes to the home folder (`reduce`), and is listed again there.
  */
@@ -83,8 +83,8 @@ class BrowserViewModel
         moveEntries: MoveEntriesUseCase,
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
-        private val observeFolder: ObserveFolderUseCase,
-        private val getFolderLock: GetFolderLockUseCase,
+        observeFolder: ObserveFolderUseCase,
+        getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
@@ -93,17 +93,16 @@ class BrowserViewModel
             ::reduce,
         ) {
         // Declared above init: Kotlin runs them in order.
-        private val listings = mutableMapOf<PaneId, Job>()
+        private val listings =
+            PaneListings(
+                scope = viewModelScope,
+                observeFolder = observeFolder,
+                getFolderLock = getFolderLock,
+                state = { state.value },
+                emit = { pane, result -> emit(BrowserResult.Pane(pane, result)) },
+            )
         private var window: BrowserWindow? = null
         private var settings: Settings? = null
-
-        /**
-         * Each time the screen comes back, for folders whose provider cannot watch. The resume that opens
-         * the screen is not sent: opening lists already.
-         */
-        private val resumes =
-            MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-        private var openingResumeSeen = false
 
         private val nameDialogs =
             NameDialogs(
@@ -138,7 +137,7 @@ class BrowserViewModel
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
-            state.value.shownPanes.forEach(::list)
+            state.value.shownPanes.forEach(listings::list)
             observePlaces(freeSpaceRefreshes)
                 .onEach { applyPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
                 .launchIn(viewModelScope)
@@ -208,18 +207,17 @@ class BrowserViewModel
                     emit(BrowserResult.MessageCleared(intent.id))
                 }
 
-                BrowserIntent.Resumed -> {
-                    onResumed()
+                BrowserIntent.Started -> {
+                    if (listings.onStarted()) freeSpaceRefreshes.tryEmit(Unit)
                 }
-            }
-        }
 
-        private fun onResumed() {
-            if (openingResumeSeen) {
-                resumes.tryEmit(Unit)
-                freeSpaceRefreshes.tryEmit(Unit)
-            } else {
-                openingResumeSeen = true
+                BrowserIntent.Stopped -> {
+                    listings.onStopped()
+                }
+
+                BrowserIntent.Resumed -> {
+                    if (listings.onResumed()) freeSpaceRefreshes.tryEmit(Unit)
+                }
             }
         }
 
@@ -228,7 +226,7 @@ class BrowserViewModel
             emit(result)
             val after = state.value
             val sentHome = after.shownPanes.filter { after.panes[it]?.tab?.folder != before[it]?.tab?.folder }
-            sentHome.forEach(::list)
+            sentHome.forEach(listings::list)
         }
 
         /** Opens a place's root in the active pane. Does nothing for a volume removed since, or already open there. */
@@ -240,7 +238,7 @@ class BrowserViewModel
             val pane = current.shell.activePane
             if (current.panes[pane]?.tab?.folder == root) return
             emit(BrowserResult.Pane(pane, PaneResult.Opened(root, intent.leaving)))
-            list(pane)
+            listings.list(pane)
         }
 
         /** Shows the layout the pin and window call for; lists a pane that shows, stops one that hides. */
@@ -252,8 +250,8 @@ class BrowserViewModel
             val before = state.value.shownPanes
             emit(BrowserResult.LayoutChanged(next))
             val after = state.value.shownPanes
-            (before - after.toSet()).forEach { listings.remove(it)?.cancel() }
-            (after - before.toSet()).forEach(::list)
+            (before - after.toSet()).forEach(listings::cancel)
+            (after - before.toSet()).forEach(listings::list)
         }
 
         /** Pins the layout not shown for this orientation; the settings flow then switches to it. */
@@ -287,7 +285,7 @@ class BrowserViewModel
 
                 moved != null -> {
                     emit(BrowserResult.Pane(pane, moved))
-                    list(pane)
+                    listings.list(pane)
                 }
 
                 naming != null -> {
@@ -307,7 +305,7 @@ class BrowserViewModel
                 }
 
                 intent is PaneIntent.Retry -> {
-                    list(pane)
+                    listings.list(pane)
                 }
 
                 intent is PaneIntent.Sort && intent.from == tab.folder -> {
@@ -333,29 +331,6 @@ class BrowserViewModel
                     setFolderSort(folder, sort)
                 } catch (ignored: SQLException) {
                 }
-            }
-        }
-
-        /** Lists the pane's open folder. The old folder's collector is cancelled first, so it never wins. */
-        private fun list(pane: PaneId) {
-            listings.remove(pane)?.cancel()
-            val folder: FsPath =
-                state.value.panes[pane]
-                    ?.tab
-                    ?.folder ?: return
-            listings[pane] = viewModelScope.launch { listFolder(pane, folder) }
-        }
-
-        /** Reads the folder's lock first; a locked folder is never listed. */
-        private suspend fun listFolder(
-            pane: PaneId,
-            folder: FsPath,
-        ) {
-            val lock = getFolderLock(folder)
-            emit(BrowserResult.Pane(pane, PaneResult.ListingStarted(folder, lock)))
-            if (lock.locked) return
-            observeFolder(folder, resumes).collect { listing ->
-                emit(BrowserResult.Pane(pane, PaneResult.ListingChanged(folder, listing)))
             }
         }
 

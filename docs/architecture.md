@@ -212,7 +212,8 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   the open folder does not relist on every file. A job that touched the folder (its destination,
   or the folder that holds one of its roots) also relists it when it finishes, and a provider
   without `watch` (SAF) relists only then and when the screen resumes. A relist is sent once,
-  complete, so rows keep their keys and focus does not jump. Budget: in a 10,000-entry folder the first
+  complete, so rows keep their keys and focus does not jump. The Browser stops watching 5 s after its
+  screen hides, and reads each shown folder once when it shows again. Budget: in a 10,000-entry folder the first
   rows show in under 300 ms on a low-end handheld (section 10).
 
 - **Opening a file in another app**: `shareableUri` gives a SAF document's own URI, and a `FileProvider`

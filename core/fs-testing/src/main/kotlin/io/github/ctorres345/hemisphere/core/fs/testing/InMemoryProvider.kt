@@ -70,6 +70,9 @@ class InMemoryProvider(
     /** How many times [list] was called, to check retries. */
     val listCalls: Int get() = callCount(FsCall.List)
 
+    /** How many collectors of [observe] are running, to check that a watch is closed. */
+    val openWatchers: Int get() = synchronized(lock) { watchers.size }
+
     /** How many times [call] was made, failed or stalled ones included. */
     fun callCount(call: FsCall): Int = synchronized(lock) { counts[call] ?: 0 }
 
