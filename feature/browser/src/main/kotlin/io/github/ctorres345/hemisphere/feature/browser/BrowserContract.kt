@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.Clipboard
@@ -13,7 +14,6 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.open.FileOpening
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenProblem

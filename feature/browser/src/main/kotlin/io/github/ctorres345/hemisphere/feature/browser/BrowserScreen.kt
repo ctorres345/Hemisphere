@@ -50,10 +50,10 @@ import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
-import io.github.ctorres345.hemisphere.feature.browser.layout.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenInOtherApp
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
