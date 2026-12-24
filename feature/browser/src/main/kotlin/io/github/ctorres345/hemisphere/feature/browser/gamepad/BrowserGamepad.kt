@@ -30,7 +30,8 @@ internal fun BrowserGamepad(
         val cursor = panes.getValue(state.shell.activePane).position.cursor
         val command = if (inFront) state.commandFor(action, cursor.entry, ltr) else null
         if (action == GamepadAction.MarkRange) {
-            panes.values.forEach { it.position.cursor.ranging = it.position.cursor === cursor }
+            // Only a range that starts on a row goes on: held on Places or the path, it marks no rows it enters.
+            panes.values.forEach { it.position.cursor.ranging = command != null && it.position.cursor === cursor }
         }
         when (command) {
             is GamepadCommand.Send -> {

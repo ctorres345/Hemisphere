@@ -102,10 +102,15 @@ internal class FailingDao(
     /** The cursor save with this number (counting from 1) throws, once. */
     @Volatile var failCursorSave = 0
 
+    /** Runs when a new job's row is written, before its transaction ends. */
+    @Volatile var onInsert: suspend () -> Unit = {}
+
     private val cursorSaves = AtomicInteger()
 
     /** How many status writes were tried, failed ones included. */
     val statusWrites = AtomicInteger()
+
+    override suspend fun insert(job: JobEntity): Long = real.insert(job).also { onInsert() }
 
     override suspend fun setStatus(
         id: Long,

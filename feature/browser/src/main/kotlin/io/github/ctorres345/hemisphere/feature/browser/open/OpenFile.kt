@@ -18,10 +18,14 @@ data class FileToOpen(
     val mimeType: String,
 )
 
-/** [file] waiting for the screen to start another app. A new [id] for each tap, so the same file opens again. */
+/**
+ * [file] waiting for the screen to start another app. A new [id] for each tap, so the same file opens again.
+ * [hasActiveJobs] is whether jobs were under way at the tap.
+ */
 data class FileOpening(
     val id: Int,
     val file: FileToOpen,
+    val hasActiveJobs: Boolean = false,
 )
 
 /** Why no other app started for a [FileOpening]. */
@@ -40,6 +44,7 @@ sealed interface OpenFileResult {
     /** The user tapped [file]: the screen is to open it. */
     data class Asked(
         val file: FileToOpen,
+        val hasActiveJobs: Boolean = false,
     ) : OpenFileResult
 
     /** The opening [id] ended: another app started, or [problem] says why not. */

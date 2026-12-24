@@ -7,8 +7,11 @@ import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -24,7 +27,7 @@ import io.github.ctorres345.hemisphere.feature.browser.tryStart
  * Starts another app for [opening], once, and tells the ViewModel what came of it. Only while the screen
  * is in front: finding a file on a slow card must not put a window over the app the user went to. A tap
  * right after a start is the second half of a double tap, made before the other app covered the screen: it
- * opens nothing.
+ * opens nothing. An app file that may close the app while jobs run asks first ([InstallWarning]).
  */
 @Composable
 internal fun OpenInOtherApp(
@@ -37,6 +40,14 @@ internal fun OpenInOtherApp(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentOnIntent by rememberUpdatedState(onIntent)
+    var warned by rememberSaveable(current.id) { mutableStateOf(false) }
+    if (!warned && remember(current.id) { current.mayStopJobs(context) }) {
+        InstallWarning(
+            onContinue = { warned = true },
+            onDismiss = { currentOnIntent(BrowserIntent.FileOpened(current.id, problem = null)) },
+        )
+        return
+    }
     LaunchedEffect(current.id) {
         if (lastStart.isRecent()) {
             currentOnIntent(BrowserIntent.FileOpened(current.id, problem = null))

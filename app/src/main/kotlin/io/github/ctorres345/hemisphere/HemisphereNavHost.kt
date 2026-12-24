@@ -2,7 +2,11 @@ package io.github.ctorres345.hemisphere
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +46,7 @@ fun HemisphereNavHost(
 ) {
     val access by accessViewModel.state.collectAsStateWithLifecycle()
     AccessPages(launch = access.launch, onIntent = accessViewModel::onIntent)
-    BehindAccess(access.canBrowse) { backStack ->
+    BehindAccess(access.canBrowse, access.limitedChosen) { backStack ->
         Screens(
             backStack = backStack,
             shareUris = shareUris,
@@ -55,14 +59,21 @@ fun HemisphereNavHost(
 /**
  * The back stack, rooted at Browser when the app [canBrowse] and at the access screen when not. Draws nothing
  * while that is not known yet (null), so a start neither flashes the access screen nor drops a restored stack.
+ *
+ * While the user goes on without storage access ([limitedChosen]), the stack stays when the card they browse is
+ * gone or slow to read, also across process death: it often comes back, and Places offers storage access meanwhile.
  */
 @Composable
 internal fun BehindAccess(
     canBrowse: Boolean?,
+    limitedChosen: Boolean,
     content: @Composable (NavBackStack<NavKey>) -> Unit,
 ) {
+    var stays by rememberSaveable { mutableStateOf(false) }
     if (canBrowse == null) return
-    val gate: NavKey = if (canBrowse) BrowserKey else AccessKey
+    // Browsing without that choice means that storage access is granted: taking it away later closes the browser.
+    SideEffect { if (canBrowse) stays = limitedChosen }
+    val gate: NavKey = if (canBrowse || stays) BrowserKey else AccessKey
     val backStack = rememberNavBackStack(gate)
     LaunchedEffect(gate) {
         // The gate is the stack's root: Settings opened over Browser stays after a restore.

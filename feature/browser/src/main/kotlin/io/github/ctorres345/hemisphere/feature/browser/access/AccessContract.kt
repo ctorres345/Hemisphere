@@ -16,6 +16,10 @@ data class AccessUiState(
     /** Whether the app may leave the access screen; null while that is not known yet. */
     val canBrowse: Boolean?
         get() = if (access == StorageAccessState.Granted) true else limited?.let { it == LimitedBrowsing.Chosen }
+
+    /** Whether the app browses what the user chose instead of storage access. */
+    val limitedChosen: Boolean
+        get() = access != StorageAccessState.Granted && limited == LimitedBrowsing.Chosen
 }
 
 /** Which system page the screen should open next. The screen maps it to an Android intent by API level. */

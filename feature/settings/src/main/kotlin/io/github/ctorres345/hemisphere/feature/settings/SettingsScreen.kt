@@ -141,8 +141,9 @@ private fun ShowSaveError(
     val number = saveFailed ?: return
     val text = stringResource(R.string.settings_save_failed)
     val currentOnIntent by rememberUpdatedState(onIntent)
+    val context = LocalContext.current
     LaunchedEffect(number) {
-        snackbars.showOnce(text) { currentOnIntent(SettingsIntent.SaveErrorShown(number)) }
+        snackbars.showOnce(context, text) { currentOnIntent(SettingsIntent.SaveErrorShown(number)) }
     }
 }
 

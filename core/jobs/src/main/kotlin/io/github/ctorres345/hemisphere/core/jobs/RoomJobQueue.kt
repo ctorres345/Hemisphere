@@ -34,6 +34,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -94,10 +95,21 @@ internal class RoomJobQueue(
 
     override suspend fun enqueue(request: JobRequest): EnqueueResult = locked { admit(request) }
 
-    /** Queues [request] unless its paths are in use; [onSaved] runs in the transaction that saves it. */
+    /**
+     * Queues [request] unless its paths are in use; [onSaved] runs in the transaction that saves it. A caller
+     * cancelled before the save queues nothing. Once it begins the rest runs too, so no job is saved but not shown.
+     */
     private suspend fun admit(
         request: JobRequest,
         onSaved: suspend () -> Unit = {},
+    ): EnqueueResult {
+        currentCoroutineContext().ensureActive()
+        return withContext(NonCancellable) { saveAndList(request, onSaved) }
+    }
+
+    private suspend fun saveAndList(
+        request: JobRequest,
+        onSaved: suspend () -> Unit,
     ): EnqueueResult {
         val saved =
             database.withTransaction {

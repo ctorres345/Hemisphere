@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import io.github.ctorres345.hemisphere.core.designsystem.exploresByTouch
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.text
 import io.github.ctorres345.hemisphere.feature.browser.delete.action
@@ -35,7 +34,7 @@ internal fun ShowMessage(
     val action = (shown.kind as? BrowserMessage.Kind.Delete)?.notice?.action { currentOnIntent(it) }
     val context = LocalContext.current
     LaunchedEffect(shown.id) {
-        snackbars.showOnce(text, action, stays = context.exploresByTouch()) {
+        snackbars.showOnce(context, text, action) {
             currentOnIntent(BrowserIntent.MessageShown(shown.id))
         }
     }

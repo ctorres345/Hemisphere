@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -179,7 +180,8 @@ private fun ShowMessage(
             TrashMessage.Kind.NotSaved -> stringResource(R.string.trash_failed)
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
+    val context = LocalContext.current
     LaunchedEffect(shown.id) {
-        snackbars.showOnce(text) { currentOnIntent(TrashIntent.MessageShown(shown.id)) }
+        snackbars.showOnce(context, text) { currentOnIntent(TrashIntent.MessageShown(shown.id)) }
     }
 }

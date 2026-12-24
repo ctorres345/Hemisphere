@@ -15,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
@@ -74,6 +75,7 @@ abstract class BrowserViewModelFixture(
         SetLayoutPinUseCase(settings),
         RequestVolumeGrantUseCase(grants),
         SetFolderSortUseCase(folderViews),
+        HasActiveJobsUseCase(jobs),
     )
 
     protected val BrowserViewModel.tab: TabState get() = state.value.activePane!!.tab
