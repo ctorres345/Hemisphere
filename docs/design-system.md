@@ -441,7 +441,8 @@ item) and opens the danger dialog. Where there is no Trash, Delete opens that di
 "This storage has no Trash."
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
-queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger)
+queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger) · confirm dialog (plain: a side effect
+that can be put right, such as jobs that pause)
 
 **Snackbar** (`HemisphereSnackbarHost`): text in `surface.canvas` on `text.primary`, row radius, at least
 `size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,

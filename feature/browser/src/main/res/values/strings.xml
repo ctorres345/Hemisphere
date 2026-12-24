@@ -34,6 +34,10 @@
     <string name="open_no_app">No app can open this file</string>
     <string name="open_not_found">This file no longer exists.</string>
     <string name="open_failed">Hemisphere can\'t open this file.</string>
+    <!-- Android 11 only: before an app file opens in the installer while a job is running. -->
+    <string name="open_install_title">This may pause your jobs</string>
+    <string name="open_install_text">If you allow Hemisphere to install apps, Android closes Hemisphere and your running jobs pause. Open it again to resume them.</string>
+    <string name="open_install_continue">Continue</string>
     <string name="access_reason">Hemisphere needs access to your files to show and manage them.</string>
     <string name="access_reason_settings">Turn on file access for Hemisphere in the app settings.</string>
     <string name="access_grant">Allow access</string>

@@ -12,7 +12,7 @@ internal fun reduceOpenFile(
     when (result) {
         is OpenFileResult.Asked -> {
             val id = state.lastOpeningId + 1
-            state.copy(opening = FileOpening(id, result.file), lastOpeningId = id)
+            state.copy(opening = FileOpening(id, result.file, result.hasActiveJobs), lastOpeningId = id)
         }
 
         is OpenFileResult.Ended -> {

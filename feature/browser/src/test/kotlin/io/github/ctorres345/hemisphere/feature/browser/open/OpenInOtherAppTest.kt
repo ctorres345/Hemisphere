@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -31,11 +32,14 @@ import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobKind
+import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -194,6 +198,61 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.waitForIdle()
 
         assertEquals(listOf(home.child("game.apk")), asked)
+        assertOffersViewer(APK_TYPE)
+    }
+
+    /** Shows a folder with an app file while a copy runs, and taps the file. */
+    private fun tapAppWhileCopying(installsAllowed: Boolean = false) {
+        installViewer(APK_TYPE)
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("apk", APK_TYPE)
+        shadowOf(compose.activity.packageManager).setCanRequestPackageInstalls(installsAllowed)
+        provider.addFolder(home, file("game.apk"))
+        runBlocking { jobs.enqueue(JobRequest(JobKind.Copy, listOf(home.child("big.bin")), music)) }
+        show(InputMode.Gamepad)
+        compose.onNodeWithText("game.apk").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `on Android 11 an app file warns that running jobs may pause, and Continue opens it`() {
+        tapAppWhileCopying()
+        compose.onNodeWithText("Cancel").assertIsFocused()
+        assertNull(started())
+
+        compose.onNodeWithText("Continue").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+        assertOffersViewer(APK_TYPE)
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `Cancel in the warning opens nothing, and the next tap asks again`() {
+        tapAppWhileCopying()
+
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Continue").assertDoesNotExist()
+        assertNull(started())
+
+        compose.onNodeWithText("game.apk").performClick()
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `with installs already allowed there is no warning`() {
+        tapAppWhileCopying(installsAllowed = true)
+
+        assertOffersViewer(APK_TYPE)
+    }
+
+    @Test
+    fun `on newer Android versions there is no warning`() {
+        tapAppWhileCopying()
+
         assertOffersViewer(APK_TYPE)
     }
 

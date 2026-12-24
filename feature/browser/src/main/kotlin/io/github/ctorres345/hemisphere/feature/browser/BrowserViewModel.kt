@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
@@ -88,6 +89,7 @@ class BrowserViewModel
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
+        private val hasActiveJobs: HasActiveJobsUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
             ::reduce,
@@ -301,7 +303,7 @@ class BrowserViewModel
                 }
 
                 file != null -> {
-                    emit(BrowserResult.OpenFile(OpenFileResult.Asked(file)))
+                    emit(BrowserResult.OpenFile(OpenFileResult.Asked(file, hasActiveJobs())))
                 }
 
                 intent is PaneIntent.Retry -> {
