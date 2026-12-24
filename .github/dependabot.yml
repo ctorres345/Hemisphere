@@ -26,12 +26,14 @@ updates:
         patterns: ["com.android.tools.build*", "com.android.application", "com.android.library"]
       androidx:
         patterns: ["androidx.*"]
-    # These need compileSdk 37; drop the ignores in the targetSdk 37 bump (see gradle/libs.versions.toml).
+    # These wait for detekt 2 (HEM-23); drop the ignores with it (see gradle/libs.versions.toml).
     ignore:
       - dependency-name: "androidx.core:core-ktx"
-        versions: [">=1.19.0"]
+        versions: [">=1.20.0"]
       - dependency-name: "androidx.compose:compose-bom"
-        versions: [">=2026.08.00"]
+        versions: [">=2026.11.00"]
+      - dependency-name: "androidx.hilt:hilt-lifecycle-viewmodel-compose"
+        versions: [">=1.4.0"]
       # From 14 on it is built for Java 21; our tests run on 17.
       - dependency-name: "com.mikepenz:aboutlibraries-core"
         versions: [">=14.0.0"]

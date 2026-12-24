@@ -4,23 +4,24 @@
 jdk = "17"
 agp = "9.5.1"
 kotlin = "2.4.21"
-android-compileSdk = "36"
+android-compileSdk = "37"
 android-minSdk = "26"
-android-targetSdk = "36"
+android-targetSdk = "37"
 
 androidx-activity = "1.13.0"
-# 1.19+ needs compileSdk 37.
-androidx-core = "1.18.0"
+# 1.20+ waits for detekt 2 (HEM-23), see compose-bom.
+androidx-core = "1.19.1"
 # Apache-2.0. The system splash, with a compat version before Android 12.
 androidx-core-splashscreen = "1.2.0"
-# 2026.08.00+ (Compose 1.12) needs compileSdk 37; we stay on 36 until the targetSdk bump.
-compose-bom = "2026.06.01"
-# Navigation 3 needs 2.10; 2.10.0 still builds on compileSdk 36 (checkAarMetadata passes).
+# 2026.11.00+ (Compose 1.13) waits for detekt 2 (HEM-23): detekt 1.23.8 cannot read the Kotlin 2.2
+# metadata in it, so the rules that need types stop working (verifyDetektFixture fails).
+compose-bom = "2026.09.00"
+# Navigation 3 needs 2.10.
 androidx-lifecycle = "2.10.0"
 kotlinx-coroutines = "1.10.2"
 hilt = "2.60.1"
 ksp = "2.3.14"
-# hiltViewModel() for Compose. 1.4.0 needs compileSdk 37 (HEM-22).
+# hiltViewModel() for Compose. 1.4+ waits for detekt 2 (HEM-23), see compose-bom.
 androidx-hilt = "1.3.0"
 navigation3 = "1.0.1"
 kotlinx-serialization = "1.9.0"

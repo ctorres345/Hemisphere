@@ -7,7 +7,7 @@ Kotlin and Jetpack Compose, built for phones and Android gaming handhelds.
 
 ## Build and test
 
-JDK 17 (Gradle downloads it when missing; `gradle/gradle-daemon-jvm.properties`). Android SDK 36.
+JDK 17 (Gradle downloads it when missing; `gradle/gradle-daemon-jvm.properties`). Android SDK 37.
 
 - Build: `./gradlew assembleDebug`
 - Everything CI and the review gate run: `./gradlew check` (unit tests, Konsist layer rules,

@@ -51,7 +51,7 @@ gitleaks git -v
 ```
 
 CI also builds the app and runs every test and lint check on every PR. You need JDK 17 (Gradle
-downloads it if it is missing) and the Android SDK with API 36. To run the same checks locally:
+downloads it if it is missing) and the Android SDK with API 37. To run the same checks locally:
 
 ```sh
 ./gradlew assembleDebug   # build the debug APK

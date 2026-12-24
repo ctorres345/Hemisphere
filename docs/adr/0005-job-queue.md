@@ -23,7 +23,8 @@ host can change later.
 - Android 15 limits `dataSync` services to 6 hours a day. The service handles `onTimeout` by
   pausing running jobs and stopping itself at once.
 - Android's documentation says `dataSync` will be deprecated in a future release. That is why the
-  host stays swappable: re-check it at every `targetSdk` bump.
+  host stays swappable: re-check it at every `targetSdk` bump. Checked for 37 (HEM-22): the
+  type is not deprecated and API 37 adds no new limit to it.
 - Google Play requires a declaration for the `dataSync` service type (ADR 0003).
 - On Android 13+ the notification needs `POST_NOTIFICATIONS`. The in-app progress chip and queue
   sheet offer every action, so a denied permission breaks nothing.
