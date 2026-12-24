@@ -143,6 +143,13 @@ class MergedManifestTest {
         }
 
     @Test
+    fun `has a version, which Settings shows`() =
+        forEachVariant { variant, manifest ->
+            assertTrue("$variant versionName", manifest.getAttributeNS(android, "versionName").isNotBlank())
+            assertTrue("$variant versionCode", manifest.getAttributeNS(android, "versionCode").toInt() > 0)
+        }
+
+    @Test
     fun `never requests INTERNET`() =
         forEachVariant { variant, manifest ->
             assertFalse(

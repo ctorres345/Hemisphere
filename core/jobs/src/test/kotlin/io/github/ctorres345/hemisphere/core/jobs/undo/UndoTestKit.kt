@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.trash.RestoreJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRetention
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
@@ -69,6 +70,7 @@ internal class UndoTestKit(
                 JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Rename to RenameJobRunner(volumes, jobs.locks, jobs.database),
                 JobKind.CreateFolder to CreateFolderJobRunner(volumes),
+                JobKind.Restore to RestoreJobRunner(volumes, jobs.locks, support, oldFiles, jobs.database),
                 JobKind.Undo to UndoJobRunner(volumes, trash, oldFiles, jobs.database, Dispatchers.IO, sizes),
                 JobKind.UndoNewFolder to UndoNewFolderJobRunner(volumes, trash),
             ),
@@ -135,6 +137,12 @@ internal class UndoTestKit(
                 .onVolume(it.volume.value)
                 .size
         }
+
+    /** Restores everything in the SD card's Trash, as from the Trash screen. */
+    suspend fun restoreAll() {
+        val items = sd.child(InternalEntries.TRASH_FOLDER).child("files")
+        run(JobRequest(JobKind.Restore, trashIds().map(items::child)))
+    }
 
     /** Runs the clean-up of old Trash items as if a month had passed; the ids it deleted. */
     suspend fun clearTrashAfterAMonth(): Set<String> {

@@ -41,6 +41,11 @@ dependencies {
 }
 
 android {
+    defaultConfig {
+        // Settings shows the name (About). "-dev" until the first release sets its own.
+        versionCode = 1
+        versionName = "0.3.0-dev"
+    }
     // Robolectric reads the merged resources for LiveThemeTest.
     testOptions.unitTests.isIncludeAndroidResources = true
 }

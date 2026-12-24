@@ -44,6 +44,11 @@ internal fun reduceDelete(
         DeleteResult.UndoQueued -> {
             state.withNotice(DeleteNotice.UndoQueued)
         }
+
+        DeleteResult.TrashOpened -> {
+            val notice = (state.message?.kind as? BrowserMessage.Kind.Delete)?.notice
+            if (notice?.undoes != null) state.copy(message = null) else state
+        }
     }
 
 /** This state without a danger dialog whose pane left its folder, such as one on a card that was pulled. */

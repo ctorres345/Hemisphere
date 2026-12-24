@@ -100,6 +100,7 @@ internal fun EntryList(
     val focus = remember { FocusRequester() }
     RestoreAnchor(tab, keys, listState, focus)
     ScrollToTopOnNewSort(tab.listing.sort, listState)
+    KeepPressedRowInView(tab, keys, listState)
     val revealedIndex =
         remember(tab.reveal, tab.listing.entries) {
             tab.reveal?.let { name -> tab.listing.entries.indexOfFirst { it.name == name } } ?: -1
@@ -200,7 +201,7 @@ private fun RestoreAnchor(
     }
 }
 
-private val Listing.errorRowCount: Int get() = if (error != null) 1 else 0
+internal val Listing.errorRowCount: Int get() = if (error != null) 1 else 0
 
 /** Lets [requester] focus the row whose key [isOn]. A row reads that for itself, so a change redraws only it. */
 internal class RowFocus(

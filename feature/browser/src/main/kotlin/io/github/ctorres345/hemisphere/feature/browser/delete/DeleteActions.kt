@@ -56,24 +56,34 @@ internal class DeleteActions(
             is DeleteIntent.Undo -> {
                 run(undoing = intent.job) { undo(intent.job) }
             }
+
+            DeleteIntent.OpenTrash -> {
+                // In turn: the message of a delete still being queued goes too.
+                run { DeleteResult.TrashOpened }
+            }
         }
     }
 
-    /** Not cancellable: what the user asked for must not be lost as the screen goes. */
+    /**
+     * Not cancellable: what the user asked for must not be lost as the screen goes. The result is emitted before
+     * the next one gets its turn, so results come in the order of the presses.
+     */
     private fun run(
         undoing: JobId? = null,
         action: suspend () -> DeleteResult,
     ): Job =
         scope.launch {
-            val result =
-                withContext(NonCancellable) {
-                    try {
-                        turn.withLock { action() }
-                    } catch (ignored: SQLException) {
-                        DeleteResult.Refused(DeleteRefusal.NotSaved, undo = undoing)
-                    }
+            withContext(NonCancellable) {
+                turn.withLock {
+                    val result =
+                        try {
+                            action()
+                        } catch (ignored: SQLException) {
+                            DeleteResult.Refused(DeleteRefusal.NotSaved, undo = undoing)
+                        }
+                    emit(result)
                 }
-            emit(result)
+            }
         }
 
     private suspend fun delete(
