@@ -372,6 +372,9 @@ class QueueScreenTest {
             JobSamples.done to "Copied 12 items to Backups",
             JobSamples.failed to "Moving 1 item to Trash: Failed",
             JobSamples.partlyFailed to "Copying 5 items to Backups: 2 items failed",
+            JobSamples.keptOriginals to "Moving 3 items to Backups: 3 originals not deleted",
+            JobSamples.keptOriginals.run { copy(state = state.copy(itemsFailed = 2)) } to
+                "Moving 3 items to Backups: 3 originals not deleted. 2 items failed",
         ).forEach { (job, words) ->
             state = QueueUiState(announced = job)
             compose

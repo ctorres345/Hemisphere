@@ -147,7 +147,7 @@ private fun ChipState.failedLabel(): String {
 
 @Composable
 private fun ChipState.keptLabel(rest: String): String =
-    pluralStringResource(R.plurals.queue_chip_label_kept, originalsKept, originalsKept, rest)
+    pluralStringResource(R.plurals.queue_label_kept, originalsKept, originalsKept, rest)
 
 @Composable
 private fun ChipState.activeLabel(): String =

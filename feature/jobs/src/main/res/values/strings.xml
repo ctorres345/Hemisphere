@@ -48,9 +48,9 @@
         <item quantity="one">%1$d original not deleted</item>
         <item quantity="other">%1$d originals not deleted</item>
     </plurals>
-    <!-- Read by TalkBack on the progress chip. %2$s is why, then "Open queue", or what the chip says about the
-         running operations. -->
-    <plurals name="queue_chip_label_kept">
+    <!-- Read by TalkBack. %2$s is what else there is to say: why, then "Open queue", what the chip says about the
+         running operations, or "2 items failed". -->
+    <plurals name="queue_label_kept">
         <item quantity="one">%1$d original not deleted. %2$s</item>
         <item quantity="other">%1$d originals not deleted. %2$s</item>
     </plurals>

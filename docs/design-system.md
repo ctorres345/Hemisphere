@@ -300,10 +300,12 @@ PHONE (Single)                         HANDHELD (Dual)
   must. The reason is left out when the failures do not share a known one. Next to active jobs it adds "1
   failed" to their count. A job that did only some of its items counts as failed too; the list says "2 items
   failed" and why. A move that copied files but could not delete the originals says "2 originals not
-  deleted" and why instead, in `warning`, as nothing is lost. The list is a bottom sheet on a phone and a centered 520dp dialog on a handheld. While a
-  job waits for an answer the chip says "Waiting for answer" in place of the percent, and opens that
-  question over the list. A job that needs the user says so in words with an icon: "Waiting for answer",
-  "Needs this card", "Not enough space". Finished jobs stay under "Done" until cleared.
+  deleted" and why instead, in `warning`, as nothing is lost. When items failed too, the chip counts the job
+  as failed, and the list and TalkBack say both. The list is a bottom sheet on a phone and a centered 520dp
+  dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place of the
+  percent, and opens that question over the list. A job that needs the user says so in words with an icon:
+  "Waiting for answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until
+  cleared.
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
   copy. Where that isn't possible (read-only or SAF-limited volumes, network shares), delete is

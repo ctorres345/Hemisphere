@@ -17,7 +17,7 @@ internal class FailureLog(
     /** What each job left undone, without the reason, which its row has. Jobs that did everything are not in it. */
     suspend fun counts(): Map<JobId, FailedItems> {
         val failed = dao.counts().associate { it.jobId to it.items }
-        val kept = dao.keptCounts().associate { it.jobId to it.items }
+        val kept = dao.jobsThatKept().associateWith { dao.keptCountOf(it) }
         return (failed.keys + kept.keys).associate { JobId(it) to FailedItems(failed[it] ?: 0, kept[it] ?: 0) }
     }
 
