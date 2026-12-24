@@ -19,12 +19,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers.ClassParameter.from
+import org.robolectric.util.ReflectionHelpers.callInstanceMethod
 import androidx.compose.ui.input.key.Key as ComposeKey
 
 /** A popup's content reports its keys and taps, which the Activity's tracker never sees. */
@@ -52,7 +56,7 @@ class ReportsInputTest {
             }
         }
 
-    private fun show() {
+    private fun show(focused: Boolean = true) {
         compose.setContent {
             CompositionLocalProvider(LocalInputReporter provides reporter) {
                 val focus = remember { FocusRequester() }
@@ -62,9 +66,9 @@ class ReportsInputTest {
                         .testTag("content")
                         .size(HemisphereSizes.hintFooter)
                         .focusRequester(focus)
-                        .focusable(),
+                        .then(if (focused) Modifier.focusable() else Modifier),
                 )
-                LaunchedEffect(Unit) { focus.requestFocus() }
+                LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
             }
         }
     }
@@ -84,5 +88,20 @@ class ReportsInputTest {
         show()
         compose.onNodeWithTag("content").performKeyInput { pressKey(ComposeKey.DirectionDown) }
         assertEquals(KeyEvent.KEYCODE_DPAD_DOWN, keys.first())
+    }
+
+    @Test
+    fun aKeyIsReportedWhenNothingHasTheFocus() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        show(focused = false)
+        compose.waitForIdle()
+        compose.runOnIdle {
+            val key = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_A)
+            val window = compose.activity.window.decorView
+            assertFalse(window.dispatchKeyEvent(key))
+            // What Android calls next with a key the window left.
+            callInstanceMethod<View?>(window, "dispatchUnhandledKeyEvent", from(KeyEvent::class.java, key))
+        }
+        assertEquals(listOf(KeyEvent.KEYCODE_BUTTON_A), keys)
     }
 }

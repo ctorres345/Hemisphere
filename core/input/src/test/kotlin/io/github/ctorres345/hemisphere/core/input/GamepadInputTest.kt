@@ -1,10 +1,17 @@
 package io.github.ctorres345.hemisphere.core.input
 
+import android.content.Context
+import android.content.res.Configuration
+import android.provider.Settings
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Buttons and the right stick in; keys for the focused control, Back and actions out. */
@@ -33,13 +41,14 @@ class GamepadInputTest {
 
     private class FakeWindow(
         override val takesActions: Boolean,
+        view: View? = null,
     ) : GamepadWindow {
         val sent = mutableListOf<Pair<Int, Int>>()
         var backs = 0
 
         /** Attached, as a view outside a window always says it is in touch mode. */
         override val view: View =
-            Robolectric
+            view ?: Robolectric
                 .buildActivity(ComponentActivity::class.java)
                 .setup()
                 .get()
@@ -121,6 +130,65 @@ class GamepadInputTest {
         assertEquals(1, screen.backs)
         tap(KeyEvent.KEYCODE_BUTTON_B)
         assertEquals(2, screen.sent.size)
+    }
+
+    @Test
+    fun bHidesTheKeyboardBeforeItGoesBack() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val keyboard = shadowOf(context.getSystemService(InputMethodManager::class.java))
+        val under =
+            object : View(context) {
+                override fun getRootWindowInsets(): WindowInsets? =
+                    WindowInsetsCompat
+                        .Builder()
+                        .setVisible(WindowInsetsCompat.Type.ime(), keyboard.isSoftInputVisible)
+                        .build()
+                        .toWindowInsets()
+            }
+        val dialog = FakeWindow(takesActions = false, view = under)
+        context.getSystemService(InputMethodManager::class.java).showSoftInput(under, 0)
+        assertTrue(keyboard.isSoftInputVisible)
+
+        tap(KeyEvent.KEYCODE_BUTTON_B, dialog)
+        assertFalse(keyboard.isSoftInputVisible)
+        assertEquals(0, dialog.backs)
+
+        tap(KeyEvent.KEYCODE_BUTTON_B, dialog)
+        assertEquals(1, dialog.backs)
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun onAndroid10AKeyboardThatWasHiddenTakesTheB() {
+        tap(KeyEvent.KEYCODE_BUTTON_B)
+        assertEquals(0, screen.backs)
+    }
+
+    @Test
+    @Config(sdk = [29])
+    fun withARealKeyboardOneBGoesBack() {
+        screen.view.resources.configuration.hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
+        tap(KeyEvent.KEYCODE_BUTTON_B)
+        assertEquals(1, screen.backs)
+
+        Settings.Secure.putInt(screen.view.context.contentResolver, "show_ime_with_hard_keyboard", 1)
+        tap(KeyEvent.KEYCODE_BUTTON_B)
+        assertEquals("The on-screen one shows beside it", 1, screen.backs)
+    }
+
+    @Test
+    fun aButtonHeldWhileTheLayoutChangesDoesNothing() {
+        listOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_Y).forEach { button ->
+            input.layout = FaceButtonLayout.Xbox
+            key(KeyEvent.ACTION_DOWN, button)
+            input.layout = FaceButtonLayout.Nintendo
+            scope.advanceTimeBy(1_000)
+            key(KeyEvent.ACTION_UP, button)
+        }
+
+        assertEquals(emptyList<Pair<Int, Int>>(), screen.sent)
+        assertEquals(emptyList<GamepadAction>(), taken)
+        assertEquals(0, screen.backs)
     }
 
     @Test

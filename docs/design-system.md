@@ -80,6 +80,7 @@ sends keys.
 - L1 and R1 put the focus on the row that had it last in that pane. They do nothing in Single.
 - A page is the rows in view less one, and the focus moves as far.
 - In a menu, dialog or sheet only the D-pad, Ⓐ and Ⓑ act.
+- While the on-screen keyboard shows, Ⓑ only hides it, as system Back does.
 
 Handhelds differ in face-button layout, so a **Face buttons** setting (Auto / Xbox / Nintendo)
 swaps A↔B and X↔Y, and the hint footer glyphs follow it. Android doesn't report the layout, so

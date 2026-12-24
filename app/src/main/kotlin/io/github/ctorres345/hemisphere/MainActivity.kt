@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,7 +129,6 @@ class MainActivity : ComponentActivity() {
             val mode by inputModes.mode.collectAsStateWithLifecycle()
             val settings = remember { splashGate.settingsOrDefaults(observeSettings()) }
             val buttons by remember { faceButtonLayout() }.collectAsStateWithLifecycle(FaceButtonLayout.Xbox)
-            SideEffect { gamepad.layout = buttons }
             HemisphereAppTheme(settings = settings, onThemed = splashGate::open) {
                 CompositionLocalProvider(
                     LocalInputMode provides mode,
@@ -153,11 +151,12 @@ class MainActivity : ComponentActivity() {
         AnswerRequest.jobOf(intent)?.let { askedFor = it }
     }
 
+    /** The layout for the button hints. The buttons follow it from here, so the two cannot differ. */
     private fun faceButtonLayout() =
         FaceButtonLayoutResolver(
             observeSettings().map { it.faceButtons },
             connectedGamepadVendorId(this).onEach { gamepad.reset() },
-        ).layout
+        ).layout.onEach { gamepad.layout = it }
 
     private val gamepadWindow =
         object : GamepadWindow {
