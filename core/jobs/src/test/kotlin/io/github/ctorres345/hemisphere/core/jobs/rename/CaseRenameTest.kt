@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,7 +40,7 @@ class CaseRenameTest {
         }
 
     @Test
-    fun `a rename that only changes case is one plain rename on a case-sensitive volume`() =
+    fun `a rename that only changes case works on a case-sensitive volume too`() =
         runBlocking<Unit> {
             kit.close()
             kit = RenameTestKit(caseInsensitive = false)
@@ -49,7 +50,6 @@ class CaseRenameTest {
 
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("A.txt"), kit.names())
-            assertEquals(1, kit.provider.renames)
         }
 
     @Test
@@ -70,6 +70,19 @@ class CaseRenameTest {
         }
 
     @Test
+    fun `a case-only rename never asks the volume for the new name`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(foldsUnannounced = true)
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertFalse("A.txt" in kit.provider.asked)
+        }
+
+    @Test
     fun `another file with the same letters is a conflict on a case-sensitive volume`() =
         runBlocking<Unit> {
             kit.close()
@@ -83,6 +96,32 @@ class CaseRenameTest {
             assertEquals(JobStatus.Done, kit.awaitEnd(id))
             assertEquals(listOf("A.txt", "a.txt"), kit.names())
             assertEquals(0, kit.provider.renames)
+        }
+
+    @Test
+    fun `another file with the same letters stops the rename where the limits fold case`() =
+        runBlocking<Unit> {
+            kit.close()
+            kit = RenameTestKit(caseInsensitive = true, keepsCaseApart = true)
+            kit.memory.putFile(kit.root.child("a.txt"), DATA)
+            kit.memory.putFile(kit.root.child("A.txt"), byteArrayOf(9))
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt", "a.txt"), kit.names())
+            assertEquals(0, kit.provider.renames)
+        }
+
+    @Test
+    fun `an entry that already has the new name is not taken for another one`() =
+        runBlocking<Unit> {
+            kit.memory.putFile(kit.root.child("A.txt"), DATA)
+
+            val id = kit.queue.enqueue(kit.rename(kit.root.child("a.txt"), "A.txt")).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(listOf("A.txt"), kit.names())
         }
 
     @Test

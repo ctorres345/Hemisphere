@@ -310,27 +310,37 @@ internal class SafProvider(
         newName: String,
     ): FsResult<DocumentRow> =
         when {
-            taken(parentId, newName, except = row.id) != null -> {
-                FsResult.Err(FsError.AlreadyExists)
-            }
-
-            newName == row.name -> {
-                FsResult.Ok(row)
-            }
-
-            limits.caseInsensitive && sameName(newName, row.name) -> {
-                renameCaseOnly(parentId, row, newName)
-            }
-
-            else -> {
-                val renamed = store.query(store.rename(row.id, newName))
-                when {
-                    renamed != null && renamed.name == newName -> FsResult.Ok(renamed)
-                    renamed == null -> FsResult.Err(FsError.Io("renamed document is missing"))
-                    else -> undo(FsError.AlreadyExists) { renameBack(renamed, row.name) }
-                }
-            }
+            newName != row.name && sameName(newName, row.name) -> renameCaseOnly(parentId, row, newName)
+            takenForRename(parentId, row, newName) -> FsResult.Err(FsError.AlreadyExists)
+            newName == row.name -> FsResult.Ok(row)
+            else -> renameUnchecked(row, newName)
         }
+
+    /**
+     * The rename job makes its own two steps, so an entry that leaves such a temporary name is looked for in
+     * the listing, for the reason in [renameCaseOnly].
+     */
+    private fun takenForRename(
+        parentId: String,
+        row: DocumentRow,
+        newName: String,
+    ): Boolean {
+        val find = if (row.name.startsWith(CASE_RENAME_PREFIX)) ::byName else ::taken
+        return find(parentId, newName, row.id) != null
+    }
+
+    /** Renames [row] and checks the name it got; another one is put back. Finding a taken name is up to the caller. */
+    private fun renameUnchecked(
+        row: DocumentRow,
+        newName: String,
+    ): FsResult<DocumentRow> {
+        val renamed = store.query(store.rename(row.id, newName))
+        return when {
+            renamed != null && renamed.name == newName -> FsResult.Ok(renamed)
+            renamed == null -> FsResult.Err(FsError.Io("renamed document is missing"))
+            else -> undo(FsError.AlreadyExists) { renameBack(renamed, row.name) }
+        }
+    }
 
     /** Moves [row] and checks it kept its name; a changed name is moved back. */
     private fun moveExact(
@@ -351,18 +361,24 @@ internal class SafProvider(
      * On a case-folding volume Android's storage provider sees the entry's own name as taken and saves
      * `name (1)` for a case-only rename, so it goes through a temporary name; each step is undone if
      * the next fails.
+     *
+     * Another entry with the name is looked for in the folder's listing, before the first step. Asking for
+     * [newName] itself finds [row], and Android can go on giving that answer after [row] has moved to the
+     * temporary name (HEM-110: about 1 rename in 11 on Android 13).
      */
     private fun renameCaseOnly(
         parentId: String,
         row: DocumentRow,
         newName: String,
     ): FsResult<DocumentRow> {
+        val rowAndOthers = store.children(parentId).count { sameName(it.name, newName) }
+        if (rowAndOthers > 1) return FsResult.Err(FsError.AlreadyExists)
         val temp = "$CASE_RENAME_PREFIX${UUID.randomUUID()}"
         val step = store.query(store.rename(row.id, temp))
         return when {
             step == null -> FsResult.Err(FsError.Io("renamed document is missing"))
             step.name != temp -> undo(FsError.AlreadyExists) { renameBack(step, row.name) }
-            else -> undoable({ renameExact(parentId, step, newName) }) { renameBack(step, row.name) }
+            else -> undoable({ renameUnchecked(step, newName) }) { renameBack(step, row.name) }
         }
     }
 
