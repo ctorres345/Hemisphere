@@ -576,7 +576,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Failures on screen** (HEM-94): a job that failed, or ended `Done` with `Failure` records
   (`JobState.itemsFailed`), keeps the chip up, saying how many failed and why, until the user closes the
   queue sheet that listed them. That is saved with the job (`failure_seen` in `state.db`), so a failure
-  in the background is still said after the app was closed, and only once.
+  in the background is still said after the app was closed, and only once. A move that ended `Done` with
+  `SourceKept` files (`JobState.originalsKept`) does the same (HEM-100). A kept folder is not counted: on SAF
+  every emptied source folder is kept.
 - **The job service**: the queue does not know about it. `JobServiceHost` (`app`) watches the queue
   and starts `JobService` when a long job is queued or running. The service stops itself when no
   long job is queued, running or waiting for an answer. A waiting job alone never starts it: after
@@ -871,7 +873,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   Android backup works on whole files, so the split is what makes the rules below possible.
 - Backup rules (`dataExtractionRules` on Android 12+, `fullBackupContent` below) are an
   allowlist: only the files named here are backed up, so files added later (logs, crash reports)
-  stay on the device.
+  stay on the device. They live in `app/src/main/res/xml` and `xml-v28`; `BackupRulesTest` checks
+  them against the file names in the code.
   - The DataStore settings file: cloud backup and device-to-device transfer. It holds no paths.
   - `user.db` with its `-wal` and `-shm` files: device-to-device transfer only, never cloud
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot

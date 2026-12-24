@@ -332,7 +332,7 @@ internal class RoomJobQueue(
             dao.all().map { row ->
                 val request = row.savedRequest()
                 val asked = conflicts[JobId(row.id)].takeUnless { row.savedStatus().isFinished }
-                val state = row.toState(request).copy(conflict = asked, itemsFailed = failed[JobId(row.id)] ?: 0)
+                val state = row.toState(request).copy(conflict = asked).leaving(failed[JobId(row.id)])
                 when {
                     request != null -> {
                         state.also { requests[it.id] = request }
@@ -493,15 +493,15 @@ internal class RoomJobQueue(
 
     /**
      * The message job [id] ends with: its own [error], or why the first item it could not do failed. It also shows
-     * how many items those are. Call it before the job is shown as done, so that it is never seen done with
-     * nothing left out.
+     * how many items those are, and how many originals a move left behind. Call it before the job is shown as
+     * done, so that it is never seen done with nothing left out.
      */
     private suspend fun messageShowingItemsFailed(
         id: JobId,
         error: String?,
     ): String? {
         val failed = failures.of(id) ?: return error
-        states.patch(id) { it.copy(itemsFailed = failed.count) }
+        states.patch(id) { it.leaving(failed) }
         return error ?: failed.reason
     }
 
@@ -512,6 +512,10 @@ internal class RoomJobQueue(
         const val MAX_SQL_VARIABLES = 999
     }
 }
+
+/** This state with what the job left undone. */
+private fun JobState.leaving(failed: FailedItems?): JobState =
+    copy(itemsFailed = failed?.count ?: 0, originalsKept = failed?.originalsKept ?: 0)
 
 /** Replaces job [id]'s state with [change] of it. */
 private fun MutableStateFlow<List<JobState>>.patch(

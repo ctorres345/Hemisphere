@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState

@@ -104,6 +104,23 @@ class QueueReducerTest {
     }
 
     @Test
+    fun `originals that moves left behind are counted on the chip until the sheet was closed`() {
+        val other = JobSamples.keptOriginals.copy(state = JobSamples.keptOriginals.state.copy(id = JobId(14)))
+        val ended = with(JobSamples) { state(keptOriginals, other) }
+        val said = ChipState(0, percent = null, failed = 2, originalsKept = 6, failure = FsError.ReadOnly)
+
+        assertEquals(said, ended.chip)
+        assertNull(reduce(ended, QueueResult.SheetClosed).chip)
+    }
+
+    @Test
+    fun `originals left behind next to a real failure are one more failed job on the chip`() {
+        val mixed = with(JobSamples) { state(keptOriginals, failedCopy) }.chip
+
+        assertEquals(ChipState(jobs = 0, percent = null, failed = 2), mixed)
+    }
+
+    @Test
     fun `clearing takes the failure off the chip`() {
         val failed = JobSamples.state(JobSamples.failedCopy)
 

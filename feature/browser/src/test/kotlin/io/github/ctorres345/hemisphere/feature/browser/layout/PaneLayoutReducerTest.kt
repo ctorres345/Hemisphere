@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.layout
 
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserResult
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState

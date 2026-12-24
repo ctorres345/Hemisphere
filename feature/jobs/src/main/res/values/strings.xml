@@ -43,6 +43,18 @@
         <item quantity="one">%1$d operation failed. %2$s</item>
         <item quantity="other">%1$d operations failed. %2$s</item>
     </plurals>
+    <!-- What a move could not do: the files were copied, but the ones it copied from are still there. -->
+    <plurals name="queue_originals_kept">
+        <item quantity="one">%1$d original not deleted</item>
+        <item quantity="other">%1$d originals not deleted</item>
+    </plurals>
+    <!-- Read by TalkBack. %2$s is what else there is to say: why, then "Open queue", what the chip says about the
+         running operations, or "2 items failed". -->
+    <plurals name="queue_label_kept">
+        <item quantity="one">%1$d original not deleted. %2$s</item>
+        <item quantity="other">%1$d originals not deleted. %2$s</item>
+    </plurals>
+    <string name="queue_chip_open">Open queue</string>
     <plurals name="queue_copy">
         <item quantity="one">Copying %1$d item</item>
         <item quantity="other">Copying %1$d items</item>

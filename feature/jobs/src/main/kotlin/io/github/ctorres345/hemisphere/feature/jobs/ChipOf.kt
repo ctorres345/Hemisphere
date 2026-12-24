@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.jobs
 
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.model.JobProgress
+import io.github.ctorres345.hemisphere.core.model.JobState
 
 /** Null when there is nothing to say: no job is active, and the user has seen every failure. */
 internal fun chipOf(
@@ -15,13 +16,18 @@ internal fun chipOf(
         percent = active.map { it.state.progress }.percentOfCountedJobs(),
         waiting = active.any { it.question() != null },
         failed = failed.size,
+        originalsKept = failed.map { it.state }.originalsKeptOnly(),
         failure = failed.map { it.failure }.distinct().singleOrNull(),
     )
 }
 
-/** Whether this job, or some of its items, failed and the user has not seen that yet. */
+/** Whether this job left something undone and the user has not seen that yet. */
 internal val ObservedJob.isNewFailure: Boolean
     get() = state.hasFailures && !state.failureSeen
+
+/** The originals left behind, when nothing else went wrong; else 0, as those jobs are then counted as failed. */
+private fun List<JobState>.originalsKeptOnly(): Int =
+    if (all { it.hasOnlyKeptOriginals }) sumOf { it.originalsKept } else 0
 
 private fun List<JobProgress>.percentOfCountedJobs(): Int? {
     val withBytes = filter { (it.bytesTotal ?: 0) > 0 }
