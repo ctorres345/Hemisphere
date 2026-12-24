@@ -543,10 +543,26 @@ add the device to this table once it is measured.
 
 ---
 
+## 17. Launcher icon
+
+Two half-circles (the two panes) with Via the cat, the mascot, asleep on the line between them (HEM-24).
+
+| Part | Color |
+|---|---|
+| Background | `surface.canvas` Dark |
+| Upper half | blue `accent.fill` Dark |
+| Lower half | blue `accent.fill` Light |
+| Cat | `text.primary` Dark |
+
+- The icon is the same in the light and dark system themes. The themed (monochrome) icon uses the same shapes in one
+  color, with the halves at 50% so the cat stands out.
+- The drawing stays inside the 66dp safe zone of the 108dp canvas (`LauncherIconTest`).
+
+---
+
 ## Open items
 
 - Name: no file manager called Hemisphere on Play, F-Droid or GitHub (checked 2026-11-16).
   Bare "Hemisphere" is crowded (Hemisphere GNSS trademarks, Hemisphere Games), so the store
   name is **Hemisphere Explorer** (in-app and icon: "Hemisphere") and the package ID is `io.github.ctorres345.hemisphere`. Do a
   USPTO/EUIPO search before the first public release on any channel (ADR 0003).
-- Mascot and icon: two half-circles with Via the cat curled between them.

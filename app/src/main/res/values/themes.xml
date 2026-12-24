@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Shown until the saved theme is drawn (SplashGate). The background is the library's default, which
-         follows the device's dark mode; so do the system bar icons. Splash artwork is HEM-24. -->
+         follows the device's dark mode; so do the system bar icons. -->
     <style name="Theme.Hemisphere.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="postSplashScreenTheme">@android:style/Theme.Material.NoActionBar</item>
