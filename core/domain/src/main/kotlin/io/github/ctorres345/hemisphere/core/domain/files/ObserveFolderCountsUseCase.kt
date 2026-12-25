@@ -96,7 +96,6 @@ class ObserveFolderCountsUseCase
             val count: Deferred<FolderCount>,
         )
 
-        /** Which folders are on screen, and which of all seen so far are counted. */
         private class Folders {
             private var onScreen = emptyList<FsPath>()
             private val counted = HashMap<EntryKey, FsPath>()

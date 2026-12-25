@@ -79,7 +79,7 @@ internal fun FolderHeader(
                 // As much room at its end as a crumb has, so the count is as far from it.
                 HeaderMeta(
                     stringResource(storage.labelRes()),
-                    Modifier.padding(start = HemisphereSpacing.l, end = HemisphereSpacing.s),
+                    Modifier.weight(1f, fill = false).padding(start = HemisphereSpacing.l, end = HemisphereSpacing.s),
                 )
             } else {
                 HeaderMeta("", Modifier.padding(start = HemisphereSpacing.l))
@@ -157,6 +157,7 @@ private fun HeaderMeta(
         color = HemisphereTheme.colors.textSecondary,
         maxLines = 1,
         softWrap = false,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier.padding(vertical = HemisphereSizes.crumbPadding),
     )
 }
