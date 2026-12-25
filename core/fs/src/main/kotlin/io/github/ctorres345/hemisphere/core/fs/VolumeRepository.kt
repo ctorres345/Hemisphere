@@ -14,7 +14,10 @@ interface VolumeRepository {
     /** The folder the app opens on: the root of the internal storage, [PrimaryVolume]. */
     fun homeFolder(): FsPath
 
-    /** The provider that owns [volume], or [io.github.ctorres345.hemisphere.core.model.FsError.VolumeUnavailable]. */
+    /**
+     * The provider that owns [volume], or [io.github.ctorres345.hemisphere.core.model.FsError.VolumeUnavailable],
+     * also for a folder granted by hand whose card is out. `AccessDenied` for a volume that needs a grant.
+     */
     fun providerFor(volume: VolumeId): FsResult<FileSystemProvider>
 
     /** The volumes reachable now. Emits the current list on collect, then again when one mounts or goes away. */

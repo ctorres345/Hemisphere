@@ -54,40 +54,45 @@ import io.github.ctorres345.hemisphere.feature.browser.R
  * at the bottom. It expands to show the names over the panes, which keep their place, while a gamepad
  * or keyboard has focus in it, or after a tap on it. A tap outside, Back or a choice closes a tapped one.
  *
- * [onExpanded] is told each time it expands.
+ * A gamepad that takes over while a tapped one is open gets the focus in it, not in the rows it covers; Back then
+ * calls [RailActions.onLeave].
  */
 @Composable
 internal fun PlacesRail(
+    ui: PlacesUi,
     places: List<Place>,
     current: VolumeId?,
-    onChoice: (PlaceChoice) -> Unit,
-    onExpanded: () -> Unit,
+    actions: RailActions,
     modifier: Modifier = Modifier,
 ) {
-    var tapped by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    val expanded by rememberUpdatedState(tapped || (focused && LocalInputMode.current.showsFocus))
+    val showsFocus = LocalInputMode.current.showsFocus
+    val expanded by rememberUpdatedState(ui.railTapped || (focused && showsFocus))
     val inputModes = LocalInputModeManager.current
-    val currentOnExpanded by rememberUpdatedState(onExpanded)
+    val currentOnExpanded by rememberUpdatedState(actions.onExpanded)
     LaunchedEffect(expanded) { if (expanded) currentOnExpanded() }
     val width by animateDpAsState(if (expanded) HemisphereSizes.drawer else HemisphereSizes.rail, label = "rail")
     val title = stringResource(R.string.places_title)
     val colors = HemisphereTheme.colors
     val focus = remember { FocusRequester() }
     KeepFocusAsRowsChange(places.map { it.volume }, { focused }, focus)
-    BackHandler(enabled = tapped) { tapped = false }
+    if (ui.railTapped) KeepFocusInside(focused, focus)
+    BackHandler(enabled = ui.railTapped) {
+        ui.railTapped = false
+        if (showsFocus) actions.onLeave()
+    }
     Box(modifier.fillMaxSize()) {
-        if (tapped) DismissOnOutsideTap { tapped = false }
+        if (ui.railTapped) DismissOnOutsideTap { ui.railTapped = false }
         Box(
             Modifier
                 .width(width)
                 .fillMaxHeight()
                 .background(if (expanded) colors.surfaceOverlay else colors.surfaceCanvas)
-                .pointerInput(Unit) { detectTapGestures { tapped = true } }
-                .onTouchDown { if (expanded) tapped = true }
+                .pointerInput(Unit) { detectTapGestures { ui.railTapped = true } }
+                .onTouchDown { if (expanded) ui.railTapped = true }
                 .onFocusChanged {
                     val leftByTouch = inputModes.inputMode == InputMode.Touch
-                    if (focused && !it.hasFocus && !leftByTouch) tapped = false
+                    if (focused && !it.hasFocus && !leftByTouch) ui.railTapped = false
                     focused = it.hasFocus
                 }.semantics {
                     paneTitle = title
@@ -103,18 +108,14 @@ internal fun PlacesRail(
                         height = HemisphereRowHeight.default,
                         icon = HemisphereSizes.railIcon,
                         expanded = expanded,
-                        onExpand = { tapped = true },
+                        onExpand = { ui.railTapped = true },
                     ),
                 onChoice = {
-                    tapped = false
-                    onChoice(it)
+                    ui.railTapped = false
+                    actions.onChoice(it)
                 },
             )
-            VerticalDivider(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                thickness = HemisphereSizes.border,
-                color = colors.borderDefault,
-            )
+            VerticalDivider(Modifier.align(Alignment.CenterEnd), HemisphereSizes.border, colors.borderDefault)
         }
     }
 }

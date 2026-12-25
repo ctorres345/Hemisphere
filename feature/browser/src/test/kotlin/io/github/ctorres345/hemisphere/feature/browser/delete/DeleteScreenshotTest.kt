@@ -8,11 +8,14 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.platform.app.InstrumentationRegistry
@@ -83,6 +86,17 @@ class DeleteScreenshotTest(
             compose.onNode(hasText("Undo") and hasClickAction()).requestFocus()
         }
 
+    /** The focused last row ends above the message (HEM-122). */
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun snackbarLongFolderDual() =
+        capture("snackbar_long_folder_dual_gamepad", dual(LONG, TRASHED), InputMode.Gamepad) { focusLastRow() }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun snackbarLongFolderSingle() =
+        capture("snackbar_long_folder_single_gamepad", single(LONG, TRASHED), InputMode.Gamepad) { focusLastRow() }
+
     @Test
     @Config(qualifiers = PHONE)
     fun dialogPhone() = capture("danger_dialog_phone", single(deleting = DeleteDialog(WHAT, NoTrashReason.Storage)))
@@ -119,11 +133,12 @@ class DeleteScreenshotTest(
     )
 
     private fun dual(
+        tab: TabState = ROMS,
         message: BrowserMessage? = null,
         deleting: DeleteDialog? = null,
     ) = BrowserUiState(
         shell = ShellState(layout = PaneLayout.Dual),
-        panes = PaneId.entries.associateWith { PaneState(listOf(ROMS)) },
+        panes = PaneId.entries.associateWith { PaneState(listOf(tab)) },
         message = message,
         deleting = deleting,
     )
@@ -131,6 +146,15 @@ class DeleteScreenshotTest(
     private fun downFromLastRow() {
         compose.onNode(hasText(GBA.name) and hasClickAction()).requestFocus()
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+    }
+
+    private fun focusLastRow() {
+        compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(LONG.listing.entries.lastIndex)
+        val name =
+            LONG.listing.entries
+                .last()
+                .name
+        compose.onNode(hasText(name) and hasClickAction()).requestFocus()
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
@@ -181,6 +205,15 @@ class DeleteScreenshotTest(
             TabState(
                 backStack = listOf(FsPath.root(VolumeId("v")).child("ROMs")),
                 listing = Listing(listOf(Entry("PS1", Entry.Kind.Folder), ZIP, GBA), complete = true),
+            )
+
+        private val LONG =
+            ROMS.copy(
+                listing =
+                    Listing(
+                        List(30) { Entry("Save %02d.srm".format(it + 1), Entry.Kind.File, size = 8_192) },
+                        complete = true,
+                    ),
             )
 
         private val WHAT = Deletion(PaneId.Left, ROMS.folder, listOf(ZIP, GBA))

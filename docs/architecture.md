@@ -215,7 +215,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   300 ms, as it cleans up after its status), and a provider
   without `watch` (SAF) relists only then and when the screen resumes. A relist is sent once,
   complete, so rows keep their keys and focus does not jump. The Browser stops watching 5 s after its
-  screen hides, and reads each shown folder once when it shows again. Budget: in a 10,000-entry folder the first
+  screen hides, and reads each shown folder once when it shows again. When the folder's volume goes away the
+  listing is empty with `VolumeUnavailable`, also for a folder granted by hand on a card that is out, and when the
+  volume is back the folder is read again by itself: for a few seconds a `NotFound` is not believed, as Android
+  reports a card before its storage provider can read it. Budget: in a 10,000-entry folder the first
   rows show in under 300 ms on a low-end handheld (section 10).
 
 - **Opening a file in another app**: `shareableUri` gives a SAF document's own URI, and a `FileProvider`

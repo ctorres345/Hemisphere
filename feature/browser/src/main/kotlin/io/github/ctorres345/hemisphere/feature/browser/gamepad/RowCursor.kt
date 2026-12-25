@@ -10,7 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.feature.browser.anchor
 import io.github.ctorres345.hemisphere.feature.browser.awaitRowsLaidOut
+import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.showRow
 import io.github.ctorres345.hemisphere.feature.browser.showsWhole
 
@@ -130,9 +132,13 @@ internal class RowCursor {
         pending = key?.let(::Target)
     }
 
+    /** Where the user was in a list that left the screen while its folder stayed open, as when its card is pulled. */
+    var lostPlace: LostPlace? = null
+
     /** The list of [state] left the screen. */
     fun hide(state: LazyListState) {
         if (list !== state) return
+        lostPlace = rows?.let { LostPlace(it.folder, state.anchor(focusedRow = last)) }
         list = null
         rows = null
         forget()
@@ -222,3 +228,9 @@ internal fun FollowTarget(
         cursor.onTargetFocused(target)
     }
 }
+
+/** Where the user was in the list of [folder]. */
+internal class LostPlace(
+    val folder: FsPath,
+    val anchor: ScrollAnchor,
+)

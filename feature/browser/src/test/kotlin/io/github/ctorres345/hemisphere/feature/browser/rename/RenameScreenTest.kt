@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +62,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /** The More menu, the name dialog and the row it leads to, on screen. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
@@ -172,6 +175,31 @@ class RenameScreenTest {
         val listing = Listing(entries, complete = true)
         apply(BrowserResult.Pane(pane, PaneResult.ListingChanged(tabOf(pane).folder, listing)))
         compose.waitForIdle()
+    }
+
+    /** HEM-123: what the keyboard is asked for, as Android gives it to the keyboard app. */
+    @Test
+    fun `the name field asks the keyboard neither to correct nor to capitalize, in Rename and New folder`() {
+        show()
+        listOf(file("a.txt"), null).forEach { entry ->
+            openAndWait(entry, name = "a.txt")
+            field.requestFocus()
+            compose.waitForIdle()
+
+            val asked = EditorInfo()
+            val dialog = checkNotNull(ShadowDialog.getLatestDialog()?.window).decorView
+            compose.runOnIdle { checkNotNull(dialog.findFocus()?.onCreateInputConnection(asked)) }
+
+            val helps =
+                InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or
+                    InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+                    InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+                    InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            assertEquals(0, asked.inputType and helps)
+            assertEquals(InputType.TYPE_CLASS_TEXT, asked.inputType and InputType.TYPE_MASK_CLASS)
+            apply(BrowserResult.Naming(NameResult.Closed))
+            compose.waitForIdle()
+        }
     }
 
     private val field get() = compose.onNode(hasSetTextAction())

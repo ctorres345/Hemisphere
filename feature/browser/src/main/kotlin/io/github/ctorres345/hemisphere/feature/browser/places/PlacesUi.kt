@@ -22,13 +22,14 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
- * What Places keeps on the screen and not in the state: whether the drawer is open, focus for the
- * button that opens it, and a handle on each pane, so a choice can move focus there.
+ * What Places keeps on the screen and not in the state: whether the drawer is open or a tap opened the rail,
+ * focus for the button that opens it, and a handle on each pane, so a choice can move focus there.
  */
 internal class PlacesUi(
     drawerOpen: MutableState<Boolean>,
 ) {
     var drawerOpen by drawerOpen
+    var railTapped by mutableStateOf(false)
     val button = FocusRequester()
     val panes = PaneId.entries.associateWith { PaneHandle() }
 
@@ -41,8 +42,9 @@ internal class PlacesUi(
 @Composable
 internal fun rememberPlacesUi(dual: Boolean): PlacesUi {
     val drawerOpen = rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(dual) { if (dual) drawerOpen.value = false }
-    return remember { PlacesUi(drawerOpen) }
+    val ui = remember { PlacesUi(drawerOpen) }
+    LaunchedEffect(dual) { if (dual) ui.drawerOpen = false else ui.railTapped = false }
+    return ui
 }
 
 /**
@@ -111,3 +113,10 @@ internal fun FocusWhenListed(
 }
 
 private suspend fun awaitLayout() = withFrameNanos {}
+
+/** What the rail asks for: a place chosen, each time it expands, and the focus put back in the pane. */
+internal class RailActions(
+    val onChoice: (PlaceChoice) -> Unit,
+    val onExpanded: () -> Unit,
+    val onLeave: () -> Unit,
+)

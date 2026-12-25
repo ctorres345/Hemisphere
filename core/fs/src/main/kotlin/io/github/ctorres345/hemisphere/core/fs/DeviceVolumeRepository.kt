@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.root
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,9 +22,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -71,6 +74,11 @@ internal class DeviceVolumeRepository(
     private data class Resolved(
         val volume: Volume,
         val provider: FileSystemProvider?,
+        /**
+         * A folder granted by hand whose card is out or not ready yet: the grant holds, but nothing can be
+         * read. Android may still find the folder for a moment after its card is out, so there can be a [provider].
+         */
+        val away: Boolean = false,
     )
 
     // One provider object per volume while it stays mounted at the same path, so watchers and
@@ -93,11 +101,15 @@ internal class DeviceVolumeRepository(
     // Bumped when a SAF provider meets a revoked grant, so the list checks the grants again.
     private val recheck = MutableStateFlow(0)
 
+    // While true a card may be in that Android's storage provider does not know yet: see [mountedAndSettled].
+    @Volatile
+    private var settling = true
+
     // `null` until the first list is resolved. A failure upstream (the system's volume list, the
     // listener) lists no removable volumes and starts over after a growing pause.
     private val resolved: StateFlow<List<Resolved>?> =
         combine(
-            device.source.mounted(),
+            mountedAndSettled(),
             device.storageAccess.state,
             volumeStore.observeGrants(),
             recheck,
@@ -113,6 +125,22 @@ internal class DeviceVolumeRepository(
             .onEach { list -> onChange(list.map { it.volume }) }
             .flowOn(ioDispatcher)
             .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /**
+     * The mounted volumes, and the same list again after each of [SETTLE_MS] while a granted folder cannot be
+     * read: Android reports a card a moment before its storage provider knows it.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
+    private fun mountedAndSettled(): Flow<List<MountedVolume>> =
+        device.source.mounted().transformLatest { mounted ->
+            settling = true
+            emit(mounted)
+            for (pause in SETTLE_MS) {
+                delay(pause)
+                if (pause == SETTLE_MS.last()) settling = false
+                if (removable.any { it.away }) emit(mounted)
+            }
+        }
 
     private val removable: List<Resolved> get() = resolved.value.orEmpty()
 
@@ -141,13 +169,15 @@ internal class DeviceVolumeRepository(
         return when {
             own != FsResult.Err(FsError.VolumeUnavailable) || found == null -> own
             found.provider != null -> FsResult.Ok(found.provider)
+            found.away -> FsResult.Err(FsError.VolumeUnavailable)
             else -> FsResult.Err(FsError.AccessDenied) // no provider yet: see Volume.Access.NeedsGrant
         }
     }
 
     override fun observeVolumes(): Flow<List<Volume>> =
-        combine(base.observeVolumes(), resolved.filterNotNull()) { own, extra -> own + extra.map { it.volume } }
-            .distinctUntilChanged()
+        combine(base.observeVolumes(), resolved.filterNotNull(), ::Pair)
+            .distinctUntilChanged() // before the map: what [providerFor] says can change while the list stays the same
+            .map { (own, extra) -> own + extra.map { it.volume } }
 
     override fun limitsFor(volume: VolumeId): FsResult<VolumeLimits> {
         val own = base.limitsFor(volume)
@@ -186,7 +216,8 @@ internal class DeviceVolumeRepository(
             (base.observeVolumes().first() + list.map { it.volume })
                 .filter { it.access.browsable }
                 .mapNotNull { it.storageTree() }
-        list += grantedFolders(held, list.map { it.volume.id }.toSet(), readable, live)
+        val cards = mounted.mapNotNullTo(mutableSetOf()) { it.uuid }
+        list += grantedFolders(held, list.map { it.volume.id }.toSet(), readable, live, cards)
         synchronized(providers) { providers.keys.retainAll(live) }
         return list
     }
@@ -208,6 +239,7 @@ internal class DeviceVolumeRepository(
         taken: Set<VolumeId>,
         readable: List<TreeRef>,
         live: MutableSet<ProviderKey>,
+        cards: Set<String>,
     ): List<Resolved> =
         held.saved
             .filter { (id, grant) -> id.value == grant.uri && id !in taken }
@@ -230,9 +262,16 @@ internal class DeviceVolumeRepository(
                             access = if (provider != null) Volume.Access.Ready else Volume.Access.NeedsGrant,
                         ).let { if (provider != null) it.copy(pickedFolder = it.root()) else it },
                         provider,
+                        away = held.live(id) != null && (grant.isOnCardOutOf(cards) || (provider == null && settling)),
                     )
                 }
             }
+
+    /** Whether this grant is for a folder on a removable volume that is not one of [cards], by its UUID. */
+    private fun TreeGrant.isOnCardOutOf(cards: Set<String>): Boolean {
+        val volume = TreeRef.parse(uri)?.storageVolume ?: return false
+        return (cards + BUILT_IN_VOLUMES).none { it.equals(volume, ignoreCase = true) }
+    }
 
     private fun safProvider(
         id: VolumeId,
@@ -433,6 +472,10 @@ internal class DeviceVolumeRepository(
 
         /** The `label` given to [VolumeStore] for every volume with no UUID: see [idFor]. */
         const val NO_UUID_KEY = "removable"
+        val SETTLE_MS = listOf(1_000L, 3_000L)
+
+        /** What Android's storage provider calls internal storage, and the Documents folder on it. */
+        val BUILT_IN_VOLUMES = setOf("primary", "home")
         const val RETRY_BASE_MS = 1_000L
         const val RETRY_MAX_SHIFT = 6 // at most about a minute between tries
     }

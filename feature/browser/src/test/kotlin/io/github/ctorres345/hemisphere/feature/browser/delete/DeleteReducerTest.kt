@@ -334,7 +334,8 @@ class DeleteReducerTest : BrowserViewModelFixture() {
         runTest(main.dispatcher) {
             val viewModel = viewModel()
             val card = viewModel.openCardWithoutTrash()
-            volumes.mount(card.copy(access = Volume.Access.ReadOnly), InMemoryProvider())
+            val sameCard = InMemoryProvider().apply { addFolder(card.root(), a) }
+            volumes.mount(card.copy(access = Volume.Access.ReadOnly), sameCard)
 
             viewModel.act(SelectionAction.Delete, entry = a)
 

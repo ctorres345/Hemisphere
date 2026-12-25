@@ -137,7 +137,7 @@ private fun DrawerSheet(
 
 /** Asks for focus when it is not [inside] on a gamepad or keyboard, as after its row left the list. */
 @Composable
-private fun KeepFocusInside(
+internal fun KeepFocusInside(
     inside: Boolean,
     focus: FocusRequester,
 ) {

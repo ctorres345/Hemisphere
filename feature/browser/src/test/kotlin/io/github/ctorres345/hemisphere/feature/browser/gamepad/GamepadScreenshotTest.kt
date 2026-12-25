@@ -20,6 +20,8 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -36,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Goldens of the focus ring and the button hints on a handheld (prototype artboard "Handheld · Dual"): on a
- * row, in Places and on a breadcrumb, and the hints while selecting and in Single. Linux renders only,
+ * row, in Places, on a breadcrumb and on Retry, and the hints while selecting and in Single. Linux renders only,
  * recorded by CI; see `BrowserScreenshotTest` for how to re-record.
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -71,6 +73,18 @@ class GamepadScreenshotTest(
 
     @Test
     fun single() = capture("focus_row_single", PlacesSamples.state(PaneLayout.Single)) { button("Download") }
+
+    @Test
+    fun retry() = capture("focus_retry_dual", failing(PlacesSamples.state(PaneLayout.Dual))) { button("Retry") }
+
+    private fun failing(state: BrowserUiState): BrowserUiState {
+        val tab =
+            state.panes
+                .getValue(PaneId.Left)
+                .tab
+        val failed = tab.copy(listing = Listing(emptyList(), complete = true, error = FsError.VolumeUnavailable))
+        return state.copy(panes = state.panes + (PaneId.Left to PaneState(listOf(failed))))
+    }
 
     private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
 

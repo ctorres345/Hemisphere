@@ -273,7 +273,7 @@ PHONE (Single)                         HANDHELD (Dual)
 
 | Piece | Behavior |
 |---|---|
-| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
+| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path |
 | Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
 | Back stack | One per tab; system back follows the active tab |
@@ -448,7 +448,8 @@ that can be put right, such as jobs that pause)
 `size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,
 longer when the user's accessibility settings ask for it. A new message replaces the one showing. With a button
 (Undo, underlined, at the end) it shows for 10 seconds, so that a gamepad can reach it, and with TalkBack on until
-it is used or replaced. After a rotation it shows again. D-pad Down from the last row goes to the button and Up
+it is used or replaced. After a rotation it shows again. On a gamepad or keyboard the lists end above it while
+it shows, so it never covers the focused row. D-pad Down from the last row goes to the button and Up
 goes back to the list. Its focus ring is `surface.canvas`, as the accent is not made for this surface.
 
 **Forms and sheets**: context menu · properties sheet · rename dialog · new file/folder dialog ·
@@ -495,6 +496,8 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 - Opening a folder puts focus on its first row. Going up puts focus on the folder you came from.
 - When a folder changes under the user, focus stays on its row. If that row is gone (deleted or moved), the
   row that took its place gets it, or the new last row.
+- After Retry, and when a pulled card comes back, focus stays in the pane: on the row the user was on, or the
+  first one. When it fails again, focus stays on Retry.
 - When a folder has no rows (empty or locked), focus stays in its pane: in Dual it goes to that
   pane's first tab, in Single to the Places button. This holds when opening the folder, on L1/R1
   into its pane and on L2/R2 onto its tab, so Ⓐ never flips the layout or opens the queue by accident.

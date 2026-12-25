@@ -4,9 +4,7 @@ import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
-import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -16,7 +14,9 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import kotlin.time.Duration
@@ -52,6 +54,9 @@ import kotlin.time.Duration.Companion.seconds
  * read again at once, after a reading that is already running; a cancelled job counts as a change, as
  * its clean-up comes after its status. A re-read is sent once, complete, so rows the screen keys by
  * `EntryKey` stay put. The flow never ends; cancelling its collector stops the watch.
+ *
+ * When the folder's volume goes away the listing is empty with that error, and once it is back the folder is
+ * read from the start.
  */
 class ObserveFolderUseCase
     @Inject
@@ -78,32 +83,73 @@ class ObserveFolderUseCase
         private fun savedSort(dir: FsPath): Flow<FolderSort> =
             folderViews.observe(dir).catch { emit(FolderSort.DEFAULT) }
 
-        /**
-         * The first reading as it streams, then one complete listing per refresh. A refresh waits for the
-         * one before it; refreshes asked for meanwhile become one, as a later reading sees every change.
-         */
+        /** The folder on whatever serves its volume now, or why nothing does. */
+        @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
         private fun readAndRefresh(
             dir: FsPath,
             resumed: Flow<Unit>,
         ): Flow<Listing> =
             flow {
                 volumes.awaitVolume(dir.volume)
-                val provider =
-                    when (val found = volumes.providerFor(dir.volume)) {
-                        is FsResult.Err -> return@flow emit(Listing(emptyList(), complete = true, error = found.error))
-                        is FsResult.Ok -> found.value
-                    }
-                val changes = if (provider.capabilities.watch) provider.observe(dir) else resumed
+                var before: FsResult<FileSystemProvider>? = null
                 emitAll(
-                    refreshes(changes, finishedJobsIn(dir))
-                        .map { false }
-                        .onStart { emit(true) }
-                        .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
-                        .transform { first ->
-                            if (first) emitAll(read(provider, dir)) else emit(read(provider, dir).last())
-                        },
+                    providers(dir.volume).transformLatest { found ->
+                        val last = before
+                        before = found
+                        when (found) {
+                            is FsResult.Err -> {
+                                emit(Listing(emptyList(), complete = true, error = found.error))
+                            }
+
+                            is FsResult.Ok -> {
+                                emitAll(refreshing(found.value, dir, resumed, firstRead(last, found.value, dir)))
+                            }
+                        }
+                    },
                 )
             }
+
+        /** How [dir] is read when [provider] starts to serve it, after [last]: null when it is the first. */
+        private fun firstRead(
+            last: FsResult<FileSystemProvider>?,
+            provider: FileSystemProvider,
+            dir: FsPath,
+        ): Flow<Listing> =
+            when (last) {
+                null -> readFolder(provider, dir)
+
+                is FsResult.Err -> readJustBack(provider, dir)
+
+                // Only served in another way, as after a grant: the rows stay until all is read.
+                is FsResult.Ok -> flow { emit(readFolder(provider, dir).last()) }
+            }
+
+        /** What serves [volume]: at once, then each time that changes, as when its card is pulled or put back. */
+        private fun providers(volume: VolumeId): Flow<FsResult<FileSystemProvider>> =
+            volumes
+                .observeVolumes()
+                .map {}
+                .onStart { emit(Unit) }
+                .map { volumes.providerFor(volume) }
+                .distinctUntilChanged()
+
+        /**
+         * [firstRead] as it streams, then one complete listing per refresh. A refresh waits for the
+         * one before it; refreshes asked for meanwhile become one, as a later reading sees every change.
+         */
+        private fun refreshing(
+            provider: FileSystemProvider,
+            dir: FsPath,
+            resumed: Flow<Unit>,
+            firstRead: Flow<Listing>,
+        ): Flow<Listing> {
+            val changes = if (provider.capabilities.watch) provider.observe(dir) else resumed
+            return refreshes(changes, finishedJobsIn(dir))
+                .map { false }
+                .onStart { emit(true) }
+                .buffer(capacity = 1, onBufferOverflow = BufferOverflow.DROP_LATEST)
+                .transform { first -> if (first) emitAll(firstRead) else emit(readFolder(provider, dir).last()) }
+        }
 
         /**
          * When to read the folder again. One coroutine takes the signals in turn, so a refresh ends the run
@@ -151,31 +197,6 @@ class ObserveFolderUseCase
                         if (ended.any { it.status == JobStatus.Cancelled }) emit(Signal.Changed)
                     }
                 }
-            }
-
-        /** The folder's entries as read so far, unsorted. */
-        private fun read(
-            provider: FileSystemProvider,
-            dir: FsPath,
-        ): Flow<Listing> =
-            flow {
-                var entries = emptyList<Entry>()
-                var failed = false
-                // The provider ends its flow after an error, so nothing arrives once `failed` is set.
-                provider.list(dir).collect { batch ->
-                    when (batch) {
-                        is FsResult.Ok -> {
-                            entries = entries + batch.value.filterNot { InternalEntries.isInternal(it.name) }
-                            emit(Listing(entries, complete = false))
-                        }
-
-                        is FsResult.Err -> {
-                            failed = true
-                            emit(Listing(entries, complete = true, error = batch.error))
-                        }
-                    }
-                }
-                if (!failed) emit(Listing(entries, complete = true))
             }
 
         private enum class Signal { Changed, JobFinished }

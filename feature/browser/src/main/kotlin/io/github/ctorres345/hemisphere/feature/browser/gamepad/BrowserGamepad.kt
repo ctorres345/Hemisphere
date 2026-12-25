@@ -14,7 +14,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 
 /**
  * Does what the gamepad's buttons ask of the Browser ([commandFor]) while it is the screen in front.
- * [listsCovered] is true while the Places drawer lies over the rows.
+ * [listsCovered] is true while Places, as the drawer or a tapped rail, lies over the rows.
  */
 @Composable
 internal fun BrowserGamepad(

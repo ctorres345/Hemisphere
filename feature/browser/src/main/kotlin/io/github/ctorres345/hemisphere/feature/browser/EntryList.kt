@@ -33,6 +33,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +99,13 @@ internal fun EntryList(
     }
     val keys = remember(tab.listing.entries) { rowKeys(tab.listing.entries) }
     val focus = remember { FocusRequester() }
-    RestoreAnchor(tab, keys, listState, focus)
+    // Read once: the place is where this list starts, and it moves on from there.
+    val lostPlace = remember { cursor.lostPlace?.takeIf { it.folder == tab.folder }?.anchor }
+    val start = lostPlace ?: tab.anchor
+    RestoreAnchor(tab, start, keys, listState) {
+        // The pane may not be the one in use when its card comes back.
+        if (lostPlace == null || cursor.contentFocused) focus.requestFocus()
+    }
     ScrollToTopOnNewSort(tab.listing.sort, listState)
     KeepPressedRowInView(tab, keys, listState)
     val revealedIndex =
@@ -119,7 +126,7 @@ internal fun EntryList(
         }
     }
     val callbacks = rememberRowCallbacks(tab, keys, listState, cursor, onIntent)
-    val shownRow = revealed ?: tab.anchor?.focusedRow
+    val shownRow = revealed ?: start?.focusedRow
     val shownFocus = remember(shownRow, focus) { RowFocus(focus) { it == shownRow } }
     val targetFocus = remember(cursor, target) { RowFocus(target) { it == cursor.target } }
     LazyColumn(
@@ -172,17 +179,19 @@ private fun rememberRowCallbacks(
 }
 
 /**
- * Scrolls to the open folder's anchor once its first visible row is listed; then, on a gamepad or a
- * keyboard, focuses the row opened.
+ * Scrolls to [anchor] once its first visible row is listed; then, on a gamepad or a keyboard, focuses its row,
+ * the one opened, through [focusRow].
  */
 @Composable
 private fun RestoreAnchor(
     tab: TabState,
+    anchor: ScrollAnchor?,
     keys: List<String>,
     listState: LazyListState,
-    focusAnchor: FocusRequester,
+    focusRow: () -> Unit,
 ) {
-    val anchor = tab.anchor ?: return
+    if (anchor == null) return
+    val currentFocusRow by rememberUpdatedState(focusRow)
     val inputMode = LocalInputMode.current
     // Saveable, so a rotation or process death keeps where the user scrolled since, instead of jumping back.
     var restored by rememberSaveable { mutableStateOf(false) }
@@ -196,7 +205,7 @@ private fun RestoreAnchor(
         val focused = keys.indexOf(anchor.focusedRow) // -1 when the row left the listing: no row to focus
         val visible = listState.layoutInfo.visibleItemsInfo
         if (inputMode.showsFocus && focused >= 0 && visible.any { it.index == focused + offset }) {
-            focusAnchor.requestFocus()
+            currentFocusRow()
         }
     }
 }
@@ -220,7 +229,7 @@ internal class ListPosition {
 }
 
 /** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
-private fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+internal fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
     // The first visible entry row; the error row above the entries is not one.
     val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
     return ScrollAnchor(

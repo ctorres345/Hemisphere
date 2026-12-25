@@ -4,11 +4,9 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,10 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -28,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -41,11 +39,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocus
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -60,12 +58,14 @@ import io.github.ctorres345.hemisphere.feature.browser.open.OpenInOtherApp
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
+import io.github.ctorres345.hemisphere.feature.browser.places.PlaceChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesUi
+import io.github.ctorres345.hemisphere.feature.browser.places.RailActions
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogHost
-import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
@@ -113,53 +113,81 @@ fun BrowserScreen(
     val singleSelection =
         remember(tab?.listing, tab?.selection, dual) { tab?.takeIf { !dual && it.selecting }?.selectionSummary() }
     val snackbars = remember { SnackbarHostState() }
+    var messageHeight by remember { mutableIntStateOf(0) }
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
     val activePane = placesUi.panes.getValue(paneId)
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
-    BrowserGamepad(state, placesUi.panes, listsCovered = !dual && placesUi.drawerOpen, onIntent = onIntent)
-    val onPlacesShown = { onIntent(BrowserIntent.PlacesShown) }
+    BrowserGamepad(
+        state,
+        placesUi.panes,
+        listsCovered = placesUi.drawerOpen || placesUi.railTapped,
+        onIntent = onIntent,
+    )
     val volume = tab?.folder?.volume
     Box(modifier.fillMaxSize().returnFocus(dual || !placesUi.drawerOpen, activePane::takeBackFocus)) {
         Scaffold(
             // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
             contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = {
-                val name = tab?.folder?.let(state::nameOf)
-                if (singleSelection != null) {
-                    SelectionTopBar(singleSelection, name, onPaneIntent)
-                } else {
-                    val onOpenPlaces = {
-                        placesUi.drawerOpen = true
-                        onPlacesShown()
-                    }
-                    BrowserTopBar(
-                        name = name,
-                        dual = dual,
-                        places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
-                        actions = { TopBarActions(tab, dual, onPaneIntent) { onIntent(BrowserIntent.ToggleLayout) } },
-                    )
-                }
+            topBar = { ScreenTopBar(state, placesUi, singleSelection, onPaneIntent, onIntent) },
+            snackbarHost = {
+                HemisphereSnackbarHost(
+                    snackbars,
+                    Modifier.onSizeChanged { messageHeight = it.height }.leavesUpTo(activePane.focus),
+                )
             },
-            snackbarHost = { HemisphereSnackbarHost(snackbars, Modifier.leavesUpTo(activePane.focus)) },
             bottomBar = {
                 if (tab != null) BrowserBottomBar(state, tab, singleSelection, onPaneIntent, onIntent)
             },
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-                if (dual) {
-                    val overPanes = Modifier.zIndex(1f)
-                    PlacesRail(state.places, volume, onChoice, onExpanded = onPlacesShown, modifier = overPanes)
-                }
-                val besideRail = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
-                Panes(state, onIntent, placesUi.panes, besideRail)
+                RailAndPanes(state, placesUi, onChoice, messageHeight, onIntent)
             }
         }
         if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
         NameDialogHost(state, onIntent)
         DeleteDialogHost(state.deleting, onIntent)
     }
+}
+
+/** The panes, beside the Places rail in Dual. On a gamepad they end above a message [messageHeight] pixels high. */
+@Composable
+private fun RailAndPanes(
+    state: BrowserUiState,
+    placesUi: PlacesUi,
+    onChoice: (PlaceChoice) -> Unit,
+    messageHeight: Int,
+    onIntent: (BrowserIntent) -> Unit,
+) {
+    val dual = state.shell.layout == PaneLayout.Dual
+    val activePane = placesUi.panes.getValue(state.shell.activePane)
+    if (dual) {
+        val actions =
+            remember(onChoice, onIntent, activePane) {
+                RailActions(
+                    onChoice = onChoice,
+                    onExpanded = { onIntent(BrowserIntent.PlacesShown) },
+                    onLeave = activePane::takeBackFocus,
+                )
+            }
+        PlacesRail(
+            ui = placesUi,
+            places = state.places,
+            current =
+                state.panes[state.shell.activePane]
+                    ?.tab
+                    ?.folder
+                    ?.volume,
+            actions = actions,
+            modifier = Modifier.zIndex(1f),
+        )
+    }
+    val besideRail = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
+    // A row behind the message would hide the focus, and the D-pad finds Undo only below the row.
+    val covered = if (LocalInputMode.current.showsFocus) messageHeight else 0
+    val aboveMessage = Modifier.padding(bottom = with(LocalDensity.current) { covered.toDp() })
+    Panes(state, onIntent, placesUi.panes, besideRail.then(aboveMessage))
 }
 
 /** Tells the ViewModel the window's width and orientation, on start and whenever they change. */
@@ -275,14 +303,7 @@ internal fun ErrorMessage(
             textAlign = TextAlign.Center,
         )
         if (error.canRetry()) {
-            // The prototype's plain .btn: outlined in border.strong, row radius.
-            OutlinedButton(
-                onClick = onRetry,
-                shape = HemisphereShapes.row,
-                border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textPrimary),
-                contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-            ) { Text(stringResource(R.string.browser_retry)) }
+            OutlineButton(stringResource(R.string.browser_retry), onRetry)
         }
     }
 }
