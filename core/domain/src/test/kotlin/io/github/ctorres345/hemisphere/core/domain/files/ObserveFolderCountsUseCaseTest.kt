@@ -94,6 +94,29 @@ class ObserveFolderCountsUseCaseTest {
         }
 
     @Test
+    fun `a folder still on screen is not read from the start again when others scroll in`() =
+        counting {
+            val slow = provider.stallNext(FsCall.ChildNames)
+            show(roms)
+            show(saves, roms)
+            assertEquals(emptyList<FolderCount>(), seen)
+
+            slow.release()
+            advanceUntilIdle()
+            assertEquals(listOf(FolderCount(roms, 3), FolderCount(saves, 0)), seen)
+        }
+
+    @Test
+    fun `coming back to the app reads a half-read folder from the start`() =
+        counting {
+            provider.stallNext(FsCall.ChildNames)
+            show(roms)
+            resumed.emit(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(FolderCount(roms, 3)), seen)
+        }
+
+    @Test
     fun `a job that ends counts again only the folder it touched`() =
         counting {
             show(roms, saves)

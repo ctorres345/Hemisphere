@@ -8,16 +8,20 @@ import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobState
+import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.selects.select
 import javax.inject.Inject
 
 /** How many items [folder] holds, without the app's own; null when that cannot be read. */
@@ -44,49 +48,87 @@ class ObserveFolderCountsUseCase
         operator fun invoke(
             shown: Flow<List<FsPath>>,
             resumed: Flow<Unit> = emptyFlow(),
-        ): Flow<FolderCount> = flow { emitAll(counts(shown, resumed)) }.flowOn(defaultDispatcher)
+        ): Flow<FolderCount> = flow { emitCounts(shown, resumed) }.flowOn(defaultDispatcher)
 
-        @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
-        private fun counts(
+        /**
+         * One folder is read at a time. That reading goes on while events come and go, and stops only when its folder
+         * leaves the screen or may have changed, so scrolling past a huge folder does not read it from the start again.
+         */
+        private suspend fun FlowCollector<FolderCount>.emitCounts(
             shown: Flow<List<FsPath>>,
             resumed: Flow<Unit>,
-        ): Flow<FolderCount> {
-            var onScreen = emptyList<FsPath>()
-            val counted = HashMap<EntryKey, FsPath>()
+        ) = coroutineScope {
             val events =
                 merge(
                     shown.map { Event.Shown(it) },
                     resumed.map { Event.Resumed },
                     jobs.observeJustFinished().map { Event.JobsFinished(it) },
-                )
-            return events.transformLatest { event ->
-                // Runs before the first suspension, so a newer event never skips it.
-                when (event) {
-                    is Event.Shown -> onScreen = event.folders
-                    is Event.JobsFinished -> counted.values.removeAll { dir -> event.jobs.any { it.touches(dir) } }
-                    Event.Resumed -> counted.clear()
-                }
-                for (dir in onScreen) {
-                    if (dir.key in counted) continue
-                    emit(FolderCount(dir, count(dir)))
-                    counted[dir.key] = dir
+                ).produceIn(this)
+            val folders = Folders()
+            var reading: Reading? = null
+            while (true) {
+                reading = reading ?: folders.next()?.let { Reading(it, async { FolderCount(it, count(it)) }) }
+                select {
+                    events.onReceive { event ->
+                        val current = reading
+                        if (!folders.keepsReading(current?.dir, event)) {
+                            current?.count?.cancel()
+                            reading = null
+                        }
+                    }
+                    reading?.count?.onAwait { count ->
+                        folders.counted(count.folder)
+                        reading = null
+                        emit(count)
+                    }
                 }
             }
         }
 
         private suspend fun count(dir: FsPath): Int? =
-            when (val provider = volumes.providerFor(dir.volume)) {
-                is FsResult.Err -> {
-                    null
-                }
+            when (val names = volumes.providerFor(dir.volume).andThen { it.childNames(dir) }) {
+                is FsResult.Err -> null
+                is FsResult.Ok -> names.value.count { !InternalEntries.isInternal(it) }
+            }
 
-                is FsResult.Ok -> {
-                    when (val names = provider.value.childNames(dir)) {
-                        is FsResult.Err -> null
-                        is FsResult.Ok -> names.value.count { !InternalEntries.isInternal(it) }
+        private class Reading(
+            val dir: FsPath,
+            val count: Deferred<FolderCount>,
+        )
+
+        /** Which folders are on screen, and which of all seen so far are counted. */
+        private class Folders {
+            private var onScreen = emptyList<FsPath>()
+            private val counted = HashMap<EntryKey, FsPath>()
+
+            fun next(): FsPath? = onScreen.firstOrNull { it.key !in counted }
+
+            fun counted(dir: FsPath) {
+                counted[dir.key] = dir
+            }
+
+            /** Takes in [event]. False when the folder being [read] is gone from the screen or may have changed. */
+            fun keepsReading(
+                read: FsPath?,
+                event: Event,
+            ): Boolean =
+                when (event) {
+                    is Event.Shown -> {
+                        onScreen = event.folders
+                        onScreen.any { it.key == read?.key }
+                    }
+
+                    is Event.JobsFinished -> {
+                        counted.values.removeAll { dir -> event.jobs.any { it.touches(dir) } }
+                        read == null || event.jobs.none { it.touches(read) }
+                    }
+
+                    Event.Resumed -> {
+                        counted.clear()
+                        false
                     }
                 }
-            }
+        }
 
         private sealed interface Event {
             data class Shown(

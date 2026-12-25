@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderCountsUseCase
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
@@ -21,14 +22,11 @@ internal class PaneCounts(
         pane: PaneId,
         intent: PaneIntent.FoldersShown,
     ) {
-        val lock = state().panes[pane]?.tab?.lock ?: return
+        val tab = state().panes[pane]?.tab ?: return
         val folders =
             intent.folders
-                .filterNot {
-                    lock.isChildLocked(
-                        it.name,
-                    )
-                }.map { intent.from.child(it.name, it.ref) }
+                .filterNot(tab::isLocked)
+                .map { intent.from.child(it.name, it.ref) }
         shown.getValue(pane).value = Shown(intent.from, folders)
     }
 

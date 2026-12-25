@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -44,7 +45,8 @@ internal class HeaderFocus(
 }
 
 /** What a header says: the open folder and those above it, and how many [items] it holds, null while not known. */
-internal class HeaderInfo(
+@Immutable // so the header is not drawn again each time a folder row gets its count
+internal data class HeaderInfo(
     val crumbs: List<Crumb>,
     val storage: Volume.Kind?,
     val items: Int?,

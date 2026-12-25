@@ -2,7 +2,6 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +68,6 @@ internal data class PlaceRowStyle(
     val icon: Dp,
     val expanded: Boolean = true,
     val onExpand: () -> Unit = {},
-    @StringRes val expandLabel: Int? = R.string.places_expand,
 )
 
 /**
@@ -129,11 +127,14 @@ internal fun SingleLayoutRow(
     style: PlaceRowStyle,
     onChoice: (PlaceChoice) -> Unit,
 ) {
-    val switch = { onChoice(PlaceChoice.SingleLayout) }
     PlaceRow(
-        PlaceItem(R.drawable.ic_layout_single, stringResource(R.string.browser_switch_to_single)),
-        style.copy(onExpand = switch, expandLabel = null),
-        onClick = switch,
+        PlaceItem(
+            icon = R.drawable.ic_layout_single,
+            label = stringResource(R.string.browser_switch_to_single),
+            actsWhenNarrow = true,
+        ),
+        style,
+        onClick = { onChoice(PlaceChoice.SingleLayout) },
     )
 }
 
@@ -147,11 +148,13 @@ internal fun SettingsRow(
     })
 }
 
+/** [actsWhenNarrow] is for a row whose tap does its action even on a rail that shows no names. */
 private data class PlaceItem(
     @DrawableRes val icon: Int,
     val label: String,
     val meta: String? = null,
     val shownInActivePane: Boolean = false,
+    val actsWhenNarrow: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,6 +165,7 @@ private fun PlaceRow(
     onClick: () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
+    val expandsFirst = !style.expanded && !item.actsWhenNarrow
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
         Row(
             modifier =
@@ -171,9 +175,9 @@ private fun PlaceRow(
                     .clip(HemisphereShapes.row)
                     .then(if (item.shownInActivePane) Modifier.background(colors.accent.tint) else Modifier)
                     .clickable(
-                        onClickLabel = style.expandLabel?.takeIf { !style.expanded }?.let { stringResource(it) },
+                        onClickLabel = if (expandsFirst) stringResource(R.string.places_expand) else null,
                         role = Role.Button,
-                        onClick = if (style.expanded) onClick else style.onExpand,
+                        onClick = if (expandsFirst) style.onExpand else onClick,
                     ).semantics(mergeDescendants = true) { if (item.shownInActivePane) selected = true }
                     .heightIn(min = style.height)
                     .padding(horizontal = HemisphereSpacing.m),

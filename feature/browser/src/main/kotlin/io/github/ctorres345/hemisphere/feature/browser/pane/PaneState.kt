@@ -65,6 +65,12 @@ data class TabState(
     /** The open folder has nothing to show yet. */
     val isLoading: Boolean get() = !listing.complete && listing.entries.isEmpty() && !lock.locked
 
+    /** How many items the open folder holds; null while that is not known, as with a private or half-read one. */
+    val itemCount: Int? get() =
+        listing.entries.size.takeIf {
+            listing.complete && listing.error == null && !lock.locked
+        }
+
     val canGoBack: Boolean get() = backStack.size > 1
 
     companion object {

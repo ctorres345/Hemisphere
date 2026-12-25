@@ -233,9 +233,8 @@ private fun PathRow(
     ) {
         SteppedDownText(enabled = !look.active) {
             if (look.dual) {
-                val items = tab.listing.run { entries.size.takeIf { complete && error == null && !tab.lock.locked } }
                 FolderHeader(
-                    HeaderInfo(crumbs, look.volume?.kind, items),
+                    HeaderInfo(crumbs, look.volume?.kind, tab.itemCount),
                     onOpenCrumb,
                     onPathCopied,
                     focus,
