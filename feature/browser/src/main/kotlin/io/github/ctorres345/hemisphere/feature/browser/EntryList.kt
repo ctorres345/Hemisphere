@@ -423,7 +423,7 @@ private fun RowMeta(
         maxLines = 1,
         modifier =
             if (isFolder) {
-                // TalkBack skips a node with no width, as an empty text has.
+                // Compose leaves a node with no width, such as an empty text, out of what TalkBack reads.
                 Modifier.widthIn(min = HemisphereSpacing.xs).semantics { contentDescription = folderLabel }
             } else {
                 Modifier
