@@ -1,6 +1,5 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +47,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -60,13 +59,11 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
 import io.github.ctorres345.hemisphere.core.model.Entry
-import io.github.ctorres345.hemisphere.feature.browser.BUTTON_PADDING
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
-import io.github.ctorres345.hemisphere.feature.browser.CompactButtons
 import io.github.ctorres345.hemisphere.feature.browser.FilledButton
+import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
-import io.github.ctorres345.hemisphere.feature.browser.buttonModifier
 
 /** Shows the rename or new folder dialog while one is open. */
 @Composable
@@ -124,7 +121,7 @@ private fun NameDialogContent(
             modifier = Modifier.align(Alignment.End),
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
         ) {
-            CancelButton(onClick = { onIntent(NameIntent.Dismiss) })
+            OutlineButton(stringResource(R.string.name_cancel), { onIntent(NameIntent.Dismiss) })
             FilledButton(
                 text = stringResource(if (renames) R.string.action_rename else R.string.name_create),
                 onClick = { onIntent(NameIntent.Confirm) },
@@ -183,7 +180,7 @@ private fun NameField(
         singleLine = true,
         textStyle = HemisphereTheme.typography.body,
         shape = HemisphereShapes.row,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardOptions = NAME_KEYBOARD,
         keyboardActions = KeyboardActions(onDone = { onIntent(NameIntent.Confirm) }),
         modifier =
             modifier
@@ -204,6 +201,14 @@ private fun NameField(
     )
 }
 
+/** A name is saved as typed: with autocorrect on, Enter would first swap the word for the keyboard's own guess. */
+internal val NAME_KEYBOARD =
+    KeyboardOptions(
+        capitalization = KeyboardCapitalization.None,
+        autoCorrectEnabled = false,
+        imeAction = ImeAction.Done,
+    )
+
 /** Restores the field after a rotation; [initial] when the saved text is of another dialog, gone with the process. */
 private fun saverOr(initial: TextFieldValue): Saver<TextFieldValue, Any> =
     Saver(
@@ -216,17 +221,4 @@ private fun TextFieldValue.withoutLineBreaks() = copy(text = text.replace('\n', 
 private fun NameDialog.lengthWithoutExtension(): Int {
     val dot = if (entry?.kind == Entry.Kind.File) name.lastIndexOf('.') else -1
     return if (dot > 0) dot else name.length
-}
-
-@Composable
-private fun CancelButton(onClick: () -> Unit) {
-    CompactButtons {
-        OutlinedButton(
-            onClick = onClick,
-            shape = HemisphereShapes.row,
-            border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-            contentPadding = BUTTON_PADDING,
-            modifier = buttonModifier,
-        ) { Text(stringResource(R.string.name_cancel), color = HemisphereTheme.colors.textPrimary) }
-    }
 }

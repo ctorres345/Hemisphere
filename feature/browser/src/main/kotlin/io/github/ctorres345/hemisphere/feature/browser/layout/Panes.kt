@@ -123,7 +123,12 @@ private fun RowScope.Pane(
 ) {
     val onPaneIntent: (PaneIntent) -> Unit = remember(id, onIntent) { { onIntent(BrowserIntent.Pane(id, it)) } }
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
-    SideEffect { if (!look.active || tab.isDoneWithoutRows) handle.position.cursor.opening = null }
+    SideEffect {
+        val cursor = handle.position.cursor
+        if (!look.active || tab.isDoneWithoutRows) cursor.opening = null
+        // Opening that folder again starts anew.
+        if (cursor.lostPlace?.folder != tab.folder) cursor.lostPlace = null
+    }
     // Named by the side it is drawn on: RTL mirrors the row, so the left pane shows on the right.
     val onLeft = (id == PaneId.Left) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
     val name = stringResource(if (onLeft) R.string.browser_pane_left else R.string.browser_pane_right)

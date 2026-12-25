@@ -611,6 +611,81 @@ class VolumeRepositoryTest {
             assertEquals(Volume.Access.NeedsGrant, volume.access)
             assertEquals("Music", volume.label)
             assertEquals(FsPath.root(PrimaryVolume), repo.homeFolder())
+            assertEquals(FsResult.Err(FsError.VolumeUnavailable), repo.providerFor(id))
+        }
+
+    @Test
+    fun `a granted folder that is gone from a card still in asks for access`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val source = FakeSource()
+            val probe = FakeProbe()
+            val grants = Grants(saf, TestStorageAccess(StorageAccessState.Denied))
+            val repo = device(source, probe, store, grants = grants)
+            val mounted = card("1234-ABCD")
+            probe.unreadable += mounted.path!!
+            source.volumes.value = listOf(mounted)
+            val uri = tree("1234-ABCD:Music")
+            saf.persisted += uri
+            saf.gone += uri
+            store.saveGrant(VolumeId(uri), TreeGrant(uri))
+            val found = mutableListOf<FsResult<FileSystemProvider>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                repo.observeVolumes().collect { found += repo.providerFor(VolumeId(uri)) }
+            }
+            assertEquals(FsResult.Err(FsError.VolumeUnavailable), found.last())
+
+            testScheduler.advanceTimeBy(5_000)
+
+            assertEquals(FsResult.Err(FsError.AccessDenied), found.last())
+        }
+
+    @Test
+    fun `a granted folder that Android still finds for a moment after its card is out goes too`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val source = FakeSource()
+            val probe = FakeProbe()
+            val grants = Grants(saf, TestStorageAccess(StorageAccessState.Denied))
+            val repo = device(source, probe, store, grants = grants)
+            val mounted = card("1234-ABCD")
+            probe.unreadable += mounted.path!!
+            source.volumes.value = listOf(mounted)
+            val uri = tree("1234-ABCD:Music")
+            saf.persisted += uri
+            store.saveGrant(VolumeId(uri), TreeGrant(uri))
+            assertTrue(repo.providerFor(VolumeId(uri)) is FsResult.Ok)
+
+            source.volumes.value = emptyList()
+            saf.gone += uri
+            testScheduler.advanceTimeBy(5_000)
+
+            assertEquals(FsResult.Err(FsError.VolumeUnavailable), repo.providerFor(VolumeId(uri)))
+        }
+
+    @Test
+    fun `a granted folder that Android's storage provider serves only a moment after its card is in is found`() =
+        runTest {
+            val store = TestVolumeStore()
+            val saf = FakeSaf()
+            val source = FakeSource()
+            val probe = FakeProbe()
+            val grants = Grants(saf, TestStorageAccess(StorageAccessState.Denied))
+            val repo = device(source, probe, store, grants = grants)
+            val mounted = card("1234-ABCD")
+            probe.unreadable += mounted.path!!
+            val uri = tree("1234-ABCD:Music")
+            saf.persisted += uri
+            saf.gone += uri
+            store.saveGrant(VolumeId(uri), TreeGrant(uri))
+
+            source.volumes.value = listOf(mounted)
+            saf.gone -= uri
+            testScheduler.advanceTimeBy(5_000)
+
+            assertTrue(repo.providerFor(VolumeId(uri)) is FsResult.Ok)
         }
 
     @Test

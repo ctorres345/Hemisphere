@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -157,4 +158,9 @@ abstract class GamepadScreenFixture : BrowserViewModelFixture() {
     private companion object {
         const val REFRESHED_AFTER_MS = 1_000L
     }
+
+    protected fun paneCalled(pane: PaneId) =
+        SemanticsMatcher("is the ${pane.name} pane") {
+            it.config.getOrElseNullable(SemanticsProperties.PaneTitle) { null }?.startsWith(pane.name) == true
+        }
 }
