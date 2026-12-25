@@ -21,8 +21,7 @@ SPEC = REPO / "docs" / "design-system.md"
 COMBINATIONS = len(cc.THEMES) * len(cc.ACCENTS)
 # accent.tint is accent.fill mixed into surface.raised at this share (docs/design-system.md section 5).
 TINT_SHARE = {"light": 0.12, "dark": 0.18, "amoled": 0.20}
-# fileType.*.tile is its icon color mixed into surface.raised at this share.
-TILE_SHARE = 0.15
+ICON_SHARE_IN_FILE_TYPE_TILE = 0.15
 
 
 def run(tokens: Path) -> tuple[int, str]:
@@ -91,7 +90,7 @@ class RealTokens(unittest.TestCase):
             for name in cc.FILE_TYPES:
                 icon, tile = colors[f"fileType.{name}.icon"], colors[f"fileType.{name}.tile"]
                 for i in (1, 3, 5):
-                    expected = int(icon[i : i + 2], 16) * TILE_SHARE + int(raised[i : i + 2], 16) * (1 - TILE_SHARE)
+                    expected = int(icon[i : i + 2], 16) * ICON_SHARE_IN_FILE_TYPE_TILE + int(raised[i : i + 2], 16) * (1 - ICON_SHARE_IN_FILE_TYPE_TILE)
                     self.assertLessEqual(abs(int(tile[i : i + 2], 16) - expected), 1, f"{theme} {name} tile")
 
 

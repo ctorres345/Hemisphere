@@ -81,7 +81,6 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.secondaryClick
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.sort.ScrollToTopOnNewSort
-import kotlin.time.Duration
 
 /**
  * The open folder's rows. Opening a folder hands the pane the anchor of the folder being left; when the
