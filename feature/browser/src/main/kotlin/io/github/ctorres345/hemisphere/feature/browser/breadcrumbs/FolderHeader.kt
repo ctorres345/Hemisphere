@@ -45,7 +45,7 @@ internal class HeaderFocus(
 }
 
 /** What a header says: the open folder and those above it, and how many [items] it holds, null while not known. */
-@Immutable // Compose takes a class that holds a List as always changed, unless it is marked
+@Immutable // Compose compares a class that holds a List by instance, unless it is marked: then by equals
 internal data class HeaderInfo(
     val crumbs: List<Crumb>,
     val storage: Volume.Kind?,
