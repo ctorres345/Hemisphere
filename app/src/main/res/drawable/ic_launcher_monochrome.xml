@@ -1,27 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The same drawing as ic_launcher_foreground for themed icons: the launcher tints it with one color and
-     keeps the alpha, so the halves are at half strength and the cat stands out. -->
+     keeps the alpha, so the lists are at 60% and the sun stands out. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Upper half. -->
-    <path
-        android:fillAlpha="0.5"
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M24.5 52.3C24.5 36.01 37.71 22.8 54 22.8C70.29 22.8 83.5 36.01 83.5 52.3H78.49Q78.5 51.9 78.5 51.5Q78.5 43.16 72.63 37.4Q66.61 31.5 57.5 31.5Q48.54 31.5 42.53 37.62Q42.38 37.78 42.23 37.94Q40.07 37.72 37.92 38.04L34.85 35.77Q33 34.44 31.3 35.18Q29.58 35.93 29.32 38.21Q29.31 38.25 29.31 38.29L28.51 47.79Q28.5 47.89 28.5 48Q28.5 50.42 29.38 52.3Z" />
-    <!-- Lower half. -->
-    <path
-        android:fillAlpha="0.5"
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M24.5 55.7H32.24Q35.4 58 40.5 58Q45.6 58 48.76 55.7H63.67Q62.74 57.7 61.2 57.7Q58.55 57.7 56.81 59.34Q55 61.05 55 63.7Q55 66.45 57.04 68.26Q59.01 70 62 70Q69.12 70 73.89 64.52Q77.18 60.72 78.13 55.7H83.5C83.5 71.99 70.29 85.2 54 85.2C37.71 85.2 24.5 71.99 24.5 55.7Z" />
-    <!-- The cat's body and tail. -->
+    <!-- The sun. -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M49.58 35.68C51.96 34.59 54.64 34 57.5 34C68.5 34 76 42 76 51.5C76 60.5 70 67.5 62 67.5C59.2 67.5 57.5 65.8 57.5 63.7C57.5 61.6 59 60.2 61.2 60.2C64 60.2 66.2 57.5 67 53.2H50.53Q52 50.97 52 48Q52 47.92 51.99 47.83L51.19 38.33Q51.19 38.3 51.19 38.27Q50.96 36.34 49.58 35.68Z" />
-    <!-- The cat's head, with the closed eyes cut out. -->
+        android:pathData="M24 52A30 30 0 0 1 84 52A1 1 0 0 1 83 53H25A1 1 0 0 1 24 52Z" />
+    <!-- The two lists. -->
     <path
+        android:fillAlpha="0.6"
         android:fillColor="#FFFFFFFF"
-        android:pathData="M31 48 31.8 38.5Q31.9 37.65 32.3 37.48Q32.7 37.3 33.4 37.8L37.3 40.7Q40.5 40 43.7 40.7L47.6 37.8Q48.3 37.3 48.7 37.48Q49.1 37.65 49.2 38.5L50 48C50 53.1 46 55.5 40.5 55.5C35 55.5 31 53.1 31 48ZM35.8 47.2Q35.2 46.6 34.6 47.2Q34 47.8 34.6 48.4Q37.2 51 39.8 48.4Q40.4 47.8 39.8 47.2Q39.2 46.6 38.6 47.2Q37.2 48.6 35.8 47.2ZM42.4 47.2Q41.8 46.6 41.2 47.2Q40.6 47.8 41.2 48.4Q43.8 51 46.4 48.4Q47 47.8 46.4 47.2Q45.8 46.6 45.2 47.2Q43.8 48.6 42.4 47.2Z" />
+        android:pathData="M27.8 57H48.4a3.3 3.3 0 0 1 0 6.6H27.8a3.3 3.3 0 0 1 0 -6.6ZM59.6 57H80.2a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6ZM31.8 67.2H48.4a3.3 3.3 0 0 1 0 6.6H31.8a3.3 3.3 0 0 1 0 -6.6ZM59.6 67.2H76.2a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6ZM41.3 77.4H48.4a3.3 3.3 0 0 1 0 6.6H41.3a3.3 3.3 0 0 1 0 -6.6ZM59.6 77.4H66.7a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6Z" />
 </vector>
