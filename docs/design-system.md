@@ -570,17 +570,20 @@ add the device to this table once it is measured.
 
 ## 17. Launcher icon
 
-Two half-circles (the two panes) with Via the cat, the mascot, asleep on the line between them (HEM-24).
+Two halves of a world: a warm half sun on top, and two cool lists side by side below it, like the two panes
+(HEM-127). Cesar chose it over the first icon, a sleeping cat (HEM-24), because it fits the name and other file apps
+mostly use a folder. The prototype is version L4 "Day and night", colors "Dusk":
+https://claude.ai/artifact/9ufbvDBTuFLUhZBAVzo8S2
 
 | Part | Color |
 |---|---|
-| Background | `surface.canvas` Dark |
-| Upper half | blue `accent.fill` Dark |
-| Lower half | blue `accent.fill` Light |
-| Cat | `text.primary` Dark |
+| Background | gradient `#17475A` to `#0A1C2B` |
+| Sun | gradient `#FFDD6E` to `#EE4F45` |
+| Lists | `#7FD6D0` |
 
+- These colors belong to the icon only. They are not tokens, so no screen uses them.
 - The icon is the same in the light and dark system themes. The themed (monochrome) icon uses the same shapes in one
-  color, with the halves at 50% so the cat stands out.
+  color, with the lists at 60% so the sun stands out.
 - The drawing stays inside the 66dp safe zone of the 108dp canvas (`LauncherIconTest`).
 
 ---

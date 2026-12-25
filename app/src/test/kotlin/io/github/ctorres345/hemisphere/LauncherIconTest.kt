@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /** Draws the launcher icon's layers as Android does and checks what a launcher's mask and tint would do to them. */
@@ -38,12 +39,42 @@ class LauncherIconTest {
     }
 
     @Test
-    fun `the themed icon keeps the cat apart from the halves`() {
+    fun `the themed icon keeps the sun apart from the two lists`() {
         val layer = monochrome.draw()
-        assertEquals("cat", 255, layer.alphaAt(x = 62, y = 44))
-        assertEquals("upper half", 127, layer.alphaAt(x = 54, y = 27))
-        assertEquals("lower half", 127, layer.alphaAt(x = 54, y = 78))
-        assertEquals("line between the halves", 0, layer.alphaAt(x = 81, y = 54))
+        assertEquals("sun", 255, layer.alphaAt(x = 54, y = 40))
+        assertEquals("left list", 153, layer.alphaAt(x = 40, y = 60))
+        assertEquals("right list", 153, layer.alphaAt(x = 68, y = 60))
+        assertEquals("gap between the sun and the lists", 0, layer.alphaAt(x = 40, y = 55))
+        assertEquals("gap between the lists", 0, layer.alphaAt(x = 54, y = 60))
+    }
+
+    @Test
+    fun `the color layers show the sun, the two lists and the evening sky`() {
+        val foreground = icon.foreground.draw()
+        assertColor("top of the sun", 0xFFFED86D, foreground, x = 54, y = 26)
+        assertColor("bottom of the sun", 0xFFF8A05C, foreground, x = 54, y = 50)
+        assertColor("left list", 0xFF7FD6D0, foreground, x = 40, y = 60)
+        assertColor("right list", 0xFF7FD6D0, foreground, x = 68, y = 60)
+        assertEquals("gap between the sun and the lists", 0, foreground.alphaAt(x = 40, y = 55))
+        assertEquals("gap between the lists", 0, foreground.alphaAt(x = 54, y = 60))
+
+        val background = icon.background.draw()
+        assertColor("start of the sky", 0xFF17475A, background, x = 28, y = 22)
+        assertColor("end of the sky", 0xFF0A1C2B, background, x = 80, y = 88)
+    }
+
+    private fun assertColor(
+        part: String,
+        expected: Long,
+        layer: Bitmap,
+        x: Int,
+        y: Int,
+    ) {
+        val actual = layer[x * SCALE, y * SCALE]
+        val matches =
+            listOf<(Int) -> Int>(Color::alpha, Color::red, Color::green, Color::blue)
+                .all { channel -> abs(channel(actual) - channel(expected.toInt())) <= GRADIENT_ROUNDING }
+        assertTrue("The $part is ${Integer.toHexString(actual)}, not ${expected.toString(radix = 16)}", matches)
     }
 
     private fun Drawable.draw(): Bitmap =
@@ -72,6 +103,7 @@ class LauncherIconTest {
     private companion object {
         const val CANVAS_DP = 108
         const val SCALE = 4
+        const val GRADIENT_ROUNDING = 3
 
         /** Half of the 66dp circle that every launcher mask leaves whole. */
         const val SAFE_RADIUS_DP = 33.0
