@@ -83,6 +83,12 @@ internal fun rememberOnChoice(
                     exits.onOpenTrash()
                 }
 
+                PlaceChoice.SingleLayout -> {
+                    onIntent(BrowserIntent.ToggleLayout)
+                    // The rail goes away with the focus in it.
+                    ui.panes.getValue(pane).focusWhenListed = true
+                }
+
                 PlaceChoice.Settings -> {
                     exits.onOpenSettings()
                 }

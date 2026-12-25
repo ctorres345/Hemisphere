@@ -42,6 +42,13 @@
   },
   "radius": {
     "$type": "dimension",
+    "tile": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      },
+      "$description": "The tile behind a file's icon"
+    },
     "chip": {
       "$value": {
         "value": 4,
@@ -179,6 +186,34 @@
   },
   "size": {
     "$type": "dimension",
+    "fileTile": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      },
+      "$description": "The colored tile behind a row's file icon in touch mode."
+    },
+    "fileTileGamepad": {
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      },
+      "$description": "The same tile in gamepad rows."
+    },
+    "fileIcon": {
+      "$value": {
+        "value": 20,
+        "unit": "px"
+      },
+      "$description": "The file icon in its tile in touch mode."
+    },
+    "fileIconGamepad": {
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      },
+      "$description": "The same icon in gamepad rows."
+    },
     "appBar": {
       "$value": {
         "value": 56,

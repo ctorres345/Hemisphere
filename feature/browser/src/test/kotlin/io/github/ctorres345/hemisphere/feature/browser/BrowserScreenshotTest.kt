@@ -59,6 +59,10 @@ class BrowserScreenshotTest(
     @Test
     fun list() = capture("list", done(SAMPLE_ENTRIES))
 
+    /** One row of each file type, the icon's color on its tile. */
+    @Test
+    fun fileTypes() = capture("file-types", done(ONE_OF_EACH_TYPE))
+
     @Test
     fun empty() = capture("empty", done(emptyList()))
 
@@ -124,6 +128,20 @@ class BrowserScreenshotTest(
             Device.entries.flatMap { device -> ThemeStyle.entries.map { style -> arrayOf<Any>(device, style) } }
 
         private val ROOT = FsPath.root(VolumeId("v"))
+
+        private val ONE_OF_EACH_TYPE =
+            listOf(Entry("Screenshots", Entry.Kind.Folder)) +
+                listOf(
+                    "beach.jpg",
+                    "trailer.mp4",
+                    "theme.flac",
+                    "backup.7z",
+                    "emulator.apk",
+                    "Twin Hemispheres (USA).gba",
+                    "manual.pdf",
+                    "settings.json",
+                    "memory.sav",
+                ).map { Entry(it, Entry.Kind.File, size = 2_048_000) }
 
         private val SAMPLE_ENTRIES =
             listOf(

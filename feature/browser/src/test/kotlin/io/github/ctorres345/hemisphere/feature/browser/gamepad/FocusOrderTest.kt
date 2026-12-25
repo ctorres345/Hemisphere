@@ -34,12 +34,14 @@ class FocusOrderTest : GamepadScreenFixture() {
     fun `up from the first row is the path, and down comes back`() {
         show()
         row("Music").requestFocus()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        row("song.mp3").assertIsFocused()
 
         press(KeyEvent.KEYCODE_DPAD_UP)
         crumb("Test volume").assertIsFocused()
 
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        row("Music").assertIsFocused()
+        row("song.mp3").assertIsFocused()
     }
 
     @Test

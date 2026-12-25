@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.dropWhile
@@ -16,7 +17,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Reads the open folder of each pane on screen, and keeps it up to date while the screen shows.
+ * Reads the open folder of each pane on screen, has [counts] count the folders in it, and keeps both up to
+ * date while the screen shows.
  *
  * [STOP_GRACE] after the screen stops, every folder stops being watched, so a camera or a download that
  * writes into one costs no battery with nobody looking. The next start reads each shown folder once,
@@ -26,6 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class PaneListings(
     private val scope: CoroutineScope,
     private val observeFolder: ObserveFolderUseCase,
+    private val counts: PaneCounts,
     private val getFolderLock: GetFolderLockUseCase,
     private val state: () -> BrowserUiState,
     private val emit: (PaneId, PaneResult) -> Unit,
@@ -36,7 +39,7 @@ internal class PaneListings(
     private var collecting = true
     private var stopping: Job? = null
 
-    private val resumesForUnwatched =
+    private val resumes =
         MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private var openingResumeSeen = false
 
@@ -80,7 +83,7 @@ internal class PaneListings(
     fun onResumed(): Boolean {
         val cameBack = openingResumeSeen
         openingResumeSeen = true
-        if (cameBack) resumesForUnwatched.tryEmit(Unit)
+        if (cameBack) resumes.tryEmit(Unit)
         return cameBack
     }
 
@@ -107,7 +110,18 @@ internal class PaneListings(
         val quiet = keepRows && state().panes[pane]?.tab?.showsRowsUnder(lock) == true
         if (!quiet) emit(pane, PaneResult.ListingStarted(folder, lock))
         if (lock.locked) return
-        observeFolder(folder, resumesForUnwatched)
+        coroutineScope {
+            launch { counts.count(pane, folder, resumes) }
+            readFolder(pane, folder, quiet)
+        }
+    }
+
+    private suspend fun readFolder(
+        pane: PaneId,
+        folder: FsPath,
+        quiet: Boolean,
+    ) {
+        observeFolder(folder, resumes)
             .dropWhile { quiet && !it.complete }
             .collect { emit(pane, PaneResult.ListingChanged(folder, it)) }
     }

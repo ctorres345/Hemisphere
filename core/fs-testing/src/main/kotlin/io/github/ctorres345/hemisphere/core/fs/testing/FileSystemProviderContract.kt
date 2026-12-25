@@ -138,6 +138,25 @@ abstract class FileSystemProviderContract {
         }
 
     @Test
+    fun childNamesAreThoseOfTheFoldersOwnEntries() =
+        runTest {
+            val docs = makeFolder("docs")
+            write(root.child("a.txt"), "x")
+            write(docs.child("inside.txt"), "x")
+
+            assertEquals(listOf("a.txt", "docs"), provider.childNames(root).value().sorted())
+            assertEquals(listOf("inside.txt"), provider.childNames(docs).value())
+        }
+
+    @Test
+    fun childNamesHasTheErrorsOfList() =
+        runTest {
+            assertEquals(emptyList<String>(), provider.childNames(makeFolder("empty")).value())
+            assertError(FsError.NotFound, provider.childNames(root.child("missing")))
+            assertError(FsError.Unsupported, provider.childNames(write(root.child("file"), "x")))
+        }
+
+    @Test
     fun createDirectoryOnATakenNameIsAlreadyExistsWhateverTheTakerIs() =
         runTest {
             val taken = makeFolder("taken")

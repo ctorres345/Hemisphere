@@ -61,6 +61,7 @@ object HemisphereTheme {
 
 /** Corner radii from `tokens/base.json` (docs/design-system.md §7). */
 object HemisphereShapes {
+    val tile = RoundedCornerShape(ThemeTokens.radiusTile)
     val chip = RoundedCornerShape(ThemeTokens.radiusChip)
     val row = RoundedCornerShape(ThemeTokens.radiusRow)
     val sheet = RoundedCornerShape(ThemeTokens.radiusSheet)

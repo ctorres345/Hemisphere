@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,8 @@ internal sealed interface PlaceChoice {
 
     data object Trash : PlaceChoice
 
+    data object SingleLayout : PlaceChoice
+
     data object Settings : PlaceChoice
 }
 
@@ -66,6 +69,7 @@ internal data class PlaceRowStyle(
     val icon: Dp,
     val expanded: Boolean = true,
     val onExpand: () -> Unit = {},
+    @StringRes val expandLabel: Int? = R.string.places_expand,
 )
 
 /**
@@ -119,6 +123,20 @@ internal fun TrashRow(
     })
 }
 
+/** Switches to Single. Its icon says it all, so a tap acts at once on a narrow rail too. */
+@Composable
+internal fun SingleLayoutRow(
+    style: PlaceRowStyle,
+    onChoice: (PlaceChoice) -> Unit,
+) {
+    val switch = { onChoice(PlaceChoice.SingleLayout) }
+    PlaceRow(
+        PlaceItem(R.drawable.ic_layout_single, stringResource(R.string.browser_switch_to_single)),
+        style.copy(onExpand = switch, expandLabel = null),
+        onClick = switch,
+    )
+}
+
 @Composable
 internal fun SettingsRow(
     style: PlaceRowStyle,
@@ -153,7 +171,7 @@ private fun PlaceRow(
                     .clip(HemisphereShapes.row)
                     .then(if (item.shownInActivePane) Modifier.background(colors.accent.tint) else Modifier)
                     .clickable(
-                        onClickLabel = if (style.expanded) null else stringResource(R.string.places_expand),
+                        onClickLabel = style.expandLabel?.takeIf { !style.expanded }?.let { stringResource(it) },
                         role = Role.Button,
                         onClick = if (style.expanded) onClick else style.onExpand,
                     ).semantics(mergeDescendants = true) { if (item.shownInActivePane) selected = true }

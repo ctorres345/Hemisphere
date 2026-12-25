@@ -72,23 +72,13 @@ internal fun Breadcrumbs(
 ) {
     val unnamed = stringResource(R.string.breadcrumb_volume)
     val labels = crumbs.map { it.label ?: unnamed }
-    val copyPath = rememberCopyPath(labels, onPathCopied)
-    val currentCopyPath by rememberUpdatedState(copyPath)
-    val copyLabel = stringResource(R.string.breadcrumb_copy_path)
-    val path = stringResource(R.string.breadcrumb_path, labels.joinToString())
+    val actions = CrumbActions(onOpen, copyPath = rememberCopyPath(labels, onPathCopied))
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(LocalInputMode.current.crumbBarHeight)
-                .semantics {
-                    isTraversalGroup = true
-                    contentDescription = path
-                    onLongClick(copyLabel) {
-                        copyPath()
-                        true
-                    }
-                }.pointerInput(Unit) { detectTapGestures(onLongPress = { currentCopyPath() }) }
+                .copiesPath(labels, actions.copyPath)
                 .horizontalScroll(rememberScrollAtEnd(crumbs.last().folder))
                 .padding(horizontal = HemisphereSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
@@ -96,17 +86,36 @@ internal fun Breadcrumbs(
     ) {
         CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
             crumbs.forEachIndexed { index, crumb ->
-                if (index > 0) Separator()
-                CrumbButton(
-                    label = labels[index],
-                    enabled = crumb.enabled,
-                    current = index == crumbs.lastIndex,
-                    onClick = { onOpen(crumb.folder) },
-                    onLongClick = copyPath,
-                )
+                if (index > 0) CrumbSeparator()
+                CrumbButton(crumb, labels[index], current = index == crumbs.lastIndex, actions)
             }
         }
     }
+}
+
+/** What a crumb does: a tap opens its folder, a long-press copies the whole path. */
+internal class CrumbActions(
+    val onOpen: (FsPath) -> Unit,
+    val copyPath: () -> Unit,
+)
+
+/** Names the path to TalkBack, and does [copyPath] on a long-press anywhere here. */
+@Composable
+internal fun Modifier.copiesPath(
+    labels: List<String>,
+    copyPath: () -> Unit,
+): Modifier {
+    val currentCopyPath by rememberUpdatedState(copyPath)
+    val copyLabel = stringResource(R.string.breadcrumb_copy_path)
+    val path = stringResource(R.string.breadcrumb_path, labels.joinToString())
+    return semantics {
+        isTraversalGroup = true
+        contentDescription = path
+        onLongClick(copyLabel) {
+            copyPath()
+            true
+        }
+    }.pointerInput(Unit) { detectTapGestures(onLongPress = { currentCopyPath() }) }
 }
 
 /** The breadcrumb row's height in this mode: lower for a gamepad, which needs no touch target. */
@@ -114,7 +123,7 @@ internal val InputMode.crumbBarHeight: Dp
     get() = if (this == InputMode.Gamepad) HemisphereSizes.crumbBarGamepad else HemisphereRowHeight.default
 
 @Composable
-private fun rememberScrollAtEnd(folder: FsPath): ScrollState {
+internal fun rememberScrollAtEnd(folder: FsPath): ScrollState {
     // Compose's ScrollState cuts a start value past the end down to it in the first layout: no flash of the start.
     val scroll = remember(folder) { ScrollState(initial = Int.MAX_VALUE) }
     LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
@@ -122,7 +131,7 @@ private fun rememberScrollAtEnd(folder: FsPath): ScrollState {
 }
 
 @Composable
-private fun rememberCopyPath(
+internal fun rememberCopyPath(
     labels: List<String>,
     onCopied: () -> Unit,
 ): () -> Unit {
@@ -144,25 +153,25 @@ private fun rememberCopyPath(
 }
 
 @Composable
-private fun CrumbButton(
+internal fun CrumbButton(
+    crumb: Crumb,
     label: String,
-    enabled: Boolean,
     current: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    actions: CrumbActions,
+    modifier: Modifier = Modifier,
 ) {
     val colors = HemisphereTheme.colors
     val typography = HemisphereTheme.typography
     val currentState = stringResource(R.string.breadcrumb_current)
     val press =
-        if (enabled) {
+        if (crumb.enabled) {
             // Smaller than 48dp to look at, but Compose widens its touch area to that.
             Modifier.combinedClickable(
                 role = Role.Button,
                 onLongClickLabel = stringResource(R.string.breadcrumb_copy_path),
-                onLongClick = onLongClick,
+                onLongClick = actions.copyPath,
                 hapticFeedbackEnabled = false,
-                onClick = onClick,
+                onClick = { actions.onOpen(crumb.folder) },
             )
         } else {
             // Compose's disabled combinedClickable still consumes the press, so the row would miss its long-press.
@@ -177,14 +186,14 @@ private fun CrumbButton(
         fontWeight = if (current) typography.heading.fontWeight else null,
         color =
             when {
-                !enabled -> colors.textTertiary
+                !crumb.enabled -> colors.textTertiary
                 current -> colors.textPrimary
                 else -> colors.textSecondary
             },
         maxLines = 1,
         softWrap = false,
         modifier =
-            Modifier
+            modifier
                 .focusRing(shape = HemisphereShapes.chip)
                 .clip(HemisphereShapes.chip)
                 .then(press)
@@ -194,7 +203,7 @@ private fun CrumbButton(
 }
 
 @Composable
-private fun Separator() {
+internal fun CrumbSeparator() {
     Text(
         text = stringResource(R.string.breadcrumb_separator),
         style = HemisphereTheme.typography.meta,

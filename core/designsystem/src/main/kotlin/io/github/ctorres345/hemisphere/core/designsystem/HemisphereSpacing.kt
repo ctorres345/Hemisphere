@@ -75,6 +75,14 @@ object HemisphereSizes {
     /** The lock on a folder Android keeps private, where the item count would be (prototype `.lock`). */
     val lockIcon: Dp = ThemeTokens.sizeLockIcon
 
+    /** The tile behind a row's file icon in touch mode, and in gamepad rows. */
+    val fileTile: Dp = ThemeTokens.sizeFileTile
+    val fileTileGamepad: Dp = ThemeTokens.sizeFileTileGamepad
+
+    /** The file icon in its tile in touch mode, and in gamepad rows. */
+    val fileIcon: Dp = ThemeTokens.sizeFileIcon
+    val fileIconGamepad: Dp = ThemeTokens.sizeFileIconGamepad
+
     /** The breadcrumb row with a gamepad; in touch mode it is a full row high (prototype `.crumbs`). */
     val crumbBarGamepad: Dp = ThemeTokens.sizeCrumbBarGamepad
 

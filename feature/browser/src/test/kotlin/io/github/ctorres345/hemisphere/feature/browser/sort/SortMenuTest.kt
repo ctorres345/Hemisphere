@@ -60,7 +60,13 @@ class SortMenuTest {
             HemisphereTheme {
                 BrowserScreen(
                     state = BrowserUiState(panes = mapOf(PaneId.Left to PaneState(listOf(tab)))),
-                    onIntent = { if (it is BrowserIntent.Pane) intents += it.intent },
+                    onIntent = {
+                        if (it is BrowserIntent.Pane &&
+                            it.intent !is PaneIntent.FoldersShown
+                        ) {
+                            intents += it.intent
+                        }
+                    },
                 )
             }
         }

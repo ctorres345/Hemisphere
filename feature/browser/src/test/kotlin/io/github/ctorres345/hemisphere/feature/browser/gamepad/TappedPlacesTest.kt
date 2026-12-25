@@ -42,6 +42,7 @@ class TappedPlacesTest : GamepadScreenFixture() {
 
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.onNode(focusInPlaces).assertExists()
+            repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) } // past the layout switch, to Settings
             press(KeyEvent.KEYCODE_BUTTON_A)
             assertEquals(home, viewModel.tab.folder)
             if (compose.onAllNodes(expanded).fetchSemanticsNodes().isNotEmpty()) press(KeyEvent.KEYCODE_BUTTON_B)

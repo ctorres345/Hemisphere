@@ -120,7 +120,8 @@ class PlacesScreenTest {
     }
 
     private fun recordAndReduce(intent: BrowserIntent) {
-        intents += intent
+        // The list reports what is on screen by itself; these tests are about what the user does.
+        if ((intent as? BrowserIntent.Pane)?.intent !is PaneIntent.FoldersShown) intents += intent
         val result =
             when (intent) {
                 is BrowserIntent.Activate -> BrowserResult.Activated(intent.pane)
@@ -491,11 +492,32 @@ class PlacesScreenTest {
         clickableRow("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").requestFocus()
 
-        // Each pane has its breadcrumb, its sort button and its More button above the rows.
-        repeat(4) { press(Key.Tab) }
+        // At a storage's root each pane has its sort button and its More button above the rows.
+        repeat(3) { press(Key.Tab) }
         compose.onNodeWithText("Albums").assertIsFocused()
-        repeat(5) { press(Key.Tab) }
+        repeat(4) { press(Key.Tab) }
         compose.onNodeWithText("ROMs").assertIsFocused()
+    }
+
+    @Test
+    fun `one tap on the rail's layout switch goes to Single`() {
+        show(PaneLayout.Dual)
+
+        tap("Switch to Single")
+
+        assertEquals(listOf<BrowserIntent>(BrowserIntent.ToggleLayout), intents)
+    }
+
+    @Test
+    fun `switching to Single from the rail with a gamepad puts focus in the list`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithContentDescription("Switch to Single").requestFocus()
+
+        press(Key.DirectionCenter)
+        state = state.copy(shell = state.shell.copy(layout = PaneLayout.Single))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Albums").assertIsFocused()
     }
 
     @Test

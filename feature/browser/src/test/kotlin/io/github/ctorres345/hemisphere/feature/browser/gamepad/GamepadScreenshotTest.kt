@@ -65,8 +65,8 @@ class GamepadScreenshotTest(
     fun crumb() =
         capture(
             "focus_crumb_dual",
-            PlacesSamples.state(PaneLayout.Dual),
-        ) { compose.onNode(hasText("Internal storage")) }
+            PlacesSamples.nested(PaneLayout.Dual),
+        ) { button("Internal storage") }
 
     @Test
     fun selecting() = capture("selecting_dual", selecting(PlacesSamples.state(PaneLayout.Dual))) { button("Download") }

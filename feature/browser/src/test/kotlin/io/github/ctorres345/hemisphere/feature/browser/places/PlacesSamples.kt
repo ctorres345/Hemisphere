@@ -49,6 +49,15 @@ internal object PlacesSamples {
             ),
     )
 
+    /** The left pane two folders down, so its header has folders above the open one. */
+    fun nested(layout: PaneLayout): BrowserUiState {
+        val state = state(layout)
+        return state.copy(
+            panes =
+                state.panes + (PaneId.Left to pane(home.child("Download").child("ROMs"), "GBA", "PS1")),
+        )
+    }
+
     private fun pane(
         folder: FsPath,
         vararg folders: String,
@@ -56,6 +65,7 @@ internal object PlacesSamples {
         listOf(
             TabState(
                 backStack = listOf(folder),
+                counts = folders.withIndex().associate { (index, name) -> folder.child(name).key to 1 + index * 23 },
                 listing =
                     Listing(
                         folders.map { Entry(it, Entry.Kind.Folder) },

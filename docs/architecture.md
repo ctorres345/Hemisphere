@@ -143,6 +143,7 @@ data class Listing(val entries: List<Entry>, val complete: Boolean, val error: F
 interface FileSystemProvider {
     val capabilities: Capabilities  // idAddressed, move, randomAccess, resume, serverCopy, setTimes, watch, ...
     fun list(dir: FsPath): Flow<FsResult<List<Entry>>>             // raw batches; the flow ends when the folder is done
+    suspend fun childNames(dir: FsPath): FsResult<List<String>>   // names only, to count a folder's items; reads through list() by default
     suspend fun stat(path: FsPath): FsResult<Entry>
     suspend fun openRead(path: FsPath, offset: Long = 0): FsResult<Source>  // offset > 0 only if capabilities.resume
     suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource>    // only if capabilities.randomAccess; else use RandomAccessOpener

@@ -41,29 +41,7 @@ private fun reduceTab(
         }
 
         is PaneResult.ListingStarted -> {
-            when {
-                result.folder != tab.folder -> {
-                    tab
-                }
-
-                // Android keeps it private: nothing to read, so the listing is done and empty, and no row
-                // stays selected.
-                result.lock.locked -> {
-                    tab.copy(
-                        lock = result.lock,
-                        listing = Listing(emptyList(), complete = true),
-                        selection = emptySet(),
-                        selectionAnchor = null,
-                    )
-                }
-
-                // A retry keeps the rows already shown, so the list does not flash empty.
-                else -> {
-                    tab
-                        .copy(lock = result.lock, listing = tab.listing.copy(complete = false, error = null))
-                        .withoutLocked()
-                }
-            }
+            tab.startedOn(result)
         }
 
         is PaneResult.ListingChanged -> {
@@ -75,6 +53,10 @@ private fun reduceTab(
             }
         }
 
+        is PaneResult.Counted -> {
+            tab.counted(result)
+        }
+
         is PaneResult.Revealed -> {
             if (tab.reveal == result.name) tab.copy(reveal = null) else tab
         }
@@ -82,6 +64,38 @@ private fun reduceTab(
         is PaneResult.Selection -> {
             reduceSelection(tab, result.result)
         }
+    }
+
+/** The tab while its folder is read. A start for a folder already left is ignored. */
+private fun TabState.startedOn(start: PaneResult.ListingStarted): TabState =
+    when {
+        start.folder != folder -> {
+            this
+        }
+
+        // Android keeps it private: nothing to read, so the listing is done and empty, and no row
+        // stays selected.
+        start.lock.locked -> {
+            copy(
+                lock = start.lock,
+                listing = Listing(emptyList(), complete = true),
+                selection = emptySet(),
+                selectionAnchor = null,
+            )
+        }
+
+        // A retry keeps the rows already shown, so the list does not flash empty.
+        else -> {
+            copy(lock = start.lock, listing = listing.copy(complete = false, error = null)).withoutLocked()
+        }
+    }
+
+/** The tab with a folder's item count, or without it when it can no longer be read. A late one is ignored. */
+private fun TabState.counted(count: PaneResult.Counted): TabState =
+    when {
+        count.folder != folder -> this
+        count.items == null -> copy(counts = counts - count.child)
+        else -> copy(counts = counts + (count.child to count.items))
     }
 
 /** The tab without the folders on volumes that are gone. The open folder stays as it is, or home opens. */

@@ -50,9 +50,10 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /**
- * Places in Dual: a narrow rail of icons at the start of the screen (prototype `.rail`), with Settings
- * at the bottom. It expands to show the names over the panes, which keep their place, while a gamepad
- * or keyboard has focus in it, or after a tap on it. A tap outside, Back or a choice closes a tapped one.
+ * Places in Dual: a narrow rail of icons at the start of the screen (prototype `.rail`), with the
+ * switch to Single and Settings at the bottom. It expands to show the names over the panes, which keep their
+ * place, while a gamepad or keyboard has focus in it, or after a tap on it. A tap outside, Back or a choice
+ * closes a tapped one.
  *
  * A gamepad that takes over while a tapped one is open gets the focus in it, not in the rows it covers; Back then
  * calls [RailActions.onLeave].
@@ -172,6 +173,7 @@ private fun RailRows(
             VolumeRows(places, current, style, onChoice)
             TrashRow(style, onChoice)
         }
+        SingleLayoutRow(style, onChoice)
         SettingsRow(style, onChoice)
     }
 }

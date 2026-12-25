@@ -10,8 +10,9 @@ MiXplorer do, with a better UI and first-class support for Android gaming handhe
 **Prototype**: [`docs/prototype/index.html`](prototype/index.html) (HEM-3). Open it in a browser. It shows
 the key screens in light, dark and AMOLED, with touch and gamepad focus, and lists the values for each
 screen. Once approved, it is the visual spec for UI tickets (`prototype-fidelity`). Its surface, text,
-border, semantic and accent colors match the token files in [`tokens/`](../tokens/) (HEM-6). File-type
-colors and scrim alphas in it are still provisional.
+border, semantic, accent and file-type colors match the token files in [`tokens/`](../tokens/) (HEM-6). The scrim
+alphas in it are still provisional. Its Dual top bar, plain folder rows and pane headers are older than HEM-128:
+there sections 7, 9 and 13 win.
 
 **Tokens**: [`tokens/`](../tokens/) is the source of truth for every color, spacing, shape and type value
 in sections 5 to 7 (W3C Design Tokens format). Where this document and a token file differ, the token
@@ -46,7 +47,7 @@ Auto:  window width ≥ 600dp → Dual
 - Auto uses the Compose window size class.
 - Each device can pin a mode, separately for **portrait** and **landscape**.
 - The pin is stored per device, so one backup restores correctly on a phone and on a handheld.
-- A toolbar toggle switches the mode; on gamepad it's the Select button.
+- A toggle switches the mode, in the app bar in Single and in the rail, above Settings, in Dual; on gamepad it's the Select button.
 - In Dual, each pane has its own view mode, tabs, and back stack.
 - Settings, its licenses screen and Trash follow the layout pin too: their app bar is the Single or the Dual one
   by this same rule. The side margins of Settings and the licenses follow the window width alone.
@@ -207,7 +208,23 @@ or warning.
 
 ### File-type colors (icons only, muted, fixed in v1)
 
-folder · image · video · audio · archive · APK · ROM/ISO · document · code · other
+| Type | Light | Dark and AMOLED |
+|---|---|---|
+| folder | `#5B6B8C` | `#8D9CC0` |
+| image | `#2F7D6B` | `#6BBFA9` |
+| video | `#8A4FA0` | `#C08AD6` |
+| audio | `#A0522D` | `#E0956A` |
+| archive | `#8C6A1F` | `#D4B060` |
+| apk | `#4F7F2F` | `#93C46E` |
+| rom | `#B03A5B` | `#E58AA5` |
+| document | `#3D6FA3` | `#85AEDB` |
+| code | `#5A5F6B` | `#A3A8B3` |
+| other | `#6E7075` | `#898B90` |
+
+`rom` covers game and disc images (`.iso` too). The type comes from the end of the file's name.
+
+Each icon sits on a tile of its own color: 15% of it mixed into `surface.raised`. Icon on tile is ≥ 3:1 in every
+theme, and in the contrast matrix. The icons keep their colors in the inactive pane.
 
 ---
 
@@ -215,8 +232,8 @@ folder · image · video · audio · archive · APK · ROM/ISO · document · co
 
 | Token | Size | Weight | Use |
 |---|---|---|---|
-| `title` | 20sp | 500 | Screen and dialog titles |
-| `heading` | 16sp | 500 | Pane headers, section labels |
+| `title` | 20sp | 500 | Screen and dialog titles, the folder name in a Dual pane's header |
+| `heading` | 16sp | 500 | Section labels, empty states |
 | `body` | 14sp | 400 | File names |
 | `meta` | 12sp | 400 | Size, date, counts (tabular numbers), gamepad button hints |
 | `caption` | 11sp | 400 | Badges, section labels |
@@ -233,7 +250,7 @@ folder · image · video · audio · archive · APK · ROM/ISO · document · co
 
 ```
 space:  4 · 8 · 12 · 16 · 24 · 32   (4dp grid)
-radius: 4 chips, badges · 8 focused rows, inputs · 12 sheets, dialogs
+radius: 4 chips, badges · 6 file-icon tiles · 8 focused rows, inputs · 12 sheets, dialogs
 ```
 
 | Density | Row | Default for | Content |
@@ -241,6 +258,9 @@ radius: 4 chips, badges · 8 focused rows, inputs · 12 sheets, dialogs
 | Comfortable | 56dp | Opt-in | Two lines: name / size · date |
 | Default | 48dp | Touch | One line + size or count on the right |
 | Compact | 40dp | Gamepad | One line, smaller icon |
+
+A row's icon tile is 32dp with a 20dp icon in touch mode, and 28dp with an 18dp icon in gamepad mode. Rows have
+no dividers: the icons keep them apart.
 
 Touch targets never go below 48dp in touch mode.
 
@@ -274,7 +294,8 @@ PHONE (Single)                         HANDHELD (Dual)
 | Piece | Behavior |
 |---|---|
 | Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
-| Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path |
+| Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
+| Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
 | Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
 | Back stack | One per tab; system back follows the active tab |
 | Search | Scoped to the current folder; a chip widens it to all storage |
@@ -370,6 +391,11 @@ layout-mode toggle · button-hint footer
 
 **Content**: file row (3 densities) · grid tile · gallery tile · column header (sortable) ·
 empty state · loading skeleton · error state · locked folder row · locked folder state
+
+**File row** (HEM-128): the selection check while selecting, the icon tile (§5, §7), the name, then a file's size
+or how many items a folder holds ("24 items"). A folder is counted when its row is on screen, so the count can
+come a moment after the name; until then, and when the folder cannot be read, there is nothing in its place. Trash
+rows have no icon.
 
 **Locked folders** (`Android/data`, `Android/obb`, which Android keeps private; HEM-34, designed in
 HEM-73):
@@ -490,7 +516,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 
 - Single: app bar → breadcrumbs → file list → FAB, or app bar → breadcrumbs → list → action bar while selecting.
   The clipboard tray comes after the list.
-- Dual: top bar → rail → left pane (tabs → breadcrumbs → list) → right pane. In RTL the panes swap
+- Dual: rail → left pane (tabs → breadcrumbs → sort and More → list) → right pane. In RTL the panes swap
   sides and the order follows what is on screen.
 - Sheets and dialogs trap focus until closed. On close, focus goes back to the element that opened them.
 - Opening a folder puts focus on its first row. Going up puts focus on the folder you came from.

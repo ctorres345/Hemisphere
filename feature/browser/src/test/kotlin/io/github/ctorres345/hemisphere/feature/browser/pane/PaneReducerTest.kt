@@ -79,6 +79,22 @@ class PaneReducerTest {
     }
 
     @Test
+    fun `a folder's count shows, and goes when it can no longer be read`() {
+        val counted = reducePane(PaneState.on(home), PaneResult.Counted(home, music.key, items = 24))
+        assertEquals(mapOf(music.key to 24), counted.tab.counts)
+
+        val unread = reducePane(counted, PaneResult.Counted(home, music.key, items = null))
+        assertEquals(emptyMap<Any, Int>(), unread.tab.counts)
+    }
+
+    @Test
+    fun `a count for a folder already left is ignored`() {
+        val pane = reducePane(PaneState.on(home), PaneResult.Opened(music, leaving = null))
+
+        assertEquals(pane, reducePane(pane, PaneResult.Counted(home, music.key, items = 24)))
+    }
+
+    @Test
     fun `a locked folder lists as done and empty`() {
         val lock = FolderLock(locked = true)
 

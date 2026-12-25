@@ -23,6 +23,28 @@ data class AccentColors(
     val text: Color,
 )
 
+/** One file type's [icon] color and the [tile] behind it (docs/design-system.md §5, File-type colors). */
+@Immutable
+data class FileTypeColors(
+    val icon: Color,
+    val tile: Color,
+)
+
+/** The colors of every file type, for icons only. */
+@Immutable
+data class FileTypePalette(
+    val folder: FileTypeColors,
+    val image: FileTypeColors,
+    val video: FileTypeColors,
+    val audio: FileTypeColors,
+    val archive: FileTypeColors,
+    val apk: FileTypeColors,
+    val rom: FileTypeColors,
+    val document: FileTypeColors,
+    val code: FileTypeColors,
+    val other: FileTypeColors,
+)
+
 /**
  * The colors UI code reads through [HemisphereTheme.colors]: the theme's surfaces, text, borders and
  * semantic colors, plus the user's accent. Names follow the tokens.
@@ -40,6 +62,7 @@ data class HemisphereColors(
     val danger: Color,
     val warning: Color,
     val success: Color,
+    val fileTypes: FileTypePalette,
     val accent: AccentColors,
     /** Every accent in this theme, for a picker that shows them all (Settings). */
     val accents: Map<Accent, AccentColors> = emptyMap(),

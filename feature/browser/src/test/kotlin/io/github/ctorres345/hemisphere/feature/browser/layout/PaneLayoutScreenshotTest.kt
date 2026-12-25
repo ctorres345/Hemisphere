@@ -71,7 +71,15 @@ class PaneLayoutScreenshotTest(
     private fun pane(
         folder: FsPath,
         entries: List<Entry>,
-    ) = PaneState(listOf(TabState(backStack = listOf(ROOT, folder), listing = Listing(entries, complete = true))))
+    ) = PaneState(
+        listOf(
+            TabState(
+                backStack = listOf(ROOT, folder),
+                listing = Listing(entries, complete = true),
+                counts = mapOf(folder.child(entries.first().name).key to 24),
+            ),
+        ),
+    )
 
     companion object {
         @JvmStatic

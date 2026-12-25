@@ -39,6 +39,23 @@ interface FileSystemProvider {
      */
     fun list(dir: FsPath): Flow<FsResult<List<Entry>>>
 
+    /**
+     * The names directly in folder [dir], in no set order, with the errors of [list]; an error part-way is an
+     * error, never a short answer. For a caller that needs no more than the names, such as a row that says how
+     * many items a folder holds: a backend that can tell them without reading each entry overrides it.
+     */
+    suspend fun childNames(dir: FsPath): FsResult<List<String>> {
+        val names = ArrayList<String>()
+        var error: FsError? = null
+        list(dir).collect { batch ->
+            when (batch) {
+                is FsResult.Ok -> batch.value.mapTo(names) { it.name }
+                is FsResult.Err -> error = batch.error
+            }
+        }
+        return error?.let { FsResult.Err(it) } ?: FsResult.Ok(names)
+    }
+
     /** The entry at [path], or `NotFound`. The volume root is a folder with an empty name. */
     suspend fun stat(path: FsPath): FsResult<Entry>
 

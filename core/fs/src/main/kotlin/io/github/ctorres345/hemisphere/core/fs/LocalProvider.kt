@@ -395,6 +395,30 @@ internal class LocalProvider(
             }
         }.flowOn(ioDispatcher)
 
+    /** The folder's own list of names: no entry in it is read. */
+    override suspend fun childNames(dir: FsPath): FsResult<List<String>> {
+        val caller = currentCoroutineContext()
+        return io {
+            resolve(dir).andThen { folder ->
+                Files.newDirectoryStream(folder).use { it.names(onEach = caller::ensureActive) }
+            }
+        }
+    }
+
+    /** Blocking reads do not check for cancellation: [onEach] does, by throwing. */
+    private fun DirectoryStream<Path>.names(onEach: () -> Unit): FsResult<List<String>> {
+        val names = ArrayList<String>()
+        val children = iterator()
+        var next = children.nextChild()
+        while (true) {
+            val path = (next as? FsResult.Ok)?.value ?: break
+            onEach()
+            names += path.fileName.toString()
+            next = children.nextChild()
+        }
+        return if (next is FsResult.Err) next else FsResult.Ok(names)
+    }
+
     /** An error part-way emits the entries read so far, then the error, and ends the listing. */
     private suspend fun FlowCollector<FsResult<List<Entry>>>.emitBatches(stream: DirectoryStream<Path>) {
         val children = stream.iterator()
