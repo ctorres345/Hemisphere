@@ -30,7 +30,7 @@
     <string name="browser_storage_removable">Removable storage</string>
     <string name="browser_storage_granted">Folder you picked</string>
     <!-- After the folders above the open one, or the kind of storage: "SD card · 24 items". The parameter is "24 items". -->
-    <string name="browser_header_count">·\u0020%1$s</string>
+    <string name="browser_header_count">·\u2002%1$s</string>
     <string name="browser_retry">Retry</string>
     <string name="browser_locked_folder">Android keeps this folder private.</string>
     <string name="browser_locked_folder_reason">Only the app that owns it can open it.</string>

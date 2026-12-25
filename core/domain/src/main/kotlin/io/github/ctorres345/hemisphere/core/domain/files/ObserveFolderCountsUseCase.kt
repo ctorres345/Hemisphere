@@ -8,7 +8,6 @@ import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobState
-import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -85,59 +84,59 @@ class ObserveFolderCountsUseCase
             }
         }
 
-        private suspend fun count(dir: FsPath): Int? =
-            when (val names = volumes.providerFor(dir.volume).andThen { it.childNames(dir) }) {
-                is FsResult.Err -> null
-                is FsResult.Ok -> names.value.count { !InternalEntries.isInternal(it) }
-            }
-
-        private class Reading(
-            val dir: FsPath,
-            val count: Deferred<FolderCount>,
-        )
-
-        private class Folders {
-            private var onScreen = emptyList<FsPath>()
-            private val counted = HashMap<EntryKey, FsPath>()
-
-            fun next(): FsPath? = onScreen.firstOrNull { it.key !in counted }
-
-            fun counted(dir: FsPath) {
-                counted[dir.key] = dir
-            }
-
-            /** Takes in [event]. False when the folder being [read] is gone from the screen or may have changed. */
-            fun keepsReading(
-                read: FsPath?,
-                event: Event,
-            ): Boolean =
-                when (event) {
-                    is Event.Shown -> {
-                        onScreen = event.folders
-                        onScreen.any { it.key == read?.key }
-                    }
-
-                    is Event.JobsFinished -> {
-                        counted.values.removeAll { dir -> event.jobs.any { it.touches(dir) } }
-                        read == null || event.jobs.none { it.touches(read) }
-                    }
-
-                    Event.Resumed -> {
-                        counted.clear()
-                        false
-                    }
-                }
-        }
-
-        private sealed interface Event {
-            data class Shown(
-                val folders: List<FsPath>,
-            ) : Event
-
-            data class JobsFinished(
-                val jobs: List<JobState>,
-            ) : Event
-
-            data object Resumed : Event
+        private suspend fun count(dir: FsPath): Int? {
+            val provider = (volumes.providerFor(dir.volume) as? FsResult.Ok)?.value
+            val names = (provider?.childNames(dir) as? FsResult.Ok)?.value
+            return names?.count { !InternalEntries.isInternal(it) }
         }
     }
+
+private class Reading(
+    val dir: FsPath,
+    val count: Deferred<FolderCount>,
+)
+
+private class Folders {
+    private var onScreen = emptyList<FsPath>()
+    private val counted = HashMap<EntryKey, FsPath>()
+
+    fun next(): FsPath? = onScreen.firstOrNull { it.key !in counted }
+
+    fun counted(dir: FsPath) {
+        counted[dir.key] = dir
+    }
+
+    /** Takes in [event]. False when the folder being [read] is gone from the screen or may have changed. */
+    fun keepsReading(
+        read: FsPath?,
+        event: Event,
+    ): Boolean =
+        when (event) {
+            is Event.Shown -> {
+                onScreen = event.folders
+                onScreen.any { it.key == read?.key }
+            }
+
+            is Event.JobsFinished -> {
+                counted.values.removeAll { dir -> event.jobs.any { it.touches(dir) } }
+                read == null || event.jobs.none { it.touches(read) }
+            }
+
+            Event.Resumed -> {
+                counted.clear()
+                false
+            }
+        }
+}
+
+private sealed interface Event {
+    data class Shown(
+        val folders: List<FsPath>,
+    ) : Event
+
+    data class JobsFinished(
+        val jobs: List<JobState>,
+    ) : Event
+
+    data object Resumed : Event
+}
