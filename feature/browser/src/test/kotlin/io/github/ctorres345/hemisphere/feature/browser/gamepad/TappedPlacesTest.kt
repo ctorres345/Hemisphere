@@ -42,11 +42,14 @@ class TappedPlacesTest : GamepadScreenFixture() {
 
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.onNode(focusInPlaces).assertExists()
+            moveDownToSettings()
             press(KeyEvent.KEYCODE_BUTTON_A)
             assertEquals(home, viewModel.tab.folder)
             if (compose.onAllNodes(expanded).fetchSemanticsNodes().isNotEmpty()) press(KeyEvent.KEYCODE_BUTTON_B)
         }
     }
+
+    private fun moveDownToSettings() = repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
 
     @Test
     fun `B closes Places and gives the focus back to the row that had it`() {

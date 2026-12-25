@@ -185,18 +185,10 @@ class ObserveFolderUseCase
          * counted, and each finished job is checked against [dir] once.
          */
         private fun finishedJobsIn(dir: FsPath): Flow<Signal> =
-            flow<Signal> {
-                var known: Set<JobId>? = null
-                jobs.observe().collect { states ->
-                    val finished = states.filter { it.status.isFinished }
-                    val before = known
-                    known = finished.mapTo(HashSet()) { it.id }
-                    if (before != null) {
-                        val ended = finished.filter { it.id !in before && it.touches(dir) }
-                        if (ended.any { it.status != JobStatus.Cancelled }) emit(Signal.JobFinished)
-                        if (ended.any { it.status == JobStatus.Cancelled }) emit(Signal.Changed)
-                    }
-                }
+            jobs.observeJustFinished().transform { finished ->
+                val ended = finished.filter { it.touches(dir) }
+                if (ended.any { it.status != JobStatus.Cancelled }) emit(Signal.JobFinished)
+                if (ended.any { it.status == JobStatus.Cancelled }) emit(Signal.Changed)
             }
 
         private enum class Signal { Changed, JobFinished }
@@ -207,6 +199,19 @@ class ObserveFolderUseCase
 
             /** The longest a change waits in a folder that never goes quiet, such as during a long copy. */
             val REFRESH_MAX_WAIT: Duration = 2.seconds
+        }
+    }
+
+/** The jobs that finish from now on, each once. Those finished before collecting are not counted. */
+internal fun JobQueue.observeJustFinished(): Flow<List<JobState>> =
+    flow {
+        var known: Set<JobId>? = null
+        observe().collect { states ->
+            val finished = states.filter { it.status.isFinished }
+            val before = known
+            known = finished.mapTo(HashSet()) { it.id }
+            val ended = if (before == null) emptyList() else finished.filter { it.id !in before }
+            if (ended.isNotEmpty()) emit(ended)
         }
     }
 
@@ -223,6 +228,18 @@ internal fun JobState.touches(dir: FsPath): Boolean {
     return (target != null && open == target.nameKey()) ||
         roots.any { root -> open == root.parent().nameKey() || dir.isInside(root) }
 }
+
+/**
+ * Whether this job may have changed how many entries [dir] holds. Beyond what it [touches], a copied or moved
+ * folder merges into one of the same name at the destination, at any depth.
+ */
+internal fun JobState.changesCountOf(dir: FsPath): Boolean =
+    touches(dir) ||
+        roots.any { root ->
+            val name = root.name
+            val target = destination
+            name != null && target != null && dir.isInside(target.child(name))
+        }
 
 /** True when this path is [other] or lies below it, by name. */
 private fun FsPath.isInside(other: FsPath): Boolean =

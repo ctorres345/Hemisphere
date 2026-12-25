@@ -191,6 +191,89 @@
           "$value": "{color.accent.violet.fill}"
         }
       }
+    },
+    "fileType": {
+      "$description": "File icons only (docs/design-system.md section 5). tile is icon mixed 15% into surface.raised.",
+      "folder": {
+        "icon": {
+          "$value": "#8D9CC0"
+        },
+        "tile": {
+          "$value": "#2A2D35"
+        }
+      },
+      "image": {
+        "icon": {
+          "$value": "#6BBFA9"
+        },
+        "tile": {
+          "$value": "#243231"
+        }
+      },
+      "video": {
+        "icon": {
+          "$value": "#C08AD6"
+        },
+        "tile": {
+          "$value": "#312A38"
+        }
+      },
+      "audio": {
+        "icon": {
+          "$value": "#E0956A"
+        },
+        "tile": {
+          "$value": "#362C28"
+        }
+      },
+      "archive": {
+        "icon": {
+          "$value": "#D4B060"
+        },
+        "tile": {
+          "$value": "#343026"
+        }
+      },
+      "apk": {
+        "icon": {
+          "$value": "#93C46E"
+        },
+        "tile": {
+          "$value": "#2A3328"
+        }
+      },
+      "rom": {
+        "icon": {
+          "$value": "#E58AA5"
+        },
+        "tile": {
+          "$value": "#372A31"
+        }
+      },
+      "document": {
+        "icon": {
+          "$value": "#85AEDB"
+        },
+        "tile": {
+          "$value": "#282F39"
+        }
+      },
+      "code": {
+        "icon": {
+          "$value": "#A3A8B3"
+        },
+        "tile": {
+          "$value": "#2D2E33"
+        }
+      },
+      "other": {
+        "icon": {
+          "$value": "#898B90"
+        },
+        "tile": {
+          "$value": "#292A2D"
+        }
+      }
     }
   }
 }

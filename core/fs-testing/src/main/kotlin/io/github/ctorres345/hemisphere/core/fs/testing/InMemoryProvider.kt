@@ -219,6 +219,14 @@ class InMemoryProvider(
             }
         }
 
+    override suspend fun childNames(dir: FsPath): FsResult<List<String>> =
+        run(FsCall.ChildNames) {
+            when (val children = tree(dir.volume).children(dir)) {
+                is FsResult.Ok -> FsResult.Ok(children.value.map { it.name })
+                is FsResult.Err -> children
+            }
+        }
+
     override suspend fun stat(path: FsPath): FsResult<Entry> = run(FsCall.Stat) { tree(path.volume).stat(path) }
 
     override suspend fun openRead(

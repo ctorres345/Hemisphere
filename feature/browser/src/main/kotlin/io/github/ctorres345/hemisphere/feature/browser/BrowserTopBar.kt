@@ -1,15 +1,12 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -23,14 +20,16 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
-import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionSummary
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
-/** The selection in Single, else the folder's name, with the button for the Places drawer in Single. */
+/**
+ * The bar on top in Single: the selection, else the folder's name, with the button for the Places drawer.
+ * Dual has none: there each pane's header names its folder, and the rail has the layout switch.
+ */
 @Composable
 internal fun ScreenTopBar(
     state: BrowserUiState,
@@ -39,8 +38,8 @@ internal fun ScreenTopBar(
     onPaneIntent: (PaneIntent) -> Unit,
     onIntent: (BrowserIntent) -> Unit,
 ) {
+    if (state.shell.layout == PaneLayout.Dual) return
     val tab = state.panes[state.shell.activePane]?.tab
-    val dual = state.shell.layout == PaneLayout.Dual
     val name = tab?.folder?.let(state::nameOf)
     if (singleSelection != null) {
         SelectionTopBar(singleSelection, name, onPaneIntent)
@@ -49,69 +48,38 @@ internal fun ScreenTopBar(
             placesUi.drawerOpen = true
             onIntent(BrowserIntent.PlacesShown)
         }
-        BrowserTopBar(
+        SingleFolderTopBar(
             name = name,
-            dual = dual,
             places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
-            actions = { TopBarActions(tab, dual, onPaneIntent) { onIntent(BrowserIntent.ToggleLayout) } },
+            actions = {
+                if (tab != null) SortButton(tab, onPaneIntent)
+                SwitchToDualButton(onClick = { onIntent(BrowserIntent.ToggleLayout) })
+                if (tab != null) PaneMenuButton(tab, onPaneIntent)
+            },
         )
     }
 }
 
-/**
- * The top bar: in Single the [places] button and the open folder's [name]; in Dual the app's name over both
- * panes, as Places is the rail there. [actions] are the buttons at its end.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BrowserTopBar(
+private fun SingleFolderTopBar(
     name: String?,
-    dual: Boolean,
     places: @Composable () -> Unit,
     actions: @Composable () -> Unit,
 ) {
-    // Single: the folder's app bar (prototype `.appbar`). Dual: the lower top bar above both panes,
-    // with a border under it (prototype `.topbar`).
-    Column {
-        TopAppBar(
-            title = {
-                Text(
-                    text =
-                        if (dual) {
-                            stringResource(R.string.browser_title_dual)
-                        } else {
-                            name ?: stringResource(R.string.browser_home)
-                        },
-                    style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            navigationIcon = { if (!dual) places() },
-            actions = { actions() },
-            expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
-            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-        )
-        if (dual) {
-            HorizontalDivider(
-                thickness = HemisphereSizes.border,
-                color = HemisphereTheme.colors.borderDefault,
+    TopAppBar(
+        title = {
+            Text(
+                text = name ?: stringResource(R.string.browser_home),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-/** The layout toggle; in Single between the sort and More buttons, which in Dual are in each pane's header. */
-@Composable
-internal fun TopBarActions(
-    tab: TabState?,
-    dual: Boolean,
-    onIntent: (PaneIntent) -> Unit,
-    onToggleLayout: () -> Unit,
-) {
-    if (!dual && tab != null) SortButton(tab, onIntent)
-    LayoutToggle(dual, onClick = onToggleLayout)
-    if (!dual && tab != null) PaneMenuButton(tab, onIntent)
+        },
+        navigationIcon = places,
+        actions = { actions() },
+        expandedHeight = HemisphereSizes.appBar,
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+    )
 }
 
 @Composable
@@ -128,19 +96,12 @@ internal fun OpenPlacesButton(
     }
 }
 
-/** The toolbar toggle: it names and shows the layout it switches to (prototype `.ib` with `data-act="layout"`). */
 @Composable
-private fun LayoutToggle(
-    dual: Boolean,
-    onClick: () -> Unit,
-) {
+private fun SwitchToDualButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.focusRing()) {
         Icon(
-            painter = painterResource(if (dual) R.drawable.ic_layout_single else R.drawable.ic_layout_dual),
-            contentDescription =
-                stringResource(
-                    if (dual) R.string.browser_switch_to_single else R.string.browser_switch_to_dual,
-                ),
+            painter = painterResource(R.drawable.ic_layout_dual),
+            contentDescription = stringResource(R.string.browser_switch_to_dual),
             tint = HemisphereTheme.colors.textSecondary,
         )
     }

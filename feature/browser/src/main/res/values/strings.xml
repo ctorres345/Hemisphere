@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="browser_home">Home</string>
-    <string name="browser_title_dual">Hemisphere</string>
     <string name="browser_switch_to_dual">Switch to Dual</string>
     <string name="browser_switch_to_single">Switch to Single</string>
     <string name="places_title">Places</string>
@@ -18,7 +17,20 @@
     <string name="browser_pane_right">Right pane</string>
     <string name="browser_pane_active">%1$s, active</string>
     <string name="browser_empty_folder">This folder is empty</string>
-    <string name="browser_kind_folder">Folder</string>
+    <!-- How many items a folder holds: on its row, and in the header of the open one. -->
+    <plurals name="browser_items">
+        <item quantity="one">%1$,d item</item>
+        <item quantity="other">%1$,d items</item>
+    </plurals>
+    <!-- Read by TalkBack after a folder's name: "GBA, folder, 24 items". The second while the count is not known. -->
+    <string name="browser_folder_row">folder, %1$s</string>
+    <string name="browser_folder_row_uncounted">folder</string>
+    <!-- Above the name of a storage in its header, in place of the folders above it. -->
+    <string name="browser_storage_internal">This device</string>
+    <string name="browser_storage_removable">Removable storage</string>
+    <string name="browser_storage_granted">Folder you picked</string>
+    <!-- After the folders above the open one, or the kind of storage: "SD card · 24 items". The parameter is "24 items". -->
+    <string name="browser_header_count">·\u2002%1$s</string>
     <string name="browser_retry">Retry</string>
     <string name="browser_locked_folder">Android keeps this folder private.</string>
     <string name="browser_locked_folder_reason">Only the app that owns it can open it.</string>

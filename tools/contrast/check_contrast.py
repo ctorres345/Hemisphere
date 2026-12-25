@@ -5,7 +5,7 @@ Reads tokens/color.<theme>.json for the Light, Dark and AMOLED themes and checks
 combination against WCAG 2.2 contrast:
 
 - text pairs need 4.5:1 (WCAG 1.4.3, body text; no token pair here is large-text only),
-- the focus ring, border.strong and accent shapes need 3:1 (WCAG 1.4.11, non-text contrast).
+- the focus ring, border.strong, accent shapes and file icons need 3:1 (WCAG 1.4.11, non-text contrast).
 
 It also keeps every accent apart from the status colors (danger, warning, success), so a red accent never
 reads as an error (HEM-26): in OKLab, an accent's fill, text and focus must be at least MIN_HUE_GAP degrees
@@ -34,6 +34,7 @@ from pathlib import Path
 THEMES = ("light", "dark", "amoled")
 ACCENTS = ("blue", "teal", "green", "amber", "orange", "red", "pink", "violet")
 ACCENT_ROLES = ("fill", "onFill", "tint", "focus", "text")
+FILE_TYPES = ("folder", "image", "video", "audio", "archive", "apk", "rom", "document", "code", "other")
 SURFACES = ("surface.canvas", "surface.raised", "surface.overlay")
 TEXT = 4.5
 NON_TEXT = 3.0
@@ -191,6 +192,7 @@ def load_theme(tokens_dir: Path, theme: str) -> dict[str, str]:
         "semantic.warning",
         "semantic.success",
         *(f"accent.{a}.{r}" for a in ACCENTS for r in ACCENT_ROLES),
+        *(f"fileType.{t}.{r}" for t in FILE_TYPES for r in ("icon", "tile")),
     ]
     missing = [t for t in required if t not in flat]
     if missing:
@@ -211,6 +213,9 @@ def theme_pairs() -> list[Pair]:
         # The locked folder row's lock icon (HEM-73): the meta's color, stepped down in the inactive pane.
         for t in ("text.secondary", "text.tertiary"):
             pairs.append(Pair(t, s, NON_TEXT, "lock icon"))
+    # The tile is opaque, so a file icon always sits on it, also in a focused or selected row (HEM-128).
+    for t in FILE_TYPES:
+        pairs.append(Pair(f"fileType.{t}.icon", f"fileType.{t}.tile", NON_TEXT, "file icon"))
     return pairs
 
 

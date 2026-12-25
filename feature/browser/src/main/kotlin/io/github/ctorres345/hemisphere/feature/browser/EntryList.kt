@@ -14,13 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Text
@@ -49,7 +49,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,11 +63,11 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalSteppedDown
 import io.github.ctorres345.hemisphere.core.designsystem.SelectionCheck
-import io.github.ctorres345.hemisphere.core.designsystem.dividerStart
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.fileType
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.FollowTarget
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.RowCursor
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.ShownRows
@@ -125,6 +127,7 @@ internal fun EntryList(
             onIntent(PaneIntent.Revealed(tab.reveal))
         }
     }
+    ReportFoldersShown(tab, listState, onIntent)
     val callbacks = rememberRowCallbacks(tab, keys, listState, cursor, onIntent)
     val shownRow = revealed ?: start?.focusedRow
     val shownFocus = remember(shownRow, focus) { RowFocus(focus) { it == shownRow } }
@@ -273,20 +276,23 @@ internal fun LazyListScope.entryRows(
         val look =
             RowLook(
                 locked = tab.isLocked(entry),
-                showDivider = index > 0,
                 selecting = selecting,
                 selected = selecting && tab.keyOf(entry) in tab.selection,
+                items = if (entry.kind == Entry.Kind.Folder) tab.counts[tab.keyOf(entry)] else null,
             )
         EntryRow(entry, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
     }
 }
 
-/** How one row is drawn. While [selecting], every row shows its check; a [selected] row is tinted. */
+/**
+ * How one row is drawn. While [selecting], every row shows its check; a [selected] row is tinted. [items] is
+ * how many a folder holds, null while that is not known.
+ */
 private data class RowLook(
     val locked: Boolean,
-    val showDivider: Boolean,
     val selecting: Boolean,
     val selected: Boolean,
+    val items: Int?,
 )
 
 /** One row's callbacks, bound to its index. */
@@ -306,7 +312,7 @@ private fun RowCallbacks.forRow(index: Int) =
     )
 
 /**
- * One file or folder row, as in the prototype's `.row`: name on the left, size or kind on the right. A
+ * One file or folder row: its type's icon, its name, then its size or how many items it holds. A
  * folder Android keeps private shows a lock. Rows take focus, with the shared ring, for D-pad users.
  * A long-press selects; a secondary click (mouse), the Menu key or a gamepad's Ⓧ opens the row's menu.
  */
@@ -362,14 +368,15 @@ private fun EntryRowContent(
                     // A locked folder is never selected; a long-press only says why.
                     onLongClickLabel = if (look.locked) null else stringResource(R.string.selection_select),
                 )
-                // One screen-reader stop per row (name, then size or kind), as the prototype's aria-label.
+                // One screen-reader stop per row (name, then size or item count), as the prototype's aria-label.
                 .semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
                 .heightIn(min = LocalInputMode.current.rowHeight)
-                .padding(start = HemisphereSpacing.l, end = HemisphereSpacing.m),
+                .padding(horizontal = HemisphereSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
         if (look.selecting) SelectionCheck(look.selected)
+        EntryIcon(entry.fileType)
         Text(
             text = entry.name,
             style = HemisphereTheme.typography.body,
@@ -386,31 +393,42 @@ private fun EntryRowContent(
                 modifier = Modifier.size(HemisphereSizes.lockIcon),
             )
         } else {
-            Text(
-                text = entry.description(),
-                style = HemisphereTheme.typography.meta,
-                // Stepped down, primary is the base secondary: a selected row keeps that on the tint.
-                color = if (look.selected && LocalSteppedDown.current) colors.textPrimary else colors.textSecondary,
-                maxLines = 1,
-            )
+            RowMeta(entry, look)
         }
-    }
-    if (look.showDivider) {
-        HorizontalDivider(
-            thickness = HemisphereSizes.border,
-            color = colors.borderDefault,
-            // While selecting the divider starts after the check, as the prototype's .list.selecting.
-            modifier = Modifier.padding(start = dividerStart(look.selecting), end = HemisphereSpacing.m),
-        )
     }
 }
 
+/** A file's size, or how many items a folder holds: nothing until that is known. */
 @Composable
-private fun Entry.description(): String =
-    when (kind) {
-        Entry.Kind.Folder -> stringResource(R.string.browser_kind_folder)
-        Entry.Kind.File -> size?.let { Formatter.formatShortFileSize(LocalContext.current, it) }.orEmpty()
-    }
+private fun RowMeta(
+    entry: Entry,
+    look: RowLook,
+) {
+    val colors = HemisphereTheme.colors
+    val isFolder = entry.kind == Entry.Kind.Folder
+    val items = look.items?.let { pluralStringResource(R.plurals.browser_items, it, it) }
+    val size = entry.size?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
+    val folderLabel =
+        if (items == null) {
+            stringResource(R.string.browser_folder_row_uncounted)
+        } else {
+            stringResource(R.string.browser_folder_row, items)
+        }
+    Text(
+        text = (if (isFolder) items else size).orEmpty(),
+        style = HemisphereTheme.typography.meta,
+        // Stepped down, primary is the base secondary: a selected row keeps that on the tint.
+        color = if (look.selected && LocalSteppedDown.current) colors.textPrimary else colors.textSecondary,
+        maxLines = 1,
+        modifier =
+            if (isFolder) {
+                // Compose leaves a node with no width, such as an empty text, out of what TalkBack reads.
+                Modifier.widthIn(min = HemisphereSpacing.xs).semantics { contentDescription = folderLabel }
+            } else {
+                Modifier
+            },
+    )
+}
 
 /**
  * One lazy-list key per entry, unique within the listing, as a String so it can be saved.

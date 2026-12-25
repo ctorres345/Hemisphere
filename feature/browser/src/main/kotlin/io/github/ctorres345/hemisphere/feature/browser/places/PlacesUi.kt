@@ -83,6 +83,11 @@ internal fun rememberOnChoice(
                     exits.onOpenTrash()
                 }
 
+                PlaceChoice.SingleLayout -> {
+                    onIntent(BrowserIntent.ToggleLayout)
+                    ui.panes.getValue(pane).takeFocusFromRail()
+                }
+
                 PlaceChoice.Settings -> {
                     exits.onOpenSettings()
                 }
@@ -120,3 +125,7 @@ internal class RailActions(
     val onExpanded: () -> Unit,
     val onLeave: () -> Unit,
 )
+
+private fun PaneHandle.takeFocusFromRail() {
+    focusWhenListed = true
+}

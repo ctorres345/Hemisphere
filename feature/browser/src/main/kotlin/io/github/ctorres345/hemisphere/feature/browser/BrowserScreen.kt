@@ -90,8 +90,9 @@ fun BrowserRoute(
 
 /**
  * Stateless: state in, intents out. Single shows the active pane; Dual shows both side by side, and
- * the toolbar toggle switches between them. System back clears the active pane's selection, else pops
- * its history; at its root folder with nothing selected the system handles back (architecture §7).
+ * the toggle, in the top bar or the rail, switches between them. System back clears the active pane's
+ * selection, else pops its history; at its root folder with nothing selected the system handles back
+ * (architecture §7).
  * Places is a drawer in Single and a rail in Dual (design-system §9).
  */
 @Composable

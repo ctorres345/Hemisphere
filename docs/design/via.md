@@ -5,6 +5,19 @@
 {
   "findings": [
     {
+      "id": "VIA-browser-dual-db1f97da",
+      "status": "new",
+      "first_seen": "2026-12-25T17:09:22",
+      "screen": "browser-dual",
+      "rule": "dot-spacing",
+      "severity": "low",
+      "file": "feature/browser/src/main/kotlin/io/github/ctorres345/hemisphere/feature/browser/breadcrumbs/FolderHeader.kt",
+      "line": null,
+      "issue": "The dot before the item count is a few pixels closer to a focused folder name than ideal.",
+      "last_seen": "2026-12-25T17:09:22",
+      "run": "20261225T220842Z"
+    },
+    {
       "id": "VIA-conflict-sheet-ecb4136b",
       "status": "fixed",
       "first_seen": "2026-11-17T11:26:25",
@@ -163,6 +176,7 @@
 
 | ID | Screen | Severity | Status | Location | Issue |
 |---|---|---|---|---|---|
+| VIA-browser-dual-db1f97da | browser-dual | low | new | feature/browser/src/main/kotlin/io/github/ctorres345/hemisphere/feature/browser/breadcrumbs/FolderHeader.kt | The dot before the item count is a few pixels closer to a focused folder name than ideal. |
 | VIA-conflict-sheet-ecb4136b | conflict-sheet | high | fixed | docs/prototype/index.html\:154 | In gamepad mode the focus ring on Keep both is the same color as its fill, so focus is invisible. |
 | VIA-dual-000ea22d | dual | low | fixed | docs/prototype/index.html\:409 | The middle cut can leave a fragment such as "e)" at the end of a name. |
 | VIA-dual-6eb3e438 | dual | med | fixed | docs/prototype/index.html\:191 | The inactive pane's selected tab chip looks the same as the active pane's, so it is unclear which pane is active. |

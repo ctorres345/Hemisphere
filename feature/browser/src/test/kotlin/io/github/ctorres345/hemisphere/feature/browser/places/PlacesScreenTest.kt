@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -54,6 +56,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserResult
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
+import io.github.ctorres345.hemisphere.feature.browser.isFromUser
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
@@ -120,7 +123,7 @@ class PlacesScreenTest {
     }
 
     private fun recordAndReduce(intent: BrowserIntent) {
-        intents += intent
+        if (intent.isFromUser) intents += intent
         val result =
             when (intent) {
                 is BrowserIntent.Activate -> BrowserResult.Activated(intent.pane)
@@ -491,11 +494,53 @@ class PlacesScreenTest {
         clickableRow("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Settings").requestFocus()
 
-        // Each pane has its breadcrumb, its sort button and its More button above the rows.
-        repeat(4) { press(Key.Tab) }
+        tabThroughHeader(PaneId.Left)
+        press(Key.Tab)
         compose.onNodeWithText("Albums").assertIsFocused()
-        repeat(5) { press(Key.Tab) }
+        press(Key.Tab)
+        tabThroughHeader(PaneId.Right)
+        press(Key.Tab)
         compose.onNodeWithText("ROMs").assertIsFocused()
+    }
+
+    private fun tabThroughHeader(pane: PaneId) =
+        listOf("Sort", "More actions").forEach { button ->
+            press(Key.Tab)
+            compose.onAllNodesWithContentDescription(button)[pane.ordinal].assertIsFocused()
+        }
+
+    @Test
+    fun `Dual has no top bar, and the rail has the layout switch`() {
+        show(PaneLayout.Single)
+        compose.onNodeWithContentDescription("Switch to Dual").assertIsDisplayed()
+
+        state = state.copy(shell = state.shell.copy(layout = PaneLayout.Dual))
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Switch to Dual").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Switch to Single").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Sort").assertCountEquals(PaneId.entries.size)
+    }
+
+    @Test
+    fun `one tap on the rail's layout switch goes to Single`() {
+        show(PaneLayout.Dual)
+
+        tap("Switch to Single")
+
+        assertEquals(listOf<BrowserIntent>(BrowserIntent.ToggleLayout), intents)
+    }
+
+    @Test
+    fun `switching to Single from the rail with a gamepad puts focus in the list`() {
+        show(PaneLayout.Dual, InputMode.Gamepad)
+        compose.onNodeWithContentDescription("Switch to Single").requestFocus()
+
+        press(Key.DirectionCenter)
+        state = state.copy(shell = state.shell.copy(layout = PaneLayout.Single))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Albums").assertIsFocused()
     }
 
     @Test

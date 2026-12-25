@@ -54,6 +54,8 @@ internal sealed interface PlaceChoice {
 
     data object Trash : PlaceChoice
 
+    data object SingleLayout : PlaceChoice
+
     data object Settings : PlaceChoice
 }
 
@@ -119,6 +121,23 @@ internal fun TrashRow(
     })
 }
 
+/** Switches to Single. Its icon says it all, so a tap acts at once on a narrow rail too. */
+@Composable
+internal fun SingleLayoutRow(
+    style: PlaceRowStyle,
+    onChoice: (PlaceChoice) -> Unit,
+) {
+    PlaceRow(
+        PlaceItem(
+            icon = R.drawable.ic_layout_single,
+            label = stringResource(R.string.browser_switch_to_single),
+            actsWhenNarrow = true,
+        ),
+        style,
+        onClick = { onChoice(PlaceChoice.SingleLayout) },
+    )
+}
+
 @Composable
 internal fun SettingsRow(
     style: PlaceRowStyle,
@@ -129,11 +148,13 @@ internal fun SettingsRow(
     })
 }
 
+/** [actsWhenNarrow] is for a row whose tap does its action even on a rail that shows no names. */
 private data class PlaceItem(
     @DrawableRes val icon: Int,
     val label: String,
     val meta: String? = null,
     val shownInActivePane: Boolean = false,
+    val actsWhenNarrow: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,6 +165,7 @@ private fun PlaceRow(
     onClick: () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
+    val expandsFirst = !style.expanded && !item.actsWhenNarrow
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
         Row(
             modifier =
@@ -153,9 +175,9 @@ private fun PlaceRow(
                     .clip(HemisphereShapes.row)
                     .then(if (item.shownInActivePane) Modifier.background(colors.accent.tint) else Modifier)
                     .clickable(
-                        onClickLabel = if (style.expanded) null else stringResource(R.string.places_expand),
+                        onClickLabel = if (expandsFirst) stringResource(R.string.places_expand) else null,
                         role = Role.Button,
-                        onClick = if (style.expanded) onClick else style.onExpand,
+                        onClick = if (expandsFirst) style.onExpand else onClick,
                     ).semantics(mergeDescendants = true) { if (item.shownInActivePane) selected = true }
                     .heightIn(min = style.height)
                     .padding(horizontal = HemisphereSpacing.m),

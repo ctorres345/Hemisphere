@@ -31,6 +31,8 @@ internal class LegacyRemovableProvider(
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> = paths.list(dir)
 
+    override suspend fun childNames(dir: FsPath): FsResult<List<String>> = paths.childNames(dir)
+
     override suspend fun stat(path: FsPath): FsResult<Entry> = paths.stat(path)
 
     override suspend fun openRead(

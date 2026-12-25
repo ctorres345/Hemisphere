@@ -21,6 +21,7 @@ SPEC = REPO / "docs" / "design-system.md"
 COMBINATIONS = len(cc.THEMES) * len(cc.ACCENTS)
 # accent.tint is accent.fill mixed into surface.raised at this share (docs/design-system.md section 5).
 TINT_SHARE = {"light": 0.12, "dark": 0.18, "amoled": 0.20}
+ICON_SHARE_IN_FILE_TYPE_TILE = 0.15
 
 
 def run(tokens: Path) -> tuple[int, str]:
@@ -82,6 +83,16 @@ class RealTokens(unittest.TestCase):
                     expected = int(fill[i : i + 2], 16) * TINT_SHARE[theme] + int(raised[i : i + 2], 16) * (1 - TINT_SHARE[theme])
                     self.assertLessEqual(abs(int(tint[i : i + 2], 16) - expected), 1, f"{theme} {accent} tint")
 
+    def test_file_type_tile_follows_its_rule(self):
+        for theme in cc.THEMES:
+            colors = cc.load_theme(REAL_TOKENS, theme)
+            raised = colors["surface.raised"]
+            for name in cc.FILE_TYPES:
+                icon, tile = colors[f"fileType.{name}.icon"], colors[f"fileType.{name}.tile"]
+                for i in (1, 3, 5):
+                    expected = int(icon[i : i + 2], 16) * ICON_SHARE_IN_FILE_TYPE_TILE + int(raised[i : i + 2], 16) * (1 - ICON_SHARE_IN_FILE_TYPE_TILE)
+                    self.assertLessEqual(abs(int(tile[i : i + 2], 16) - expected), 1, f"{theme} {name} tile")
+
 
 class NoDrift(unittest.TestCase):
     """The prototype and the spec repeat token values; they must match the token files."""
@@ -119,6 +130,25 @@ class NoDrift(unittest.TestCase):
         html = PROTOTYPE.read_text(encoding="utf-8")
         shares = re.findall(r"--a-tint: color-mix\(in srgb, var\(--a-fill\) (\d+)%, var\(--raised\)\)", html)
         self.assertEqual([int(s) / 100 for s in shares], [TINT_SHARE[t] for t in cc.THEMES])
+
+    def test_prototype_file_type_colors_match_tokens(self):
+        html = PROTOTYPE.read_text(encoding="utf-8")
+        selectors = {"light": r"\.dev \{", "dark": r'\.dev\[data-t="dark"\] \{', "amoled": r'\.dev\[data-t="amoled"\] \{'}
+        for theme, selector in selectors.items():
+            body = re.search(selector + r"(.*?)\}", html, re.S).group(1)
+            css = {k: v.upper() for k, v in re.findall(r"--ft-(\w+): (#[0-9A-Fa-f]{6})", body)}
+            colors = cc.load_theme(REAL_TOKENS, theme)
+            for name in cc.FILE_TYPES:
+                var = "doc" if name == "document" else name
+                self.assertEqual(css.get(var), colors[f"fileType.{name}.icon"], f"{theme} --ft-{var}")
+
+    def test_spec_file_type_table_matches_tokens(self):
+        spec = SPEC.read_text(encoding="utf-8")
+        light, dark, amoled = (cc.load_theme(REAL_TOKENS, t) for t in cc.THEMES)
+        for name in cc.FILE_TYPES:
+            token = f"fileType.{name}.icon"
+            self.assertEqual(dark[token], amoled[token], token)
+            self.assertIn(f"| {name} | `{light[token]}` | `{dark[token]}` |", spec, name)
 
     def test_spec_neutral_and_semantic_tables_match_tokens(self):
         spec = SPEC.read_text(encoding="utf-8")

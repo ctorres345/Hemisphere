@@ -12,9 +12,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
@@ -22,6 +24,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
@@ -29,6 +32,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,8 +112,47 @@ class EntryRowsTest : BrowserViewModelFixture() {
 
         // One stop for TalkBack, the name then the lock: "data, folder, private".
         compose.onNode(hasText("data") and hasClickAction()).assertContentDescriptionEquals("folder, private")
-        compose.onNode(hasText("media") and hasClickAction()).assertTextEquals("media", "Folder")
+        compose.onNode(hasText("media") and hasClickAction()).assertContentDescriptionEquals("folder")
         compose.onAllNodesWithContentDescription("folder, private").assertCountEquals(1)
+    }
+
+    @Test
+    fun `a folder row says how many items it holds, and nothing before that is known`() {
+        var counts by mutableStateOf(emptyMap<EntryKey, Int>())
+        val tab =
+            TabState(
+                backStack = listOf(home),
+                listing = Listing(listOf(folder("GBA"), folder("Saves")), complete = true),
+            )
+        compose.setContent { HemisphereTheme { EntryList(tab.copy(counts = counts), onIntent = {}) } }
+        compose.onAllNodesWithText("item", substring = true).assertCountEquals(0)
+
+        compose
+            .onAllNodesWithContentDescription("folder", useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .also { assertEquals(2, it.size) }
+            .forEach { assertTrue("TalkBack skips a node with no width", it.boundsInRoot.width > 0f) }
+
+        compose.runOnIdle { counts = mapOf(home.child("GBA").key to 24, home.child("Saves").key to 1) }
+
+        compose.onNode(hasText("GBA") and hasClickAction()).assertTextEquals("GBA", "24 items")
+        compose.onNode(hasText("GBA") and hasClickAction()).assertContentDescriptionEquals("folder, 24 items")
+        compose.onNode(hasText("Saves") and hasClickAction()).assertTextEquals("Saves", "1 item")
+    }
+
+    @Test
+    fun `the folders on screen, and only those, are reported for counting`() {
+        val entries = listOf(file("a.txt")) + (1..200).map { folder("folder $it") }
+        val sent = mutableListOf<PaneIntent>()
+        val tab = TabState(backStack = listOf(home), listing = Listing(entries, complete = true))
+        compose.setContent { HemisphereTheme { EntryList(tab, onIntent = { sent += it }) } }
+        compose.mainClock.advanceTimeBy(SETTLED_MS)
+        compose.waitForIdle()
+
+        val shown = sent.filterIsInstance<PaneIntent.FoldersShown>().last()
+        assertEquals(home, shown.from)
+        assertEquals("folder 1", shown.folders.first().name)
+        assertTrue("${shown.folders.size} rows", shown.folders.size in 2..60)
     }
 
     @Test
@@ -126,7 +169,7 @@ class EntryRowsTest : BrowserViewModelFixture() {
             }
         }
 
-        val folderRow = hasText("a") and hasText("Folder") and hasClickAction()
+        val folderRow = hasText("a") and hasContentDescription("folder", substring = true) and hasClickAction()
         compose.onNode(folderRow).performClick()
         compose.runOnIdle { assertEquals(a, viewModel.tab.folder) }
         compose.onNode(folderRow).performClick()
@@ -148,6 +191,10 @@ class EntryRowsTest : BrowserViewModelFixture() {
         compose.runOnIdle { tab = TabState(backStack = listOf(home, a), listing = listing) }
         compose.onNode(hasText("a") and hasClickAction()).performClick()
 
-        assertEquals(a, (sent.single() as PaneIntent.OpenEntry).from)
+        assertEquals(a, sent.filterIsInstance<PaneIntent.OpenEntry>().single().from)
+    }
+
+    private companion object {
+        const val SETTLED_MS = 200L
     }
 }

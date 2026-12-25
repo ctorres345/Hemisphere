@@ -32,6 +32,8 @@ data class PaneState(
  * [selection] holds keys of the open folder's rows; [selectionAnchor] is the row a long-press on a
  * second row selects the range from (`selection/SelectionReducer.kt`). Opening a folder starts with none.
  *
+ * [counts] holds how many items the folders among the rows hold, for those counted so far.
+ *
  * [reveal] is the name of a row the user just made or renamed: the list goes to it once it is listed.
  */
 data class TabState(
@@ -42,6 +44,7 @@ data class TabState(
     val selectionAnchor: EntryKey? = null,
     val lock: FolderLock = FolderLock.NONE,
     val reveal: String? = null,
+    val counts: Map<EntryKey, Int> = emptyMap(),
 ) {
     init {
         require(backStack.isNotEmpty()) { "a tab always has a folder open" }
@@ -61,6 +64,12 @@ data class TabState(
 
     /** The open folder has nothing to show yet. */
     val isLoading: Boolean get() = !listing.complete && listing.entries.isEmpty() && !lock.locked
+
+    /** How many items the open folder holds; null while that is not known, as with a private or half-read one. */
+    val itemCount: Int? get() =
+        listing.entries.size.takeIf {
+            listing.complete && listing.error == null && !lock.locked
+        }
 
     val canGoBack: Boolean get() = backStack.size > 1
 

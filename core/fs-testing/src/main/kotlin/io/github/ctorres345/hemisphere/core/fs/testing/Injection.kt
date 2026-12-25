@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 /** The calls of `FileSystemProvider` that [InMemoryProvider] can fail or stall. */
 enum class FsCall {
     List,
+    ChildNames,
     Stat,
     OpenRead,
     OpenWrite,

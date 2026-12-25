@@ -121,6 +121,13 @@ class ThemeTokensCodegenTest {
                 val hex = json.colorAt("color.$path").substring(1).uppercase()
                 assertTrue("$theme $property", "$property = Color(0xFF$hex)" in palette)
             }
+            expectedFileTypes.forEach { type ->
+                val block = palette.substringAfter("$type =").substringBefore("),\n")
+                listOf("icon", "tile").forEach { role ->
+                    val hex = json.colorAt("color.fileType.$type.$role").substring(1).uppercase()
+                    assertTrue("$theme $type $role", "$role = Color(0xFF$hex)" in block)
+                }
+            }
             val accents = source.substringAfter("private val ${theme}Accents =").substringBefore("\n        )")
             json.keysAt("color.accent").forEach { accent ->
                 val block = accents.substringAfter("Accent.${accent.replaceFirstChar(Char::titlecase)} to").substringBefore("\n                ),")
@@ -147,6 +154,8 @@ class ThemeTokensCodegenTest {
             "semantic.warning" to "warning",
             "semantic.success" to "success",
         )
+    private val expectedFileTypes =
+        listOf("folder", "image", "video", "audio", "archive", "apk", "rom", "document", "code", "other")
     private val expectedAccentRoles = listOf("fill", "onFill", "tint", "focus", "text")
 
     private fun Map<*, *>.nodeAt(path: String): Map<*, *> = path.split('.').fold(this) { node, key -> node[key] as Map<*, *> }

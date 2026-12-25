@@ -30,6 +30,7 @@ internal object ThemeTokensCodegen {
             "semantic.success" to "success",
         )
     private val ACCENT_ROLES = listOf("fill", "onFill", "tint", "focus", "text")
+    private val FILE_TYPE_ROLES = listOf("icon", "tile")
     private val DIMENSION_GROUPS = listOf("space", "radius", "row", "size")
     private val TYPE_STYLES = listOf("title", "heading", "body", "meta", "caption")
     private val HEX = Regex("^#[0-9A-Fa-f]{6}$")
@@ -52,6 +53,14 @@ internal object ThemeTokensCodegen {
             if (names != accents) tokens.fail("color.accent", "accents $names differ from light's $accents ($theme)")
         }
 
+        val fileTypes = themes.getValue("light").keysOf("color.fileType")
+        themes.forEach { (theme, tokens) ->
+            val names = tokens.keysOf("color.fileType")
+            if (names != fileTypes) {
+                tokens.fail("color.fileType", "types $names differ from light's $fileTypes ($theme)")
+            }
+        }
+
         return buildString {
             appendLine("// Generated from the tokens/ JSON files by the hemisphere.design.tokens plugin. Do not edit.")
             appendLine("package $packageName")
@@ -67,7 +76,7 @@ internal object ThemeTokensCodegen {
             appendLine("}")
             appendLine()
             appendLine("internal object ThemeTokens {")
-            themes.forEach { (theme, tokens) -> appendPalette(theme, tokens, accents) }
+            themes.forEach { (theme, tokens) -> appendPalette(theme, tokens, accents, fileTypes) }
             DIMENSION_GROUPS.forEach { appendDimensions(base, it) }
             TYPE_STYLES.forEach { appendTextStyle(base, it) }
             appendLine("}")
@@ -78,6 +87,7 @@ internal object ThemeTokensCodegen {
         theme: String,
         tokens: Tokens,
         accents: List<String>,
+        fileTypes: List<String>,
     ) {
         appendLine("    private val ${theme}Accents =")
         appendLine("        mapOf(")
@@ -98,6 +108,14 @@ internal object ThemeTokensCodegen {
         COLOR_ROLES.forEach { (path, property) ->
             appendLine("                    $property = ${tokens.color("color.$path").kotlin()},")
         }
+        appendLine("                    fileTypes =")
+        appendLine("                        FileTypePalette(")
+        fileTypes.forEach { type ->
+            val roles =
+                FILE_TYPE_ROLES.joinToString { "$it = ${tokens.color("color.fileType.$type.$it").kotlin()}" }
+            appendLine("                            $type = FileTypeColors($roles),")
+        }
+        appendLine("                        ),")
         appendLine("                    accent = ${theme}Accents.getValue(Accent.${accents.first().pascal()}),")
         appendLine("                ),")
         appendLine("            accents = ${theme}Accents,")

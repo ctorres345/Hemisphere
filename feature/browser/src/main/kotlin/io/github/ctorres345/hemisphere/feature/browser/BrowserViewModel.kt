@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderCountsUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
@@ -39,6 +40,7 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
 import io.github.ctorres345.hemisphere.feature.browser.open.fileToOpen
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneCounts
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneListings
@@ -85,6 +87,7 @@ class BrowserViewModel
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
         observeFolder: ObserveFolderUseCase,
+        observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
@@ -95,10 +98,15 @@ class BrowserViewModel
             ::reduce,
         ) {
         // Declared above init: Kotlin runs them in order.
+        private val counts =
+            PaneCounts(observeFolderCounts, state = { state.value }) { pane, result ->
+                emit(BrowserResult.Pane(pane, result))
+            }
         private val listings =
             PaneListings(
                 scope = viewModelScope,
                 observeFolder = observeFolder,
+                counts = counts,
                 getFolderLock = getFolderLock,
                 state = { state.value },
                 emit = { pane, result -> emit(BrowserResult.Pane(pane, result)) },
@@ -157,7 +165,10 @@ class BrowserViewModel
         override fun onIntent(intent: BrowserIntent) {
             when (intent) {
                 is BrowserIntent.Pane -> {
-                    onPaneIntent(intent.pane, intent.intent)
+                    when (val inPane = intent.intent) {
+                        is PaneIntent.FoldersShown -> counts.onFoldersShown(intent.pane, inPane)
+                        else -> onPaneIntent(intent.pane, inPane)
+                    }
                 }
 
                 is BrowserIntent.WindowChanged -> {

@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -45,10 +48,12 @@ import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
-import io.github.ctorres345.hemisphere.feature.browser.ListPosition
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.FolderHeader
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.HeaderFocus
+import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.HeaderInfo
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbBarHeight
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
@@ -173,7 +178,7 @@ private fun RowScope.Pane(
         PathRow(
             tab = tab,
             look = look,
-            position = handle.position,
+            handle = handle,
             onPathCopied = { onIntent(BrowserIntent.PathCopied) },
             onIntent = onPaneIntent,
         )
@@ -197,28 +202,47 @@ private fun Modifier.holdsFocus(
         .holdFocusWithoutRows(tab, look.dual, opening = { cursor.opening != null })
 }
 
+/** Where the pane is: the breadcrumbs in Single; in Dual the folder's header, with the pane's buttons at its end. */
 @Composable
 private fun PathRow(
     tab: TabState,
     look: PaneLook,
-    position: ListPosition,
+    handle: PaneHandle,
     onPathCopied: () -> Unit,
     onIntent: (PaneIntent) -> Unit,
 ) {
     val folder = tab.folder
+    val position = handle.position
     val accessDenied = tab.listing.error == FsError.AccessDenied
     val crumbs = remember(folder, look.volume, accessDenied) { crumbsOf(folder, look.volume, accessDenied) }
     val onOpenCrumb: (FsPath) -> Unit =
         remember(folder, position, onIntent) {
             { onIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
         }
+    val focus = remember(handle) { HeaderFocus(rows = handle.focus) }
+    val hasParent = crumbs.size > 1 && crumbs.last().enabled
     Row(
         // The buttons are inset more than the rows: at their edge they would take the D-pad's way to the other pane.
-        modifier = if (look.dual) Modifier.padding(end = HemisphereSpacing.s) else Modifier,
+        modifier =
+            if (look.dual) {
+                Modifier.entersFromBelowAt(focus.parent.takeIf { hasParent }).padding(end = HemisphereSpacing.s)
+            } else {
+                Modifier
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SteppedDownText(enabled = !look.active) {
-            Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
+            if (look.dual) {
+                FolderHeader(
+                    HeaderInfo(crumbs, look.volume?.kind, tab.itemCount),
+                    onOpenCrumb,
+                    onPathCopied,
+                    focus,
+                    Modifier.weight(1f),
+                )
+            } else {
+                Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
+            }
         }
         if (look.dual) {
             val size = Modifier.size(LocalInputMode.current.crumbBarHeight)
@@ -227,6 +251,12 @@ private fun PathRow(
         }
     }
 }
+
+/** D-pad up from the rows goes to [target], the folder above, see [HeaderFocus]. */
+private fun Modifier.entersFromBelowAt(target: FocusRequester?): Modifier =
+    focusProperties {
+        onEnter = { if (requestedFocusDirection == FocusDirection.Up) target?.requestFocus() }
+    }.focusGroup()
 
 /**
  * The bar on top of a Dual pane's header, filled in the active pane (prototype `.pane.active

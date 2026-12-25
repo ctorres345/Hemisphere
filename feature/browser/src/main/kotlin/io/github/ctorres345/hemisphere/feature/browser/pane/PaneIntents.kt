@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 
 import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
@@ -78,6 +79,12 @@ sealed interface PaneIntent {
         val name: String,
     ) : PaneIntent
 
+    /** The folder rows of [from] now on screen, whose items are to be counted. */
+    data class FoldersShown(
+        val folders: List<Entry>,
+        val from: FsPath,
+    ) : PaneIntent
+
     /** Clear the selection if there is one, else go back to the previous folder in this pane's history. */
     data object Back : PaneIntent
 
@@ -119,6 +126,13 @@ sealed interface PaneResult {
     /** The row [name] was shown, so the list is free again. */
     data class Revealed(
         val name: String,
+    ) : PaneResult
+
+    /** [child], a folder in [folder], holds [items]; null when that is not known. Dropped if [folder] is not open. */
+    data class Counted(
+        val folder: FsPath,
+        val child: EntryKey,
+        val items: Int?,
     ) : PaneResult
 
     /**
