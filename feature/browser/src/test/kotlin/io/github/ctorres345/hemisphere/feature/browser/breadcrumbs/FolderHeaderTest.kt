@@ -91,6 +91,18 @@ class FolderHeaderTest {
 
     @Test
     @Config(sdk = [32])
+    fun `holding a folder of the path copies the path and opens nothing`() {
+        show(roms.child("GBA"))
+
+        compose.onNodeWithText("ROMs").performTouchInput { longClick() }
+        compose.waitForIdle()
+
+        assertEquals(1, copies)
+        assertEquals(emptyList<FsPath>(), opened)
+    }
+
+    @Test
+    @Config(sdk = [32])
     fun `holding the name copies the path`() {
         show(roms)
 

@@ -85,8 +85,7 @@ internal fun rememberOnChoice(
 
                 PlaceChoice.SingleLayout -> {
                     onIntent(BrowserIntent.ToggleLayout)
-                    // The rail goes away with the focus in it.
-                    ui.panes.getValue(pane).focusWhenListed = true
+                    ui.panes.getValue(pane).takeFocusFromRail()
                 }
 
                 PlaceChoice.Settings -> {
@@ -126,3 +125,7 @@ internal class RailActions(
     val onExpanded: () -> Unit,
     val onLeave: () -> Unit,
 )
+
+private fun PaneHandle.takeFocusFromRail() {
+    focusWhenListed = true
+}

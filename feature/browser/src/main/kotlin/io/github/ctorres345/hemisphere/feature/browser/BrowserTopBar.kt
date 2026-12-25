@@ -48,22 +48,21 @@ internal fun ScreenTopBar(
             placesUi.drawerOpen = true
             onIntent(BrowserIntent.PlacesShown)
         }
-        BrowserTopBar(
+        SingleFolderTopBar(
             name = name,
             places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
             actions = {
                 if (tab != null) SortButton(tab, onPaneIntent)
-                DualLayoutButton(onClick = { onIntent(BrowserIntent.ToggleLayout) })
+                SwitchToDualButton(onClick = { onIntent(BrowserIntent.ToggleLayout) })
                 if (tab != null) PaneMenuButton(tab, onPaneIntent)
             },
         )
     }
 }
 
-/** The folder's app bar (prototype `.appbar`): the [places] button, the open folder's [name], then [actions]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BrowserTopBar(
+private fun SingleFolderTopBar(
     name: String?,
     places: @Composable () -> Unit,
     actions: @Composable () -> Unit,
@@ -97,9 +96,8 @@ internal fun OpenPlacesButton(
     }
 }
 
-/** Switches to Dual (prototype `.ib` with `data-act="layout"`). In Dual the rail has the way back. */
 @Composable
-private fun DualLayoutButton(onClick: () -> Unit) {
+private fun SwitchToDualButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.focusRing()) {
         Icon(
             painter = painterResource(R.drawable.ic_layout_dual),

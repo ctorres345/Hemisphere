@@ -118,8 +118,8 @@ private class Folders {
             }
 
             is Event.JobsFinished -> {
-                counted.values.removeAll { dir -> event.jobs.any { it.touches(dir) } }
-                read == null || event.jobs.none { it.touches(read) }
+                counted.values.removeAll { dir -> event.jobs.any { it.changesCountOf(dir) } }
+                read == null || event.jobs.none { it.changesCountOf(read) }
             }
 
             Event.Resumed -> {

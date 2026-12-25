@@ -24,6 +24,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.isFromUser
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
@@ -61,9 +62,7 @@ class SortMenuTest {
                 BrowserScreen(
                     state = BrowserUiState(panes = mapOf(PaneId.Left to PaneState(listOf(tab)))),
                     onIntent = {
-                        if (it is BrowserIntent.Pane &&
-                            it.intent !is PaneIntent.FoldersShown
-                        ) {
+                        if (it is BrowserIntent.Pane && it.isFromUser) {
                             intents += it.intent
                         }
                     },

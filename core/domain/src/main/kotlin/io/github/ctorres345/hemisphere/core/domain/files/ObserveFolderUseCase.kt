@@ -229,6 +229,18 @@ internal fun JobState.touches(dir: FsPath): Boolean {
         roots.any { root -> open == root.parent().nameKey() || dir.isInside(root) }
 }
 
+/**
+ * Whether this job may have changed how many entries [dir] holds. Beyond what it [touches], a copied or moved
+ * folder merges into one of the same name at the destination, at any depth.
+ */
+internal fun JobState.changesCountOf(dir: FsPath): Boolean =
+    touches(dir) ||
+        roots.any { root ->
+            val name = root.name
+            val target = destination
+            name != null && target != null && dir.isInside(target.child(name))
+        }
+
 /** True when this path is [other] or lies below it, by name. */
 private fun FsPath.isInside(other: FsPath): Boolean =
     volume == other.volume &&

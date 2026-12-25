@@ -127,6 +127,12 @@ class EntryRowsTest : BrowserViewModelFixture() {
         compose.setContent { HemisphereTheme { EntryList(tab.copy(counts = counts), onIntent = {}) } }
         compose.onAllNodesWithText("item", substring = true).assertCountEquals(0)
 
+        compose
+            .onAllNodesWithContentDescription("folder", useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .also { assertEquals(2, it.size) }
+            .forEach { assertTrue("TalkBack skips a node with no width", it.boundsInRoot.width > 0f) }
+
         compose.runOnIdle { counts = mapOf(home.child("GBA").key to 24, home.child("Saves").key to 1) }
 
         compose.onNode(hasText("GBA") and hasClickAction()).assertTextEquals("GBA", "24 items")

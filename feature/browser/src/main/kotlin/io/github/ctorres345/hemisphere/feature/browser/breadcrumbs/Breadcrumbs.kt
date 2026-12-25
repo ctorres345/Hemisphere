@@ -55,6 +55,9 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.R
 import kotlinx.coroutines.launch
 
+/** The space between a crumb's edge and its text. */
+internal val CrumbInset = HemisphereSpacing.s
+
 /**
  * The path of a pane's open folder, one button for each of [crumbs] (prototype `.crumbs`). A tap opens that
  * folder. A long path scrolls sideways and starts at its end, so the open folder shows. A long-press
@@ -198,7 +201,7 @@ internal fun CrumbButton(
                 .clip(HemisphereShapes.chip)
                 .then(press)
                 .semantics { if (current) stateDescription = currentState }
-                .padding(horizontal = HemisphereSpacing.s, vertical = HemisphereSizes.crumbPadding),
+                .padding(horizontal = CrumbInset, vertical = HemisphereSizes.crumbPadding),
     )
 }
 

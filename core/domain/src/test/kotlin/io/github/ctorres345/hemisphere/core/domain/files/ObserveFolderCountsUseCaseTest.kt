@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -129,6 +130,20 @@ class ObserveFolderCountsUseCaseTest {
             jobs.observe().value.forEach { jobs.setState(it.copy(status = JobStatus.Done)) }
             advanceUntilIdle()
             assertEquals(listOf(FolderCount(saves, 1)), seen)
+        }
+
+    @Test
+    fun `a folder copied onto one of the same name is counted again, and the folders next to it are not`() =
+        counting {
+            show(roms, saves)
+            seen.clear()
+            val elsewhere = FsPath.root(VolumeId("sd")).child("ROMs")
+            jobs.enqueue(JobRequest(JobKind.Copy, listOf(elsewhere), destination = roms.parent()))
+            provider.addFolder(roms, file("merged.gba"))
+
+            jobs.observe().value.forEach { jobs.setState(it.copy(status = JobStatus.Done)) }
+            advanceUntilIdle()
+            assertEquals(listOf(FolderCount(roms, 1)), seen)
         }
 
     @Test

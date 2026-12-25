@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -420,7 +421,13 @@ private fun RowMeta(
         // Stepped down, primary is the base secondary: a selected row keeps that on the tint.
         color = if (look.selected && LocalSteppedDown.current) colors.textPrimary else colors.textSecondary,
         maxLines = 1,
-        modifier = if (isFolder) Modifier.semantics { contentDescription = folderLabel } else Modifier,
+        modifier =
+            if (isFolder) {
+                // TalkBack skips a node with no width, as an empty text has.
+                Modifier.widthIn(min = HemisphereSpacing.xs).semantics { contentDescription = folderLabel }
+            } else {
+                Modifier
+            },
     )
 }
 

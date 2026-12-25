@@ -76,10 +76,9 @@ internal fun FolderHeader(
             if (crumbs.size > 1) {
                 ParentCrumbs(crumbs, labels, actions, focus, Modifier.weight(1f, fill = false))
             } else if (storage != null) {
-                // As much room at its end as a crumb has, so the count is as far from it.
                 HeaderMeta(
                     stringResource(storage.labelRes()),
-                    Modifier.weight(1f, fill = false).padding(start = HemisphereSpacing.l, end = HemisphereSpacing.s),
+                    Modifier.weight(1f, fill = false).padding(start = HemisphereSpacing.l, end = CrumbInset),
                 )
             } else {
                 HeaderMeta("", Modifier.padding(start = HemisphereSpacing.l))
@@ -107,12 +106,11 @@ private fun ParentCrumbs(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        // A crumb's own padding brings its text in line with the name below.
         modifier =
             modifier
                 .horizontalScroll(
                     rememberScrollAtEnd(crumbs.last().folder),
-                ).padding(start = HemisphereSpacing.s),
+                ).padding(start = HemisphereSpacing.l - CrumbInset),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSizes.crumbGap),
     ) {
