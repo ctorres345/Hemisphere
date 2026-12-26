@@ -5,23 +5,114 @@ Store name: **Hemisphere Explorer**.
 
 > Two halves, one mind: one pane on a phone, two on a handheld.
 
-- **Single and Dual layouts.** One pane on a narrow screen, two side by side on a wide one.
-- **Gamepad first.** Every screen works with a D-pad and gamepad buttons, with a visible focus.
-- **Kotlin and Jetpack Compose**, Android 8.0 (API 26) and up.
+<!-- The pictures are the app's own screenshot tests, so they stay up to date with the code. -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="feature/browser/src/test/screenshots/Gamepad_selecting_dual_dark.png">
+  <img src="feature/browser/src/test/screenshots/Gamepad_selecting_dual_light.png" width="800" alt="Dual layout on a handheld: internal storage on the left, a USB drive on the right, and the gamepad button hints at the bottom">
+</picture>
+
+*On a handheld: two folders side by side, driven with a gamepad.*
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="feature/browser/src/test/screenshots/browser-file-types-phone-dark.png">
+  <img src="feature/browser/src/test/screenshots/browser-file-types-phone-light.png" width="200" alt="A folder on a phone, with a colored icon for each file type">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="feature/browser/src/test/screenshots/Selection_many_phone_dark.png">
+  <img src="feature/browser/src/test/screenshots/Selection_many_phone_light.png" width="200" alt="Three files selected on a phone, with Copy, Move, Rename, More and Delete at the bottom">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="feature/trash/src/test/screenshots/Trash_list_phone_dark.png">
+  <img src="feature/trash/src/test/screenshots/Trash_list_phone_light.png" width="200" alt="The Trash screen, with deleted files grouped by storage">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="feature/settings/src/test/screenshots/Settings_dark.png">
+  <img src="feature/settings/src/test/screenshots/Settings_light.png" width="200" alt="The Settings screen: theme, accent color, layout, face buttons and how long to keep deleted files">
+</picture>
+</p>
+
+*On a phone: file list, selection, Trash and Settings.*
 
 ## Status
 
-Pre-MVP. There is no app to install yet. The repo holds the design spec and the project setup;
-the Android code comes next.
+The first release is being prepared. There is no download yet; to try the app now,
+[build it yourself](#build-it-yourself). Releases will come to GitHub and F-Droid first.
 
-Until the MVP ships, work lands on the `mvp` branch. `main` gets the MVP as one squash-merge.
+Until then, work lands on the `mvp` branch. `main` gets the first release as one squash-merge.
 
-## Design
+## What it does
 
-The design system spec is [`docs/design-system.md`](docs/design-system.md): layouts, input,
-colors, type, spacing and view modes.
-How the app is built is in [`docs/architecture.md`](docs/architecture.md), with the decisions in
-[`docs/adr/`](docs/adr/) and the code rules in [`docs/code-guidelines.md`](docs/code-guidelines.md).
+- **Browse** internal storage, SD cards and USB drives. Sort by name, size or date.
+- **Single and Dual layouts.** One pane on a narrow screen, two side by side on a wide one. You can
+  also fix the layout yourself, separately for portrait and landscape.
+- **Copy, move, rename, delete and create folders.** In Dual, send files straight to the other pane.
+- **A queue for long jobs**, with progress, pause and cancel. Jobs keep running in the background.
+- **Safe with your files.** When a name is taken you choose Skip, Replace or Keep both. Deleted files
+  go to Trash, where you can restore them for 30 days (you can change this in Settings). After that they
+  are removed for good. Where there is no Trash, the app asks before it deletes for good.
+- **Extract archives**: zip, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
+  Archives with a password can't be opened yet.
+- **Open files in other apps**, and APKs in Android's installer.
+- **Light, Dark and AMOLED themes**, with 8 accent colors.
+- **Private.** No ads, no tracking, and no internet permission.
+
+Still being built for the first release: rar archives, creating zip files, search, bookmarks, tabs, grid
+view, video previews and file details.
+
+## Gamepad controls
+
+Every screen works with a D-pad. While you use a gamepad, a ring shows which item has the focus.
+
+| Button | In the file browser |
+| --- | --- |
+| D-pad or left stick | Move the focus |
+| A | Open |
+| B | Clear the selection, or go back |
+| X | Menu |
+| Y | Mark a file. Hold it and move to mark several |
+| L1 / R1 | Switch pane (Dual) |
+| Right stick | Page up or down |
+| Start | Open the job queue |
+| Select | Switch between Single and Dual |
+
+These are the Xbox positions. On a Nintendo-style pad A swaps with B, and X with Y. The app detects some
+of these pads by itself; for the others, set it in **Settings → Face buttons**.
+
+## What you need
+
+- Android 8.0 (API 26) or newer.
+- Access to your files. Android asks for it on first launch. You can also pick a single folder instead;
+  a folder picked this way has no Trash.
+- Some SD cards and USB drives need one more permission. The app asks for it. On Android 8 to 10 this is
+  needed before it can change files on any of them.
+
+## Build it yourself
+
+You need the Android SDK with API 37, and a Java install to start Gradle. Gradle downloads JDK 17 if
+it is missing.
+
+```sh
+git clone https://github.com/ctorres345/Hemisphere.git
+cd Hemisphere
+./gradlew assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+`./gradlew check` runs the tests and code checks. [`CONTRIBUTING.md`](CONTRIBUTING.md#checks) has the rest of
+what CI looks at.
+
+## How it is built
+
+Kotlin and Jetpack Compose, split into modules with three layers (screens, use cases, data).
+
+| Read this | For |
+| --- | --- |
+| [`docs/architecture.md`](docs/architecture.md) | The modules and how they fit together |
+| [`docs/adr/`](docs/adr/) | The big decisions and their reasons |
+| [`docs/design-system.md`](docs/design-system.md) | Layouts, input, colors, type and spacing |
+| [`docs/code-guidelines.md`](docs/code-guidelines.md) | The code rules |
+| [`GLOSSARY.md`](GLOSSARY.md) | What the project's words mean |
 
 ## Contributing
 
@@ -37,7 +128,7 @@ Each file is covered by one of these licenses:
 | What | License | File |
 | --- | --- | --- |
 | The app: source code, build files, resources and everything not listed below | GNU GPL v3.0 or later | [`LICENSE`](LICENSE) |
-| Documentation: `docs/` and the top-level `.md` files (except the Code of Conduct), plus design token files (the `tokens/` folder, once it exists) | MIT | [`LICENSE-MIT`](LICENSE-MIT) |
+| Documentation: `docs/` and the top-level `.md` files (except the Code of Conduct), plus the design token files in `tokens/` | MIT | [`LICENSE-MIT`](LICENSE-MIT) |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), adapted from the Contributor Covenant 2.1 | CC BY 4.0 | [creativecommons.org](https://creativecommons.org/licenses/by/4.0/) |
 
 When a file is not listed in the last two rows, the GPLv3 applies. The MIT files can be reused in
