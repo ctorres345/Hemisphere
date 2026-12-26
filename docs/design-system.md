@@ -596,20 +596,23 @@ add the device to this table once it is measured.
 
 ## 17. Launcher icon
 
-Two halves of a world: a warm half sun on top, and two cool lists side by side below it, like the two panes
-(HEM-127). Cesar chose it over the first icon, a sleeping cat (HEM-24), because it fits the name and other file apps
-mostly use a folder. The prototype is version L4 "Day and night", colors "Dusk":
-https://claude.ai/artifact/9ufbvDBTuFLUhZBAVzo8S2
+Two halves of a world: a half sun on top, and two lists side by side below it, like the two panes. Cesar chose the
+drawing over the first icon, a sleeping cat (HEM-24), because it fits the name and other file apps mostly use a folder
+(HEM-127). HEM-129 centered it and gave it the app's colors. The prototype is version A, "Gray and blue":
+https://claude.ai/artifact/8vJcUt1FvqWr2PDpRq8vnD
 
-| Part | Color |
-|---|---|
-| Background | gradient `#17475A` to `#0A1C2B` |
-| Sun | gradient `#FFDD6E` to `#EE4F45` |
-| Lists | `#7FD6D0` |
+| Part | Token (dark theme) | Color |
+|---|---|---|
+| Background | `surface.overlay` | `#202226` |
+| Sun | `accent.orange.fill` | `#EF8E5A` |
+| Lists | `accent.blue.fill` | `#80A9FE` |
 
-- These colors belong to the icon only. They are not tokens, so no screen uses them.
-- The icon is the same in the light and dark system themes. The themed (monochrome) icon uses the same shapes in one
-  color, with the lists at 60% so the sun stands out.
+- The icon uses only the app's colors. A drawable cannot read the token files, so the values are copied into it, and
+  `LauncherIconTest` fails when one no longer matches its token.
+- The icon is the same in the light and dark system themes, and does not follow the accent picked in Settings. The
+  themed (monochrome) icon uses the same shapes in one color, with the lists at 60% so the sun stands out.
+- The drawing looks centered: its weight (the average place of its whole shape, opacity aside) is within 0.5dp of the canvas center.
+  Centered outer edges are not enough, because a big shape pulls the drawing to its side.
 - The drawing stays inside the 66dp safe zone of the 108dp canvas (`LauncherIconTest`).
 
 ---
