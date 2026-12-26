@@ -49,6 +49,9 @@ internal class LegacyRemovableProvider(
         return if (document is FsResult.Ok) document else paths.shareSourceOf(path)
     }
 
+    /** By path, as every read here. */
+    override suspend fun ownSource(path: FsPath): FsResult<ShareSource> = paths.ownSourceOf(path)
+
     override suspend fun openWrite(
         path: FsPath,
         mode: WriteMode,

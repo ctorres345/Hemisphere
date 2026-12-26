@@ -68,7 +68,7 @@ internal fun LazyListScope.entryRows(
                 items = if (entry.kind == Entry.Kind.Folder) tab.counts[row.path.key] else null,
                 place = if (tab.search == null) null else row.folder.placeText(volumes),
             )
-        EntryRow(entry, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
+        EntryRow(row, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
     }
 }
 
