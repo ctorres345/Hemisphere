@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 
 import io.github.ctorres345.hemisphere.core.fs.testing.file
 import io.github.ctorres345.hemisphere.core.fs.testing.folder
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
@@ -67,6 +68,21 @@ class HiddenFilesTest : BrowserViewModelFixture() {
             viewModel.send(PaneIntent.LongPress(hidden, from = home))
             viewModel.send(PaneIntent.OpenEntry(file("a.txt", size = 1), from = home, leaving = null))
             assertEquals(2, viewModel.tab.selection.size)
+
+            viewModel.send(PaneIntent.ShowHidden(false))
+
+            assertEquals(setOf(viewModel.tab.keyOf(file("a.txt"))), viewModel.tab.selection)
+        }
+
+    @Test
+    fun `it leaves the selection too when the folder was not read to its end`() =
+        runTest(main.dispatcher) {
+            settings.setShowHiddenFiles(true)
+            provider.failNext(home, FsError.Io("disk"), failAfterBatches = 1)
+            val viewModel = viewModel()
+            assertEquals(FsError.Io("disk"), viewModel.tab.listing.error)
+            viewModel.send(PaneIntent.LongPress(hidden, from = home))
+            viewModel.send(PaneIntent.OpenEntry(file("a.txt", size = 1), from = home, leaving = null))
 
             viewModel.send(PaneIntent.ShowHidden(false))
 
