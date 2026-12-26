@@ -55,8 +55,8 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Not in the first release: tabs, search, bookmarks, archives, grid view and built-in viewers. The full
-list is in [`docs/architecture.md`](docs/architecture.md#1-mvp-scope).
+Still being built for the first release: archives (zip, 7z and rar), search, bookmarks, tabs, grid view,
+video previews and file details.
 
 ## Gamepad controls
 
