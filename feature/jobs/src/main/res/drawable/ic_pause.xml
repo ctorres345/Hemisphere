@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "pause" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "pause" icon. -->
     <path
         android:pathData="M9,6v12M15,6v12"
         android:strokeWidth="1.75"

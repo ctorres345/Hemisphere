@@ -40,7 +40,6 @@ import org.robolectric.annotation.Config
 
 /** The conflict sheet in its own window, over the queue sheet it leads back to. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 @OptIn(ExperimentalTestApi::class)
 class ConflictScreenTest {

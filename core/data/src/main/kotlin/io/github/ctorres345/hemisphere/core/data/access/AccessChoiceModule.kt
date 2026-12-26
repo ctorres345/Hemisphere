@@ -16,7 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
-/** Binds the store of the access choice. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AccessChoiceModule {

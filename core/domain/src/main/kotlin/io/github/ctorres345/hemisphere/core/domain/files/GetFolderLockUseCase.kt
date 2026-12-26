@@ -42,7 +42,6 @@ data class FolderLock(
     val locked: Boolean = false,
     val lockedChildren: Set<String> = emptySet(),
 ) {
-    /** True when the child folder called [name] is locked. */
     fun isChildLocked(name: String): Boolean = lockedChildren.isNotEmpty() && LockedFolders.fold(name) in lockedChildren
 
     companion object {

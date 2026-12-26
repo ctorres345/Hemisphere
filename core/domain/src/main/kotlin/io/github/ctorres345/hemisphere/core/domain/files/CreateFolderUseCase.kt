@@ -56,7 +56,6 @@ class CreateFolderUseCase
             }
     }
 
-/** What [CreateFolderUseCase] did. */
 sealed interface CreateFolderResult {
     data class Queued(
         val id: JobId,

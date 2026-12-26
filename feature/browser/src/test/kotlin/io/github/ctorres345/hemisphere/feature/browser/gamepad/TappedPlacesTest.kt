@@ -24,7 +24,6 @@ import org.robolectric.annotation.GraphicsMode
 /** HEM-126: with Places opened by a tap over the left pane, the gamepad acts on Places. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class TappedPlacesTest : GamepadScreenFixture() {
     private val places = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Places")

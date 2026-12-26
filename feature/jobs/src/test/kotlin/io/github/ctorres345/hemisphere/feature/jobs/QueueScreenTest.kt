@@ -53,7 +53,6 @@ import org.robolectric.annotation.GraphicsMode
 
 /** What the user sees, presses and lands on with a gamepad, on the real composables. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 class QueueScreenTest {
     @get:Rule

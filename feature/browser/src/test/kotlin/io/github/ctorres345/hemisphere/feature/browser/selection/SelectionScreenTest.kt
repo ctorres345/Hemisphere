@@ -29,7 +29,6 @@ import org.robolectric.annotation.Config
 
 /** The screen side of the selection: system Back while selecting at a root, and the header's text. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 class SelectionScreenTest {
     @get:Rule

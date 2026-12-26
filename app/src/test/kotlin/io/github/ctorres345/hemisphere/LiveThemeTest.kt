@@ -45,7 +45,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.Accent as AccentToken
  * new colors, in the same composition (no Activity recreate).
  */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class LiveThemeTest {
     private val compose = createAndroidComposeRule<ComponentActivity>()

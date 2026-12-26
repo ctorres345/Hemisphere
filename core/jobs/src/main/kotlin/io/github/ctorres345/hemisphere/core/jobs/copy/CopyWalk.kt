@@ -87,7 +87,7 @@ internal class CopyWalk(
 
             is FsResult.Err -> {
                 state.pauseIfGone(entry.error)
-                // HEM-48: a root a move finished in an earlier run and that is gone now is no failure.
+                // A root a move finished in an earlier run and that is gone now is no failure.
                 val movedBefore = moves != null && state.reachedBefore(item.position)
                 if (movedBefore && entry.error == FsError.NotFound) return
                 state.fail(item.position, item.source, entry.error)
@@ -138,7 +138,7 @@ internal class CopyWalk(
             }
 
             is FsResult.Err -> {
-                // HEM-48: the earlier run ended at this folder, so a file with its name means it was skipped or failed.
+                // The earlier run ended at this folder, so a file with its name means it was skipped or failed.
                 val endedBefore = item.position == state.resumeAfter && made.error == FsError.AlreadyExists
                 if (!endedBefore) leftOut.failFolder(item, made.error)
             }

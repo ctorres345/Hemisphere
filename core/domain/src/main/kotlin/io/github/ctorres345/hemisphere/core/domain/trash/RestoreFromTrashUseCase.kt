@@ -30,7 +30,6 @@ class RestoreFromTrashUseCase
             }
     }
 
-/** What [RestoreFromTrashUseCase] did. */
 sealed interface RestoreFromTrashResult {
     data class Queued(
         val id: JobId,

@@ -12,7 +12,6 @@ import org.robolectric.annotation.GraphicsMode
 /** The button-hint footer in gamepad mode, for both face-button layouts, on a phone and a handheld, in each theme. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 internal class ButtonHintFooterScreenshotTest(
     private val device: ScreenshotDevice,

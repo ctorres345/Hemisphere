@@ -12,7 +12,6 @@ import org.robolectric.annotation.Config
 
 /** The saved panes stay under the binder budget, and trimming keeps the open folder. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class SavedPanesSizeTest {
     private fun roundTrip(panes: Map<PaneId, PaneState>) = SavedPanes.restore(SavedPanes.save(panes))

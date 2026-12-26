@@ -41,7 +41,6 @@ import org.robolectric.annotation.Config
 
 /** The list's rows: the key of every row it adds, and opening a row on screen. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class EntryRowsTest : BrowserViewModelFixture() {
     @get:Rule
