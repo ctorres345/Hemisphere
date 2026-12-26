@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_back">Back</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_find">Find</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_empty_hint">This file is empty.</string>
+    <string name="editor_text">Text of the file</string>
+
+    <!-- The status line: encoding, line endings, and whether it is saved. -->
+    <string name="editor_encoding_utf8" translatable="false">UTF-8</string>
+    <string name="editor_encoding_utf16_le" translatable="false">UTF-16 LE</string>
+    <string name="editor_encoding_utf16_be" translatable="false">UTF-16 BE</string>
+    <string name="editor_encoding_latin1" translatable="false">ISO-8859-1</string>
+    <!-- %1$s is an encoding, such as UTF-8. BOM is the byte order mark at the start of a file. -->
+    <string name="editor_encoding_with_mark">%1$s with BOM</string>
+    <string name="editor_lines_lf" translatable="false">LF</string>
+    <string name="editor_lines_crlf" translatable="false">CRLF</string>
+    <string name="editor_lines_cr" translatable="false">CR</string>
+    <string name="editor_lines_mixed">Mixed line endings</string>
+    <string name="editor_not_saved">Not saved</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_read_only_storage">Read only: this storage can\'t be changed</string>
+    <string name="editor_read_only_large">Read only: larger than 1 MB</string>
+    <string name="editor_read_only_long_lines">Read only: very long lines</string>
+
+    <string name="editor_find_hint">Find in this file</string>
+    <string name="editor_find_previous">Previous match</string>
+    <string name="editor_find_next">Next match</string>
+    <string name="editor_find_close">Close find</string>
+    <string name="editor_find_none">No matches</string>
+    <!-- %1$d is which match is shown, %2$d how many there are. -->
+    <string name="editor_find_count">%1$d of %2$d</string>
+    <string name="editor_find_count_more">%1$d of more than %2$d</string>
+
+    <string name="editor_unsaved_title">Save your changes?</string>
+    <!-- %1$s is a file name. -->
+    <string name="editor_unsaved_text">You changed “%1$s” and did not save it.</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_changed_title">The file has changed</string>
+    <string name="editor_changed_text">Something else changed or removed “%1$s” after you opened it. You can replace it with your text, or save your text as a copy.</string>
+    <string name="editor_replace">Replace</string>
+    <string name="editor_save_copy">Save a copy</string>
+    <string name="editor_cancel">Cancel</string>
+    <string name="editor_encoding_title">Save as UTF-8?</string>
+    <!-- %1$s is an encoding, such as ISO-8859-1. -->
+    <string name="editor_encoding_text">This file uses %1$s, which can\'t hold some of the characters you typed. UTF-8 can hold all of them.</string>
+    <string name="editor_save_utf8">Save as UTF-8</string>
+
+    <string name="editor_message_saved">Saved</string>
+    <!-- %1$s is a file name. -->
+    <string name="editor_message_saved_copy">Saved as “%1$s”</string>
+    <string name="editor_message_restored">Your unsaved changes are back.</string>
+    <string name="editor_message_in_use">A job is using this file. Save again when it finishes.</string>
+    <string name="editor_message_broken_text">Not saved. The text has half of a broken character, such as part of an emoji.</string>
+    <string name="editor_message_draft_not_kept">This device is too full to keep your unsaved text. Save it soon.</string>
+    <string name="editor_save_no_space">Not saved. There is not enough space.</string>
+    <string name="editor_save_storage_gone">Not saved. The storage isn\'t available. Is it still connected?</string>
+    <string name="editor_save_read_only">Not saved. Hemisphere can\'t change files here.</string>
+    <string name="editor_save_internal_full">Not saved. This device\'s own storage is full.</string>
+    <string name="editor_save_failed">Not saved. Something went wrong.</string>
+
+    <string name="editor_open_not_text">This file isn\'t text, so it can\'t be edited here.</string>
+    <string name="editor_open_too_large">This file is larger than 10 MB, so it can\'t be opened here.</string>
+    <string name="editor_open_not_found">This file is not there any more.</string>
+    <string name="editor_open_storage_gone">The storage isn\'t available. Is it still connected?</string>
+    <string name="editor_open_denied">Hemisphere can\'t read this file.</string>
+    <string name="editor_open_failed">Something went wrong while opening this file.</string>
+</resources>

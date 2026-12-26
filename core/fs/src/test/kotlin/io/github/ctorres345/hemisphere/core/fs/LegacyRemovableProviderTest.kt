@@ -36,6 +36,7 @@ class LegacyRemovableProviderTest : FileSystemProviderContract() {
             assertError(FsError.ReadOnly, noGrant.createDirectory(root.child("d")))
             assertError(FsError.ReadOnly, noGrant.rename(path, "c.txt"))
             assertError(FsError.ReadOnly, noGrant.move(path, root.child("c.txt")))
+            assertError(FsError.ReadOnly, noGrant.replace(path, path))
             assertError(FsError.ReadOnly, noGrant.delete(path))
             assertEquals("kept", noGrant.openRead(path).value().use { it.readBytes().decodeToString() })
             assertEquals(listOf("a.txt"), names(root))
@@ -52,6 +53,7 @@ class LegacyRemovableProviderTest : FileSystemProviderContract() {
             assertIo(split.delete(path))
             assertIo(split.rename(path, "b.txt"))
             assertIo(split.move(path, root.child("b.txt")))
+            assertIo(split.replace(path, path))
             assertIo(split.openWrite(path, WriteMode.Overwrite))
             assertEquals(
                 "a longer file elsewhere",

@@ -26,7 +26,7 @@ import java.time.Instant
  *
  * **Nothing is overwritten by accident.** [rename], [move], [copy] and `openWrite(Create)` onto a
  * name that is taken return `AlreadyExists` and change nothing: both entries keep their bytes.
- * Only `openWrite(Overwrite)` replaces content, and only the entry it names.
+ * Only `openWrite(Overwrite)` and [replace] take the place of content, and only of the entry they name.
  */
 interface FileSystemProvider {
     /** What this provider can do. Callers check this, never the provider's type. */
@@ -117,6 +117,17 @@ interface FileSystemProvider {
         from: FsPath,
         to: FsPath,
     ): FsResult<Entry>
+
+    /**
+     * Puts the file [from] in the place of the file [to], in the same folder, in one step: whoever reads [to]
+     * finds all of the old file or all of the new one, also after a crash. Only when `capabilities.replace`, else
+     * `Unsupported`. `NotFound` when [from] is missing; `Unsupported`, and nothing changes, when either is a folder.
+     * This is the one call that takes the place of another entry, so the caller checks first what [to] holds.
+     */
+    suspend fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> = FsResult.Err(FsError.Unsupported)
 
     /**
      * Copies one file to [to] on the same volume without passing its bytes through the app, only

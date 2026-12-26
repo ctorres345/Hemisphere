@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- An arrow that turns forward, with the stroke of the prototype's icons. -->
+    <path
+        android:pathData="M16,5l4,4l-4,4M20,9H9.5a5,5 0,0 0,0 10H15"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

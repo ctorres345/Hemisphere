@@ -17,6 +17,7 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.OpenInNewTab -> R.string.action_open_new_tab
         SelectionAction.OpenWith -> R.string.action_open_with
         SelectionAction.OpenAs -> R.string.action_open_as
+        SelectionAction.EditText -> R.string.action_edit_text
         SelectionAction.ShowInFolder -> R.string.action_show_in_folder
         SelectionAction.Copy -> R.string.action_copy
         SelectionAction.Move -> R.string.action_move
@@ -38,6 +39,7 @@ internal fun SelectionAction.icon(): Int =
         SelectionAction.OpenInNewTab -> R.drawable.ic_new_tab
         SelectionAction.OpenWith -> R.drawable.ic_open_with
         SelectionAction.OpenAs -> R.drawable.ic_open_as
+        SelectionAction.EditText -> R.drawable.ic_edit_text
         SelectionAction.ShowInFolder -> R.drawable.ic_show_in_folder
         SelectionAction.Copy -> R.drawable.ic_copy
         SelectionAction.Move -> R.drawable.ic_move

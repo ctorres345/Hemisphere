@@ -53,7 +53,11 @@ class InMemoryProvider(
             serverCopy = true,
             setTimes = true,
             watch = true,
+            replace = true,
         )
+
+    /** The files that [isLink] says are links. They read and write as any other file here. */
+    val links = HashSet<FsPath>()
 
     private val lock = Any()
     private val trees = HashMap<VolumeId, MemoryTree>()
@@ -275,6 +279,15 @@ class InMemoryProvider(
             unsupportedUnless(capabilities.move && from.volume == to.volume) ?: tree(from.volume).move(from, to)
         }
 
+    override suspend fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> =
+        run(FsCall.Replace) {
+            unsupportedUnless(capabilities.replace && from.parent() == to.parent())
+                ?: tree(from.volume).replace(from, to)
+        }
+
     override suspend fun copy(
         from: FsPath,
         to: FsPath,
@@ -300,7 +313,7 @@ class InMemoryProvider(
     override suspend fun deleteEmptyFolder(path: FsPath): FsResult<Boolean> =
         run(FsCall.Delete) { tree(path.volume).deleteEmptyFolder(path) }
 
-    override suspend fun isLink(path: FsPath): Boolean = false
+    override suspend fun isLink(path: FsPath): Boolean = path in links
 
     override fun observe(dir: FsPath): Flow<Unit> =
         flow {

@@ -64,6 +64,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **List or grid**, remembered for each folder.
 - **File details**: size, place, what a folder holds, and checksums to test if a download is a good copy.
 - **Open files in your default app**, or pick another with Open with. APKs open in Android's installer.
+- **Edit text files**, such as notes and settings of emulators, with undo and find. Up to 1 MB.
 - **Share** one or many files, and save files that other apps share with Hemisphere.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.

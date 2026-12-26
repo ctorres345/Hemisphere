@@ -341,13 +341,29 @@ internal class SafProvider(
         row: DocumentRow,
         newName: String,
     ): FsResult<DocumentRow> {
-        val renamed = store.query(store.rename(row.id, newName))
+        val renamed = store.query(renamedId(row, newName))
         return when {
             renamed != null && renamed.name == newName -> FsResult.Ok(renamed)
             renamed == null -> FsResult.Err(FsError.Io("renamed document is missing"))
             else -> undo(FsError.AlreadyExists) { renameBack(renamed, row.name) }
         }
     }
+
+    /**
+     * Renames [row] and gives its new id. On an SD card Android 9 renames the file, then looks for it under its old
+     * name and throws, so the new name decides (HEM-152). The caller has checked that no other entry had it.
+     */
+    private fun renamedId(
+        row: DocumentRow,
+        newName: String,
+    ): String =
+        try {
+            store.rename(row.id, newName)
+        } catch (e: FileNotFoundException) {
+            val id = row.id.removeSuffix(row.name) + newName
+            val renamed = if (pathIds && row.id.endsWith(row.name)) quietly { store.query(id) } else null
+            if (renamed?.name == newName && renamed.size == row.size) id else throw e
+        }
 
     /** Moves [row] and checks it kept its name; a changed name is moved back. */
     private fun moveExact(
@@ -381,7 +397,7 @@ internal class SafProvider(
         val rowAndOthers = store.children(parentId).count { sameName(it.name, newName) }
         if (rowAndOthers > 1) return FsResult.Err(FsError.AlreadyExists)
         val temp = "$CASE_RENAME_PREFIX${UUID.randomUUID()}"
-        val step = store.query(store.rename(row.id, temp))
+        val step = store.query(renamedId(row, temp))
         return when {
             step == null -> FsResult.Err(FsError.Io("renamed document is missing"))
             step.name != temp -> undo(FsError.AlreadyExists) { renameBack(step, row.name) }
@@ -393,7 +409,7 @@ internal class SafProvider(
         row: DocumentRow,
         name: String,
     ) {
-        val back = store.query(store.rename(row.id, name))
+        val back = store.query(renamedId(row, name))
         if (back?.name != name) throw IOException("rename back gave another name")
     }
 
