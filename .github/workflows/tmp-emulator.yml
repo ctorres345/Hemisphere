@@ -1,0 +1,51 @@
+name: tmp-emulator
+on:
+  push:
+    branches: [cesar/project-thread-wo2yaw]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{api: 28, script: t152.py, image: "system-images;android-28;google_apis;x86"},{api: 34, script: t152.py, image: "system-images;android-34;google_apis;x86_64"}]
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --install "${{ matrix.image }}" emulator platform-tools > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n t -k "${{ matrix.image }}" -d pixel_5 -c 512M --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+      - name: Build
+        run: ./gradlew assembleDebug --console=plain -q
+      - name: Boot
+        run: timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Try
+        timeout-minutes: 14
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"; sleep 10
+          for a in $(find app/build/outputs/apk/debug -name '*.apk') .tmp-emu/one.apk .tmp-emu/two.apk; do "$adb" install -t "$a"; done
+          cd .tmp-emu && python3 -u ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.api }}-${{ matrix.script }}
+          path: .tmp-emu/shots
