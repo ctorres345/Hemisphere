@@ -10,7 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
+import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.platform.FilePreviews
 import kotlinx.coroutines.delay
@@ -22,14 +22,16 @@ import kotlin.time.Duration.Companion.milliseconds
 val LocalFilePreviews = staticCompositionLocalOf<FilePreviews?> { null }
 
 /**
- * The preview of [file], for as long as its row is on screen: null until it is loaded, and when it has none. A row that
- * leaves the screen stops waiting for its own.
+ * The preview of [file] at [size], for as long as its row is on screen: null until it is loaded, and when it has none.
+ * A row that leaves the screen stops waiting for its own.
  */
 @Composable
-internal fun rememberPreview(file: LocatedEntry): ImageBitmap? {
+internal fun rememberPreview(
+    file: LocatedEntry,
+    size: Dp,
+): ImageBitmap? {
     val previews = LocalFilePreviews.current ?: return null
-    // The touch size for a gamepad too: a change of input keeps the pictures.
-    val sizePx = with(LocalDensity.current) { HemisphereSizes.fileTile.roundToPx() }
+    val sizePx = with(LocalDensity.current) { size.roundToPx() }
     var preview by remember(previews, file, sizePx) {
         mutableStateOf(previews.ready(file, sizePx)?.asImageBitmap())
     }

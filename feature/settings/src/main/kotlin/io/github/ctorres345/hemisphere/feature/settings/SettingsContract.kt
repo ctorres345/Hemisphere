@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 
 /**
  * Everything the Settings screen shows: the saved settings, null until they are read.
@@ -55,6 +56,10 @@ sealed interface SettingsIntent {
 
     data class FaceButtonsChosen(
         val faceButtons: FaceButtons,
+    ) : SettingsIntent
+
+    data class ViewModeChosen(
+        val view: ViewMode,
     ) : SettingsIntent
 
     data class TrashRetentionChosen(

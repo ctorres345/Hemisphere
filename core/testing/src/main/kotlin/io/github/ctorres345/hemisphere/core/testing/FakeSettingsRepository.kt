@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -45,6 +46,8 @@ class FakeSettingsRepository(
     }
 
     override suspend fun setShowHiddenFiles(show: Boolean) = write { it.copy(showHiddenFiles = show) }
+
+    override suspend fun setViewMode(view: ViewMode) = write { it.copy(viewMode = view) }
 
     private fun write(change: (Settings) -> Settings) {
         if (failWrites) throw IOException("No space left on device")

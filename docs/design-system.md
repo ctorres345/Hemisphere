@@ -271,11 +271,12 @@ Touch targets never go below 48dp in touch mode.
 | View | Content |
 |---|---|
 | List | Dense rows; sortable columns (name · size · date) on wide screens |
-| Grid | Icon tiles, 3–6 columns by width |
+| Grid | Tiles with a preview or the type's icon, 3–6 columns by width; 2 in a pane too narrow for 3 |
 | Gallery | Large thumbnails; default for DCIM, Pictures, and Movies |
 
 - The view is **remembered per folder**, falling back to the global default.
 - In Dual, each pane has its own view.
+- List and Grid are built (HEM-146). Search results always show as a list, since each names its folder.
 
 ---
 
@@ -402,6 +403,13 @@ rows have no icon.
 and to the tile's radius. The type's icon shows until the preview is there, and stays when there is none; the row never
 moves. TalkBack does not read a preview.
 
+**Grid tile** (HEM-146): the preview, or the type's icon at `size.gridIcon` = 48dp in its tile color, over the name and a
+file's size or a folder's count. The square is as wide as the tile, at least `size.gridTile` = 104dp, which decides the
+number of columns. The name takes two lines at most and is cut in the middle, so that "(Disc 2).chd" stays to read. The
+selection check and the focus ring are a row's, and so are a press, a long-press, the menu and what TalkBack reads. The
+D-pad goes four ways, and a page moves by whole lines. "Grid view" in the More menu switches the open folder and
+remembers it; Settings has the view of all other folders. A switch keeps the selection and what was at the top.
+
 **Locked folders** (`Android/data`, `Android/obb`, which Android keeps private; HEM-34, designed in
 HEM-73):
 
@@ -432,7 +440,7 @@ folder and shows the top of the list. A locked folder has no sort button.
 
 **More menu** (HEM-61): a `more` icon button, last in the app bar in Single and after the sort button in each
 pane's header in Dual. It lists New folder, New file, New tab, Close tab (HEM-144, with more than one), Add to bookmarks (HEM-143,
-not at the root of a storage) and Show hidden files (HEM-140); the prototype's other items come with their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
+not at the root of a storage), Grid view (HEM-146) and Show hidden files (HEM-140); the prototype's other items come with their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
 folder and both panes. A locked folder has no More button.
 
 **Hidden files** (HEM-140): while they are not shown, a folder that holds nothing else says "This folder has only

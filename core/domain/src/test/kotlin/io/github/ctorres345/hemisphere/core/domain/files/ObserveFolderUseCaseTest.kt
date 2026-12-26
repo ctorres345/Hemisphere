@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
@@ -39,6 +40,13 @@ private object DefaultSortOnly : FolderViewRepository {
     override suspend fun setSort(
         folder: FsPath,
         sort: FolderSort,
+    ) = error("not used")
+
+    override fun observeView(folder: FsPath): Flow<ViewMode?> = flowOf(null)
+
+    override suspend fun setView(
+        folder: FsPath,
+        view: ViewMode,
     ) = error("not used")
 }
 
@@ -129,6 +137,7 @@ class ObserveFolderUseCaseTest {
                     FsError.Io("disk"),
                     FolderSort.DEFAULT,
                     showsHidden = false,
+                    view = ViewMode.List,
                 ),
                 listing,
             )
@@ -139,7 +148,15 @@ class ObserveFolderUseCaseTest {
         test {
             val provider = InMemoryProvider().apply { addFolder(home) }
             assertEquals(
-                listOf(Listing(emptyList(), complete = true, sort = FolderSort.DEFAULT, showsHidden = false)),
+                listOf(
+                    Listing(
+                        emptyList(),
+                        complete = true,
+                        sort = FolderSort.DEFAULT,
+                        showsHidden = false,
+                        view = ViewMode.List,
+                    ),
+                ),
                 observe(provider)(home).take(1).toList(),
             )
         }
@@ -156,6 +173,7 @@ class ObserveFolderUseCaseTest {
                         FsError.VolumeUnavailable,
                         FolderSort.DEFAULT,
                         showsHidden = false,
+                        view = ViewMode.List,
                     ),
                 ),
                 listing,

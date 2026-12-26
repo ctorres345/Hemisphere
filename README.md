@@ -61,12 +61,13 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
   Archives with a password can't be opened yet.
 - **Make a zip** from any files and folders you select.
 - **Previews** of pictures, videos and APKs in the file list.
+- **List or grid**, remembered for each folder.
 - **Open files in your default app**, or pick another with Open with. APKs open in Android's installer.
 - **Share** one or many files, and save files that other apps share with Hemisphere.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: grid view and file details.
+Still being built for the first release: file details.
 
 ## Gamepad controls
 

@@ -26,6 +26,8 @@ data class Settings(
     val layoutPinPortrait: LayoutPin = LayoutPin.Auto,
     val layoutPinLandscape: LayoutPin = LayoutPin.Auto,
     val showHiddenFiles: Boolean = false,
+    /** For the folders the user chose none for. */
+    val viewMode: ViewMode = ViewMode.List,
 ) {
     /** The user's pin for [orientation] on this device class. */
     fun pinFor(orientation: Orientation): LayoutPin =

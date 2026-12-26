@@ -53,6 +53,7 @@ import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.fileType
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
+import io.github.ctorres345.hemisphere.feature.browser.grid.EntryTile
 import io.github.ctorres345.hemisphere.feature.browser.of
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsMenu
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
@@ -67,6 +68,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
  * How one row is drawn. While [selecting], every row shows its check; a [selected] row is tinted. [items] is how many a
  * folder holds, null while that is not known. [place] is where a search result is, null for a row of the open folder.
  * A row that is [readOnly] is in an archive.
+ * [tileWidth] is how wide its tile is in a grid, in pixels, null for a row.
  */
 internal data class RowLook(
     val locked: Boolean,
@@ -75,6 +77,7 @@ internal data class RowLook(
     val items: Int?,
     val place: String?,
     val readOnly: Boolean = false,
+    val tileWidth: Int? = null,
 )
 
 /** One row's callbacks, bound to its index. */
@@ -87,9 +90,9 @@ internal class RowHandlers(
 )
 
 /**
- * One file or folder row: its type's icon or its preview, its name, then its size or how many items it holds. A
- * search result has its folder below the name. A folder Android keeps private shows a lock. Rows take focus, with
- * the shared ring, for D-pad users.
+ * One file or folder row, or tile of a grid ([EntryTile]): its type's icon or its preview, its name, then its size or
+ * how many items it holds. A search result has its folder below the name. A folder Android keeps private shows a lock.
+ * Rows take focus, with the shared ring, for D-pad users.
  * A long-press selects; a secondary click (mouse), the Menu key or a gamepad's Ⓧ opens the row's menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +115,12 @@ internal fun EntryRow(
                     .onFocusChanged { handlers.onFocusChanged(it.hasFocus, onMenu) }
                     .padding(horizontal = HemisphereSpacing.xs),
         ) {
-            EntryRowContent(row, look, handlers, onMenu)
+            val pressable = Modifier.pressable(look, handlers, onMenu)
+            if (look.tileWidth == null) {
+                EntryRowContent(row, look, pressable)
+            } else {
+                EntryTile(row, look, look.tileWidth, pressable)
+            }
             SelectionMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
@@ -127,52 +135,50 @@ internal fun EntryRow(
     }
 }
 
+/** What a row and a tile have in common: the focus ring, the selected tint, and what a press does. */
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.pressable(
+    look: RowLook,
+    handlers: RowHandlers,
+    onMenu: () -> Unit,
+): Modifier =
+    fillMaxWidth()
+        .focusRing(fill = true)
+        // After the ring, so the press highlight is rounded as the prototype's .row:active.
+        .clip(HemisphereShapes.row)
+        .then(if (look.selected) Modifier.background(HemisphereTheme.colors.accent.tint) else Modifier)
+        .opensMenu(onMenu)
+        .combinedClickable(
+            onClick = handlers.onClick,
+            onLongClick = handlers.onLongClick,
+            // A locked folder is never selected; a long-press only says why.
+            onLongClickLabel = if (look.locked) null else stringResource(R.string.selection_select),
+        )
+        // One screen-reader stop per row (name, then size or item count), as the prototype's aria-label.
+        .semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
+
 @Composable
 private fun EntryRowContent(
     row: LocatedEntry,
     look: RowLook,
-    handlers: RowHandlers,
-    onMenu: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val entry = row.entry
-    val colors = HemisphereTheme.colors
     val minHeight = if (look.place == null) LocalInputMode.current.rowHeight else HemisphereRowHeight.comfortable
     Row(
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .focusRing(fill = true)
-                // After the ring, so the press highlight is rounded as the prototype's .row:active.
-                .clip(HemisphereShapes.row)
-                .then(if (look.selected) Modifier.background(colors.accent.tint) else Modifier)
-                .opensMenu(onMenu)
-                .combinedClickable(
-                    onClick = handlers.onClick,
-                    onLongClick = handlers.onLongClick,
-                    // A locked folder is never selected; a long-press only says why.
-                    onLongClickLabel = if (look.locked) null else stringResource(R.string.selection_select),
-                )
-                // One screen-reader stop per row (name, then size or item count), as the prototype's aria-label.
-                .semantics(mergeDescendants = true) { if (look.selecting) selected = look.selected }
+            modifier
                 .heightIn(min = minHeight)
                 .padding(horizontal = HemisphereSpacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
         if (look.selecting) SelectionCheck(look.selected)
-        EntryIcon(entry.fileType, preview = rememberPreview(row))
+        // The touch size for a gamepad too: a change of input keeps the pictures.
+        EntryIcon(entry.fileType, preview = rememberPreview(row, HemisphereSizes.fileTile))
         RowName(entry.name, look, Modifier.weight(1f))
-        if (look.locked) {
-            Icon(
-                painter = painterResource(R.drawable.ic_lock_row),
-                contentDescription = stringResource(R.string.browser_locked_row),
-                tint = colors.textSecondary,
-                modifier = Modifier.size(HemisphereSizes.lockIcon),
-            )
-        } else {
-            RowMeta(entry, look)
-        }
+        RowMeta(entry, look)
     }
 }
 
@@ -218,9 +224,26 @@ internal fun FsPath.placeText(volumes: List<Volume>): String {
     }
 }
 
-/** A file's size, or how many items a folder holds: nothing until that is known. */
+/** A file's size, or how many items a folder holds: nothing until that is known. A lock for a private folder. */
 @Composable
-private fun RowMeta(
+internal fun RowMeta(
+    entry: Entry,
+    look: RowLook,
+) {
+    if (look.locked) {
+        Icon(
+            painter = painterResource(R.drawable.ic_lock_row),
+            contentDescription = stringResource(R.string.browser_locked_row),
+            tint = HemisphereTheme.colors.textSecondary,
+            modifier = Modifier.size(HemisphereSizes.lockIcon),
+        )
+    } else {
+        SizeOrCount(entry, look)
+    }
+}
+
+@Composable
+private fun SizeOrCount(
     entry: Entry,
     look: RowLook,
 ) {

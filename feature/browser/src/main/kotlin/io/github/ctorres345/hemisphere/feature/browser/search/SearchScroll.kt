@@ -1,6 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.search
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +19,7 @@ internal fun ShowFirstResults(
     search: SearchState?,
     firstRow: String?,
     cursor: RowCursor,
-    listState: LazyListState,
+    listState: LazyGridState,
 ) {
     if (search == null) return
     var shown by remember { mutableStateOf(search) }

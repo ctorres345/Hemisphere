@@ -1,9 +1,9 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.LazyListItemInfo
-import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
+import androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +27,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 internal fun RevealRow(
     key: String,
     index: Int,
-    listState: LazyListState,
+    listState: LazyGridState,
     focus: FocusRequester,
     onShown: () -> Unit,
 ) {
@@ -42,7 +42,7 @@ internal fun RevealRow(
 }
 
 /** Scrolls to the row [key], at [index] in the list, unless all of it is in view. */
-internal suspend fun LazyListState.showRow(
+internal suspend fun LazyGridState.showRow(
     key: String,
     index: Int,
 ) {
@@ -57,7 +57,7 @@ internal suspend fun LazyListState.showRow(
 internal fun KeepPressedRowInView(
     tab: TabState,
     keys: List<String>,
-    listState: LazyListState,
+    listState: LazyGridState,
 ) {
     val selecting = tab.selecting
     var wasSelecting by remember { mutableStateOf(selecting) }
@@ -72,19 +72,25 @@ internal fun KeepPressedRowInView(
     }
 }
 
-private suspend fun LazyListState.scrollIntoView(
+/** Scrolls just enough to have all of the row [key], at [index] in the list, in view. */
+internal suspend fun LazyGridState.scrollIntoView(
     key: String,
     index: Int,
 ) {
     val row = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
     if (row == null) {
-        // The bar pushed it out below the last row in view, which is as high.
-        val rowHeight = layoutInfo.visibleItemsInfo.lastOrNull()?.size ?: 0
+        if (index < firstVisibleItemIndex) return scrollToItem(index)
+        // Below the last row in view, which is as high.
+        val rowHeight =
+            layoutInfo.visibleItemsInfo
+                .lastOrNull()
+                ?.size
+                ?.height ?: 0
         scrollToItem(index, scrollOffset = rowHeight - layoutInfo.viewportEndOffset)
         return
     }
-    val above = layoutInfo.viewportStartOffset - row.offset
-    val below = row.offset + row.size - layoutInfo.viewportEndOffset
+    val above = layoutInfo.viewportStartOffset - row.offset.y
+    val below = row.offset.y + row.size.height - layoutInfo.viewportEndOffset
     if (above > 0) {
         scrollBy(-above.toFloat())
     } else if (below > 0) {
@@ -94,9 +100,9 @@ private suspend fun LazyListState.scrollIntoView(
 
 internal suspend fun awaitRowsLaidOut() = withFrameNanos {}
 
-private fun LazyListState.showsWhole(key: String): Boolean =
+private fun LazyGridState.showsWhole(key: String): Boolean =
     layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.let(layoutInfo::showsWhole) == true
 
 /** Whether all of [item] is in view. */
-internal fun LazyListLayoutInfo.showsWhole(item: LazyListItemInfo): Boolean =
-    item.offset >= viewportStartOffset && item.offset + item.size <= viewportEndOffset
+internal fun LazyGridLayoutInfo.showsWhole(item: LazyGridItemInfo): Boolean =
+    item.offset.y >= viewportStartOffset && item.offset.y + item.size.height <= viewportEndOffset

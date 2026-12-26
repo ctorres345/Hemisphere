@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.domain.settings.SetFaceButtonsUseCas
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetThemeUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetTrashRetentionUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.SetViewModeUseCase
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -20,6 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel
     @Inject
+    @Suppress("LongParameterList") // One use case per action (architecture §6.2), and Hilt fills them in.
     constructor(
         observeSettings: ObserveSettingsUseCase,
         private val setTheme: SetThemeUseCase,
@@ -27,6 +29,7 @@ class SettingsViewModel
         private val setLayoutPin: SetLayoutPinUseCase,
         private val setFaceButtons: SetFaceButtonsUseCase,
         private val setTrashRetention: SetTrashRetentionUseCase,
+        private val setViewMode: SetViewModeUseCase,
     ) : MviViewModel<SettingsUiState, SettingsIntent, SettingsResult>(SettingsUiState(), ::reduce) {
         init {
             viewModelScope.launch {
@@ -40,6 +43,7 @@ class SettingsViewModel
                 is SettingsIntent.AccentChosen -> save { setAccent(intent.accent) }
                 is SettingsIntent.LayoutPinChosen -> save { setLayoutPin(intent.orientation, intent.pin) }
                 is SettingsIntent.FaceButtonsChosen -> save { setFaceButtons(intent.faceButtons) }
+                is SettingsIntent.ViewModeChosen -> save { setViewMode(intent.view) }
                 is SettingsIntent.TrashRetentionChosen -> save { setTrashRetention(intent.days) }
                 is SettingsIntent.SaveErrorShown -> emit(SettingsResult.SaveErrorCleared(intent.number))
             }

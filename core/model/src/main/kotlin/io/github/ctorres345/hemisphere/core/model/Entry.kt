@@ -44,7 +44,7 @@ fun stemLength(
  * reading is done. [sort] is null while the saved sort is not known yet.
  *
  * [showsHidden] says whether hidden entries are among [entries], null while that is not known yet. When they
- * are not, [hiddenLeftOut] is how many were read.
+ * are not, [hiddenLeftOut] is how many were read. [view] is how the folder shows, null as for [sort].
  */
 data class Listing(
     val entries: List<Entry>,
@@ -53,4 +53,5 @@ data class Listing(
     val sort: FolderSort? = null,
     val showsHidden: Boolean? = null,
     val hiddenLeftOut: Int = 0,
+    val view: ViewMode? = null,
 )

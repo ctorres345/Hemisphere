@@ -4,6 +4,7 @@ import androidx.room.Room
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.ProviderRef
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.encode
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +142,40 @@ class FolderViewRepositoryTest {
             job.cancel()
 
             assertEquals(emptyList<String>(), savedKeys())
+        }
+
+    @Test
+    fun `a view is kept after a restart, for its folder only`() =
+        runBlocking {
+            val app = RuntimeEnvironment.getApplication()
+
+            suspend fun run(block: suspend (FolderViewRepository) -> Unit) {
+                val room = Room.databaseBuilder(app, UserDatabase::class.java, "views.db").build()
+                block(RoomFolderViewRepository(room.folderViews()))
+                room.close()
+            }
+
+            run { it.setView(music, ViewMode.Grid) }
+
+            run {
+                assertEquals(ViewMode.Grid, it.observeView(music).first())
+                assertEquals(null, it.observeView(music.child("Rock")).first())
+            }
+        }
+
+    @Test
+    fun `a sort and a view of one folder do not replace each other`() =
+        runBlocking {
+            repo.setSort(music, bySize)
+            repo.setView(music, ViewMode.Grid)
+            assertEquals(bySize to ViewMode.Grid, repo.observe(music).first() to repo.observeView(music).first())
+
+            repo.setSort(music, FolderSort.DEFAULT)
+            assertEquals(ViewMode.Grid, repo.observeView(music).first())
+
+            repo.setView(music, ViewMode.List)
+            // Chosen, so that a new default does not change it.
+            assertEquals(ViewMode.List, repo.observeView(music).first())
         }
 
     private fun savedKeys(): List<String> =

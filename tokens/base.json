@@ -214,6 +214,27 @@
       },
       "$description": "The same icon in gamepad rows."
     },
+    "gridTile": {
+      "$value": {
+        "value": 104,
+        "unit": "px"
+      },
+      "$description": "The narrowest tile of a grid: as many fit side by side as the width has room for, from 2 to 6."
+    },
+    "gridIcon": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "The file icon in a grid's tile."
+    },
+    "gridPreview": {
+      "$value": {
+        "value": 128,
+        "unit": "px"
+      },
+      "$description": "The size a preview is read at for a grid, whose tiles are about as wide."
+    },
     "appBar": {
       "$value": {
         "value": 56,

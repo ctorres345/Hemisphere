@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.designsystem.FileTypeColors
 import io.github.ctorres345.hemisphere.core.designsystem.FileTypePalette
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
@@ -34,13 +35,26 @@ internal fun EntryIcon(
     modifier: Modifier = Modifier,
     preview: ImageBitmap? = null,
 ) {
-    val colors = HemisphereTheme.colors.fileTypes.of(type)
     val gamepad = LocalInputMode.current == InputMode.Gamepad
+    TypeTile(
+        type = type,
+        iconSize = if (gamepad) HemisphereSizes.fileIconGamepad else HemisphereSizes.fileIcon,
+        preview = preview,
+        modifier = modifier.size(if (gamepad) HemisphereSizes.fileTileGamepad else HemisphereSizes.fileTile),
+    )
+}
+
+/** As [EntryIcon], as large as [modifier] makes it. */
+@Composable
+internal fun TypeTile(
+    type: FileType,
+    iconSize: Dp,
+    preview: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = HemisphereTheme.colors.fileTypes.of(type)
     Box(
-        modifier =
-            modifier
-                .size(if (gamepad) HemisphereSizes.fileTileGamepad else HemisphereSizes.fileTile)
-                .background(colors.tile, HemisphereShapes.tile),
+        modifier = modifier.background(colors.tile, HemisphereShapes.tile),
         contentAlignment = Alignment.Center,
     ) {
         if (preview == null) {
@@ -48,7 +62,7 @@ internal fun EntryIcon(
                 painter = painterResource(type.icon()),
                 contentDescription = null,
                 tint = colors.icon,
-                modifier = Modifier.size(if (gamepad) HemisphereSizes.fileIconGamepad else HemisphereSizes.fileIcon),
+                modifier = Modifier.size(iconSize),
             )
         } else {
             Image(

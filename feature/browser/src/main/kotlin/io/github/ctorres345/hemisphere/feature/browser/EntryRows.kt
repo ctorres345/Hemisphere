@@ -1,8 +1,9 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,17 +41,23 @@ internal class RowCallbacks(
     val onFocusChanged: (index: Int, hasFocus: Boolean, openMenu: () -> Unit) -> Unit = { _, _, _ -> },
 )
 
-/** The list's rows: the error row when a listing failed part-way, then one row per entry. */
-internal fun LazyListScope.entryRows(
+/** How the rows are drawn: in a grid as tiles of [tileWidth] pixels. A search result says where in [volumes] it is. */
+internal class RowShape(
+    val volumes: List<Volume> = emptyList(),
+    val tileWidth: Int? = null,
+)
+
+/** The list's rows: the error row when a listing failed part-way, then one row or tile per entry. */
+internal fun LazyGridScope.entryRows(
     tab: TabState,
     keys: List<String> = tab.rowKeys(),
     callbacks: RowCallbacks = RowCallbacks(),
     focusOn: List<RowFocus> = emptyList(),
-    volumes: List<Volume> = emptyList(),
+    shape: RowShape = RowShape(),
 ) {
     val selecting = tab.selecting
     tab.error?.let { error ->
-        item(key = ERROR_ROW_KEY) {
+        item(key = ERROR_ROW_KEY, span = { GridItemSpan(maxLineSpan) }) {
             ErrorMessage(error, onRetry = callbacks.onRetry, modifier = Modifier.fillMaxWidth())
         }
     }
@@ -67,8 +74,9 @@ internal fun LazyListScope.entryRows(
                 selecting = selecting,
                 selected = selecting && row.path.key in tab.selection,
                 items = if (entry.kind == Entry.Kind.Folder) tab.counts[row.path.key] else null,
-                place = if (tab.search == null) null else row.folder.placeText(volumes),
+                place = if (tab.search == null) null else row.folder.placeText(shape.volumes),
                 readOnly = row.isReadOnly,
+                tileWidth = shape.tileWidth,
             )
         EntryRow(row, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
     }

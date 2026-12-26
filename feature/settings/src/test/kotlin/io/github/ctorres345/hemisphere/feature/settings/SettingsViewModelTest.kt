@@ -6,12 +6,14 @@ import io.github.ctorres345.hemisphere.core.domain.settings.SetFaceButtonsUseCas
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetThemeUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetTrashRetentionUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.SetViewModeUseCase
 import io.github.ctorres345.hemisphere.core.model.Accent
 import io.github.ctorres345.hemisphere.core.model.FaceButtons
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
@@ -46,6 +48,7 @@ class SettingsViewModelTest {
             viewModel.onIntent(SettingsIntent.LayoutPinChosen(Orientation.Landscape, LayoutPin.Dual))
             viewModel.onIntent(SettingsIntent.LayoutPinChosen(Orientation.Portrait, LayoutPin.Single))
             viewModel.onIntent(SettingsIntent.FaceButtonsChosen(FaceButtons.Xbox))
+            viewModel.onIntent(SettingsIntent.ViewModeChosen(ViewMode.Grid))
             viewModel.onIntent(SettingsIntent.TrashRetentionChosen(90))
 
             val expected =
@@ -53,6 +56,7 @@ class SettingsViewModelTest {
                     theme = ThemeSetting.AMOLED,
                     accent = Accent.Teal,
                     faceButtons = FaceButtons.Xbox,
+                    viewMode = ViewMode.Grid,
                     trashRetentionDays = 90,
                     layoutPinPortrait = LayoutPin.Single,
                     layoutPinLandscape = LayoutPin.Dual,
@@ -104,5 +108,6 @@ class SettingsViewModelTest {
             SetLayoutPinUseCase(repository),
             SetFaceButtonsUseCase(repository),
             SetTrashRetentionUseCase(repository),
+            SetViewModeUseCase(repository),
         )
 }

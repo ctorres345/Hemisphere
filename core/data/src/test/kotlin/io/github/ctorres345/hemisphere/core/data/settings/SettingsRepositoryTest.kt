@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +88,8 @@ class SettingsRepositoryTest {
             assertEquals(FaceButtons.Xbox, r.settings.first().faceButtons)
             r.setShowHiddenFiles(true)
             assertEquals(true, r.settings.first().showHiddenFiles)
+            r.setViewMode(ViewMode.Grid)
+            assertEquals(ViewMode.Grid, r.settings.first().viewMode)
             r.setTrashRetentionDays(7)
             assertEquals(7, r.settings.first().trashRetentionDays)
             r.setTrashRetentionDays(0)

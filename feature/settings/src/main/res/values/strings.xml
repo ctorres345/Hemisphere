@@ -36,6 +36,11 @@
     <string name="settings_face_auto_resolved">Auto (%1$s)</string>
     <string name="settings_face_xbox">Xbox</string>
     <string name="settings_face_nintendo">Nintendo</string>
+    <string name="settings_view">Show folders as</string>
+    <!-- "a folder" of the user's, in the Browser: its More menu has "Grid view". -->
+    <string name="settings_view_hint">A folder can have its own view</string>
+    <string name="settings_view_list">List</string>
+    <string name="settings_view_grid">Grid</string>
     <string name="settings_trash">Keep deleted files</string>
     <string name="settings_trash_hint">Then they are removed for good</string>
     <plurals name="settings_trash_days">

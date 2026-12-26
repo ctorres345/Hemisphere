@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.designsystem.Accent as AccentToken
 
 // The string for each setting value shown on the Settings screen.
@@ -62,6 +63,12 @@ internal fun LayoutPin.label(): Int =
         LayoutPin.Auto -> R.string.settings_layout_auto
         LayoutPin.Single -> R.string.settings_layout_single
         LayoutPin.Dual -> R.string.settings_layout_dual
+    }
+
+internal fun ViewMode.label(): Int =
+    when (this) {
+        ViewMode.List -> R.string.settings_view_list
+        ViewMode.Grid -> R.string.settings_view_grid
     }
 
 internal fun FaceButtons.label(): Int =

@@ -27,6 +27,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -123,7 +124,7 @@ class RenameScreenshotTest(
         mode: InputMode = InputMode.Touch,
     ) {
         val gamepad = mode == InputMode.Gamepad
-        val tab = ROMS.copy(listing = ROMS.listing.copy(showsHidden = gamepad))
+        val tab = ROMS.copy(listing = ROMS.listing.copy(showsHidden = gamepad, view = ViewMode.List))
         // For every window: in touch mode the dialog's buttons take no focus.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
         val uiState =

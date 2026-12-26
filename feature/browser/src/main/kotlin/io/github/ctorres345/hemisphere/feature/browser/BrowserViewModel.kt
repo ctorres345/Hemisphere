@@ -27,6 +27,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCa
 import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SetFolderViewUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
@@ -130,6 +131,7 @@ class BrowserViewModel
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
+        private val setFolderView: SetFolderViewUseCase,
         private val setShowHiddenFiles: SetShowHiddenFilesUseCase,
         private val hasActiveJobs: HasActiveJobsUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
@@ -471,6 +473,10 @@ class BrowserViewModel
             when {
                 intent is PaneIntent.Sort && intent.from == folder -> {
                     { setFolderSort(intent.from, intent.sort) }
+                }
+
+                intent is PaneIntent.View && intent.from == folder -> {
+                    { setFolderView(intent.from, intent.view) }
                 }
 
                 intent is PaneIntent.ShowHidden -> {

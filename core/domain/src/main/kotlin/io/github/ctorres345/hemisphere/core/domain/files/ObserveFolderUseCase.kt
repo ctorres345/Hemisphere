@@ -15,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.archive
 import kotlinx.coroutines.CoroutineDispatcher
@@ -51,8 +52,8 @@ import kotlin.time.Duration.Companion.seconds
  * entries (Trash, temp files) are never listed, and hidden files only when the user shows them. An error
  * part-way keeps what was read and ends that reading.
  *
- * When the folder's sort changes, or hidden files are shown or not from now on, the last listing is sent
- * again that way.
+ * When the folder's sort or view changes, or hidden files are shown or not from now on, the last listing is
+ * sent again that way.
  *
  * The folder is read again when the provider signals a change (only a provider with `watch`), or on each
  * [resumed] signal when the provider cannot watch: [REFRESH_DEBOUNCE] after the last of a run of changes, and
@@ -84,7 +85,10 @@ class ObserveFolderUseCase
         ): Flow<Listing> =
             flow {
                 val showsHidden = if (withHidden) flowOf(true) else settings.observeShowHidden()
-                emitAll(combine(sorted(dir, resumed, SortAsRead()), showsHidden, Listing::showing))
+                val shown = combine(sorted(dir, resumed, SortAsRead()), showsHidden, Listing::showing)
+                emitAll(
+                    combine(shown, folderViews.viewOf(dir, settings)) { listing, view -> listing.copy(view = view) },
+                )
             }.flowOn(defaultDispatcher)
 
         /** Each listing as read, in the latest saved sort; a new sort re-sorts the last listing. */
@@ -216,6 +220,15 @@ class ObserveFolderUseCase
             val REFRESH_MAX_WAIT: Duration = 2.seconds
         }
     }
+
+/** The view the user chose for the folder [dir], or their default. */
+private fun FolderViewRepository.viewOf(
+    dir: FsPath,
+    settings: SettingsRepository,
+): Flow<ViewMode> {
+    val default = settings.settings.map { it.viewMode }.distinctUntilChanged()
+    return combine(observeView(dir).catch { emit(null) }, default) { own, other -> own ?: other }
+}
 
 /** The jobs that finish from now on, each once. Those finished before collecting are not counted. */
 internal fun JobQueue.observeJustFinished(): Flow<List<JobState>> =
