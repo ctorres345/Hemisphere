@@ -69,6 +69,12 @@ tasks.withType<Test>().configureEach {
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
+// Robolectric keeps the resources of each Android version a test ran on in memory, and these tests use seven. The
+// default 512 MB was not enough for that: a run failed with OutOfMemoryError now and then.
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "1g"
+}
+
 // MergedManifestTest reads the merged manifest of the debug and release variants. The unit-test tasks depend on
 // the manifest merge of both, so the test never reads a stale or missing file; each file is also a task input.
 tasks.withType<Test>().configureEach {
