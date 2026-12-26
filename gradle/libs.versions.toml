@@ -3,7 +3,7 @@
 # (gradle/gradle-daemon-jvm.properties) and the Kotlin toolchain below (ADR 0003: pinned, reproducible).
 jdk = "17"
 agp = "9.5.1"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
@@ -18,13 +18,13 @@ androidx-core-splashscreen = "1.2.0"
 compose-bom = "2026.09.00"
 # Navigation 3 needs 2.10.
 androidx-lifecycle = "2.10.0"
-kotlinx-coroutines = "1.10.2"
+kotlinx-coroutines = "1.11.0"
 hilt = "2.60.1"
 ksp = "2.3.14"
 # hiltViewModel() for Compose. 1.4+ waits for detekt 2 (HEM-23), see compose-bom.
 androidx-hilt = "1.3.0"
 navigation3 = "1.0.1"
-kotlinx-serialization = "1.9.0"
+kotlinx-serialization = "1.13.0"
 # Apache-2.0.
 androidx-datastore = "1.1.7"
 # Apache-2.0. The Gradle plugin that lists every shipped library with its license, and the parser of that list.
