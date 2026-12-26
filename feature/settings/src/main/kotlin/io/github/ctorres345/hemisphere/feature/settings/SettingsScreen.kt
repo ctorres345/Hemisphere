@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
@@ -15,14 +14,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +32,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -49,9 +41,12 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.ScreenTopBar
+import io.github.ctorres345.hemisphere.core.designsystem.SectionHeader
+import io.github.ctorres345.hemisphere.core.designsystem.SettingLink
+import io.github.ctorres345.hemisphere.core.designsystem.SettingRow
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
-import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 import io.github.ctorres345.hemisphere.core.input.FaceButtonLayoutResolver
 import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
@@ -154,11 +149,7 @@ private fun currentOrientation(): Orientation =
         Orientation.Portrait
     }
 
-/**
- * The app bar of the layout that the pin in [settings] and the window call for. Single: the app bar with Back
- * (prototype `.appbar`). Dual: the lower top bar, with a border under it (prototype `.topbar`) and Back.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The app bar of the layout that the pin in [settings] and the window call for. */
 @Composable
 internal fun SettingsTopBar(
     title: String,
@@ -167,28 +158,7 @@ internal fun SettingsTopBar(
     onBack: () -> Unit,
 ) {
     val dual = layoutFor(settings.pinFor(currentOrientation()), wideEnough = wide) == PaneLayout.Dual
-    Column {
-        TopAppBar(
-            title = {
-                Text(
-                    text = title,
-                    style = if (dual) HemisphereTheme.typography.heading else LocalTextStyle.current,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.focusRing()) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_back),
-                        contentDescription = stringResource(R.string.settings_back),
-                        tint = HemisphereTheme.colors.textSecondary,
-                    )
-                }
-            },
-            expandedHeight = if (dual) HemisphereSizes.topBar else HemisphereSizes.appBar,
-            windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-        )
-        if (dual) HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
-    }
+    ScreenTopBar(title, dual, onBack)
 }
 
 @Composable

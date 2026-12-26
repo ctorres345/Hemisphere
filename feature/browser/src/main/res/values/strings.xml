@@ -9,6 +9,7 @@
     <!-- Over the folders Android makes, such as Download and Pictures. -->
     <string name="places_folders">Folders</string>
     <string name="places_trash">Trash</string>
+    <string name="places_ftp">Share over Wi-Fi</string>
     <string name="places_settings">Settings</string>
     <string name="places_free">%1$s free</string>
     <string name="places_grant">Grant access to %1$s</string>

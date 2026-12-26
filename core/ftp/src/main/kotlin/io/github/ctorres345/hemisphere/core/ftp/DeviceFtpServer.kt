@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.ftp
 import io.github.ctorres345.hemisphere.core.data.ftp.FtpSettingsRepository
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.locate
 import io.github.ctorres345.hemisphere.core.ftp.engine.FtpEngine
 import io.github.ctorres345.hemisphere.core.ftp.engine.Share
 import io.github.ctorres345.hemisphere.core.ftp.files.FolderChanges
@@ -19,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +32,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -83,6 +87,14 @@ internal class DeviceFtpServer
         internal var limits = FtpEngine.Limits()
 
         override val state: StateFlow<FtpServerState> = current.asStateFlow()
+
+        /** A no waits, as the address comes a moment after its flow starts, or while the Wi-Fi changes. */
+        @OptIn(FlowPreview::class) // debounce
+        override val hasNetwork: Flow<Boolean> =
+            network.address
+                .map { it != null }
+                .debounce { if (it) 0L else NO_NETWORK_MS }
+                .distinctUntilChanged()
 
         override fun start() {
             synchronized(lock) {
@@ -144,25 +156,34 @@ internal class DeviceFtpServer
                 // Android may not have told yet of the network the device is on.
                 val address = withTimeoutOrNull(NETWORK_MS) { addresses.filterNotNull().first() }
                 val chosen = settings.settings.stateIn(this)
-                val folder = chosen.value.folder
+                val saved = chosen.value.folder
+                val folder = saved?.let { find(it) }
                 val end =
                     when {
                         address == null -> FtpOffReason.NoNetwork
-                        folder == null -> FtpOffReason.NoFolder
-                        !isThere(folder) -> FtpOffReason.FolderUnavailable
+                        saved == null -> FtpOffReason.NoFolder
+                        folder == null -> FtpOffReason.FolderUnavailable
                         else -> serve(address, addresses, SharedFolder(folder, files.volumes), chosen)
                     }
                 coroutineContext.cancelChildren()
                 end
             }
 
-        private suspend fun isThere(folder: FsPath): Boolean {
-            files.volumes.awaitVolume(folder.volume)
-            val provider = files.volumes.providerFor(folder.volume).orNull()
-            return provider
-                ?.stat(folder)
-                ?.orNull()
-                ?.kind == Entry.Kind.Folder
+        /** The [saved] folder where its storage has it now; null when it is not there. */
+        private suspend fun find(saved: FsPath): FsPath? {
+            files.volumes.awaitVolume(saved.volume)
+            val folder =
+                files.volumes
+                    .observeVolumes()
+                    .first()
+                    .locate(saved)
+            val entry =
+                files.volumes
+                    .providerFor(folder.volume)
+                    .orNull()
+                    ?.stat(folder)
+                    ?.orNull()
+            return folder.takeIf { entry?.kind == Entry.Kind.Folder }
         }
 
         private suspend fun serve(
@@ -198,5 +219,6 @@ internal class DeviceFtpServer
         private companion object {
             const val IDLE_MS = 15 * 60 * 1_000L
             const val NETWORK_MS = 2_000L
+            const val NO_NETWORK_MS = 500L
         }
     }

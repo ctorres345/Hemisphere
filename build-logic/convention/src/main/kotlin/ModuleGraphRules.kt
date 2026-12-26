@@ -33,6 +33,7 @@ internal object ModuleGraphRules {
             ":feature:browser" to featureDeps,
             ":feature:crash" to setOf(":core:domain", ":core:designsystem", MVI),
             ":feature:editor" to featureDeps - ":core:platform",
+            ":feature:ftp" to featureDeps - ":core:platform",
             ":feature:jobs" to featureDeps - ":core:platform",
             ":feature:settings" to featureDeps - ":core:platform",
             ":feature:trash" to featureDeps - ":core:platform",

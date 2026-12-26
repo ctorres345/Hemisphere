@@ -35,6 +35,8 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.SectionHeader
+import io.github.ctorres345.hemisphere.core.designsystem.SettingLink
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocusTo
@@ -43,8 +45,6 @@ import io.github.ctorres345.hemisphere.core.model.LicensedLibrary
 import io.github.ctorres345.hemisphere.core.model.Licenses
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.feature.settings.R
-import io.github.ctorres345.hemisphere.feature.settings.SectionHeader
-import io.github.ctorres345.hemisphere.feature.settings.SettingLink
 import io.github.ctorres345.hemisphere.feature.settings.SettingsTopBar
 
 /** The Licenses screen bound to its ViewModel. The only composable that sees the ViewModel. */

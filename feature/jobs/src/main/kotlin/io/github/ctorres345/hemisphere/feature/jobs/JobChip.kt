@@ -32,6 +32,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 /**
  * How many jobs are active and how far they are (prototype `.qchip`), or that one waits for an answer, and how
@@ -72,7 +73,15 @@ internal fun JobChip(
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
     ) {
         Icon(
-            painterResource(if (chip.waiting || chip.failed > 0) R.drawable.ic_info else R.drawable.ic_queue),
+            painterResource(
+                if (chip.waiting ||
+                    chip.failed > 0
+                ) {
+                    DesignSystemR.drawable.ic_info
+                } else {
+                    R.drawable.ic_queue
+                },
+            ),
             contentDescription = null,
             tint = content,
         )

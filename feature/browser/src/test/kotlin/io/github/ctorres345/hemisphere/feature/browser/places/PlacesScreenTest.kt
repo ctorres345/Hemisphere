@@ -84,6 +84,7 @@ class PlacesScreenTest {
     private lateinit var view: View
     private var trash = 0
     private var settings = 0
+    private var ftp = 0
     private var storageGrants = 0
     private val sdCard = VolumeId("sd")
 
@@ -110,6 +111,7 @@ class PlacesScreenTest {
                         exits =
                             BrowserExits(
                                 onOpenTrash = { trash++ },
+                                onOpenFtp = { ftp++ },
                                 onOpenSettings = { settings++ },
                                 onGrantStorage = { storageGrants++ },
                             ),
@@ -249,14 +251,16 @@ class PlacesScreenTest {
     }
 
     @Test
-    fun `Trash and Settings open from the drawer`() {
+    fun `Trash, Share over Wi-Fi and Settings open from the drawer`() {
         show(PaneLayout.Single)
         tap("Places")
         clickableRow("Trash").performClick()
         tap("Places")
+        clickableRow("Share over Wi-Fi").performClick()
+        tap("Places")
         clickableRow("Settings").performClick()
 
-        assertEquals(1 to 1, trash to settings)
+        assertEquals(listOf(1, 1, 1), listOf(trash, ftp, settings))
     }
 
     @Test

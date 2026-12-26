@@ -14,14 +14,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 internal enum class Tone(
     @param:DrawableRes val icon: Int,
 ) {
     Success(R.drawable.ic_ok),
-    Warning(R.drawable.ic_info),
-    Danger(R.drawable.ic_info),
-    Plain(R.drawable.ic_info),
+    Warning(DesignSystemR.drawable.ic_info),
+    Danger(DesignSystemR.drawable.ic_info),
+    Plain(DesignSystemR.drawable.ic_info),
 }
 
 @Composable

@@ -101,6 +101,10 @@ internal fun rememberOnChoice(
                     ui.panes.getValue(pane).takeFocusFromRail()
                 }
 
+                PlaceChoice.Ftp -> {
+                    exits.onOpenFtp()
+                }
+
                 PlaceChoice.Settings -> {
                     exits.onOpenSettings()
                 }

@@ -40,17 +40,18 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumKind
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumMatch
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumProgress
 import io.github.ctorres345.hemisphere.core.domain.details.Checksums
-import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.messageRes
 import io.github.ctorres345.hemisphere.feature.browser.rename.NAME_KEYBOARD
 import kotlinx.coroutines.launch
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 /** A file's checksums, once the user asks for them, and a field to compare them with one. [first] is on the first. */
 @Composable
@@ -136,7 +137,7 @@ private fun Outcome(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
     ) {
-        Icon(painterResource(if (isGood) R.drawable.ic_check else R.drawable.ic_info), null, tint = color)
+        Icon(painterResource(if (isGood) R.drawable.ic_check else DesignSystemR.drawable.ic_info), null, tint = color)
         Text(text, style = HemisphereTheme.typography.body, color = color)
     }
 }

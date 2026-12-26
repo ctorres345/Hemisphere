@@ -30,20 +30,20 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
 import io.github.ctorres345.hemisphere.core.designsystem.FormDialog
 import io.github.ctorres345.hemisphere.core.designsystem.FormProblem
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.stemLength
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
-import io.github.ctorres345.hemisphere.feature.browser.FilledButton
-import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /** Shows the dialog for a rename or a new folder, file or zip while one is open. */

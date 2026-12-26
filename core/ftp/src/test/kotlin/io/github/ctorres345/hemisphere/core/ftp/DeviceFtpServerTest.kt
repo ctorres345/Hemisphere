@@ -1,9 +1,18 @@
 package io.github.ctorres345.hemisphere.core.ftp
 
+import io.github.ctorres345.hemisphere.core.fs.PrimaryVolume
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FtpOffReason
 import io.github.ctorres345.hemisphere.core.model.FtpServerState
 import io.github.ctorres345.hemisphere.core.model.FtpSettings
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -42,6 +51,23 @@ class DeviceFtpServerTest {
     }
 
     @Test
+    fun `it says whether a computer can reach the device`() =
+        runBlocking {
+            assertEquals(true, ftp.server.hasNetwork.first())
+            ftp.network.address.value = null
+            assertEquals(false, withTimeout(5_000) { ftp.server.hasNetwork.first() })
+        }
+
+    @Test
+    fun `a device on Wi-Fi is never without a network at first`() =
+        runBlocking {
+            ftp.network.address.value = null
+            val first = async(start = CoroutineStart.UNDISPATCHED) { ftp.server.hasNetwork.first() }
+            ftp.network.address.value = loopback
+            assertEquals(true, first.await())
+        }
+
+    @Test
     fun `it says why it cannot start`() {
         ftp.network.address.value = null
         assertEquals(FtpServerState.Off(FtpOffReason.NoNetwork), ftp.start())
@@ -64,6 +90,16 @@ class DeviceFtpServerTest {
             ),
             ftp.files,
         )
+        assertTrue(ftp.start() is FtpServerState.On)
+    }
+
+    @Test
+    fun `it shares a folder granted by hand once the app can read the storage it is on`() {
+        val internal = Volume(PrimaryVolume, "Internal storage", Volume.Kind.Internal)
+        ftp.files.memory.addFolder(internal.root().child("Games"))
+        ftp.volumes.mount(internal, ftp.files)
+        val granted = VolumeId("content://com.android.externalstorage.documents/tree/primary%3AGames")
+        ftp.settings.settings.value = FtpSettings(folder = FsPath.root(granted), port = 0)
         assertTrue(ftp.start() is FtpServerState.On)
     }
 

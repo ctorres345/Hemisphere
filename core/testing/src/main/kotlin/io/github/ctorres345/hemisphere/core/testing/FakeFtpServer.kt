@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakeFtpServer : FtpServer {
     override val state = MutableStateFlow<FtpServerState>(FtpServerState.Off())
 
+    override val hasNetwork = MutableStateFlow(true)
+
     /** Set it to have [stop] leave the state as it is, as while the real one closes its files. */
     var closesSlowly = false
 

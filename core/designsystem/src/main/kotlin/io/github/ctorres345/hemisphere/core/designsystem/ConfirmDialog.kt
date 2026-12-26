@@ -75,7 +75,7 @@ internal fun QuestionDialog(
  */
 @Suppress("LongParameterList") // The parts of Material's AlertDialog, which it wraps.
 @Composable
-internal fun HemisphereDialog(
+fun HemisphereDialog(
     title: String,
     onDismiss: () -> Unit,
     startsOn: FocusRequester,

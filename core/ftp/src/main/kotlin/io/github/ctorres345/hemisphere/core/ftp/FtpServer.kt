@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.ftp
 
 import io.github.ctorres345.hemisphere.core.model.FtpOffReason
 import io.github.ctorres345.hemisphere.core.model.FtpServerState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -10,6 +11,12 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface FtpServer {
     val state: StateFlow<FtpServerState>
+
+    /**
+     * Whether the device is on Wi-Fi or Ethernet, so that a computer can reach it. The first value comes when that is
+     * known, after half a second at most.
+     */
+    val hasNetwork: Flow<Boolean>
 
     /**
      * Starts it with the saved settings, unless it is on already. While it is on it follows "Allow changes" only:

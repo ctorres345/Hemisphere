@@ -165,8 +165,9 @@ private fun RailRows(
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
         ) {
             VolumeRows(shown, style, onChoice)
-            // Before the folders: a long list of them would push it off the screen.
+            // Before the folders: a long list of them would push them off the screen.
             TrashRow(style, onChoice)
+            FtpRow(style, onChoice)
             BookmarkRows(shown, style, onChoice)
             CommonFolderRows(shown, style, onChoice)
         }

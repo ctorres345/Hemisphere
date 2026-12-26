@@ -135,6 +135,7 @@ private fun DrawerSheet(
         }
         SectionLabel(title)
         TrashRow(style, onChoice)
+        FtpRow(style, onChoice)
         SettingsRow(style, onChoice)
     }
 }

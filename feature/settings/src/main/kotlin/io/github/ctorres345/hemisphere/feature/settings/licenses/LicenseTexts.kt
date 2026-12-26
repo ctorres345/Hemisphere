@@ -14,10 +14,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.SectionHeader
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.scrollsWithDpad
 import io.github.ctorres345.hemisphere.core.model.License
-import io.github.ctorres345.hemisphere.feature.settings.SectionHeader
 
 /** The full text of each license. Nothing in it can be pressed, so the D-pad scrolls it as one block. */
 @Composable

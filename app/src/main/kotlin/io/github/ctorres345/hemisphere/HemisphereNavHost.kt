@@ -29,6 +29,7 @@ import io.github.ctorres345.hemisphere.feature.browser.receive.SentFiles
 import io.github.ctorres345.hemisphere.feature.editor.EditorRoute
 import io.github.ctorres345.hemisphere.feature.editor.EditorViewModel
 import io.github.ctorres345.hemisphere.feature.editor.EditorViewModelFactory
+import io.github.ctorres345.hemisphere.feature.ftp.FtpRoute
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
 import io.github.ctorres345.hemisphere.feature.settings.licenses.LicensesRoute
 import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
@@ -119,13 +120,7 @@ private fun Screens(
                         viewModel = hiltViewModel(),
                         shareUris = shareUris,
                         sent = sent,
-                        exits =
-                            BrowserExits(
-                                onOpenTrash = { backStack.open(TrashKey) },
-                                onOpenSettings = { backStack.open(SettingsKey) },
-                                onEditText = { file -> backStack.open(EditorKey(file.encode())) },
-                                onGrantStorage = onGrantStorage,
-                            ),
+                        exits = browserExits(backStack, onGrantStorage),
                     )
                 }
                 entry<EditorKey> { key ->
@@ -148,6 +143,12 @@ private fun Screens(
                         onBack = { backStack.close(LicensesKey) },
                     )
                 }
+                entry<FtpKey> {
+                    FtpRoute(
+                        viewModel = hiltViewModel(),
+                        onBack = { backStack.close(FtpKey) },
+                    )
+                }
                 entry<TrashKey> {
                     TrashRoute(
                         viewModel = hiltViewModel(),
@@ -157,6 +158,18 @@ private fun Screens(
             },
     )
 }
+
+/** The screens that the browser opens. */
+private fun browserExits(
+    backStack: MutableList<NavKey>,
+    onGrantStorage: () -> Unit,
+) = BrowserExits(
+    onOpenTrash = { backStack.open(TrashKey) },
+    onOpenFtp = { backStack.open(FtpKey) },
+    onOpenSettings = { backStack.open(SettingsKey) },
+    onEditText = { file -> backStack.open(EditorKey(file.encode())) },
+    onGrantStorage = onGrantStorage,
+)
 
 /** Opens [key] over the screen it is opened from. A second press during the transition must not stack a second one. */
 private fun MutableList<NavKey>.open(
