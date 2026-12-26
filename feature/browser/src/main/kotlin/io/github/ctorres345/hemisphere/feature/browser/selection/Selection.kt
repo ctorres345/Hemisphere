@@ -31,6 +31,7 @@ enum class SelectionAction {
     Share,
     Extract,
     Compress,
+    Details,
     Delete,
     DeleteForever,
 }
@@ -44,6 +45,7 @@ private val READING_ACTIONS =
         SelectionAction.ShowInFolder,
         SelectionAction.Copy,
         SelectionAction.Share,
+        SelectionAction.Details,
     )
 
 /** Whether this can be done with something that is [readOnly] or not. */

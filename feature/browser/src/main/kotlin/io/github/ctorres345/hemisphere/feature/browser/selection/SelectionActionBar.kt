@@ -89,6 +89,7 @@ private val MORE_ACTIONS =
         SelectionAction.Share,
         SelectionAction.Extract,
         SelectionAction.Compress,
+        SelectionAction.Details,
         SelectionAction.DeleteForever,
     )
 private const val BUTTONS_WITH_SHARE = 6

@@ -27,6 +27,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.SheetGrab
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
@@ -184,7 +185,7 @@ class QueueScreenshotTest(
                         Modifier.width(HemisphereSizes.sheetWidth).padding(top = HemisphereSpacing.l)
                     }
                 Column(width, horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (device == Device.Phone) Grab()
+                    if (device == Device.Phone) SheetGrab()
                     content()
                 }
             }

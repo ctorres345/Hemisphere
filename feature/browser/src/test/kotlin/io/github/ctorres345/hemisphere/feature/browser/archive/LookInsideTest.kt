@@ -156,6 +156,7 @@ class LookInsideTest : BrowserViewModelFixture() {
                     SelectionAction.OpenAs,
                     SelectionAction.Copy,
                     SelectionAction.Share,
+                    SelectionAction.Details,
                 )
             val offered =
                 listOf(folder("a"), file("b.zip"), file("c.iso"), file("d"))
@@ -167,7 +168,7 @@ class LookInsideTest : BrowserViewModelFixture() {
             viewModel.select(file("inner.zip"))
             val summary = viewModel.tab.selectionSummary()
             val allowed = SelectionAction.entries.filter(summary::allows)
-            assertEquals(listOf(SelectionAction.Copy, SelectionAction.Share), allowed)
+            assertEquals(listOf(SelectionAction.Copy, SelectionAction.Share, SelectionAction.Details), allowed)
         }
 
     @Test

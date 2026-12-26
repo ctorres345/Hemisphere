@@ -50,6 +50,7 @@ import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
+import io.github.ctorres345.hemisphere.feature.browser.details.DetailsSheetHost
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.BrowserGamepad
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
@@ -163,6 +164,7 @@ fun BrowserScreen(
         NameDialogHost(state, onIntent)
         BookmarkDialogHost(state.bookmarks.renaming, onIntent)
         DeleteDialogHost(state.deleting, onIntent)
+        DetailsSheetHost(state, onIntent)
     }
 }
 

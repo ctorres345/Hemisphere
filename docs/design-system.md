@@ -529,6 +529,15 @@ name dialog, titled Compress, with the name of the one item, or of the open fold
 `.zip` when that is missing. The zip goes into the open folder, a snackbar says so, and the selection ends. If a
 file could not be read, the queue names it.
 
+**Details** (HEM-147): before the deletes in a row's menu, and under More for a selection. It opens a sheet: a bottom sheet
+on a phone, a centered dialog of `size.sheetWidth` = 520dp on a handheld. One row shows its full name, the folder it is
+in, type, size and date; a picture its size in pixels, a video also its length, an APK its name and version. A folder or a
+selection shows its total size and "12 files, 3 folders", which grow while they are counted ("so far…"); a line says
+when folders that Android keeps private are left out. For one file "Checksums" has Calculate, then a progress bar with Stop,
+then CRC32, MD5, SHA-1 and SHA-256, each with a copy button, and the "Compare with" field, which says "Match" or "No
+match" in words with an icon. Close stays in view, and closing stops all of it. With a gamepad, focus starts on the
+facts, where Up and Down scroll until their end is in view.
+
 **Share** (HEM-137): between Rename and Extract in a file's row menu, after Rename in the action bar and in the Dual
 header's More. Six buttons need 6 × `size.actionMinWidth`, more with large text; on a narrower phone Share is
 under More. It is off while a folder is selected, and a folder's row does not have it. It opens Android's share sheet

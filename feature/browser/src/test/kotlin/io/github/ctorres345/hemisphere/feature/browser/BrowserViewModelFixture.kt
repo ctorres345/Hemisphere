@@ -8,6 +8,9 @@ import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.GetFileFactsUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.MeasureItemsUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.ReadChecksumsUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
@@ -38,6 +41,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.FakeReceivedFiles
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
+import io.github.ctorres345.hemisphere.core.model.FileFacts
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.testing.FakeBookmarkRepository
@@ -67,6 +71,9 @@ abstract class BrowserViewModelFixture(
     protected val grants = FakeGrantRequests()
     protected val jobs = FakeJobQueue()
     protected val sent = FakeReceivedFiles()
+
+    /** What files say about themselves, by name. */
+    protected val facts = mutableMapOf<String, FileFacts>()
     protected open val folderViews: FolderViewRepository = FakeFolderViewRepository()
 
     protected open val bookmarks: BookmarkRepository = FakeBookmarkRepository()
@@ -108,6 +115,9 @@ abstract class BrowserViewModelFixture(
         AddBookmarkUseCase(bookmarks, ObserveBookmarksUseCase(bookmarks, volumes)),
         RenameBookmarkUseCase(bookmarks),
         RemoveBookmarkUseCase(bookmarks),
+        MeasureItemsUseCase(volumes, GetFolderLockUseCase(LockedFolders(sdkInt), volumes), main.dispatcher),
+        GetFileFactsUseCase { file -> facts[file.entry.name] },
+        ReadChecksumsUseCase(volumes, main.dispatcher),
         SetLayoutPinUseCase(settings),
         RequestVolumeGrantUseCase(grants),
         SetFolderSortUseCase(folderViews),

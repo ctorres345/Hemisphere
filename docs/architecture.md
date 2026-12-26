@@ -20,7 +20,7 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Places drawer (phone) and rail (Dual) | |
 | Breadcrumbs, search by name | Creating 7z and tar archives |
 | Selection (touch and gamepad) | Image viewer, text editor |
-| Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
+| Copy, move, rename, new folder, new file, details with checksums | Permissions and owners |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
@@ -252,6 +252,8 @@ interface ScratchSpace {
   each one is granted, for reading only. The files wait in the Browser's state (`sharing`) as a tapped file does.
   Android fails an app whose `Intent` is too big (1 MB for everything in flight), so the Browser measures it first
   and refuses above a quarter of that. More than 1,000 files are refused without looking them up.
+- **What is inside a file** (HEM-147): `FileFactsReader` in `core:fs` reads a picture's or a video's size, a video's length,
+  and an APK's name and version with the same readers, for the details sheet. A broken file has none.
 - **Previews** (HEM-145): `FilePreviews` in `core:platform`, implemented in `core:fs` with Android's own readers, so
   no image library ships. A photo is decoded at the size of the preview (`ImageDecoder`, or `BitmapFactory` before
   Android 10), a video gives the frame in its middle, and an `.apk` its icon. Android reads a package by path only, so an
