@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -59,8 +58,9 @@ internal class DeviceStorage(
  *
  * The list is kept hot in [scope], so [providerFor] answers for a card before anyone collects
  * [observeVolumes]; [awaitVolume] waits for the first list (a pane restored after process
- * death). A volume that goes away leaves the list, and [providerFor] turns `VolumeUnavailable`
- * for it; the caller moves a pane on it to [homeFolder].
+ * death), while [observeVolumes] lists [base] at once: the probe of a busy card can take seconds. A
+ * volume that goes away leaves the list, and [providerFor] turns `VolumeUnavailable` for it; the
+ * caller moves a pane on it to [homeFolder].
  */
 internal class DeviceVolumeRepository(
     private val base: VolumeRepository,
@@ -145,7 +145,11 @@ internal class DeviceVolumeRepository(
     private val removable: List<Resolved> get() = resolved.value.orEmpty()
 
     override suspend fun awaitVolume(volume: VolumeId) {
-        if (base.providerFor(volume) == FsResult.Err(FsError.VolumeUnavailable)) resolved.first { it != null }
+        if (base.providerFor(volume) == FsResult.Err(FsError.VolumeUnavailable)) awaitRemovableVolumes()
+    }
+
+    override suspend fun awaitRemovableVolumes() {
+        resolved.first { it != null }
     }
 
     /**
@@ -175,9 +179,9 @@ internal class DeviceVolumeRepository(
     }
 
     override fun observeVolumes(): Flow<List<Volume>> =
-        combine(base.observeVolumes(), resolved.filterNotNull(), ::Pair)
+        combine(base.observeVolumes(), resolved, ::Pair)
             .distinctUntilChanged() // before the map: what [providerFor] says can change while the list stays the same
-            .map { (own, extra) -> own + extra.map { it.volume } }
+            .map { (own, extra) -> own + extra.orEmpty().map { it.volume } }
 
     override fun limitsFor(volume: VolumeId): FsResult<VolumeLimits> {
         val own = base.limitsFor(volume)

@@ -23,6 +23,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -99,13 +100,31 @@ class VolumeRemovedTest {
         runBlocking<Unit> {
             val swapped =
                 object : VolumeRepository by volumes {
-                    override fun observeVolumes() = flowOf(listOf(card), emptyList(), listOf(card))
+                    override fun observeSettledVolumes() = flowOf(listOf(card), emptyList(), listOf(card))
                 }
             val id = kit.saved(copy(source, to = sd), JobStatus.Paused)
 
             val watching = kit.queue(runners, swapped)
 
             kit.waitFor { watching.observe().value.any { it.id == id && it.error == VOLUME_GONE } }
+        }
+
+    @Test
+    fun `a card that is not known yet at start does not pause its jobs`() =
+        runBlocking<Unit> {
+            volumes.unmount(sd.volume)
+            val cardsKnown = volumes.startWithoutCards()
+            memory.putFile(source, data, OLD)
+            val id = kit.saved(copy(source, to = sd), JobStatus.Queued)
+
+            val started = kit.queue(runners, volumes)
+            started.awaitSavedJobs()
+            delay(200) // time for a wrong pause: nothing else shows that the queue has seen the first list
+            assertNull(started.state(id).error)
+            volumes.mount(card, provider)
+            cardsKnown.complete(Unit)
+
+            started.awaitStatus(id, JobStatus.Done)
         }
 
     @Test

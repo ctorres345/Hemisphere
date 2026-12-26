@@ -34,7 +34,6 @@ fun interface JobServiceStarter {
     fun start()
 }
 
-/** Starts [JobService] in the foreground. */
 class ForegroundJobServiceStarter
     @Inject
     constructor(

@@ -81,6 +81,20 @@ class TrashViewModelTest {
         }
 
     @Test
+    fun `at start Trash is not called empty before a slow card is known`() =
+        runTest(main.dispatcher) {
+            trash.items.value = listOf(iso)
+            volumes.unmount(sdCard.id)
+            val cardsKnown = volumes.startWithoutCards()
+            val viewModel = viewModel()
+            assertNull(viewModel.state.value.groups)
+
+            volumes.mount(sdCard, InMemoryProvider())
+            cardsKnown.complete(Unit)
+            assertEquals(listOf(iso), viewModel.state.value.items)
+        }
+
+    @Test
     fun `the screen follows the saved settings`() =
         runTest(main.dispatcher) {
             val viewModel = viewModel()

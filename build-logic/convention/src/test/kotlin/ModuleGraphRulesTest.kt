@@ -82,7 +82,7 @@ class ModuleGraphRulesTest {
 
     @Test
     fun `the required set is the edges section 2 states`() {
-        val model = listOf(":core:fs", ":core:jobs", ":core:data", ":core:platform", ":core:domain")
+        val model = listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data", ":core:platform", ":core:domain")
         val dataLayer = listOf(":core:fs", ":core:jobs", ":core:data")
         val expected =
             model.map { ModuleGraphRules.Required(it, Scope.API, ":core:model") } +
@@ -109,8 +109,8 @@ class ModuleGraphRulesTest {
 
     @Test
     fun `an unknown module fails`() {
-        val errors = ModuleGraphRules.violations(all + ":core:archive", required, emptyList())
-        assertTrue(errors.single().startsWith(":core:archive is not in the module table"))
+        val errors = ModuleGraphRules.violations(all + ":core:network", required, emptyList())
+        assertTrue(errors.single().startsWith(":core:network is not in the module table"))
     }
 
     @Test
@@ -129,7 +129,16 @@ class ModuleGraphRulesTest {
     fun `core testing is not added to itself or to a module it is built from`() {
         // Pinned: widening what core:testing may use silently takes core:testing away from more modules.
         assertEquals(
-            setOf(":core:testing", ":core:fs-testing", ":core:model", ":core:fs", ":core:jobs", ":core:data", ":core:platform"),
+            setOf(
+                ":core:testing",
+                ":core:fs-testing",
+                ":core:model",
+                ":core:fs",
+                ":core:archive",
+                ":core:jobs",
+                ":core:data",
+                ":core:platform",
+            ),
             ModuleGraphRules.withoutSharedTesting,
         )
     }
@@ -160,8 +169,8 @@ class ModuleGraphRulesTest {
     }
 
     @Test
-    fun `core fs, core jobs and core data may use core fs-testing in tests only`() {
-        listOf(":core:fs", ":core:jobs", ":core:data").forEach { module ->
+    fun `the data layer and core archive may use core fs-testing in tests only`() {
+        listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data").forEach { module ->
             assertEquals(emptyList<String>(), violations(Edge(module, Scope.TEST, ":core:fs-testing", "testImplementation")))
             assertEquals(1, violations(Edge(module, Scope.IMPLEMENTATION, ":core:fs-testing", "implementation")).size)
         }

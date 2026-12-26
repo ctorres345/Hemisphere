@@ -67,7 +67,7 @@ internal fun SelectionActionBar(
             listOf(SelectionAction.Copy, SelectionAction.Move, SelectionAction.Rename).forEach { action ->
                 BarAction(action, summary.allows(action), from, onIntent)
             }
-            BarMore(from, onIntent)
+            BarMore(summary, from, onIntent)
             BarAction(SelectionAction.Delete, summary.allows(SelectionAction.Delete), from, onIntent)
         }
     }
@@ -90,6 +90,7 @@ private fun BarAction(
 
 @Composable
 private fun BarMore(
+    summary: SelectionSummary,
     from: FsPath,
     onIntent: (PaneIntent) -> Unit,
 ) {
@@ -100,7 +101,7 @@ private fun BarMore(
         SelectionMenu(
             expanded = open,
             onDismiss = { open = false },
-            actions = listOf(SelectionAction.DeleteForever),
+            actions = listOf(SelectionAction.Extract, SelectionAction.DeleteForever).filter(summary::allows),
             onAction = { onIntent(PaneIntent.Act(it, from)) },
         )
     }

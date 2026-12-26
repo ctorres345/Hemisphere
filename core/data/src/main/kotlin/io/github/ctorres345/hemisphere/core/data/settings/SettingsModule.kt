@@ -36,7 +36,6 @@ internal fun settingsCorruptionHandler() =
         preferencesOf(DataStoreSettingsRepository.TRASH_RETENTION_DAYS to Settings.LONGEST_TRASH_RETENTION_DAYS)
     }
 
-/** Binds the settings store. */
 @Module
 @InstallIn(SingletonComponent::class)
 object SettingsModule {

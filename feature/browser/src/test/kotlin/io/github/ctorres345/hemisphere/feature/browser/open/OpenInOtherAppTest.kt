@@ -55,7 +55,6 @@ import java.time.Duration
 /** The screen starts another app for a tapped file, or says that none can open it. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-420dpi")
 class OpenInOtherAppTest : BrowserViewModelFixture() {
     @get:Rule

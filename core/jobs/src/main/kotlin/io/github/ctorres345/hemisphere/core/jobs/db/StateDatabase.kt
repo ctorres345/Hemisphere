@@ -135,7 +135,7 @@ internal interface ConflictsDao {
 }
 
 /**
- * One entry in a volume's Trash folder (HEM-47), keyed by its id ([trashName]). A cache of the
+ * One entry in a volume's Trash folder, keyed by its id ([trashName]). A cache of the
  * volume's `info/` files, rebuilt by the mount scan; it outlives the job that trashed the entry.
  */
 @Entity(tableName = "trash_index", indices = [Index(value = ["volume_id", "trash_name"], unique = true)])
@@ -309,9 +309,9 @@ internal interface JobsDao {
     @Query("SELECT * FROM jobs WHERE kind = 'Rename' AND temp_path IS NOT NULL ORDER BY id")
     suspend fun renamesWithTemp(): List<JobEntity>
 
-    /** Finished copies, moves and undos that still name a temp file: it was left behind when they ended. */
+    /** Finished copies, extractions, moves and undos that still name a temp file, left behind when they ended. */
     @Query(
-        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Move', 'Undo') AND temp_path IS NOT NULL " +
+        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Extract', 'Move', 'Undo') AND temp_path IS NOT NULL " +
             "AND status IN (:finished) ORDER BY id",
     )
     suspend fun finishedCopiesWithTemp(finished: List<String>): List<JobEntity>

@@ -45,7 +45,6 @@ class MoveEntriesUseCase
         }
     }
 
-/** What [MoveEntriesUseCase] did. */
 sealed interface MoveEntriesResult {
     data class Queued(
         val id: JobId,

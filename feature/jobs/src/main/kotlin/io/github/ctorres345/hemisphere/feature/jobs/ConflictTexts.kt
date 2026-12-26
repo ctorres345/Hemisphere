@@ -26,7 +26,7 @@ internal val ConflictDetails.titleText: Int
             null -> R.string.conflict_title_unknown
         }
 
-/** "Copying to ROMs". Only these four kinds of job ask. */
+/** "Copying to ROMs". Only these five kinds of job ask. */
 @Composable
 internal fun JobKind.action(folder: String?): String {
     val (plain, toFolder) =
@@ -34,6 +34,7 @@ internal fun JobKind.action(folder: String?): String {
             JobKind.Move -> R.string.conflict_move to R.string.conflict_move_to
             JobKind.Restore -> R.string.conflict_restore to R.string.conflict_restore_to
             JobKind.Rename -> R.string.conflict_rename to R.string.conflict_rename_in
+            JobKind.Extract -> R.string.conflict_extract to R.string.conflict_extract_to
             else -> R.string.conflict_copy to R.string.conflict_copy_to
         }
     return if (folder == null) stringResource(plain) else stringResource(toFolder, folder)
@@ -46,6 +47,7 @@ internal val JobKind.incomingText: Int
             JobKind.Move -> R.string.conflict_move_in
             JobKind.Restore -> R.string.conflict_restore
             JobKind.Rename -> R.string.conflict_rename
+            JobKind.Extract -> R.string.conflict_extract
             else -> R.string.conflict_copy_in
         }
 

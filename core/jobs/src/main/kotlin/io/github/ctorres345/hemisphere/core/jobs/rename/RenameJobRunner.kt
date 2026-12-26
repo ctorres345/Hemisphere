@@ -183,7 +183,7 @@ internal class RenameJobRunner
  * keys cannot tell the two entries apart in a conflict question. Else the limits decide only when the folder
  * cannot be listed, as they may say that a volume keeps case apart when it does not. Only the listing may
  * answer: once [newName] itself was asked for, Android 13 fails about 1 in 50 of the folder renames that
- * follow with `NotFound` (HEM-110).
+ * follow with `NotFound`.
  */
 private suspend fun FileSystemProvider.changesOnlyCase(
     entry: FsPath,

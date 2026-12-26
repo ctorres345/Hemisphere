@@ -52,7 +52,7 @@ internal class MoveJobRunner(
         val walk = copy.run(job, destination, target, steps)
         val folders =
             SourceFolders(target, JobVolumes(volumes, job.request), walk::record) { job.conflictOf(it)?.keptName }
-        // HEM-48: a root moved whole left nothing behind; one that was copied or merged left its folders.
+        // A root moved whole left nothing behind; one that was copied or merged left its folders.
         for ((index, root) in job.request.roots.withIndex()) {
             val name = root.name.takeIf { walk.mayHaveEntered(index) }
             val source = (volumes.awaitProvider(root.volume) as? FsResult.Ok)?.value

@@ -44,7 +44,6 @@ internal fun interface AttributeReader {
     ): BasicFileAttributes
 }
 
-/** Reads attributes from the file system. */
 internal object DefaultAttributeReader : AttributeReader {
     override fun read(
         path: Path,
@@ -91,7 +90,8 @@ internal class LocalProvider(
         require(batchSize > 0) { "batchSize must be positive" }
     }
 
-    override val capabilities: Capabilities = Capabilities(move = true, resume = true, setTimes = true, watch = true)
+    override val capabilities: Capabilities =
+        Capabilities(move = true, randomAccess = true, resume = true, setTimes = true, watch = true)
 
     override suspend fun stat(path: FsPath): FsResult<Entry> =
         io {
@@ -131,6 +131,17 @@ internal class LocalProvider(
                         val channel = FileChannel.open(file, StandardOpenOption.READ)
                         FsResult.Ok(LocalSource(channel.position(offset), job))
                     }
+                }
+            }
+        }
+
+    override suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> =
+        opening {
+            resolve(path).andThen { file ->
+                if (Files.isDirectory(file)) {
+                    FsResult.Err(FsError.Unsupported)
+                } else {
+                    FsResult.Ok(FileChannel.open(file, StandardOpenOption.READ))
                 }
             }
         }

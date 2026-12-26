@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.fs
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /** One document as a SAF provider describes it. */
 internal data class DocumentRow(
@@ -52,6 +53,9 @@ internal interface DocumentStore {
     fun delete(id: String)
 
     fun openRead(id: String): InputStream
+
+    /** [id] to read in any order, or `null` when its provider serves it as a stream that cannot seek. */
+    fun openRandomAccess(id: String): SeekableByteChannel?
 
     /** The `content://` URI of [id] under the tree's grant, for another app to read. */
     fun uri(id: String): String

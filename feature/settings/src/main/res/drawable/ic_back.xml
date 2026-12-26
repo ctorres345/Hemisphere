@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "back" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "back" icon. -->
     <path
         android:pathData="M19,12H5M11,6l-6,6 6,6"
         android:strokeWidth="1.75"

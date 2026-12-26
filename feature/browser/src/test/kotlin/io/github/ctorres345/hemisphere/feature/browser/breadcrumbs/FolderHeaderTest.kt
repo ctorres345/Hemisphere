@@ -26,7 +26,6 @@ import org.robolectric.annotation.GraphicsMode
 /** The title of a Dual pane: the open folder's name, the folders above it and how much it holds. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w480dp-h320dp-land-hdpi")
 class FolderHeaderTest {
     @get:Rule

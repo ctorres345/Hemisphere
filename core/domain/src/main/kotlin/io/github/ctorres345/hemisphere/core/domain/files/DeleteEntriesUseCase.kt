@@ -31,6 +31,7 @@ class DeleteEntriesUseCase
             confirmed: Boolean = false,
         ): DeleteEntriesResult {
             val first = entries.firstOrNull() ?: return DeleteEntriesResult.NothingSelected
+            volumes.awaitVolume(first.volume)
             val volume = volumes.observeVolumes().first().firstOrNull { it.id == first.volume }
             val refused = volume.whyNotChangeable()
             return when {
@@ -62,7 +63,6 @@ class DeleteEntriesUseCase
             }
     }
 
-/** What [DeleteEntriesUseCase] did. */
 sealed interface DeleteEntriesResult {
     /** The job [id] moves the entries to Trash, or deletes them for good when that was confirmed. */
     data class Queued(

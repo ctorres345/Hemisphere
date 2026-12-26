@@ -16,6 +16,7 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.Move -> R.string.action_move
         SelectionAction.Delete -> R.string.action_delete
         SelectionAction.Rename -> R.string.action_rename
+        SelectionAction.Extract -> R.string.action_extract
         SelectionAction.DeleteForever -> R.string.action_delete_forever
     }
 
@@ -26,6 +27,7 @@ internal fun SelectionAction.icon(): Int =
         SelectionAction.Move -> R.drawable.ic_move
         SelectionAction.Delete, SelectionAction.DeleteForever -> R.drawable.ic_delete
         SelectionAction.Rename -> R.drawable.ic_rename
+        SelectionAction.Extract -> R.drawable.ic_extract
     }
 
 /** A delete is drawn in `danger`, with its icon and label (design-system §10). A disabled action is tertiary. */
@@ -38,15 +40,15 @@ internal fun SelectionAction.color(enabled: Boolean) =
     }
 
 /**
- * A menu of selection actions: a row's context menu (every action, for that row alone), or the Dual
+ * A menu of selection actions: a row's context menu (its `rowActions`, for that row alone), or the Dual
  * header's overflow, which leads with Select all.
  */
 @Composable
 internal fun SelectionMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
+    actions: List<SelectionAction>,
     onAction: (SelectionAction) -> Unit,
-    actions: List<SelectionAction> = SelectionAction.entries,
     onSelectAll: (() -> Unit)? = null,
 ) {
     BrowserMenu(expanded = expanded, onDismiss = onDismiss) {

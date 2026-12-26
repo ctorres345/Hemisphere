@@ -134,7 +134,7 @@ internal class StoreTreeGrants(
         }
 
     private suspend fun known(): List<KnownRoot> =
-        volumes.observeVolumes().first().mapNotNull { volume ->
+        volumes.observeSettledVolumes().first().mapNotNull { volume ->
             volume.storageTree()?.let { tree ->
                 KnownRoot(
                     volume = volume.id,

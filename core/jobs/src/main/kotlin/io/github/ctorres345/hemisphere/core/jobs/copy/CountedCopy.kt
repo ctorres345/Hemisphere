@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.jobs.conflict.NameConflicts
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -27,13 +28,14 @@ internal class CountedCopy(
     /**
      * Copies (or with [move] moves) every root into [destination], served by [target]. The walk never
      * waits for the count, and a count still going when the walk is over is dropped. The caller ends
-     * the returned walk.
+     * the returned walk. [source] serves the roots: their volume, unless something else holds what they do.
      */
     suspend fun run(
         job: JobContext,
         destination: FsPath,
         target: FileSystemProvider,
         move: MoveSteps? = null,
+        source: suspend (FsPath) -> FsResult<FileSystemProvider> = { volumes.awaitProvider(it.volume) },
     ): CopyWalk {
         val roots = job.request.roots
         val limits = volumes.limitsFor(destination.volume).orFail()
@@ -51,11 +53,11 @@ internal class CountedCopy(
         coroutineScope {
             val counting =
                 launch {
-                    counter.roots(roots, destination, target, move) { volumes.awaitProvider(it.volume) }
+                    counter.roots(roots, destination, target, move, source)
                     space.countEnded()
                 }
             roots.forEachIndexed { index, root ->
-                walk.root(index, root, destination) { volumes.awaitProvider(root.volume) }
+                walk.root(index, root, destination) { source(root) }
             }
             counting.cancel()
         }

@@ -6,27 +6,12 @@ import android.text.format.Formatter
 import androidx.annotation.StringRes
 import io.github.ctorres345.hemisphere.core.domain.jobs.JobNeed
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
-import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
-
-/** Why a job failed, in words; null is an error with no words of its own. */
-@StringRes
-internal fun FsError?.messageRes(): Int =
-    when (this) {
-        FsError.NotFound -> R.string.queue_error_not_found
-        FsError.AccessDenied -> R.string.queue_error_access_denied
-        FsError.NoSpace -> R.string.queue_error_no_space
-        FsError.AlreadyExists -> R.string.queue_error_already_exists
-        FsError.ReadOnly -> R.string.queue_error_read_only
-        FsError.VolumeUnavailable -> R.string.queue_error_volume_unavailable
-        FsError.FileTooLarge -> R.string.queue_error_file_too_large
-        else -> R.string.queue_error_generic
-    }
 
 /** What TalkBack says when the job starts, ends or needs the user. */
 internal fun ObservedJob.announcement(context: Context): String {
@@ -103,11 +88,15 @@ internal fun ObservedJob.details(context: Context): String {
     return parts.filterNotNull().joinToString(context.getString(R.string.queue_separator))
 }
 
-/** "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. */
+/**
+ * "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. An archive is
+ * extracted beside itself, so there is nothing to say.
+ */
 private fun JobState.fromTo(context: Context): String? {
     val from = roots.firstOrNull()?.parent()?.name
     val to = destination?.name
-    if (from == null || to == null || kind == JobKind.Restore) return null
+    val isTold = kind != JobKind.Restore && kind != JobKind.Extract
+    if (from == null || to == null || !isTold) return null
     return context.getString(R.string.queue_from_to, from.isolated(), to.isolated())
 }
 

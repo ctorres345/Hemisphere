@@ -15,6 +15,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /** [DocumentStore] over `DocumentsContract` on the tree [treeUri], through [resolver]. */
 internal class ResolverDocumentStore(
@@ -69,6 +70,28 @@ internal class ResolverDocumentStore(
 
     override fun openRead(id: String): InputStream =
         resolver.openInputStream(uriOf(id)) ?: throw FileNotFoundException("no stream")
+
+    override fun openRandomAccess(id: String): SeekableByteChannel? {
+        val fd = resolver.openFileDescriptor(uriOf(id), "r") ?: throw FileNotFoundException("no stream")
+        return if (canSeek(fd)) {
+            // Closing the channel closes the stream it came from, and that one the descriptor.
+            ParcelFileDescriptor.AutoCloseInputStream(fd).channel
+        } else {
+            fd.close()
+            null
+        }
+    }
+
+    /** A pipe or a socket refuses `lseek` with `ESPIPE`. */
+    private fun canSeek(fd: ParcelFileDescriptor): Boolean =
+        try {
+            Os.lseek(fd.fileDescriptor, 0, OsConstants.SEEK_CUR)
+            true
+        } catch (
+            @Suppress("SwallowedException") e: ErrnoException, // the answer is no
+        ) {
+            false
+        }
 
     override fun uri(id: String): String = uriOf(id).toString()
 

@@ -61,7 +61,10 @@ class LocalProviderContractTest : FileSystemProviderContract() {
 
     @Test
     fun `capabilities are move, resume, setTimes and watch, without server copy`() {
-        assertEquals(Capabilities(move = true, resume = true, setTimes = true, watch = true), provider.capabilities)
+        assertEquals(
+            Capabilities(move = true, randomAccess = true, resume = true, setTimes = true, watch = true),
+            provider.capabilities,
+        )
     }
 
     @Test

@@ -62,6 +62,20 @@ class MountCleanupTest {
         }
 
     @Test
+    fun `mounting deletes the temps of every kind of job that writes one`() =
+        runBlocking<Unit> {
+            val writing = JobKind.entries.filter { it.writesCopies } + JobKind.Move + JobKind.Undo
+            val left = writing.map { jobWithTempOnCard(JobStatus.Cancelled, it) }
+
+            assertTrue(leftovers.onMount(sd.volume))
+
+            left.forEach { (id, temp) ->
+                assertNull(memory.bytesOf(temp))
+                assertNull(kit.row(id).tempPath)
+            }
+        }
+
+    @Test
     fun `the mount scan cleans a card when it comes back`() =
         runBlocking<Unit> {
             volumes.unmount(sd.volume)
@@ -169,16 +183,20 @@ class MountCleanupTest {
 
     private var made = 0
 
-    private suspend fun jobWithTempOnCard(status: JobStatus): Pair<JobId, FsPath> {
+    private suspend fun jobWithTempOnCard(
+        status: JobStatus,
+        kind: JobKind = JobKind.Copy,
+    ): Pair<JobId, FsPath> {
         val temp = sd.child(".hemisphere-part-${++made}-1").also { memory.putFile(it, DATA) }
-        return save(status, temp) to temp
+        return save(status, temp, kind) to temp
     }
 
     private suspend fun save(
         status: JobStatus,
         temp: FsPath,
+        kind: JobKind = JobKind.Copy,
     ): JobId {
-        val request = copy(internal.child("a"), to = sd)
+        val request = copy(internal.child("a"), to = sd).copy(kind = kind)
         val row = request.toEntity().copy(status = status.name, tempPath = temp.encode())
         return JobId(kit.database.jobs().insert(row))
     }

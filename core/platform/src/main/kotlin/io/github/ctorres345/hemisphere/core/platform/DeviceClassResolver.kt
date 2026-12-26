@@ -14,7 +14,7 @@ data class InputDeviceInfo(
     val isVirtual: Boolean = false,
 )
 
-/** The device-class rule (HEM-32), free of Android types so a unit test can pin it. */
+/** The device-class rule, free of Android types so a unit test can pin it. */
 object DeviceClassResolver {
     /**
      * Names of known handheld built-in pads, lowercase. A heuristic used only below API 29, where

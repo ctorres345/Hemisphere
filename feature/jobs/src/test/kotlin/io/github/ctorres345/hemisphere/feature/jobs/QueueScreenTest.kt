@@ -53,7 +53,6 @@ import org.robolectric.annotation.GraphicsMode
 
 /** What the user sees, presses and lands on with a gamepad, on the real composables. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 class QueueScreenTest {
     @get:Rule
@@ -110,6 +109,27 @@ class QueueScreenTest {
         compose.onNodeWithText("2 items failed", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `an extraction says what was wrong with its archive`() {
+        val reasons =
+            mapOf(
+                FsError.Damaged to "The archive is damaged or not complete.",
+                FsError.PasswordNeeded to "The archive needs a password.",
+                FsError.Unsafe to "The archive has unsafe contents or too many files. They were not extracted.",
+                FsError.TooMuchMemory to "The archive needs more memory than this device can give.",
+                FsError.InternalStorageFull to "Internal storage is too full to unpack this archive.",
+                FsError.Unsupported to "This archive can't be opened here.",
+            )
+        val jobs =
+            reasons.keys.mapIndexed { index, error ->
+                ObservedJob(JobSamples.job(index + 1L, JobKind.Extract, JobStatus.Failed), failure = error)
+            }
+        state = JobSamples.state(*jobs.toTypedArray())
+        showSheet()
+
+        reasons.values.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
     }
 
     @Test
@@ -474,6 +494,8 @@ class QueueScreenTest {
         assertEquals("Deleting 1 item", title(JobKind.Delete))
         assertEquals("Deleted from Trash", title(JobKind.DeleteFromTrash, JobStatus.Done))
         assertEquals("Restored 1 item", title(JobKind.Restore, JobStatus.Done))
+        assertEquals("Extracting game0.gba", title(JobKind.Extract))
+        assertEquals("Extracted game0.gba", title(JobKind.Extract, JobStatus.Done))
         assertEquals("Renaming game0.gba", title(JobKind.Rename))
         assertEquals("Created folder game0.gba", title(JobKind.CreateFolder, JobStatus.Done))
         assertEquals("Undoing the last change", title(JobKind.Undo))

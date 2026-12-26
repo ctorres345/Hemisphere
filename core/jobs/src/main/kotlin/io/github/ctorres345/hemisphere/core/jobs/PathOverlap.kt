@@ -29,15 +29,12 @@ internal object PathOverlap {
 
     private fun claims(request: JobRequest): List<Claim> {
         val renamed =
-            request.newName?.let { name ->
+            request.newName?.takeIf { request.destination == null }?.let { name ->
                 request.roots.map { Claim(it.parent().child(name), shared = false) }
             }
         val roots = request.roots.map { Claim(it, shared = false) } + renamed.orEmpty()
         val destination = request.destination ?: return roots
-        val created =
-            request.roots.mapNotNull { root ->
-                root.name?.let { Claim(destination.child(it), shared = false) }
-            }
+        val created = request.createdNames.map { Claim(destination.child(it), shared = false) }
         return roots + created + Claim(destination, shared = true)
     }
 

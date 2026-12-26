@@ -1,11 +1,13 @@
 package io.github.ctorres345.hemisphere.core.fs
 
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryChannel
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /**
  * A document tree in memory that behaves like Android's storage provider where it matters to
@@ -119,6 +121,15 @@ internal class FakeDocumentStore(
     override fun openRead(id: String): InputStream {
         record("openRead")
         return ByteArrayInputStream((nodes[id] ?: throw FileNotFoundException(id)).bytes)
+    }
+
+    /** `false` makes every document a stream that cannot seek, as a provider that serves pipes does. */
+    var canSeek = true
+
+    override fun openRandomAccess(id: String): SeekableByteChannel? {
+        record("openRandomAccess")
+        val bytes = (nodes[id] ?: throw FileNotFoundException(id)).bytes
+        return if (canSeek) MemoryChannel(bytes) else null
     }
 
     override fun uri(id: String): String = "content://fake/tree/$rootId/document/$id"
