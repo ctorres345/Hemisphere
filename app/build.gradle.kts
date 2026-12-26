@@ -18,6 +18,7 @@ dependencies {
     implementation(project(":feature:browser"))
     implementation(project(":feature:crash"))
     implementation(project(":feature:editor"))
+    implementation(project(":feature:ftp"))
     implementation(project(":feature:jobs"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:trash"))
@@ -67,6 +68,8 @@ tasks.withType<Test>().configureEach {
         .files(
             rootProject.fileTree(rootDir) {
                 include("*/src/**/*.kt", "*/*/src/**/*.kt")
+                // Which text names each module uses.
+                include("*/src/main/res/values/strings.xml", "*/*/src/main/res/values/strings.xml")
                 exclude("**/build/**")
             },
         ).withPropertyName("konsistSources")

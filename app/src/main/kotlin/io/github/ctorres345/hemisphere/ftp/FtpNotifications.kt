@@ -37,17 +37,17 @@ class FtpNotifications
                 .setShowWhen(false)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-                .setContentTitle(context.getString(R.string.ftp_on))
-                .setContentText(on?.url ?: context.getString(R.string.ftp_starting))
+                .setContentTitle(context.getString(R.string.ftp_notification_on))
+                .setContentText(on?.url ?: context.getString(R.string.ftp_notification_starting))
                 .setSubText(
                     if (count ==
                         0
                     ) {
                         null
                     } else {
-                        context.resources.getQuantityString(R.plurals.ftp_clients, count, count)
+                        context.resources.getQuantityString(R.plurals.ftp_notification_clients, count, count)
                     },
-                ).addAction(0, context.getString(R.string.ftp_stop), stop())
+                ).addAction(0, context.getString(R.string.ftp_notification_stop), stop())
                 .build()
         }
 
@@ -63,7 +63,7 @@ class FtpNotifications
             manager.notify(
                 STOPPED_ID,
                 builder()
-                    .setContentTitle(context.getString(R.string.ftp_stopped))
+                    .setContentTitle(context.getString(R.string.ftp_notification_stopped))
                     .setContentText(context.getString(text))
                     .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(text)))
                     .build(),
@@ -75,18 +75,18 @@ class FtpNotifications
             when (reason) {
                 FtpOffReason.Stopped -> null
 
-                FtpOffReason.NetworkGone -> R.string.ftp_stopped_network
+                FtpOffReason.NetworkGone -> R.string.ftp_notification_stopped_network
 
-                FtpOffReason.Idle -> R.string.ftp_stopped_idle
+                FtpOffReason.Idle -> R.string.ftp_notification_stopped_idle
 
-                FtpOffReason.System -> R.string.ftp_stopped_system
+                FtpOffReason.System -> R.string.ftp_notification_stopped_system
 
                 FtpOffReason.NoNetwork,
                 FtpOffReason.NoLocalNetworkAccess,
                 FtpOffReason.NoFolder,
                 FtpOffReason.FolderUnavailable,
                 FtpOffReason.Failed,
-                -> R.string.ftp_stopped_failed
+                -> R.string.ftp_notification_stopped_failed
             }
 
         private fun builder(): NotificationCompat.Builder =
@@ -100,7 +100,7 @@ class FtpNotifications
             val channel =
                 NotificationChannelCompat
                     .Builder("ftp", NotificationManagerCompat.IMPORTANCE_LOW)
-                    .setName(context.getString(R.string.ftp_channel))
+                    .setName(context.getString(R.string.ftp_notification_channel))
                     .build()
             NotificationManagerCompat.from(context).createNotificationChannel(channel)
             channel.id

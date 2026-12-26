@@ -157,6 +157,7 @@ class ModuleGraphRulesTest {
                 ":feature:browser",
                 ":feature:crash",
                 ":feature:editor",
+                ":feature:ftp",
                 ":feature:jobs",
                 ":feature:settings",
                 ":feature:trash",

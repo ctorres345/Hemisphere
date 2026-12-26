@@ -25,12 +25,12 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
-import io.github.ctorres345.hemisphere.feature.browser.FilledButton
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /** What the tray says. [name] is what TalkBack calls the tray, and [closeLabel] its cross. */

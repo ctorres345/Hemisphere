@@ -25,6 +25,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.model.ConflictSide
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 /** The entry that is there, and the one that comes in with how it differs (prototype `.cmp`). */
 @Composable
@@ -98,7 +99,7 @@ private fun DifferenceTag(differences: List<Difference>) {
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_info),
+            painter = painterResource(DesignSystemR.drawable.ic_info),
             contentDescription = null,
             tint = colors.textPrimary,
             modifier = Modifier.size(HemisphereSizes.compareIcon),

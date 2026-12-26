@@ -39,3 +39,7 @@ data class EditorKey(
                 is FsResult.Err -> error("not a path")
             }
 }
+
+/** "Share over Wi-Fi", opened from Places. */
+@Serializable
+data object FtpKey : NavKey

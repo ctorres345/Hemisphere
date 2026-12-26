@@ -10,6 +10,8 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 @Immutable
 data class BrowserExits(
     val onOpenTrash: () -> Unit = {},
+    /** "Share over Wi-Fi". */
+    val onOpenFtp: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     /** Opens this file in the text editor. */
     val onEditText: (FsPath) -> Unit = {},

@@ -46,7 +46,8 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
         ▼              ▼               ▼                ▼              ▼
  feature:browser  feature:jobs  feature:settings  feature:trash  feature:crash     UI layer
                                │                              feature:editor
-        └──────────────┴───────┬───────┴────────────────┴──────────────┘           (screens, ViewModels)
+        └──────────────┴───────┬───────┴────────────────┴──────────────┘           (screens, ViewModels;
+                               │                                                    feature:ftp not drawn)
                                │  (features also use core:designsystem, core:input, core:mvi,
                                ▼   core:platform; simplified, the table below is authoritative)
                          ┌───────────┐
@@ -83,6 +84,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:crash` | The report of the last crash, which `app` shows over every screen on the next start (ADR [0008](adr/0008-privacy.md)) | `core:domain`, `core:designsystem`, `core:mvi` |
 | `feature:editor` | The text editor: read, edit, undo, redo, find and save one text file | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
+| `feature:ftp` | "Share over Wi-Fi": starts and stops the FTP server, shows what to type on the computer, and picks the shared folder | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:trash` | The Trash screen: list, restore, empty | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 
 Rules:
@@ -763,7 +765,10 @@ ADR [0010](adr/0010-ftp-server.md).
   overlaps one, and a claim is refused where an unfinished job works. It is not saved: a claim ends with its block.
 - **The service.** `FtpService` in `app` (type `specialUse`) runs while the state is not `Off`: `FtpServiceHost` starts it. If
   Android refuses or ends it, the server stops and a notification says so.
-- To try it without its screen: `DebugFtpReceiver` starts it from adb in debug builds.
+- **The screen.** `feature:ftp`, over the use cases in `core.domain.ftp`. The folder, the port and the password change only
+  while the server is off, since a server that is on keeps the ones it started with; the use cases refuse it otherwise.
+  The screen asks for Android 17's `ACCESS_LOCAL_NETWORK` before a start, and for the notification permission. While the
+  password shows, the window has `FLAG_SECURE`. The password is in no `toString()` of the state and is never saved with it.
 
 ## 5. Trash
 

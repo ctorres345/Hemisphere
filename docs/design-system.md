@@ -294,7 +294,7 @@ PHONE (Single)                         HANDHELD (Dual)
 
 | Piece | Behavior |
 |---|---|
-| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page. Under the storage come the bookmarks (star icon) and the common folders that exist (Download, Documents, Pictures, DCIM, Movies, Music; one with a bookmark shows only as that). The rail has Trash before them, so it stays in view. The row of the folder open in the active pane is tinted, else that of its storage |
+| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page. Under the storage come the bookmarks (star icon) and the common folders that exist (Download, Documents, Pictures, DCIM, Movies, Music; one with a bookmark shows only as that). The rail has Trash and Share over Wi-Fi before them, so they stay in view. The row of the folder open in the active pane is tinted, else that of its storage |
 | Bookmarks | "Add to bookmarks" is in a folder's menu and in the More menu, except at the root of a storage. A bookmark's row ends in a ⋮ button for Rename and Remove bookmark; a long-press or Ⓧ opens that menu too. One whose card is out is dimmed (`text.tertiary`) and says "Card not in"; choosing it says so in a message. One the app has no access to is dimmed and asks for the grant. One whose folder is gone opens on "This folder no longer exists." with Retry and Remove bookmark |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
 | Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
@@ -563,6 +563,18 @@ header's More. Six buttons need 6 × `size.actionMinWidth`, more with large text
 under More. It is off while a folder is selected, and a folder's row does not have it. It opens Android's share sheet
 and the selection ends. If one file cannot be handed over nothing is sent, and a snackbar says so; so
 does one for more files than Android can take at once.
+
+**Share over Wi-Fi** (HEM-149, no prototype artboard): a `wifi` row in Places, after Trash. The screen is a list like
+Settings, with the same app bar and side margins. On top, whether sharing is on, why it is not, the warning that FTP is
+not encrypted, and Start or Stop. Start is off without Wi-Fi or a folder, and a line says which. While it is on, the
+address, the user name and the password follow in `title`, each with Copy; the password shows as dots until Show, and the
+screen is left out of screenshots while it shows. Then come the shared folder, Allow changes (a switch, off at first, whose
+hint says what it allows), the port and New password. While sharing is on those rows but the switch say "Stop to change"
+and cannot be pressed. Last, how to connect from Windows, a Mac and Linux: a gamepad stops on each to scroll to it.
+With a gamepad focus starts on Start or Stop, or on the shared folder while Start is off.
+
+*Folder picker*: takes the list's place. The storages, then the folders in one, each a press deeper; Back goes up. Share
+this folder and Cancel are above the list. Up from the first row goes to Share this folder.
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger) · confirm dialog (plain: a side effect

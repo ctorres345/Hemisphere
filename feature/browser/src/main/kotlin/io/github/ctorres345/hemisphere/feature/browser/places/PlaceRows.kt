@@ -40,6 +40,7 @@ import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkIntent
 import io.github.ctorres345.hemisphere.feature.browser.selection.opensMenu
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 /** What the user chose in Places. */
 internal sealed interface PlaceChoice {
@@ -62,6 +63,9 @@ internal sealed interface PlaceChoice {
     ) : PlaceChoice
 
     data object Trash : PlaceChoice
+
+    /** "Share over Wi-Fi". */
+    data object Ftp : PlaceChoice
 
     data object SingleLayout : PlaceChoice
 
@@ -126,6 +130,16 @@ internal fun TrashRow(
 ) {
     PlaceRow(PlaceItem(R.drawable.ic_delete, stringResource(R.string.places_trash)), style, onClick = {
         onChoice(PlaceChoice.Trash)
+    })
+}
+
+@Composable
+internal fun FtpRow(
+    style: PlaceRowStyle,
+    onChoice: (PlaceChoice) -> Unit,
+) {
+    PlaceRow(PlaceItem(R.drawable.ic_wifi, stringResource(R.string.places_ftp)), style, onClick = {
+        onChoice(PlaceChoice.Ftp)
     })
 }
 
@@ -248,8 +262,8 @@ private fun PlaceItem.iconColor(style: PlaceRowStyle) =
 @DrawableRes
 internal fun Volume.Kind.icon(): Int =
     when (this) {
-        Volume.Kind.Internal -> R.drawable.ic_place_internal
-        Volume.Kind.SdCard -> R.drawable.ic_place_sd
-        Volume.Kind.Usb -> R.drawable.ic_place_usb
-        Volume.Kind.GrantedFolder -> R.drawable.ic_place_folder
+        Volume.Kind.Internal -> DesignSystemR.drawable.ic_place_internal
+        Volume.Kind.SdCard -> DesignSystemR.drawable.ic_place_sd
+        Volume.Kind.Usb -> DesignSystemR.drawable.ic_place_usb
+        Volume.Kind.GrantedFolder -> DesignSystemR.drawable.ic_place_folder
     }

@@ -1,4 +1,4 @@
-package io.github.ctorres345.hemisphere.feature.browser
+package io.github.ctorres345.hemisphere.core.designsystem
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
@@ -15,17 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import io.github.ctorres345.hemisphere.core.designsystem.CompactButtons
-import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 
-/** The Browser's main button (prototype `.btn.primary`), with an optional [icon] before its text. */
+/** A screen's main button (prototype `.btn.primary`), with an optional [icon] before its text. */
 @Composable
-internal fun FilledButton(
+fun FilledButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -49,9 +42,9 @@ internal fun FilledButton(
     }
 }
 
-/** The Browser's plain button (prototype `.btn`). */
+/** A plain button (prototype `.btn`). */
 @Composable
-internal fun OutlineButton(
+fun OutlineButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -68,7 +61,7 @@ internal fun OutlineButton(
     }
 }
 
-internal val buttonModifier =
+private val buttonModifier =
     Modifier.focusRing(placement = FocusRingPlacement.Outside).heightIn(min = HemisphereSizes.button)
 
-internal val BUTTON_PADDING = PaddingValues(horizontal = HemisphereSpacing.l)
+private val BUTTON_PADDING = PaddingValues(horizontal = HemisphereSpacing.l)

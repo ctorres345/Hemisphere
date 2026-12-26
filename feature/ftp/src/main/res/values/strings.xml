@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ftp_title">Share over Wi-Fi</string>
+    <string name="ftp_off">Sharing is off</string>
+    <string name="ftp_starting">Starting…</string>
+    <string name="ftp_on">Sharing is on</string>
+    <string name="ftp_start">Start sharing</string>
+    <string name="ftp_stop">Stop sharing</string>
+    <string name="ftp_warning">Sharing uses FTP, which is not encrypted. Others on the same Wi-Fi could read your files and the password. Use it only on a Wi-Fi you trust, never a public one.</string>
+    <!-- Why sharing cannot start, or stopped. -->
+    <string name="ftp_needs_network">Connect to Wi-Fi to share. It does not work over mobile data.</string>
+    <string name="ftp_needs_folder">Choose a shared folder first.</string>
+    <string name="ftp_network_gone">Sharing stopped because the Wi-Fi changed or went away.</string>
+    <string name="ftp_idle">Sharing stopped because nobody was connected for 15 minutes.</string>
+    <string name="ftp_system">Android stopped sharing. You can start it again.</string>
+    <string name="ftp_no_access">Android did not let the app talk to other devices on your Wi-Fi. Allow \"Nearby devices\" in the app\'s settings, then start again.</string>
+    <string name="ftp_folder_unavailable">The shared folder can\'t be opened. Put its card back in, or choose another folder.</string>
+    <string name="ftp_failed">Couldn\'t start sharing. Try again.</string>
+    <string name="ftp_open_app_settings">App settings</string>
+    <string name="ftp_section_connect">Type this on the computer</string>
+    <string name="ftp_address">Address</string>
+    <string name="ftp_user_name">User name</string>
+    <string name="ftp_password">Password</string>
+    <string name="ftp_password_hidden">Hidden</string>
+    <string name="ftp_show">Show</string>
+    <string name="ftp_hide">Hide</string>
+    <string name="ftp_copy">Copy</string>
+    <!-- What TalkBack reads for the short buttons above. -->
+    <string name="ftp_show_password">Show password</string>
+    <string name="ftp_hide_password">Hide password</string>
+    <string name="ftp_copy_address">Copy address</string>
+    <string name="ftp_copy_user_name">Copy user name</string>
+    <string name="ftp_copy_password">Copy password</string>
+    <string name="ftp_clients">Connected now</string>
+    <string name="ftp_no_clients">No computer yet</string>
+    <string name="ftp_section_sharing">What is shared</string>
+    <string name="ftp_folder">Shared folder</string>
+    <string name="ftp_folder_none">None chosen yet</string>
+    <!-- The folder's path, when its card is out. -->
+    <string name="ftp_folder_away">%1$s (card not in)</string>
+    <string name="ftp_path_separator" translatable="false">" › "</string>
+    <string name="ftp_allow_changes">Allow changes</string>
+    <string name="ftp_changes_off">Off: the computer can only open and copy files.</string>
+    <string name="ftp_changes_on">On: the computer can also add, replace, rename and delete files. Deleted files don\'t go to Trash.</string>
+    <string name="ftp_port">Port</string>
+    <!-- %1$d and %2$d are the lowest and the highest port. -->
+    <string name="ftp_port_range">A number from %1$d to %2$d</string>
+    <string name="ftp_new_password">New password</string>
+    <string name="ftp_new_password_hint">The old one stops working</string>
+    <!-- At the end of a row that cannot be changed while sharing is on. -->
+    <string name="ftp_stop_to_change">Stop to change</string>
+    <string name="ftp_save">Save</string>
+    <string name="ftp_section_steps">How to connect</string>
+    <string name="ftp_windows">Windows</string>
+    <string name="ftp_windows_steps">Open File Explorer. Type the address in the bar at the top and press Enter. Then type the user name and the password.</string>
+    <string name="ftp_mac">Mac</string>
+    <string name="ftp_mac_steps">In Finder, choose Go, then Connect to Server. Type the address, the user name and the password. Finder can only copy from here; to send files, use an app such as Cyberduck.</string>
+    <string name="ftp_linux">Linux</string>
+    <string name="ftp_linux_steps">Open your file manager and press Ctrl+L. Type the address and press Enter. Then type the user name and the password.</string>
+    <!-- Messages. -->
+    <string name="ftp_not_saved">Couldn\'t save the change</string>
+    <string name="ftp_no_password">Couldn\'t read the password. Try again.</string>
+    <string name="ftp_new_password_made">New password made. Start sharing to see it.</string>
+    <string name="ftp_copied">Copied</string>
+    <string name="ftp_stop_first">Stop sharing first</string>
+    <!-- The folder picker. -->
+    <string name="ftp_pick_title">Choose a folder</string>
+    <string name="ftp_pick_this">Share this folder</string>
+    <string name="ftp_pick_empty">There are no folders in here. You can share this one.</string>
+    <string name="ftp_pick_error">This folder can\'t be opened.</string>
+</resources>

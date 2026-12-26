@@ -48,7 +48,7 @@ class TappedPlacesTest : GamepadScreenFixture() {
         }
     }
 
-    private fun moveDownToSettings() = repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+    private fun moveDownToSettings() = repeat(4) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
 
     @Test
     fun `B closes Places and gives the focus back to the row that had it`() {
