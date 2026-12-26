@@ -5,7 +5,6 @@ import io.github.ctorres345.hemisphere.core.model.License
 import io.github.ctorres345.hemisphere.core.model.LicensedLibrary
 import io.github.ctorres345.hemisphere.core.model.Licenses
 
-/** Licenses held in memory. */
 class FakeLicensesRepository(
     private val licenses: Licenses = SAMPLE,
 ) : LicensesRepository {

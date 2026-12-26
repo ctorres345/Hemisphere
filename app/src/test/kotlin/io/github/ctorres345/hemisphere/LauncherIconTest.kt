@@ -32,7 +32,6 @@ import kotlin.math.hypot
 
 /** Draws the launcher icon's layers as Android does and checks what a launcher's mask and tint would do to them. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class LauncherIconTest {

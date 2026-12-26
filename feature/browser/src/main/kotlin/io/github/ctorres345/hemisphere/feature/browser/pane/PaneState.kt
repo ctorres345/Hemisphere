@@ -5,7 +5,7 @@ import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 
-/** The two panes. Single shows [Left] only; Dual (HEM-54) shows both. */
+/** The two panes. Single shows [Left] only; Dual shows both. */
 enum class PaneId { Left, Right }
 
 /** One pane: its tabs and which one is shown. The MVP has one tab per pane (architecture §6.1). */
@@ -50,7 +50,6 @@ data class TabState(
         require(backStack.isNotEmpty()) { "a tab always has a folder open" }
     }
 
-    /** The open folder. */
     val folder: FsPath get() = backStack.last()
 
     /** Where to put the list back when the open folder shows again, or null to start at the top. */

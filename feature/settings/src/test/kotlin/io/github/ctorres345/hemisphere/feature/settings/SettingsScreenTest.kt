@@ -45,7 +45,6 @@ import org.robolectric.annotation.Config
 
 /** Each chip and swatch on the screen sends its own intent, and the saved values show selected. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class SettingsScreenTest {
     @get:Rule

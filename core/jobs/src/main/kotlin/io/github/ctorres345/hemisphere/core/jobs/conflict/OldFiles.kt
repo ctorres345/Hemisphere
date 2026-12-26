@@ -112,7 +112,7 @@ internal class OldFiles
                         removed(old, mover.trash(trash, old, claim))
                     }
 
-                    // HEM-48: Trash was there when the user was asked, so they never agreed to lose the file.
+                    // Trash was there when the user was asked, so they never agreed to lose the file.
                     !asked.permanent -> {
                         Removal.Failed(FsError.Unsupported)
                     }

@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "trash" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "trash" icon. -->
     <path
         android:pathData="M4,7h16M9,7V4h6v3M6,7l1,13h10l1,-13"
         android:strokeWidth="1.75"

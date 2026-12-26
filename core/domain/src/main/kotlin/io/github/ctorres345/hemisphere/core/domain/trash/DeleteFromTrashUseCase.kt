@@ -29,7 +29,6 @@ class DeleteFromTrashUseCase
             }
     }
 
-/** What [DeleteFromTrashUseCase] did. */
 sealed interface DeleteFromTrashResult {
     data class Queued(
         val id: JobId,

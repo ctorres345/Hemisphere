@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "rename" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "rename" icon. -->
     <path
         android:pathData="M4,20h4L19,9l-4,-4L4,16z"
         android:strokeWidth="1.75"

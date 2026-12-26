@@ -44,7 +44,6 @@ internal fun interface AttributeReader {
     ): BasicFileAttributes
 }
 
-/** Reads attributes from the file system. */
 internal object DefaultAttributeReader : AttributeReader {
     override fun read(
         path: Path,

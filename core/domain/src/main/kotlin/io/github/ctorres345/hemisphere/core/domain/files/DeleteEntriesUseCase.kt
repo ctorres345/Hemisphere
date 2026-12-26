@@ -62,7 +62,6 @@ class DeleteEntriesUseCase
             }
     }
 
-/** What [DeleteEntriesUseCase] did. */
 sealed interface DeleteEntriesResult {
     /** The job [id] moves the entries to Trash, or deletes them for good when that was confirmed. */
     data class Queued(

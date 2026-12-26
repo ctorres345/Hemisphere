@@ -10,7 +10,6 @@ import org.robolectric.annotation.Config
 
 /** On Robolectric, because AboutLibraries parses with Android's own JSON classes. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class ParseLibrariesTest {
     @Test

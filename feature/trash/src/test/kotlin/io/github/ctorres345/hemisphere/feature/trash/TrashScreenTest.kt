@@ -58,7 +58,6 @@ import org.robolectric.annotation.Config
 /** What the user sees, presses and lands on with a gamepad, on the real composables. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = PHONE)
 class TrashScreenTest {
     @get:Rule

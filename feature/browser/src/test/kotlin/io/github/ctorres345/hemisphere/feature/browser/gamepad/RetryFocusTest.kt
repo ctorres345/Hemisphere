@@ -30,7 +30,6 @@ import org.robolectric.annotation.GraphicsMode
 /** HEM-125: after Retry the focus stays in the pane where it was pressed. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class RetryFocusTest : GamepadScreenFixture() {
     private val retry = compose.onNode(hasText("Retry") and hasClickAction())

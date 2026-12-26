@@ -28,7 +28,6 @@ import org.robolectric.annotation.GraphicsMode
 /** HEM-122: in a folder longer than the screen, the message covers no focused row and Undo is in reach. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class UndoInLongFolderTest : GamepadScreenFixture() {
     private val names = Array(60) { "f%02d.txt".format(it) }
