@@ -503,7 +503,7 @@ class PlacesScreenTest {
     }
 
     private fun tabThroughHeader(pane: PaneId) =
-        listOf("Sort", "More actions").forEach { button ->
+        listOf("Search this folder", "Sort", "More actions").forEach { button ->
             press(Key.Tab)
             compose.onAllNodesWithContentDescription(button)[pane.ordinal].assertIsFocused()
         }

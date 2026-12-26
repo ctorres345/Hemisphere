@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
@@ -12,6 +13,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
 import io.github.ctorres345.hemisphere.feature.browser.rename.withoutStaleNaming
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchResult
+import io.github.ctorres345.hemisphere.feature.browser.search.showsResultsOn
 import io.github.ctorres345.hemisphere.feature.browser.selection.meetsLocked
 import io.github.ctorres345.hemisphere.feature.browser.share.reduceShare
 import io.github.ctorres345.hemisphere.feature.browser.share.withoutStaleSharing
@@ -94,30 +97,61 @@ private fun BrowserUiState.withActive(pane: PaneId): BrowserUiState =
 private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState {
     val pane = panes[result.pane] ?: return this
     val next = copy(panes = panes + (result.pane to reducePane(pane, result.result)))
-    val refused = result.result is PaneResult.Selection && pane.tab.meetsLocked(result.result.result)
-    return if (refused) next.withMessage(BrowserMessage.Kind.FolderIsPrivate) else next
+    val change = result.result
+    return when {
+        change is PaneResult.Selection && pane.tab.meetsLocked(change.result) -> {
+            next.withMessage(BrowserMessage.Kind.FolderIsPrivate)
+        }
+
+        change is PaneResult.Search && losesResults(result.pane, change.result) -> {
+            next.withMessage(BrowserMessage.Kind.ResultsRemoved)
+        }
+
+        else -> {
+            next
+        }
+    }
 }
 
+private fun BrowserUiState.losesResults(
+    pane: PaneId,
+    result: SearchResult,
+): Boolean = result is SearchResult.Found && showsResultsOn(pane) { it in result.results.gone }
+
 /**
- * The new places, with every folder on a volume that can no longer be read out of the panes' history. A
- * folder granted by hand stays listed after its card is pulled, asking for a grant, so being listed is not
- * enough. A pane that showed one moves home, and only a pane on screen says so: Single's hidden pane moves
- * quietly. When home itself cannot be read there is nowhere to go, so the panes stay and show their error.
- * They stay too while the list is not settled: a restored pane's card may only be slow to answer.
+ * The new places, with every folder on a volume that can no longer be read out of the panes' history. A folder granted
+ * by hand stays listed after its card is pulled, asking for a grant, so being listed is not enough. A pane that showed
+ * one moves home, and only a pane on screen says so: Single's hidden pane moves quietly. A search that loses results
+ * says so too. When home itself cannot be read there is nowhere to go, so the panes stay and show their error. They
+ * stay too while the list is not settled: a restored pane's card may only be slow to answer.
  */
 private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): BrowserUiState {
     val readable = result.places.filter { it.volume.access.browsable }.mapTo(HashSet()) { it.volume.id }
     if (!result.settled || result.home.volume !in readable) return copy(places = result.places)
     val kept = PaneResult.VolumesChanged(readable, result.home)
-    val next = copy(places = result.places, panes = panes.mapValues { (_, pane) -> reducePane(pane, kept) })
+    val next =
+        copy(places = result.places, panes = panes.mapValues { (_, pane) -> reducePane(pane, kept) })
+            .withoutDialogsOff(readable)
     val moved =
         shownPanes.any {
             panes
                 .getValue(it)
                 .tab.folder.volume !in readable
         }
-    return if (moved) next.withMessage(BrowserMessage.Kind.VolumeRemoved) else next
+    val resultsWent = shownPanes.any { pane -> showsResultsOn(pane) { it !in readable } }
+    return when {
+        moved -> next.withMessage(BrowserMessage.Kind.VolumeRemoved)
+        resultsWent -> next.withMessage(BrowserMessage.Kind.ResultsRemoved)
+        else -> next
+    }
 }
+
+/** A search result can be on another volume than the folder that is open: its dialog goes with its card. */
+private fun BrowserUiState.withoutDialogsOff(readable: Set<VolumeId>): BrowserUiState =
+    copy(
+        naming = naming?.takeIf { it.folder.volume in readable },
+        deleting = deleting?.takeIf { dialog -> dialog.what.items.all { it.folder.volume in readable } },
+    )
 
 /** Shows a message of [kind], in place of the one showing. */
 internal fun BrowserUiState.withMessage(kind: BrowserMessage.Kind): BrowserUiState {

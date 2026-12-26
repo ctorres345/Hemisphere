@@ -1,8 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.browser.clipboard
 
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -13,18 +13,17 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.fileBytes
 enum class ClipboardAction { Copy, Move }
 
 /**
- * [entries], rows of [from], to copy or move. In Single they wait on the clipboard tray (`ShellState.clipboard`)
+ * [items] to copy or move. In Single they wait on the clipboard tray (`ShellState.clipboard`)
  * until they are pasted; in Dual they go straight to the other pane and are never kept.
  */
 data class Clipboard(
     val action: ClipboardAction,
-    val from: FsPath,
-    val entries: List<Entry>,
+    val items: List<LocatedEntry>,
 ) {
-    val fileBytes: Long? get() = entries.fileBytes()
+    val fileBytes: Long? get() = items.map { it.entry }.fileBytes()
 
-    /** The path of [entry], a row of [from]. */
-    fun pathOf(entry: Entry): FsPath = from.child(entry.name, entry.ref)
+    /** The folder all of them are in; null for search results from several. */
+    val from: FsPath? get() = items.map { it.folder }.distinct().singleOrNull()
 }
 
 /** What the user can do on the clipboard tray. Wrapped in `BrowserIntent.Clipboard`. */
@@ -86,7 +85,7 @@ sealed interface ClipboardRefusal {
     /** The queue could not save the job, as when the device's own storage is full. */
     data object NotSaved : ClipboardRefusal
 
-    /** The folder the entries are in could not be read, so it is not known which are still there. */
+    /** A folder that the entries are in could not be read, so it is not known which are still there. */
     data class Unreadable(
         val error: FsError,
     ) : ClipboardRefusal
@@ -120,5 +119,5 @@ internal fun TabState.clipboardFor(intent: PaneIntent): Clipboard? {
             SelectionAction.Move -> ClipboardAction.Move
             else -> return null
         }
-    return actionTarget(intent)?.let { Clipboard(action, it.folder, it.entries) }
+    return actionTarget(intent)?.let { Clipboard(action, it.items) }
 }

@@ -16,6 +16,14 @@ data class Entry(
     val isHidden: Boolean get() = isHiddenName(name)
 }
 
+/** An [entry] and the [folder] it is in, for a list of entries that come from several folders. */
+data class LocatedEntry(
+    val folder: FsPath,
+    val entry: Entry,
+) {
+    val path: FsPath get() = folder.child(entry.name, entry.ref)
+}
+
 /** Whether an entry called [name] is hidden: its name starts with a dot, as in `.nomedia`. */
 fun isHiddenName(name: String): Boolean = name.startsWith('.')
 

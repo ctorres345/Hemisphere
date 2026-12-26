@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.gamepad
 import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
 import io.github.ctorres345.hemisphere.core.input.GamepadAction
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -16,8 +17,9 @@ import org.junit.Test
 class GamepadActionMapperTest {
     private val dual = PlacesSamples.state(PaneLayout.Dual)
     private val single = PlacesSamples.state(PaneLayout.Single)
-    private val row = Entry("Albums", Entry.Kind.Folder)
     private val home = PlacesSamples.home
+    private val folder = Entry("Albums", Entry.Kind.Folder)
+    private val row = LocatedEntry(home, folder)
 
     private fun sentBy(
         action: GamepadAction,
@@ -31,8 +33,8 @@ class GamepadActionMapperTest {
         val expected =
             mapOf(
                 GamepadAction.Menu to GamepadCommand.OpenRowMenu,
-                GamepadAction.Mark to GamepadCommand.Send(onRow(PaneIntent.Mark(row, home))),
-                GamepadAction.MarkRange to GamepadCommand.Send(onRow(PaneIntent.LongPress(row, home))),
+                GamepadAction.Mark to GamepadCommand.Send(onRow(PaneIntent.Mark(folder, home))),
+                GamepadAction.MarkRange to GamepadCommand.Send(onRow(PaneIntent.LongPress(folder, home))),
                 GamepadAction.PrevPane to GamepadCommand.Send(BrowserIntent.Activate(PaneId.Left)),
                 GamepadAction.NextPane to GamepadCommand.Send(BrowserIntent.Activate(PaneId.Right)),
                 GamepadAction.PageUp to GamepadCommand.Page(down = false),
@@ -74,25 +76,25 @@ class GamepadActionMapperTest {
     @Test
     fun `a row's button goes to the active pane and its folder`() {
         val right = dual.copy(shell = dual.shell.copy(activePane = PaneId.Right))
-        val folder =
+        val open =
             right.panes
                 .getValue(PaneId.Right)
                 .tab.folder
 
         assertEquals(
-            GamepadCommand.Send(BrowserIntent.Pane(PaneId.Right, PaneIntent.Mark(row, folder))),
-            right.commandFor(GamepadAction.Mark, row, ltr = true),
+            GamepadCommand.Send(BrowserIntent.Pane(PaneId.Right, PaneIntent.Mark(folder, open))),
+            right.commandFor(GamepadAction.Mark, row.copy(folder = open), ltr = true),
         )
     }
 
     @Test
     fun `a folder Android keeps private has no menu, only the reason`() {
         val pane = dual.panes.getValue(PaneId.Left)
-        val locked = pane.withTab(pane.tab.copy(lock = FolderLock(lockedChildren = setOf(row.name.lowercase()))))
+        val locked = pane.withTab(pane.tab.copy(lock = FolderLock(lockedChildren = setOf(folder.name.lowercase()))))
         val state = dual.copy(panes = dual.panes + (PaneId.Left to locked))
 
         assertEquals(
-            GamepadCommand.Send(onRow(PaneIntent.Mark(row, home))),
+            GamepadCommand.Send(onRow(PaneIntent.Mark(folder, home))),
             state.commandFor(GamepadAction.Menu, row, ltr = true),
         )
     }

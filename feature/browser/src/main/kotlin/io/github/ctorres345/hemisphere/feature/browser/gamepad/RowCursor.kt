@@ -8,8 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.anchor
 import io.github.ctorres345.hemisphere.feature.browser.awaitRowsLaidOut
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
@@ -17,19 +17,20 @@ import io.github.ctorres345.hemisphere.feature.browser.showRow
 import io.github.ctorres345.hemisphere.feature.browser.showsWhole
 
 /**
- * The rows a pane's list shows: [entries] of [folder] and the list key of each, below [rowsAbove] other rows.
- * More may come, anywhere among them, until the folder is read to its end ([complete]).
+ * The rows a pane's list shows while [folder] is open, the results of a search there when they are [found], and the
+ * list key of each, below [rowsAbove] other rows. More may come, anywhere among them, until they are [complete].
  */
 internal class ShownRows(
     val folder: FsPath,
-    val entries: List<Entry>,
+    val rows: List<LocatedEntry>,
     val keys: List<String>,
     val rowsAbove: Int,
     val complete: Boolean,
+    val found: Boolean = false,
 ) {
     private val indexes by lazy { keys.withIndex().associate { (index, key) -> key to index } }
 
-    /** Which of the [entries] has [key], or null when none has. */
+    /** Which of the [rows] has [key], or null when none has. */
     fun indexOf(key: String?): Int? = indexes[key]
 
     /** The row to go to from [gone], which was among [before]: the next one still here, else the one before it. */
@@ -93,10 +94,10 @@ internal class RowCursor {
     private var firstSoFar: String? = null
 
     /** The focused row, or null when the focus is not on a row of this list. */
-    val entry: Entry?
+    val row: LocatedEntry?
         get() {
             val shown = rows ?: return null
-            return shown.indexOf(focused?.key)?.let(shown.entries::get)
+            return shown.indexOf(focused?.key)?.let(shown.rows::get)
         }
 
     /** Opens the focused row's menu; null when the focus is not on a row. */
@@ -132,13 +133,15 @@ internal class RowCursor {
         pending = key?.let(::Target)
     }
 
-    /** Where the user was in a list that left the screen while its folder stayed open, as when its card is pulled. */
+    /**
+     * Where the user was in a list that left the screen while its folder stayed open, as when its card is pulled.
+     */
     var lostPlace: LostPlace? = null
 
     /** The list of [state] left the screen. */
     fun hide(state: LazyListState) {
         if (list !== state) return
-        lostPlace = rows?.let { LostPlace(it.folder, state.anchor(focusedRow = last)) }
+        lostPlace = rows?.takeUnless { it.found }?.let { LostPlace(it.folder, state.anchor(focusedRow = last)) }
         list = null
         rows = null
         forget()
@@ -162,7 +165,9 @@ internal class RowCursor {
         pending = Target(key, unlessUserLeft = true)
     }
 
-    /** Puts the focus back on the row that had it last, or on the first one in view. False when there are no rows. */
+    /**
+     * Puts the focus back on the row that had it last, or on the first one in view. False when there are no rows.
+     */
     fun focusRows(): Boolean {
         val shown = rows
         val inView = wholeRows

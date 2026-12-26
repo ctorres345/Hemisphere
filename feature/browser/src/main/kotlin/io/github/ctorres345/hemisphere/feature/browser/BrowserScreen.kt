@@ -2,7 +2,6 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,10 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -34,7 +30,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
@@ -49,6 +44,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.returnFocus
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.BrowserGamepad
@@ -93,7 +89,7 @@ fun BrowserRoute(
 /**
  * Stateless: state in, intents out. Single shows the active pane; Dual shows both side by side, and
  * the toggle, in the top bar or the rail, switches between them. System back clears the active pane's
- * selection, else pops its history; at its root folder with nothing selected the system handles back
+ * selection, else closes its search, else pops its history; at its root folder the system handles back
  * (architecture §7).
  * Places is a drawer in Single and a rail in Dual (design-system §9).
  */
@@ -107,20 +103,25 @@ fun BrowserScreen(
     val paneId = state.shell.activePane
     val tab = state.panes[paneId]?.tab
     val dual = state.shell.layout == PaneLayout.Dual
-    val onPaneIntent: (PaneIntent) -> Unit = remember(paneId, onIntent) { { onIntent(BrowserIntent.Pane(paneId, it)) } }
     ReportWindow(onIntent)
     ReportLifecycle(onIntent)
-    // Back clears a selection first, so it stays in the app at a root folder too.
-    BackHandler(enabled = tab?.handlesBack == true) { onPaneIntent(PaneIntent.Back) }
     // Single shows the selection in the app bar and the action bar; Dual in the active pane's header.
     val singleSelection =
-        remember(tab?.listing, tab?.selection, dual) { tab?.takeIf { !dual && it.selecting }?.selectionSummary() }
+        remember(tab?.listing, tab?.search?.results, tab?.selection, dual) {
+            tab?.takeIf { !dual && it.selecting }?.selectionSummary()
+        }
     val snackbars = remember { SnackbarHostState() }
     var messageHeight by remember { mutableIntStateOf(0) }
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
     val activePane = placesUi.panes.getValue(paneId)
+    val onPaneIntent: (PaneIntent) -> Unit =
+        remember(paneId, activePane, onIntent) {
+            { onIntent(BrowserIntent.Pane(paneId, activePane.position.saveIn(it))) }
+        }
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
+    // Back clears a selection first, so it stays in the app at a root folder too.
+    BackHandler(enabled = tab?.handlesBack == true) { onPaneIntent(PaneIntent.Back) }
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
     BrowserGamepad(
         state,
@@ -217,9 +218,11 @@ internal fun TabContent(
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
     position: ListPosition = remember { ListPosition() },
+    volumes: List<Volume> = emptyList(),
 ) {
     val listing = tab.listing
-    val error = listing.error
+    val error = tab.error
+    val search = tab.search
     when {
         tab.lock.locked -> {
             CenteredText(
@@ -230,15 +233,19 @@ internal fun TabContent(
             )
         }
 
-        listing.entries.isEmpty() && !listing.complete -> {
+        tab.isLoading -> {
             Centered(modifier) { CircularProgressIndicator() }
         }
 
-        listing.entries.isEmpty() && error != null -> {
+        tab.rows.isEmpty() && search != null -> {
+            NothingFound(search, modifier)
+        }
+
+        tab.rows.isEmpty() && error != null -> {
             Centered(modifier) { ErrorMessage(error, onRetry = { onIntent(PaneIntent.Retry) }) }
         }
 
-        listing.entries.isEmpty() -> {
+        tab.rows.isEmpty() -> {
             if (listing.hiddenLeftOut > 0) {
                 CenteredText(
                     text = stringResource(R.string.browser_only_hidden),
@@ -251,47 +258,10 @@ internal fun TabContent(
         }
 
         else -> {
-            // A new list state for each visit to a folder, so a scroll anchor is restored once per visit.
-            key(tab.folder.key) {
-                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position)
+            // A new list state for each visit to a folder or a search, so a scroll anchor is restored once per visit.
+            key(tab.folder.key, search != null) {
+                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position, volumes = volumes)
             }
-        }
-    }
-}
-
-/** The prototype's .empty: a centred block at the top of the list, with an optional [icon] above and [body] below. */
-@Composable
-private fun CenteredText(
-    text: String,
-    modifier: Modifier = Modifier,
-    @DrawableRes icon: Int? = null,
-    body: String? = null,
-) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = HemisphereSpacing.xxl, horizontal = HemisphereSpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
-    ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, tint = HemisphereTheme.colors.textSecondary)
-        }
-        Text(
-            text = text,
-            style = HemisphereTheme.typography.heading,
-            color = HemisphereTheme.colors.textPrimary,
-            textAlign = TextAlign.Center,
-        )
-        if (body != null) {
-            Text(
-                text = body,
-                style = HemisphereTheme.typography.body,
-                color = HemisphereTheme.colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

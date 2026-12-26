@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.share
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.open.ANY_TYPE
@@ -17,21 +18,21 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
 
 /**
- * The [files] of [folder], open in [pane], that the user wants to send to another app. Never empty. [selected] is
- * whether they are the selection, not the one row whose menu was used.
+ * The [files] that the user wants to send to another app, shown in [pane] with [folder] open. Never empty.
+ * [selected] is whether they are the selection, not the one row whose menu was used.
  */
 data class FilesToShare(
     val pane: PaneId,
     val folder: FsPath,
-    val files: List<Entry>,
+    val files: List<LocatedEntry>,
     val selected: Boolean,
 ) {
-    internal val paths: List<FsPath> get() = files.map { folder.child(it.name, it.ref) }
+    internal val paths: List<FsPath> get() = files.map { it.path }
 
     /** The type every file has: their own when they agree, else any image, any video and so on, else any type. */
     internal val mimeType: String
         get() {
-            val types = files.mapTo(LinkedHashSet()) { mimeTypeOf(it.name) }
+            val types = files.mapTo(LinkedHashSet()) { mimeTypeOf(it.entry.name) }
             val families = types.mapTo(HashSet()) { it.substringBefore('/') }
             return types.singleOrNull() ?: families.singleOrNull()?.let { "$it/*" } ?: ANY_TYPE
         }
@@ -79,8 +80,8 @@ internal fun TabState.filesToShare(
 ): FilesToShare? {
     if (intent !is PaneIntent.Act || intent.action != SelectionAction.Share) return null
     return actionTarget(intent)
-        ?.takeIf { target -> target.entries.all { it.kind == Entry.Kind.File } }
-        ?.let { FilesToShare(pane, it.folder, it.entries, selected = intent.entry == null) }
+        ?.takeIf { target -> target.items.all { it.entry.kind == Entry.Kind.File } }
+        ?.let { FilesToShare(pane, it.folder, it.items, selected = intent.entry == null) }
 }
 
 /** Pure: no I/O, no coroutines, no clock. New files replace those still waiting, whose end is then ignored. */
@@ -99,7 +100,7 @@ internal fun reduceShare(
             val what = state.sharing.what
             val done = state.copy(sharing = null)
             if (result.problem == null) {
-                done.withoutSelected(what.pane, what.folder, what.files)
+                done.withoutSelected(what.pane, what.files)
             } else {
                 done.withMessage(BrowserMessage.Kind.NotShared(result.problem))
             }

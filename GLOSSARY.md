@@ -38,6 +38,10 @@ _Avoid_: item (outside jobs), node, document
 An entry whose name starts with a dot. Shown only while "Show hidden files" is on.
 _Avoid_: dot file, invisible file
 
+**Result**:
+An entry that a search found, shown with the folder it is in.
+_Avoid_: hit, match
+
 ## Jobs
 
 **Job**:

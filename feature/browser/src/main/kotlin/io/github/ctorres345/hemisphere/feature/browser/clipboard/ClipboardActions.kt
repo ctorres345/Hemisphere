@@ -28,7 +28,7 @@ internal class ClipboardActions(
         val current = state()
         val tab = current.panes.getValue(pane).tab
         when {
-            chosen.entries.any(tab::isLocked) -> {
+            chosen.items.any { tab.isLocked(it.entry) } -> {
                 emit(ClipboardResult.Refused(chosen, ClipboardRefusal.Private))
             }
 

@@ -21,6 +21,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
+import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 
 /**
  * A setting row with its value at the end that opens a picker of the choices (prototype `.set-row`
@@ -57,7 +58,12 @@ internal fun <T> SettingPicker(
                 DropdownMenuItem(
                     text = { Text(label, style = HemisphereTheme.typography.body) },
                     trailingIcon = {
-                        if (isSelected) Icon(painterResource(R.drawable.ic_chip_check), contentDescription = null)
+                        if (isSelected) {
+                            Icon(
+                                painterResource(DesignSystemR.drawable.ic_chip_check),
+                                contentDescription = null,
+                            )
+                        }
                     },
                     onClick = {
                         open = false

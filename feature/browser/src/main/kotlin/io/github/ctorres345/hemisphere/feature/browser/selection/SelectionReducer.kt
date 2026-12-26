@@ -1,9 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.browser.selection
 
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
-import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -16,7 +15,7 @@ fun reduceSelection(
     tab: TabState,
     result: SelectionResult,
 ): TabState {
-    val listed = tab.listing.entries.map(tab::keyOf)
+    val listed = tab.rows.map { it.path.key }
     val locked = tab.lockedRows()
     return when (result) {
         is SelectionResult.LongPressed -> {
@@ -46,27 +45,31 @@ fun reduceSelection(
 /**
  * Drops selected keys [listing] no longer lists, such as a file deleted outside the app. Only a
  * complete listing without an error counts: a refresh emits the rows read so far, and a row not read
- * yet is not gone. A hidden file goes with any listing that leaves those out.
+ * yet is not gone. A hidden file goes with any listing that leaves those out. During a search the selection is of its
+ * results, which the folder's listing says nothing about.
  */
 fun TabState.prunedTo(listing: Listing): TabState =
     when {
-        !selecting -> {
+        !selecting || search != null -> {
             this
         }
 
         listing.complete && listing.error == null -> {
-            val listed = listing.entries.mapTo(HashSet(), ::keyOf)
-            copy(selection = selection.filterTo(HashSet()) { it in listed }).withoutStaleAnchor()
+            withSelectionIn(listing.entries.map(::keyOf))
         }
 
         listing.showsHidden == false -> {
-            withoutSelected(this.listing.entries.filter { it.isHidden })
+            withoutSelected(rows.filter { it.entry.isHidden })
         }
 
         else -> {
             this
         }
     }
+
+/** This tab with only those of the rows [listed] selected that are. */
+internal fun TabState.withSelectionIn(listed: List<EntryKey>): TabState =
+    copy(selection = selection intersect listed.toHashSet()).withoutStaleAnchor()
 
 /**
  * Whether [result], a press on this tab, reaches a row Android keeps private: the row pressed, or one
@@ -97,27 +100,28 @@ private fun TabState.lockedRows(): Set<EntryKey> =
 
 /** The rows a long-press on [key] takes in: from the anchor to it, whichever comes first, or only itself. */
 private fun TabState.rangeTo(key: EntryKey): List<EntryKey> {
-    val listed = listing.entries.map(::keyOf)
+    val listed = rows.map { it.path.key }
     val from = listed.indexOf(selectionAnchor)
     val to = listed.indexOf(key)
     if (!selecting || from < 0 || to < 0) return listOf(key)
     return listed.subList(minOf(from, to), maxOf(from, to) + 1)
 }
 
-/** This tab with [entries], rows of the open folder, no longer selected. */
-internal fun TabState.withoutSelected(entries: List<Entry>): TabState =
-    copy(selection = selection - entries.mapTo(HashSet(), ::keyOf)).withoutStaleAnchor()
+/** This tab with [items], and what a folder among them holds, no longer selected. */
+internal fun TabState.withoutSelected(items: List<LocatedEntry>): TabState {
+    val inside = if (search == null) emptyList() else rows.filter(FoldersAmong(items)::hold)
+    return copy(selection = selection - (items + inside).mapTo(HashSet()) { it.path.key }).withoutStaleAnchor()
+}
 
 /** The anchor only names a selected row; with nothing selected there is none. */
 internal fun TabState.withoutStaleAnchor(): TabState =
     if (selectionAnchor != null && selectionAnchor !in selection) copy(selectionAnchor = null) else this
 
-/** This state with [entries], rows of [folder], no longer selected in [pane], unless it shows another folder by now. */
+/** This state with [items] no longer selected in [pane]. */
 internal fun BrowserUiState.withoutSelected(
     pane: PaneId,
-    folder: FsPath,
-    entries: List<Entry>,
+    items: List<LocatedEntry>,
 ): BrowserUiState {
-    val shown = panes[pane]?.takeIf { it.tab.folder == folder } ?: return this
-    return copy(panes = panes + (pane to shown.withTab(shown.tab.withoutSelected(entries))))
+    val shown = panes[pane] ?: return this
+    return copy(panes = panes + (pane to shown.withTab(shown.tab.withoutSelected(items))))
 }

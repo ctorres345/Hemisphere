@@ -16,7 +16,6 @@ import androidx.compose.ui.focus.FocusRequester
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.LocalSteppedDown
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
-import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 
 /**
@@ -65,10 +64,10 @@ internal fun KeepPressedRowInView(
     LaunchedEffect(selecting) {
         val started = selecting && !wasSelecting
         wasSelecting = selecting
-        val index = if (started) tab.listing.entries.indexOfFirst { tab.keyOf(it) == tab.selectionAnchor } else -1
+        val index = if (started) tab.rows.indexOfFirst { it.path.key == tab.selectionAnchor } else -1
         if (index >= 0) {
             awaitRowsLaidOut()
-            listState.scrollIntoView(keys[index], index + tab.listing.errorRowCount)
+            listState.scrollIntoView(keys[index], index + tab.errorRowCount)
         }
     }
 }

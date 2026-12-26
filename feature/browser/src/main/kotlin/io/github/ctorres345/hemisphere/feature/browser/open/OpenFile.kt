@@ -8,12 +8,13 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction.OpenWith
+import io.github.ctorres345.hemisphere.feature.browser.selection.rowOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import java.util.Locale
 
 /**
- * A file of [folder], open in [pane], to open in an app that handles [mimeType]. With [choose] the user picks the app
- * now, whatever app they use for this type otherwise.
+ * A file shown in [pane] with [folder] open, to open in an app that handles [mimeType]. With [choose] the user picks
+ * the app now, whatever app they use for this type otherwise.
  */
 data class FileToOpen(
     val pane: PaneId,
@@ -60,9 +61,9 @@ sealed interface OpenFileResult {
 }
 
 /**
- * The file [intent] opens, a row of the open folder's listing: a tap, Open with or Open as. Null for another intent,
- * or a tap to drop. While selecting, a tap selects instead. A tapped file of unknown type always lets the
- * user choose: a default for any type would get every file Android does not know.
+ * The file [intent] opens, one of the rows shown: a tap, Open with or Open as. Null for another intent, or a tap to
+ * drop. While selecting, a tap selects instead. A tapped file of unknown type always lets the user choose: a default
+ * for any type would get every file Android does not know.
  */
 internal fun TabState.fileToOpen(
     pane: PaneId,
@@ -71,15 +72,15 @@ internal fun TabState.fileToOpen(
     val type = if (intent is PaneIntent.OpenAs) intent.type.mimeType else null
     val file =
         when (intent) {
-            is PaneIntent.OpenEntry -> intent.entry.takeIf { intent.from == folder && !selecting }
-            is PaneIntent.Act -> intent.entry.takeIf { intent.from == folder && intent.action == OpenWith }
-            is PaneIntent.OpenAs -> intent.entry.takeIf { intent.from == folder }
+            is PaneIntent.OpenEntry -> if (selecting) null else rowOf(intent.entry, intent.from)
+            is PaneIntent.Act -> intent.entry?.takeIf { intent.action == OpenWith }?.let { rowOf(it, intent.from) }
+            is PaneIntent.OpenAs -> rowOf(intent.entry, intent.from)
             else -> null
         }
-    if (file?.kind != Entry.Kind.File) return null
-    val opensAs = type ?: mimeTypeOf(file.name)
+    if (file?.entry?.kind != Entry.Kind.File) return null
+    val opensAs = type ?: mimeTypeOf(file.entry.name)
     val choose = intent !is PaneIntent.OpenEntry || opensAs == ANY_TYPE
-    return FileToOpen(pane, folder, folder.child(file.name, file.ref), opensAs, choose)
+    return FileToOpen(pane, folder, file.path, opensAs, choose)
 }
 
 /** Whether this is a file whose type Android does not know from its name. */

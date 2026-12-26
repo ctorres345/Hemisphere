@@ -16,9 +16,9 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | --- | --- |
 | Browse internal storage, SD card and USB OTG | Tabs (one location per pane in the MVP) |
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
-| List view, sort by name, size, date, type; hidden files on or off | Search |
+| List view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | Bookmarks |
-| Breadcrumbs | Creating archives, looking inside one |
+| Breadcrumbs, search by name | Creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
@@ -373,6 +373,10 @@ interface ScratchSpace {
   `ObserveFolderCountsUseCase` leave them out unless the setting shows them, and the listing says how many
   it left out. Turning it on or off reads no folder again. Jobs never look at the setting: a folder is
   copied, moved or deleted with all it holds.
+- **Search**: `SearchFilesUseCase` walks the folders level by level, so the near ones come first, and sends what it
+  found so far. There is no index on disk. It skips what cannot be read, the app's own files, private folders and links,
+  and stops at 1,000 results. The flow goes on after the walk: a folder that a finished job changed is read again, and a
+  volume that comes or goes brings or takes its results. Changes by other apps show only when the search runs again.
 - **Threading**: providers are `suspend` and run their blocking work on an injected
   `IoDispatcher`.
 - **Test double**: `InMemoryProvider` in `core:fs-testing` (re-exported by `core:testing`). Every
@@ -793,7 +797,9 @@ Each ViewModel has four types, in one package, named after it (`Browser*` for
 - **Tabs**: each `TabState` holds its back stack, a scroll anchor for each folder on that back
   stack (the focused entry and first visible row; an anchor is dropped when its folder is
   popped, so anchors never outnumber the capped stack) and its selection. The MVP has one tab per pane; tabs (rest of v1) add
-  more without changing the state's shape.
+  more without changing the state's shape. A search belongs to a folder on the back stack (`TabState.searches`), and
+  `TabState.rows` is what the list shows: the folder's entries or the search's results, each with its own folder.
+  Everything that acts on rows takes them from there. A search is not saved, so it is gone after process death.
 - **Large folders**: each tab's listing is an immutable list that only changes when the folder does.
   Selection is a separate set of entry keys in the state, so a Mark changes only that set and
   only the marked row redraws.
@@ -904,7 +910,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   folder with a short message; a pane showing another volume keeps its folder, listing and selection.
 - Back restores the scroll anchor, so a gamepad user lands on the folder they left, not the
   first row.
-- System back and Ⓑ go in this order: leave selection mode if it is on; then, only while
+- System back and Ⓑ go in this order: leave selection mode if it is on; close the active pane's search; then, only while
   Browser is the top app key, pop the active pane's stack; then pop the app stack. On Settings or
   Trash, back closes that screen.
 - Back is history, not "up": after a jump from Places or a breadcrumb, back returns to where the

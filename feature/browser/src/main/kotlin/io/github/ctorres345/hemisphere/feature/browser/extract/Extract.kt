@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.R
@@ -17,7 +18,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
 
-/** The [archive] of [folder], open in [pane], that the user wants to extract. */
+/** The [archive] of [folder], shown in [pane], that the user wants to extract. */
 data class Extraction(
     val pane: PaneId,
     val folder: FsPath,
@@ -66,7 +67,7 @@ internal fun TabState.extractionFor(
 ): Extraction? {
     if (intent !is PaneIntent.Act || intent.action != SelectionAction.Extract) return null
     return actionTarget(intent)?.let { target ->
-        target.entries.singleOrNull()?.let { Extraction(pane, target.folder, it) }
+        target.items.singleOrNull()?.let { Extraction(pane, it.folder, it.entry) }
     }
 }
 
@@ -80,7 +81,7 @@ internal fun reduceExtract(
             val what = result.what
             val folder = ArchiveType.folderName(what.archive.name).orEmpty()
             state
-                .withoutSelected(what.pane, what.folder, listOf(what.archive))
+                .withoutSelected(what.pane, listOf(LocatedEntry(what.folder, what.archive)))
                 .withMessage(BrowserMessage.Kind.Extract(ExtractNotice.Started(folder)))
         }
 

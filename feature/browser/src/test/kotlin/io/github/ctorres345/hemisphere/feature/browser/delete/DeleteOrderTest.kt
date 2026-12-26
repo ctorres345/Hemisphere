@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import kotlinx.coroutines.CoroutineDispatcher
@@ -59,7 +60,7 @@ class DeleteOrderTest : BrowserViewModelFixture() {
                 state = { state },
                 emit = { results += it },
             )
-        val what = Deletion(PaneId.Left, home, listOf(a))
+        val what = Deletion(PaneId.Left, home, listOf(a).locatedIn(home))
         val lookup = provider.stallNext(FsCall.CreateDirectory)
         mainThread.post { actions.start(DeleteRequest(what, forever = false)) }
         mainThread.post { actions.onIntent(DeleteIntent.OpenTrash) }

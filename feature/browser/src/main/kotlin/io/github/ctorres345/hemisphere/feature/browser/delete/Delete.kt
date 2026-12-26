@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -12,17 +13,18 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.deletes
 
-/** [entries], rows of [folder] in [pane], to delete. */
+/** [items], shown in [pane] while it has [folder] open, to delete. */
 data class Deletion(
     val pane: PaneId,
     val folder: FsPath,
-    val entries: List<Entry>,
+    val items: List<LocatedEntry>,
 ) {
     init {
-        require(entries.isNotEmpty()) { "a delete names at least one entry" }
+        require(items.isNotEmpty()) { "a delete names at least one entry" }
     }
 
-    val paths: List<FsPath> get() = entries.map { folder.child(it.name, it.ref) }
+    val entries: List<Entry> get() = items.map { it.entry }
+    val paths: List<FsPath> get() = items.map { it.path }
 }
 
 /**
@@ -145,7 +147,7 @@ internal fun TabState.deleteRequestFor(
     if (intent !is PaneIntent.Act || !intent.action.deletes) return null
     return actionTarget(intent)?.let { target ->
         DeleteRequest(
-            what = Deletion(pane, target.folder, target.entries),
+            what = Deletion(pane, target.folder, target.items),
             forever = target.action == SelectionAction.DeleteForever,
         )
     }

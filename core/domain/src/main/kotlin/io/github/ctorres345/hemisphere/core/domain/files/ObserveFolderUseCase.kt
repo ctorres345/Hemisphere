@@ -6,7 +6,6 @@ import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
-import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -244,19 +243,6 @@ internal fun JobState.touches(dir: FsPath): Boolean {
         roots.any { root -> open == root.parent().nameKey() || dir.isInside(root) }
 }
 
-/**
- * Whether this job may have changed how many entries [dir] holds. Beyond what it [touches], a copied or moved
- * folder merges into one of the same name at the destination, at any depth, and an extracted archive into the
- * folder that is named after it.
- */
-internal fun JobState.changesCountOf(dir: FsPath): Boolean =
-    touches(dir) ||
-        roots.any { root ->
-            val name = root.name?.let { if (kind == JobKind.Extract) ArchiveType.folderName(it) else it }
-            val target = destination
-            name != null && target != null && dir.isInside(target.child(name))
-        }
-
 /** True when this path is [other] or lies below it, by name. */
 private fun FsPath.isInside(other: FsPath): Boolean =
     volume == other.volume &&
@@ -267,4 +253,4 @@ private fun FsPath.isInside(other: FsPath): Boolean =
  * The name-based key, also on an id-addressed volume: a job's paths and the open folder may differ in
  * whether they carry a ref, and `parent()` drops it, so comparing by `==` would miss the match.
  */
-private fun FsPath.nameKey(): EntryKey = EntryKey.of(volume, segments, caseInsensitive)
+internal fun FsPath.nameKey(): EntryKey = EntryKey.of(volume, segments, caseInsensitive)

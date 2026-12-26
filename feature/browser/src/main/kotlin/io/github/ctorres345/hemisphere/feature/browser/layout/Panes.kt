@@ -56,12 +56,19 @@ import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.HeaderFocus
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.HeaderInfo
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbBarHeight
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
+import io.github.ctorres345.hemisphere.feature.browser.nameOf
+import io.github.ctorres345.hemisphere.feature.browser.of
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.pane.holdFocusWithoutRows
 import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
+import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearchBar
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchButton
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchFieldState
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchState
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchStatus
 import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHeader
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
@@ -92,11 +99,10 @@ internal fun Panes(
             key(id) {
                 val active = id == state.shell.activePane
                 val tab = state.panes.getValue(id).tab
-                val volume = state.volumes.firstOrNull { it.id == tab.folder.volume }
                 Pane(
                     id,
                     tab,
-                    PaneLook(dual, active, selectionRow, volume),
+                    PaneLook(dual, active, selectionRow, state.volumes),
                     onIntent,
                     handles.getValue(id),
                 )
@@ -107,14 +113,14 @@ internal fun Panes(
 
 /**
  * How a pane is drawn: with a header in Dual, and stepped down when it is not the active one. While the
- * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [volume] names the
- * first breadcrumb; null when it is not mounted, or not known yet.
+ * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [volumes] names the
+ * first breadcrumb, which has no name when its volume is not mounted, or not known yet.
  */
 private data class PaneLook(
     val dual: Boolean,
     val active: Boolean,
     val selectionRow: Boolean,
-    val volume: Volume?,
+    val volumes: List<Volume>,
 )
 
 /** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
@@ -126,13 +132,14 @@ private fun RowScope.Pane(
     onIntent: (BrowserIntent) -> Unit,
     handle: PaneHandle,
 ) {
-    val onPaneIntent: (PaneIntent) -> Unit = remember(id, onIntent) { { onIntent(BrowserIntent.Pane(id, it)) } }
+    val onPaneIntent: (PaneIntent) -> Unit =
+        remember(id, handle, onIntent) { { onIntent(BrowserIntent.Pane(id, handle.position.saveIn(it))) } }
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
     SideEffect {
         val cursor = handle.position.cursor
         if (!look.active || tab.isDoneWithoutRows) cursor.opening = null
-        // Opening that folder again starts anew.
-        if (cursor.lostPlace?.folder != tab.folder) cursor.lostPlace = null
+        // Opening that folder again starts anew, and closing a search goes by the place saved as it opened.
+        if (cursor.lostPlace?.folder != tab.folder || tab.search != null) cursor.lostPlace = null
     }
     // Named by the side it is drawn on: RTL mirrors the row, so the left pane shows on the right.
     val onLeft = (id == PaneId.Left) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
@@ -159,34 +166,53 @@ private fun RowScope.Pane(
                     }
                 },
     ) {
-        // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
-        if (look.dual) {
-            PaneAccentBar(look.active)
-            when {
-                !look.selectionRow -> {}
-
-                look.active -> {
-                    val summary = remember(tab.listing, tab.selection) { tab.selectionSummary() }
-                    PaneSelectionHeader(summary, tab.folder, onPaneIntent)
-                }
-
-                else -> {
-                    Spacer(Modifier.height(HemisphereSizes.selectionBar))
-                }
+        PaneTop(tab, look, handle, onPathCopied = { onIntent(BrowserIntent.PathCopied) }, onIntent = onPaneIntent)
+        SteppedDownText(enabled = !look.active) {
+            Box(Modifier.weight(1f).holdsFocus(handle, tab, look)) {
+                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position, look.volumes)
             }
         }
+    }
+}
+
+/**
+ * What is above a pane's rows: in Dual its bar and its selection, and in both layouts where it is or what it searches.
+ */
+@Composable
+private fun PaneTop(
+    tab: TabState,
+    look: PaneLook,
+    handle: PaneHandle,
+    onPathCopied: () -> Unit,
+    onIntent: (PaneIntent) -> Unit,
+) {
+    // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
+    if (look.dual) {
+        PaneAccentBar(look.active)
+        when {
+            !look.selectionRow -> {}
+
+            look.active -> {
+                val summary = remember(tab.listing, tab.search?.results, tab.selection) { tab.selectionSummary() }
+                PaneSelectionHeader(summary, tab.folder, onIntent)
+            }
+
+            else -> {
+                Spacer(Modifier.height(HemisphereSizes.selectionBar))
+            }
+        }
+    }
+    val search = tab.search
+    if (search == null) {
         PathRow(
             tab = tab,
             look = look,
             handle = handle,
-            onPathCopied = { onIntent(BrowserIntent.PathCopied) },
-            onIntent = onPaneIntent,
+            onPathCopied = onPathCopied,
+            onIntent = onIntent,
         )
-        SteppedDownText(enabled = !look.active) {
-            Box(Modifier.weight(1f).holdsFocus(handle, tab, look)) {
-                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position)
-            }
-        }
+    } else {
+        SteppedDownText(enabled = !look.active) { SearchRows(tab, search, look, handle, onIntent) }
     }
 }
 
@@ -202,6 +228,24 @@ private fun Modifier.holdsFocus(
         .holdFocusWithoutRows(tab, look.dual, opening = { cursor.opening != null })
 }
 
+/** In place of [PathRow] during a search. In Single the search field is in the app bar. */
+@Composable
+private fun SearchRows(
+    tab: TabState,
+    search: SearchState,
+    look: PaneLook,
+    handle: PaneHandle,
+    onIntent: (PaneIntent) -> Unit,
+) {
+    if (look.dual) {
+        val name = look.volumes.nameOf(tab.folder)
+        PaneSearchBar(SearchFieldState(tab, name, handle, look.active), onIntent)
+    }
+    // Single's app bar shows the selection in place of the field.
+    val fieldShows = look.dual || !tab.selecting
+    SearchStatus(search, handle.searchField.takeIf { fieldShows }, onIntent)
+}
+
 /** Where the pane is: the breadcrumbs in Single; in Dual the folder's header, with the pane's buttons at its end. */
 @Composable
 private fun PathRow(
@@ -214,7 +258,8 @@ private fun PathRow(
     val folder = tab.folder
     val position = handle.position
     val accessDenied = tab.listing.error == FsError.AccessDenied
-    val crumbs = remember(folder, look.volume, accessDenied) { crumbsOf(folder, look.volume, accessDenied) }
+    val volume = look.volumes.of(folder)
+    val crumbs = remember(folder, volume, accessDenied) { crumbsOf(folder, volume, accessDenied) }
     val onOpenCrumb: (FsPath) -> Unit =
         remember(folder, position, onIntent) {
             { onIntent(PaneIntent.OpenCrumb(it, from = folder, leaving = position.read())) }
@@ -234,7 +279,7 @@ private fun PathRow(
         SteppedDownText(enabled = !look.active) {
             if (look.dual) {
                 FolderHeader(
-                    HeaderInfo(crumbs, look.volume?.kind, tab.itemCount),
+                    HeaderInfo(crumbs, volume?.kind, tab.itemCount),
                     onOpenCrumb,
                     onPathCopied,
                     focus,
@@ -246,6 +291,7 @@ private fun PathRow(
         }
         if (look.dual) {
             val size = Modifier.size(LocalInputMode.current.crumbBarHeight)
+            SearchButton(tab, onIntent, size, look.active)
             SortButton(tab, onIntent, size, look.active)
             PaneMenuButton(tab, onIntent, size, look.active)
         }

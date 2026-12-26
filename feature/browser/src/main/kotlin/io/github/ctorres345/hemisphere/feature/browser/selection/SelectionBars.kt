@@ -61,8 +61,8 @@ internal fun selectionTitle(summary: SelectionSummary): String {
 }
 
 /**
- * Single's app bar while selecting (prototype `.appbar.selhead`): Leave selection, the count over the
- * open folder's name (null at a root, shown as Home), Select all.
+ * Single's app bar while selecting (prototype `.appbar.selhead`): Leave selection, the count over the name of what
+ * the rows are in (null at a root, shown as Home), Select all.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,7 +178,13 @@ internal fun PaneSelectionHeader(
 private val HEADER_ACTIONS = listOf(SelectionAction.Copy, SelectionAction.Move, SelectionAction.Delete)
 
 private val OVERFLOW_ACTIONS =
-    listOf(SelectionAction.Rename, SelectionAction.Share, SelectionAction.Extract, SelectionAction.DeleteForever)
+    listOf(
+        SelectionAction.ShowInFolder,
+        SelectionAction.Rename,
+        SelectionAction.Share,
+        SelectionAction.Extract,
+        SelectionAction.DeleteForever,
+    )
 
 /** Digits of equal width, so the count does not shift as it changes (prototype `tabular-nums`). */
 private val TABULAR = TextStyle(fontFeatureSettings = "tnum")

@@ -39,9 +39,9 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.icon
 
 /**
- * Single's clipboard tray (prototype `.tray`): what is on it, Paste here and Clear. [fromName] names the folder
- * the entries are in, null when it is not known, as after its card was removed. With no [onPaste] there is no
- * Paste button: Android keeps the open folder private.
+ * Single's clipboard tray (prototype `.tray`): what is on it, Paste here and Clear. [fromName] names the folder the
+ * entries are in, null when it is not known, as after its card was removed, or when they are in several. With no
+ * [onPaste] there is no Paste button: Android keeps the open folder private.
  */
 @Composable
 internal fun ClipboardTray(
@@ -106,7 +106,7 @@ private fun TrayText(
         }
     Column(modifier.semantics(mergeDescendants = true) {}) {
         Text(
-            text = pluralStringResource(items, clipboard.entries.size, clipboard.entries.size),
+            text = pluralStringResource(items, clipboard.items.size, clipboard.items.size),
             style = HemisphereTheme.typography.body,
             fontWeight = HemisphereTheme.typography.heading.fontWeight,
             maxLines = 2,

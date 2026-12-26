@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -27,19 +28,25 @@ internal class ClipboardSender(
         chosen: Clipboard,
         into: FsPath,
         pane: PaneId,
-    ): ClipboardResult = unlessPrivate(chosen, into) { queue(chosen, chosen.entries, into, pane) }
+    ): ClipboardResult = unlessPrivate(chosen, into) { queue(chosen, chosen.items, into, pane) }
 
-    /** Sends what waited on the tray: the source folder is read again, as entries can be deleted meanwhile. */
+    /** Sends what waited on the tray: the source folders are read again, as entries can be deleted meanwhile. */
     suspend fun paste(
         clipboard: Clipboard,
         into: FsPath,
     ): ClipboardResult =
         unlessPrivate(clipboard, into) {
-            val listing = observeFolder(clipboard.from, withHidden = true).first { it.complete }
-            when (val error = listing.error) {
-                null -> queue(clipboard, clipboard.leftIn(listing.entries), into, pane = null)
-                FsError.NotFound -> ClipboardResult.Refused(clipboard, ClipboardRefusal.Gone)
-                else -> ClipboardResult.Refused(clipboard, ClipboardRefusal.Unreadable(error))
+            val left = mutableListOf<LocatedEntry>()
+            var error: FsError? = null
+            for ((folder, items) in clipboard.items.groupBy { it.folder }) {
+                val listing = observeFolder(folder, withHidden = true).first { it.complete }
+                left += items.leftIn(listing.entries)
+                error = error ?: listing.error.takeUnless { it == FsError.NotFound }
+            }
+            if (error == null) {
+                queue(clipboard, left, into, pane = null)
+            } else {
+                ClipboardResult.Refused(clipboard, ClipboardRefusal.Unreadable(error))
             }
         }
 
@@ -52,13 +59,13 @@ internal class ClipboardSender(
 
     private suspend fun queue(
         chosen: Clipboard,
-        left: List<Entry>,
+        left: List<LocatedEntry>,
         into: FsPath,
         pane: PaneId?,
     ): ClipboardResult {
-        val refusal = enqueue(chosen.action, left.map(chosen::pathOf), into)
+        val refusal = enqueue(chosen.action, left.map { it.path }, into)
         return if (refusal == null) {
-            ClipboardResult.Queued(chosen, into, left.size, chosen.entries.size - left.size, pane)
+            ClipboardResult.Queued(chosen, into, left.size, chosen.items.size - left.size, pane)
         } else {
             ClipboardResult.Refused(chosen, refusal)
         }
@@ -82,11 +89,11 @@ internal class ClipboardSender(
         }
 }
 
-private fun Clipboard.leftIn(listed: List<Entry>): List<Entry> {
-    val names = entries.mapTo(HashSet()) { it.name }
-    val sameName = listed.filter { it.name in names }
-    val keys = entries.mapTo(HashSet()) { pathOf(it).key }
-    return sameName.filter { pathOf(it).key in keys }
+/** Those of these entries, all of one folder, that it still has: [listed] is what it holds now. */
+private fun List<LocatedEntry>.leftIn(listed: List<Entry>): List<LocatedEntry> {
+    val names = mapTo(HashSet()) { it.entry.name }
+    val keys = mapTo(HashSet()) { it.path.key }
+    return listed.filter { it.name in names }.map { LocatedEntry(first().folder, it) }.filter { it.path.key in keys }
 }
 
 private fun CopyEntriesResult.refusal(): ClipboardRefusal? =

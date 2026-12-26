@@ -58,6 +58,22 @@ class DeleteEntriesUseCaseTest {
         }
 
     @Test
+    fun `entries on several volumes go in one job, which asks first when one of them has no Trash`() =
+        runTest {
+            val onCard = entryOnSecondVolume()
+            deleteEntries(entries + onCard)
+            assertEquals(listOf(JobRequest(JobKind.Trash, entries + onCard)), jobs.enqueued)
+
+            val withoutTrash = entryOnSecondVolume(canMove = false)
+            val asks = DeleteEntriesResult.NeedsConfirmation(NoTrashReason.SomeStorage)
+            assertEquals(asks, deleteEntries(entries + withoutTrash))
+            assertEquals(1, jobs.enqueued.size)
+
+            volumes.unmount(withoutTrash.volume)
+            assertEquals(DeleteEntriesResult.Failed(FsError.VolumeUnavailable), deleteEntries(entries + withoutTrash))
+        }
+
+    @Test
     fun `a folder granted by hand says that it is why there is no Trash`() =
         runTest {
             val entry = entryOnSecondVolume(kind = Volume.Kind.GrantedFolder)

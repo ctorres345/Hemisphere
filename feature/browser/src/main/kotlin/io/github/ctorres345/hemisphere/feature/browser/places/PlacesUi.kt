@@ -98,7 +98,8 @@ internal fun rememberOnChoice(
 
 /**
  * On a gamepad or keyboard, moves focus to the first row of a place opened from Places, once it is
- * listed, or to [ifNoRows] when there is none (design-system §14).
+ * listed, or to [ifNoRows] when there is none (design-system §14). A search goes to its first result; when it finds
+ * nothing the focus stays in its field.
  */
 @Composable
 internal fun FocusWhenListed(
@@ -107,13 +108,14 @@ internal fun FocusWhenListed(
     ifNoRows: FocusRequester?,
 ) {
     val showsFocus = LocalInputMode.current.showsFocus
-    val listed = tab.listing.complete || tab.listing.entries.isNotEmpty()
+    val listed = tab.isComplete || tab.rows.isNotEmpty()
     DisposableEffect(pane) { onDispose { pane.focusWhenListed = false } }
     LaunchedEffect(pane.focusWhenListed, listed) {
         if (!pane.focusWhenListed || !listed) return@LaunchedEffect
         awaitLayout()
         pane.focusWhenListed = false
-        if (showsFocus && !pane.focus.requestFocus()) ifNoRows?.requestFocus()
+        val foundNothing = tab.search != null && tab.rows.isEmpty()
+        if (showsFocus && !foundNothing && !pane.focus.requestFocus()) ifNoRows?.requestFocus()
     }
 }
 

@@ -1,7 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.gamepad
 
 import io.github.ctorres345.hemisphere.core.input.GamepadAction
-import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -19,7 +19,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
  */
 internal fun BrowserUiState.commandFor(
     action: GamepadAction,
-    row: Entry?,
+    row: LocatedEntry?,
     ltr: Boolean,
 ): GamepadCommand? =
     when (action) {
@@ -28,11 +28,11 @@ internal fun BrowserUiState.commandFor(
         }
 
         GamepadAction.Mark -> {
-            row?.let { onRow(PaneIntent.Mark(it, from = openTab.folder)) }
+            row?.let { onRow(PaneIntent.Mark(it.entry, from = it.folder)) }
         }
 
         GamepadAction.MarkRange -> {
-            row?.let { onRow(PaneIntent.LongPress(it, from = openTab.folder)) }
+            row?.let { onRow(PaneIntent.LongPress(it.entry, from = it.folder)) }
         }
 
         GamepadAction.PrevPane, GamepadAction.NextPane -> {
@@ -55,9 +55,9 @@ internal fun BrowserUiState.commandFor(
 private val BrowserUiState.openTab get() = panes.getValue(shell.activePane).tab
 
 /** A folder Android keeps private has no menu: marking it only says why (design-system §13). */
-private fun BrowserUiState.menuFor(row: Entry): GamepadCommand =
-    if (openTab.isLocked(row)) {
-        onRow(PaneIntent.Mark(row, from = openTab.folder))
+private fun BrowserUiState.menuFor(row: LocatedEntry): GamepadCommand =
+    if (openTab.isLocked(row.entry)) {
+        onRow(PaneIntent.Mark(row.entry, from = row.folder))
     } else {
         GamepadCommand.OpenRowMenu
     }

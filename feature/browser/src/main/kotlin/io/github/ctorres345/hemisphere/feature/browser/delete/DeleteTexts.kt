@@ -51,6 +51,7 @@ internal fun DeleteDialog.text(): String {
             null -> return delete
             NoTrashReason.GrantedFolder -> R.string.delete_no_trash_folder
             NoTrashReason.Storage -> R.string.delete_no_trash
+            NoTrashReason.SomeStorage -> R.string.delete_no_trash_some
         }
     return stringResource(R.string.delete_text_no_trash, stringResource(reason), delete)
 }

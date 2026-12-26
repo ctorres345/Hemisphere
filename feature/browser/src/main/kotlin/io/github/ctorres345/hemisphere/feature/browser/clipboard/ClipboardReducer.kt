@@ -2,7 +2,6 @@ package io.github.ctorres345.hemisphere.feature.browser.clipboard
 
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
-import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
 
@@ -15,8 +14,8 @@ internal fun reduceClipboard(
         is ClipboardResult.Filled -> {
             state
                 .copy(shell = state.shell.copy(clipboard = result.clipboard))
-                .withoutSelected(result.pane, result.clipboard.from, result.clipboard.entries)
-                .withNotice(ClipboardNotice.Filled(result.clipboard.entries.size))
+                .withoutSelected(result.pane, result.clipboard.items)
+                .withNotice(ClipboardNotice.Filled(result.clipboard.items.size))
         }
 
         is ClipboardResult.Queued -> {
@@ -26,7 +25,7 @@ internal fun reduceClipboard(
                 if (result.pane == null) {
                     state.withoutOnTray(result.clipboard)
                 } else {
-                    state.withoutSelected(result.pane, result.clipboard.from, result.clipboard.entries)
+                    state.withoutSelected(result.pane, result.clipboard.items)
                 }
             sent.withNotice(notice)
         }

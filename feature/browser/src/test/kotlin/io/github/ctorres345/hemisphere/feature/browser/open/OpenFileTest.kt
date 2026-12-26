@@ -139,9 +139,9 @@ class OpenFileTest : BrowserViewModelFixture() {
     fun `a row's menu has Open with for files and Open as for files of unknown type`() {
         val open = listOf(SelectionAction.OpenWith, SelectionAction.OpenAs)
 
-        assertEquals(open, open.filter { it in file("README").rowActions })
-        assertEquals(listOf(SelectionAction.OpenWith), open.filter { it in photo.rowActions })
-        assertEquals(emptyList<SelectionAction>(), open.filter { it in folder("Music").rowActions })
+        assertEquals(open, open.filter { it in file("README").rowActions(found = false) })
+        assertEquals(listOf(SelectionAction.OpenWith), open.filter { it in photo.rowActions(found = false) })
+        assertEquals(emptyList<SelectionAction>(), open.filter { it in folder("Music").rowActions(found = false) })
     }
 
     @Test

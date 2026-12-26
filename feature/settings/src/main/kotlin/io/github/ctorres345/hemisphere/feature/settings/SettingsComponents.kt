@@ -1,6 +1,5 @@
 package io.github.ctorres345.hemisphere.feature.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import io.github.ctorres345.hemisphere.core.designsystem.Chip
 import io.github.ctorres345.hemisphere.core.designsystem.FocusFillRipple
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereRowHeight
@@ -146,10 +146,10 @@ internal fun <T> ChoiceChips(
     ) {
         choices.forEach { choice ->
             val isSelected = choice == selected
-            ChoiceChip(
+            Chip(
                 text = label(choice),
                 selected = isSelected,
-                onClick = { onChoose(choice) },
+                press = { selectable(selected = isSelected, role = Role.RadioButton) { onChoose(choice) } },
                 modifier =
                     if (isSelected &&
                         selectedFocus != null
@@ -160,50 +160,6 @@ internal fun <T> ChoiceChips(
                     },
             )
         }
-    }
-}
-
-@Composable
-private fun ChoiceChip(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = HemisphereTheme.colors
-    val shape = HemisphereShapes.chip
-    Row(
-        modifier =
-            modifier
-                // 36dp in layout; touch still reaches 48dp, since Compose widens a small target's hit area
-                // (prototype `::after`) without moving the chips apart.
-                .focusRing(shape = shape, placement = FocusRingPlacement.Outside)
-                .clip(shape)
-                .then(if (selected) Modifier.background(colors.accent.tint) else Modifier)
-                // Always a border, the tint's own color when selected, so a chip keeps its width (prototype
-                // `.chip[aria-checked=true]` turns the border transparent).
-                .border(
-                    BorderStroke(HemisphereSizes.border, if (selected) colors.accent.tint else colors.borderDefault),
-                    shape,
-                ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-                .heightIn(min = HemisphereSizes.settingChip)
-                .padding(horizontal = HemisphereSpacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
-    ) {
-        if (selected) {
-            Icon(
-                painter = painterResource(R.drawable.ic_chip_check),
-                contentDescription = null,
-                tint = colors.textPrimary,
-            )
-        }
-        val meta = HemisphereTheme.typography.meta
-        Text(
-            text = text,
-            style = if (selected) meta.copy(fontWeight = HemisphereTheme.typography.heading.fontWeight) else meta,
-            color = if (selected) colors.textPrimary else colors.textSecondary,
-        )
     }
 }
 

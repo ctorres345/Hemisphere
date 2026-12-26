@@ -43,10 +43,12 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 
 ## What it does
 
-- **Browse** internal storage, SD cards and USB drives. Sort by name, size or date.
+- **Browse** internal storage, SD cards and USB drives. Sort by name, size, date
+  or type, and show or hide hidden files.
+- **Search** by name in a folder and everything in it, or on all storage.
 - **Single and Dual layouts.** One pane on a narrow screen, two side by side on a wide one. You can
   also fix the layout yourself, separately for portrait and landscape.
-- **Copy, move, rename, delete and create folders.** In Dual, send files straight to the other pane.
+- **Copy, move, rename, delete, and create folders and files.** In Dual, send files straight to the other pane.
 - **A queue for long jobs**, with progress, pause and cancel. Jobs keep running in the background.
 - **Safe with your files.** When a name is taken you choose Skip, Replace or Keep both. Deleted files
   go to Trash, where you can restore them for 30 days (you can change this in Settings). After that they
@@ -58,7 +60,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: creating zip files, search, bookmarks, tabs, grid view, video
+Still being built for the first release: creating zip files, bookmarks, tabs, grid view, video
 previews and file details.
 
 ## Gamepad controls

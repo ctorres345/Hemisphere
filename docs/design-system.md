@@ -295,10 +295,10 @@ PHONE (Single)                         HANDHELD (Dual)
 |---|---|
 | Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
-| Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
+| Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
 | Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
 | Back stack | One per tab; system back follows the active tab |
-| Search | Scoped to the current folder; a chip widens it to all storage |
+| Search | Scoped to the current folder and all below it; a chip widens it to all storage (§13) |
 
 ---
 
@@ -434,9 +434,22 @@ folder and both panes. A locked folder has no More button.
 hidden files" and names the switch, in the empty state's layout. A new or renamed entry whose name starts with a
 dot goes out of sight at once, so a snackbar says so and the list goes nowhere.
 
+**Search** (HEM-141, no prototype artboard beyond the button): a `search` icon button, first in the app bar's actions in
+Single and in each pane's header in Dual. A locked folder has none. The search takes the place of the folder's name
+and path: Back and the text field in one row, then a line with how far it is ("Searching…", "12 found", "First 1,000
+shown. Type more of the name.") and the "All storage" chip, which looks as a chip in Settings and has a check while it
+is on. The field has the focus at once, and results come as the user types. A result is a row of
+`row.comfortable` = 56dp: its name over the path of its folder, which is cut at the start when it is long, with the
+size at the end. A row's menu has Show in folder (before Copy), which goes to that row in its own folder; every other action
+works as in a folder, also on results from several. Sort, More and Paste are not there during a search. Before a letter
+is typed the empty state says "Type part of a name", and "Nothing found" names the chip while that is off. Back closes
+the search and returns to the row the user was on; Back from a folder opened in the results returns to them. When a card
+is pulled its results go, and a snackbar says so. With a gamepad, Down goes from the field over the chip to the results,
+Up the same way back, and Search on the keyboard goes to the first result.
+
 **Clipboard tray** (HEM-59, prototype `.tray`): Single only, under the list, at least `size.clipboardTray` =
 56dp high, in `surface.overlay` with the sheet radius. The icon of Copy or Move, "2 items · Copy" over
-"From ROMs · 1.2 GB" (no size when a folder is among them), Paste here (filled) and Clear. While selecting, the
+"From ROMs · 1.2 GB" (no size when a folder is among them, no folder for search results from several), Paste here (filled) and Clear. While selecting, the
 action bar takes its place. Switching to Dual hides it and keeps what is on it. Copy or Move again replaces it, and
 a paste empties it. Paste reads the source folder again first: items deleted since are skipped, and the
 snackbar says how many. A refusal ("A folder can't be moved into itself.") is a snackbar too, and what was
@@ -474,7 +487,7 @@ starts on the text, where Up and Down scroll, and past the end move to the butto
 **Delete** (HEM-60): Delete, in the action bar, the Dual header and a row's menu, sends to Trash at once. The
 snackbar says "3 items moved to Trash" with Undo. Delete forever is under More (in the row's menu it is the last
 item) and opens the danger dialog. Where there is no Trash, Delete opens that dialog too, and it first says why:
-"This storage has no Trash."
+"This storage has no Trash.", or for results from several storages "Not all of these can go to Trash."
 
 **Open with, Open as** (HEM-139): first in a file's row menu, and only there. A tap opens the user's default app, or
 Android asks; Open with always asks. Open as is there only for a file of unknown type: a menu in the same place lists
@@ -524,6 +537,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 |---|---|
 | File row | "Pocket Racer Turbo (USA).gba, 8.4 MB, 2 Nov 2026" (full name, never the middle-cut one) |
 | Folder row | "GBA, folder, 24 items" |
+| Search result | "Racer 64 (Europe).zip, Internal storage › Download › ROMs, 734 MB" |
 | Selected row | the row label, then "selected" (state, not part of the name) |
 | Icon button | its action: "Search this folder", "Switch to Dual", "More actions", "Leave selection" |
 | Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
