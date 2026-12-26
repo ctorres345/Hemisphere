@@ -41,7 +41,7 @@ class TrashViewModel
 
         init {
             viewModelScope.launch {
-                combine(observeTrash(), observeVolumes(), TrashResult::Listed).conflate().collect(::emit)
+                combine(observeTrash(), observeVolumes(settled = true), TrashResult::Listed).conflate().collect(::emit)
             }
             viewModelScope.launch {
                 observeSettings().collect { emit(TrashResult.SettingsLoaded(it)) }

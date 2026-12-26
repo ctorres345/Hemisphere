@@ -31,6 +31,7 @@ class DeleteEntriesUseCase
             confirmed: Boolean = false,
         ): DeleteEntriesResult {
             val first = entries.firstOrNull() ?: return DeleteEntriesResult.NothingSelected
+            volumes.awaitVolume(first.volume)
             val volume = volumes.observeVolumes().first().firstOrNull { it.id == first.volume }
             val refused = volume.whyNotChangeable()
             return when {

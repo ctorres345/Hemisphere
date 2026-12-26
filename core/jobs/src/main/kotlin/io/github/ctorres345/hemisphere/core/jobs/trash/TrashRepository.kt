@@ -25,7 +25,8 @@ import javax.inject.Inject
 interface TrashRepository {
     /**
      * The items of every mounted volume that can have Trash, last deleted first. A removed card's items are
-     * left out until it comes back. Emits again on each change.
+     * left out until it comes back. The first list waits for a card that is slow to answer at start.
+     * Emits again on each change.
      */
     fun observe(): Flow<List<TrashItem>>
 }
@@ -41,7 +42,7 @@ internal class RoomTrashRepository
         private val index = database.trash()
 
         override fun observe(): Flow<List<TrashItem>> =
-            combine(index.observe(), volumes.observeVolumes()) { rows, mounted ->
+            combine(index.observe(), volumes.observeSettledVolumes()) { rows, mounted ->
                 val roots = mounted.filter { it.mayHaveTrash }.associate { it.id.value to it.root() }
                 rows.mapNotNull { row -> roots[row.volumeId]?.let { row.toItem(it) } }
             }.conflate().flowOn(ioDispatcher)
