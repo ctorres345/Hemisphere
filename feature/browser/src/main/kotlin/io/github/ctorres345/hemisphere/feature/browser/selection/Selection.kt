@@ -10,13 +10,19 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last. The
  * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press.
  */
-enum class SelectionAction { Copy, Move, Rename, Extract, Delete, DeleteForever }
+enum class SelectionAction { Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
 
-/** What a row's menu offers for this entry: Extract only for an archive. */
+/** What a row's menu offers for this entry: Share only for a file, and Extract only for an archive. */
 internal val Entry.rowActions: List<SelectionAction>
-    get() = if (isExtractable) SelectionAction.entries else ACTIONS_WITHOUT_EXTRACT
+    get() =
+        when {
+            isExtractable -> SelectionAction.entries
+            kind == Entry.Kind.File -> FILE_ACTIONS
+            else -> FOLDER_ACTIONS
+        }
 
-private val ACTIONS_WITHOUT_EXTRACT = SelectionAction.entries - SelectionAction.Extract
+private val FILE_ACTIONS = SelectionAction.entries - SelectionAction.Extract
+private val FOLDER_ACTIONS = FILE_ACTIONS - SelectionAction.Share
 
 internal val SelectionAction.deletes: Boolean
     get() = this == SelectionAction.Delete || this == SelectionAction.DeleteForever
@@ -44,12 +50,13 @@ sealed interface SelectionResult {
 
 /**
  * What the selection header and action bar show: "[count] selected", plus [fileBytes] when every
- * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item, and Extract
- * ([canExtract]) one archive.
+ * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item, Share
+ * ([canShare]) only files, and Extract ([canExtract]) one archive.
  */
 data class SelectionSummary(
     val count: Int,
     val fileBytes: Long?,
+    val canShare: Boolean = false,
     val canExtract: Boolean = false,
 ) {
     val canRename: Boolean get() = count == 1
@@ -58,6 +65,7 @@ data class SelectionSummary(
     fun allows(action: SelectionAction): Boolean =
         when (action) {
             SelectionAction.Rename -> canRename
+            SelectionAction.Share -> canShare
             SelectionAction.Extract -> canExtract
             else -> count > 0
         }
@@ -80,6 +88,7 @@ fun TabState.selectionSummary(): SelectionSummary {
     return SelectionSummary(
         count = selection.size,
         fileBytes = if (allRead) selected.fileBytes() else null,
+        canShare = allRead && selected.all { it.kind == Entry.Kind.File },
         canExtract = allRead && selected.singleOrNull()?.isExtractable == true,
     )
 }

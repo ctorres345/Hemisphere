@@ -13,13 +13,21 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
 import io.github.ctorres345.hemisphere.feature.browser.rename.withoutStaleNaming
 import io.github.ctorres345.hemisphere.feature.browser.selection.meetsLocked
+import io.github.ctorres345.hemisphere.feature.browser.share.reduceShare
+import io.github.ctorres345.hemisphere.feature.browser.share.withoutStaleSharing
 
 /** The only place [BrowserUiState] changes. Pure: no I/O, no coroutines, no clock. */
 fun reduce(
     state: BrowserUiState,
     result: BrowserResult,
-): BrowserUiState = reduceResult(state, result).withoutStaleNaming().withoutStaleDelete().withoutStaleOpening()
+): BrowserUiState =
+    reduceResult(state, result)
+        .withoutStaleNaming()
+        .withoutStaleDelete()
+        .withoutStaleOpening()
+        .withoutStaleSharing()
 
+@Suppress("CyclomaticComplexMethod") // One branch per result, each a single call.
 private fun reduceResult(
     state: BrowserUiState,
     result: BrowserResult,
@@ -51,6 +59,10 @@ private fun reduceResult(
 
         is BrowserResult.OpenFile -> {
             reduceOpenFile(state, result.result)
+        }
+
+        is BrowserResult.Share -> {
+            reduceShare(state, result.result)
         }
 
         BrowserResult.PathCopied -> {

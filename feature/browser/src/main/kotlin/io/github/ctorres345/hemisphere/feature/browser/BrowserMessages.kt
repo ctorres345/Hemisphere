@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.action
 import io.github.ctorres345.hemisphere.feature.browser.delete.text
 import io.github.ctorres345.hemisphere.feature.browser.extract.text
 import io.github.ctorres345.hemisphere.feature.browser.open.text
+import io.github.ctorres345.hemisphere.feature.browser.share.text
 
 /** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
 @Composable
@@ -28,6 +29,7 @@ internal fun ShowMessage(
             BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
             BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
             is BrowserMessage.Kind.NotOpened -> shown.kind.problem.text()
+            is BrowserMessage.Kind.NotShared -> shown.kind.problem.text()
             is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
             is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
             is BrowserMessage.Kind.Extract -> shown.kind.notice.text()

@@ -27,6 +27,9 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialog
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameIntent
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
+import io.github.ctorres345.hemisphere.feature.browser.share.ShareProblem
+import io.github.ctorres345.hemisphere.feature.browser.share.ShareResult
+import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
 
 /**
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
@@ -41,6 +44,9 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
  * [opening] is the tapped file the screen is to open in another app, cleared by [BrowserIntent.FileOpened].
  * [lastOpeningId] only grows, like [lastMessageId].
  *
+ * [sharing] is the files the screen is to open the share sheet for, cleared by [BrowserIntent.FilesShared].
+ * [lastSharingId] only grows too.
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
@@ -53,6 +59,8 @@ data class BrowserUiState(
     val deleting: DeleteDialog? = null,
     val opening: FileOpening? = null,
     val lastOpeningId: Int = 0,
+    val sharing: Sharing? = null,
+    val lastSharingId: Int = 0,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -101,6 +109,11 @@ data class BrowserMessage(
         /** A tapped file did not open. */
         data class NotOpened(
             val problem: OpenProblem,
+        ) : Kind
+
+        /** The share sheet did not open. */
+        data class NotShared(
+            val problem: ShareProblem,
         ) : Kind
 
         /** What Copy, Move or Paste did. */
@@ -188,6 +201,12 @@ sealed interface BrowserIntent {
         val problem: OpenProblem?,
     ) : BrowserIntent
 
+    /** The screen opened the share sheet for the sharing [id], or [problem] says why not. */
+    data class FilesShared(
+        val id: Int,
+        val problem: ShareProblem?,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -248,6 +267,11 @@ sealed interface BrowserResult {
     /** A tapped file is to open in another app, or did. */
     data class OpenFile(
         val result: OpenFileResult,
+    ) : BrowserResult
+
+    /** Files are to go to the share sheet, or did. */
+    data class Share(
+        val result: ShareResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

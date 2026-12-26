@@ -471,6 +471,12 @@ its like, gz, bz2, xz); when one archive is selected it is
 under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the
 archive, beside it, and a snackbar says so. The progress chip and the conflict sheet are a copy's.
 
+**Share** (HEM-137): between Rename and Extract in a file's row menu, after Rename in the action bar and in the Dual
+header's More. Six buttons need 6 × `size.actionMinWidth`, more with large text; on a narrower phone Share is
+under More. It is off while a folder is selected, and a folder's row does not have it. It opens Android's share sheet
+and the selection ends. If one file cannot be handed over nothing is sent, and a snackbar says so; so
+does one for more files than Android can take at once.
+
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger) · confirm dialog (plain: a side effect
 that can be put right, such as jobs that pause)

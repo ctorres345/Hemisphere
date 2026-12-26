@@ -110,7 +110,7 @@ class SelectionReducerTest {
     fun `the header counts the selection and sums file sizes`() {
         val summary = tab().longPress(a).longPress(c).selectionSummary()
 
-        assertEquals(SelectionSummary(count = 3, fileBytes = 7_000), summary)
+        assertEquals(SelectionSummary(count = 3, fileBytes = 7_000, canShare = true), summary)
     }
 
     @Test

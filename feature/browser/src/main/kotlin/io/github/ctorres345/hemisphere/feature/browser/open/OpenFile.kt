@@ -68,9 +68,9 @@ internal fun TabState.fileToOpen(
 }
 
 /** The type Android knows for the extension of [name], or any type: then every app that opens files is offered. */
-private fun mimeTypeOf(name: String): String {
+internal fun mimeTypeOf(name: String): String {
     val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?: ANY_TYPE
 }
 
-private const val ANY_TYPE = "*/*"
+internal const val ANY_TYPE = "*/*"

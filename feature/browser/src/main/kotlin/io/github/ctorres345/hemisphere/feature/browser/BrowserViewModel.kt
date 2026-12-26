@@ -54,6 +54,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
+import io.github.ctorres345.hemisphere.feature.browser.share.ShareResult
+import io.github.ctorres345.hemisphere.feature.browser.share.filesToShare
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
@@ -219,6 +221,10 @@ class BrowserViewModel
                     emit(BrowserResult.OpenFile(OpenFileResult.Ended(intent.id, intent.problem)))
                 }
 
+                is BrowserIntent.FilesShared -> {
+                    emit(BrowserResult.Share(ShareResult.Ended(intent.id, intent.problem)))
+                }
+
                 BrowserIntent.PathCopied -> {
                     emit(BrowserResult.PathCopied)
                 }
@@ -296,6 +302,7 @@ class BrowserViewModel
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
             val file = tab.fileToOpen(pane, intent)
+            val shared = tab.filesToShare(pane, intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -314,6 +321,10 @@ class BrowserViewModel
 
                 file != null -> {
                     emit(BrowserResult.OpenFile(OpenFileResult.Asked(file, hasActiveJobs())))
+                }
+
+                shared != null -> {
+                    emit(BrowserResult.Share(ShareResult.Asked(shared)))
                 }
 
                 intent is PaneIntent.Retry -> {
