@@ -43,6 +43,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.domain.jobs.JobNeed
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 
 /**
@@ -176,7 +177,10 @@ private fun WhatTheJobLeft(job: ObservedJob) {
         IconStateLabel(Tone.Warning, state.keptText(context))
         if (job.failure != null) MetaText(stringResource(job.failure.messageRes()))
     } else if (state.hasFailures) {
-        MetaText(stringResource(job.failure.messageRes()))
+        val unread = state.unreadText(context)
+        if (unread != null) MetaText(unread)
+        // Its text is about writing, which is not what failed.
+        if (unread == null || job.failure != FsError.AccessDenied) MetaText(stringResource(job.failure.messageRes()))
         if (state.originalsKept > 0) MetaText(state.keptText(context))
     }
 }

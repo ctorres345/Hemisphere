@@ -1,13 +1,11 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
-import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
-import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -31,24 +29,8 @@ class CreateEntryUseCase
             kind: Entry.Kind,
         ): CreateEntryResult {
             val entry = parent.child(name)
-            val refused = refusal(entry, name)
+            val refused = volumes.refusalOf(entry)
             return if (refused != null) CreateEntryResult.Failed(refused) else enqueue(entry, kind)
-        }
-
-        /** Why [entry] cannot be made: its volume, or a name that is refused or taken. Null when it can. */
-        private suspend fun refusal(
-            entry: FsPath,
-            name: String,
-        ): FsError? {
-            val limits = volumes.limitsFor(entry.volume)
-            val provider = volumes.providerFor(entry.volume)
-            return when {
-                limits is FsResult.Err -> limits.error
-                provider is FsResult.Err -> provider.error
-                InternalEntries.checkName(name, (limits as FsResult.Ok).value) != null -> FsError.InvalidName
-                (provider as FsResult.Ok).value.stat(entry) is FsResult.Ok -> FsError.AlreadyExists
-                else -> null
-            }
         }
 
         private suspend fun enqueue(

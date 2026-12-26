@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
@@ -65,6 +66,7 @@ import io.github.ctorres345.hemisphere.feature.browser.places.cardOut
 import io.github.ctorres345.hemisphere.feature.browser.places.placeToOpen
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveActions
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameJobs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearches
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
@@ -111,6 +113,7 @@ class BrowserViewModel
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
         extractArchive: ExtractArchiveUseCase,
+        compressEntries: CompressEntriesUseCase,
         describeReceivedFiles: DescribeReceivedFilesUseCase,
         saveReceivedFiles: SaveReceivedFilesUseCase,
         observeFolder: ObserveFolderUseCase,
@@ -155,8 +158,7 @@ class BrowserViewModel
         private val nameDialogs =
             NameDialogs(
                 scope = viewModelScope,
-                renameEntry = renameEntry,
-                createEntry = createEntry,
+                jobs = NameJobs(renameEntry, createEntry, compressEntries),
                 state = { state.value },
                 emit = { emit(BrowserResult.Naming(it)) },
                 stopReveal = { pane, name -> emit(BrowserResult.Pane(pane, PaneResult.Revealed(name))) },
@@ -396,7 +398,7 @@ class BrowserViewModel
         ) {
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
-            val naming = tab.nameDialogFor(pane, intent)
+            val naming = state.value.nameDialogFor(pane, intent)
             val handedOver = tab.handedOverBy(pane, intent, hasActiveJobs)
             val choice = tab.choiceFor(intent)
             val bookmarked = tab.bookmarkedBy(intent)

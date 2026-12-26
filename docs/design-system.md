@@ -505,6 +505,11 @@ its like, gz, bz2, xz); when one archive is selected it is
 under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the
 archive, beside it, and a snackbar says so. The progress chip and the conflict sheet are a copy's.
 
+**Compress** (HEM-136): after Extract in every row's menu, and under More for a selection. It opens the
+name dialog, titled Compress, with the name of the one item, or of the open folder for several; what is typed gets
+`.zip` when that is missing. The zip goes into the open folder, a snackbar says so, and the selection ends. If a
+file could not be read, the queue names it.
+
 **Share** (HEM-137): between Rename and Extract in a file's row menu, after Rename in the action bar and in the Dual
 header's More. Six buttons need 6 × `size.actionMinWidth`, more with large text; on a narrower phone Share is
 under More. It is off while a folder is selected, and a folder's row does not have it. It opens Android's share sheet

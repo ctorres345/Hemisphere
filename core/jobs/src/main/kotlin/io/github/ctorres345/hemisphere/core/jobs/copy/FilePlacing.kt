@@ -36,8 +36,13 @@ internal class CopyItem(
     suspend fun takeBack(bytes: Long) = progress.bytes(-bytes, source)
 }
 
-/** A source read from an offset throws it when the temp file does not hold what comes before: start the file over. */
-internal class OtherTempException : IOException("the temp file is not the start of this file")
+/**
+ * A source throws it when only a new start can make the file right, for [reason]: the temp file does not hold what
+ * comes before the offset it is read from, or what it is made of changed.
+ */
+internal class StartOverException(
+    reason: String,
+) : IOException(reason)
 
 /** How one try at a file ended. */
 internal sealed interface CopyAttempt {
@@ -229,12 +234,12 @@ internal class FilePlacing(
         return CopyAttempt.Restart
     }
 
-    /** After [cause], which is [error], ended a try: the file starts over when only its temp file was wrong. */
+    /** After [cause], which is [error], ended a try: the file starts over when its source asks for that. */
     suspend fun giveUp(
         temp: FsPath,
         cause: IOException,
         error: FsError,
-    ): CopyAttempt = if (cause is OtherTempException) restart(temp) else discard(temp, error)
+    ): CopyAttempt = if (cause is StartOverException) restart(temp) else discard(temp, error)
 
     suspend fun discard(
         temp: FsPath,

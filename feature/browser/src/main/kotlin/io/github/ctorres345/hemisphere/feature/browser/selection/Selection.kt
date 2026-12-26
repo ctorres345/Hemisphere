@@ -26,6 +26,7 @@ enum class SelectionAction {
     AddBookmark,
     Share,
     Extract,
+    Compress,
     Delete,
     DeleteForever,
 }

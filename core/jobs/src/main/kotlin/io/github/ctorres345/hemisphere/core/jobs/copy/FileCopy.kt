@@ -1,6 +1,5 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
-import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.fs.fsErrorOf
@@ -10,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobPausedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.conflict.Placement
+import io.github.ctorres345.hemisphere.core.jobs.orThrow
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -300,11 +300,7 @@ internal class FileCopy(
             private set
 
         suspend fun run(onFlush: suspend (Long) -> Unit) {
-            val input =
-                when (val opened = item.provider.openRead(item.source, length)) {
-                    is FsResult.Ok -> opened.value
-                    is FsResult.Err -> throw FsErrorException(opened.error)
-                }
+            val input = item.provider.openRead(item.source, length).orThrow()
             var sinceSave = 0L
             input.use {
                 withContext(ioDispatcher) {

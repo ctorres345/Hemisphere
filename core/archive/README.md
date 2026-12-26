@@ -1,7 +1,7 @@
 # `:core:archive`
 
 Reads archives: what they hold, and the bytes of each file. Zip, 7z, rar, tar (also packed with gzip, bzip2 or xz) and
-single gz, bz2 and xz files.
+single gz, bz2 and xz files. It also makes zips: `newZip` gives a new zip as a stream, packed as it is read.
 
 What this module owns and may depend on: [docs/architecture.md §2](../../docs/architecture.md#2-modules).
 The module-graph check (`./gradlew checkModuleGraph`) fails on any other dependency.

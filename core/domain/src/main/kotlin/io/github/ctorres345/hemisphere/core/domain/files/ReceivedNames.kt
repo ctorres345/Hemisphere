@@ -21,12 +21,7 @@ internal fun List<ReceivedFile>.namedFor(
     val taken = HashSet<EntryKey>()
     return map { file ->
         val name = savedName(file.name, limits)
-        val free =
-            if (destination.child(name).key !in taken) {
-                name
-            } else {
-                KeepBothNames.next(name, Entry.Kind.File, limits) { destination.child(it).key in taken } ?: name
-            }
+        val free = KeepBothNames.free(name, Entry.Kind.File, limits) { destination.child(it).key in taken }
         taken += destination.child(free).key
         file.copy(name = free)
     }

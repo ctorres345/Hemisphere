@@ -118,23 +118,26 @@ data class BrowserMessage(
     val kind: Kind,
 ) {
     sealed interface Kind {
+        /** A message with one text, whatever it is about. */
+        sealed interface Plain : Kind
+
         /** The user tried to select a folder Android keeps private. */
-        data object FolderIsPrivate : Kind
+        data object FolderIsPrivate : Plain
 
         /** The volume a pane on screen showed was removed, so the pane went to the home folder. */
-        data object VolumeRemoved : Kind
+        data object VolumeRemoved : Plain
 
         /** The volume that some search results on screen were on was removed, so they went. */
-        data object ResultsRemoved : Kind
+        data object ResultsRemoved : Plain
 
         /** The user copied a folder's path. */
-        data object PathCopied : Kind
+        data object PathCopied : Plain
 
         /** The user asked for one more tab than a pane holds. */
-        data object TooManyTabs : Kind
+        data object TooManyTabs : Plain
 
         /** The user gave a name that starts with a dot while hidden files do not show. */
-        data object NameIsHidden : Kind
+        data object NameIsHidden : Plain
 
         /** A tapped file did not open. */
         data class NotOpened(
@@ -164,6 +167,11 @@ data class BrowserMessage(
         /** What Extract did. */
         data class Extract(
             val notice: ExtractNotice,
+        ) : Kind
+
+        /** The zip called [name] is being made. */
+        data class Compressing(
+            val name: String,
         ) : Kind
 
         /** What came of the files that another app sent. */

@@ -2,8 +2,8 @@ package io.github.ctorres345.hemisphere.core.jobs.extract
 
 import io.github.ctorres345.hemisphere.core.archive.Archive
 import io.github.ctorres345.hemisphere.core.fs.Source
-import io.github.ctorres345.hemisphere.core.jobs.copy.OtherTempException
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
+import io.github.ctorres345.hemisphere.core.jobs.copy.StartOverException
 import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -62,7 +62,7 @@ internal class ArchiveProvider(
 /**
  * [file] from byte [offset]. A packed file has no way to start in the middle, so the first read goes through all
  * that comes before, which takes a while for a large file: a stop of [context] ends that too. Reading it also keeps
- * the checksum right. It fails with [OtherTempException] when [written], what an earlier run took out, is not the
+ * the checksum right. It fails with [StartOverException] when [written], what an earlier run took out, is not the
  * same: the archive was replaced since, or a power cut lost the end of the temp file.
  */
 private class LaterPart(
@@ -95,7 +95,7 @@ private class LaterPart(
             val count = minOf(offset, CHUNK).toInt()
             DataInputStream(file).readFully(passed, 0, count)
             earlier.readFully(before, 0, count)
-            if (!passed.contentEquals(before)) throw OtherTempException()
+            if (!passed.contentEquals(before)) throw StartOverException("the temp file is not the start of this file")
             offset -= count
         }
     }

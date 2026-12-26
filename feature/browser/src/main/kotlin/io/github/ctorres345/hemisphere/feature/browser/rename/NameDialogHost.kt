@@ -62,7 +62,7 @@ import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.leavesWithUpAndDown
 
-/** Shows the rename, new folder or new file dialog while one is open. */
+/** Shows the dialog for a rename or a new folder, file or zip while one is open. */
 @Composable
 internal fun NameDialogHost(
     state: BrowserUiState,
@@ -75,7 +75,7 @@ internal fun NameDialogHost(
     val form =
         NameForm(
             title = dialog.titleRes(),
-            confirm = if (dialog.entry != null) R.string.action_rename else R.string.name_create,
+            confirm = dialog.confirmRes(),
             name = dialog.name,
             selected = stemLength(dialog.name, dialog.entry?.kind ?: dialog.creates),
             problem = problem,
@@ -240,6 +240,10 @@ private fun TextFieldValue.withoutLineBreaks() = copy(text = text.replace('\n', 
 private fun NameDialog.titleRes(): Int =
     when {
         entry != null -> R.string.action_rename
+        packs.isNotEmpty() -> R.string.action_compress
         creates == Entry.Kind.File -> R.string.new_file
         else -> R.string.new_folder
     }
+
+@StringRes
+private fun NameDialog.confirmRes(): Int = if (entry == null && packs.isEmpty()) R.string.name_create else titleRes()

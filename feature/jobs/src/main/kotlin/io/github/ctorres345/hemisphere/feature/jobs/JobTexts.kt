@@ -16,7 +16,11 @@ import kotlin.time.DurationUnit
 /** What TalkBack says when the job starts, ends or needs the user. */
 internal fun ObservedJob.announcement(context: Context): String {
     val title = state.title(context)
-    val news = if (state.hasFailures) state.allThatFailed(context) else needText?.let(context::getString)
+    val news =
+        when {
+            state.hasFailures -> state.unreadText(context) ?: state.allThatFailed(context)
+            else -> needText?.let(context::getString)
+        }
     return if (news == null) title else context.getString(R.string.queue_announcement, title, news)
 }
 
@@ -38,6 +42,12 @@ internal fun JobState.failedText(context: Context): String =
         hasOnlyKeptOriginals -> keptText(context)
         else -> context.resources.getQuantityString(R.plurals.queue_items_failed, itemsFailed, itemsFailed)
     }
+
+/** "Could not read notes.txt": the file that a zip was not made for. Null for any other job or failure. */
+internal fun JobState.unreadText(context: Context): String? {
+    val unread = currentItem?.name.takeIf { kind == JobKind.Compress && status == JobStatus.Failed }
+    return unread?.let { context.getString(R.string.queue_error_unread, it.isolated()) }
+}
 
 internal fun JobState.keptText(context: Context): String =
     context.resources.getQuantityString(R.plurals.queue_originals_kept, originalsKept, originalsKept)
@@ -90,12 +100,13 @@ internal fun ObservedJob.details(context: Context): String {
 
 /**
  * "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. An archive is
- * extracted beside itself, and received files come from no folder, so there is nothing to say.
+ * extracted beside itself, a zip is made beside its files, and received files come from no folder, so there is nothing
+ * to say.
  */
 private fun JobState.fromTo(context: Context): String? {
     val from = roots.firstOrNull()?.parent()?.name
     val to = destination?.name
-    val isTold = kind != JobKind.Restore && kind != JobKind.Extract && kind != JobKind.Receive
+    val isTold = kind == JobKind.Copy || kind == JobKind.Move
     if (from == null || to == null || !isTold) return null
     return context.getString(R.string.queue_from_to, from.isolated(), to.isolated())
 }

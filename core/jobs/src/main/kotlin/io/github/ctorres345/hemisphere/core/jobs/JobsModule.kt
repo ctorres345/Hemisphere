@@ -15,6 +15,7 @@ import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.jobs.compress.CompressJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.extract.ExtractJobRunner
@@ -109,6 +110,11 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.Extract)
     internal abstract fun extract(runner: ExtractJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Compress)
+    internal abstract fun compress(runner: CompressJobRunner): JobRunner
 
     @Binds
     @IntoMap

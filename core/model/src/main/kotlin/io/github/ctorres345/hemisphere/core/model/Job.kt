@@ -27,6 +27,9 @@ enum class JobKind(
     /** Writes what an archive, its one root, holds into a new folder of the destination: [JobRequest.newName]. */
     Extract(isShort = false),
 
+    /** Packs its roots into one new zip in the destination, called [JobRequest.newName]. */
+    Compress(isShort = false),
+
     /**
      * Writes files that another app sent into the destination. A root has the name that a file gets, in a folder that
      * does not exist; [JobRequest.options] says where to read it.
@@ -51,7 +54,7 @@ enum class JobKind(
         get() = this == Move || this == Trash || this == Rename || this == CreateFolder || this == CreateFile
 
     /** Whether it only adds files to its destination, so that what it replaced is all there is to undo. */
-    val writesCopies: Boolean get() = this == Copy || this == Extract || this == Receive
+    val writesCopies: Boolean get() = this == Copy || this == Extract || this == Compress || this == Receive
 
     /** Whether everything it does is a delete that nothing can undo. */
     val isPermanentDelete: Boolean get() = this == Delete || this == DeleteFromTrash
@@ -96,7 +99,7 @@ data class JobProgress(
  * What a job asks for. [roots] are the entries the job reads or changes; [destination] is the
  * folder it writes into, if any. [options] is the job's own saved text (for a reverse job, what it
  * undoes). [newName] is a rename's new name, which the queue claims next to each root, or the
- * folder an [JobKind.Extract] makes in its destination.
+ * folder an [JobKind.Extract] or the zip a [JobKind.Compress] makes in its destination.
  */
 data class JobRequest(
     val kind: JobKind,
@@ -111,7 +114,11 @@ data class JobRequest(
 
     /** The names of the entries the job makes right in its [destination]. */
     val createdNames: List<String>
-        get() = if (kind == JobKind.Extract) listOfNotNull(newName) else roots.mapNotNull { it.name }
+        get() =
+            when (kind) {
+                JobKind.Extract, JobKind.Compress -> listOfNotNull(newName)
+                else -> roots.mapNotNull { it.name }
+            }
 }
 
 /**
@@ -122,7 +129,8 @@ data class JobRequest(
  * are empty for a saved job whose request cannot be read. [conflict] is what a `WaitingForConflict` job
  * asks. A job paused before the answer keeps it, and asks again once it runs. [needsVolumeConfirmation] is set on a
  * paused job when the user has to say that the card now mounted is the one the job was using, before it can resume.
- * [failureSeen] is set once the user was shown that a job [hasFailures].
+ * [failureSeen] is set once the user was shown that a job [hasFailures]. [currentItem] is the entry it works on; of a
+ * failed [JobKind.Compress] it is the one that could not be read, or null when something else went wrong.
  */
 data class JobState(
     val id: JobId,

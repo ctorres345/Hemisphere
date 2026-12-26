@@ -134,6 +134,14 @@
     <!-- %1$s is the archive's name, as "games.zip". -->
     <string name="queue_extract">Extracting %1$s</string>
     <string name="queue_extract_done">Extracted %1$s</string>
+    <plurals name="queue_compress">
+        <item quantity="one">Compressing %1$d item</item>
+        <item quantity="other">Compressing %1$d items</item>
+    </plurals>
+    <plurals name="queue_compress_done">
+        <item quantity="one">Compressed %1$d item</item>
+        <item quantity="other">Compressed %1$d items</item>
+    </plurals>
     <string name="queue_rename">Renaming %1$s</string>
     <string name="queue_rename_done">Renamed %1$s</string>
     <string name="queue_create">Creating folder %1$s</string>
@@ -183,6 +191,8 @@
     <!-- The archive may be on a card: a copy of it has to go to internal storage first. -->
     <string name="queue_error_internal_storage_full">Internal storage is too full to unpack this archive.</string>
     <string name="queue_error_unsupported">This archive can\'t be opened here.</string>
+    <!-- %1$s is a file or folder that should go into a new zip, which was not made for that reason. -->
+    <string name="queue_error_unread">Could not read %1$s. The zip was not made.</string>
     <string name="queue_error_not_lent">The other app no longer lets Hemisphere read this. Share it again.</string>
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
@@ -214,6 +224,8 @@
     <string name="conflict_rename_in">Renaming in %1$s</string>
     <string name="conflict_extract">Extracting</string>
     <string name="conflict_extract_to">Extracting to %1$s</string>
+    <string name="conflict_compress">Compressing</string>
+    <string name="conflict_compress_to">Compressing to %1$s</string>
     <string name="conflict_receive">Saving</string>
     <string name="conflict_receive_to">Saving to %1$s</string>
     <!-- The two cards: what is there now, and what comes in. -->

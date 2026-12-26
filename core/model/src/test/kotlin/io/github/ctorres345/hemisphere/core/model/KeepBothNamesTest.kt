@@ -17,6 +17,13 @@ class KeepBothNamesTest {
     }
 
     @Test
+    fun `a free name gets no number`() {
+        assertEquals("a.txt", KeepBothNames.free("a.txt", Entry.Kind.File, VolumeLimits.NONE) { it == "b.txt" })
+        assertEquals("a (2).txt", KeepBothNames.free("a.txt", Entry.Kind.File, VolumeLimits.NONE) { it == "a.txt" })
+        assertEquals("a?.txt", KeepBothNames.free("a?.txt", Entry.Kind.File, VolumeLimits.FAT32) { it == "a?.txt" })
+    }
+
+    @Test
     fun `the first free number wins`() {
         assertEquals("a (4).txt", next("a.txt", taken = setOf("a (2).txt", "a (3).txt")))
         assertEquals("a (2) (2).txt", next("a (2).txt"))
