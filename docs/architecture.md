@@ -239,7 +239,7 @@ interface ScratchSpace {
 - **Sharing files with other apps**: Share uses the same URIs, all of them in the `Intent`'s clip data so that
   each one is granted, for reading only. The files wait in the Browser's state (`sharing`) as a tapped file does.
   Android fails an app whose `Intent` is too big (1 MB for everything in flight), so the Browser measures it first
-  and refuses above half of that.
+  and refuses above a quarter of that. More than 1,000 files are refused without looking them up.
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
   `VolumeRepository` lists volumes and emits when one is mounted or removed. At start it lists internal
   storage at once and the cards once each has answered the read and write probe, which takes seconds on a
