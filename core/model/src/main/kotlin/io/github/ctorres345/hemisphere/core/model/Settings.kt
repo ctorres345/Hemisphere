@@ -25,6 +25,7 @@ data class Settings(
     val trashRetentionDays: Int = DEFAULT_TRASH_RETENTION_DAYS,
     val layoutPinPortrait: LayoutPin = LayoutPin.Auto,
     val layoutPinLandscape: LayoutPin = LayoutPin.Auto,
+    val showHiddenFiles: Boolean = false,
 ) {
     /** The user's pin for [orientation] on this device class. */
     fun pinFor(orientation: Orientation): LayoutPin =

@@ -44,6 +44,8 @@ class FakeSettingsRepository(
         }
     }
 
+    override suspend fun setShowHiddenFiles(show: Boolean) = write { it.copy(showHiddenFiles = show) }
+
     private fun write(change: (Settings) -> Settings) {
         if (failWrites) throw IOException("No space left on device")
         state.update(change)

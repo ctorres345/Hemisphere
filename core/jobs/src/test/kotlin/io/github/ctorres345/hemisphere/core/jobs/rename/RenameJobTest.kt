@@ -15,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.decodeFsPath
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -157,15 +158,40 @@ class RenameJobTest {
             val id = kit.queue.enqueue(newFolder(kit.root.child("Saves"))).id()
 
             assertEquals(JobStatus.Failed, kit.awaitEnd(id))
-            assertEquals(
-                FsError.AlreadyExists.toString(),
-                kit.queue
-                    .observe()
-                    .value
-                    .first { it.id == id }
-                    .error,
-            )
+            assertEquals(FsError.AlreadyExists.toString(), errorOf(id))
         }
+
+    @Test
+    fun `a new file is empty, and has an Undo step`() =
+        runBlocking<Unit> {
+            val file = kit.root.child("a.txt")
+
+            val id = kit.queue.enqueue(JobRequest(JobKind.CreateFile, listOf(file))).id()
+
+            assertEquals(JobStatus.Done, kit.awaitEnd(id))
+            assertEquals(0, kit.memory.bytesOf(file)?.size)
+            assertEquals(RecordType.UndoStep.name, kit.records(id).single().type)
+        }
+
+    @Test
+    fun `a new file never replaces what is there`() =
+        runBlocking<Unit> {
+            val file = kit.root.child("a.txt")
+            kit.memory.putFile(file, DATA)
+
+            val id = kit.queue.enqueue(JobRequest(JobKind.CreateFile, listOf(file))).id()
+
+            assertEquals(JobStatus.Failed, kit.awaitEnd(id))
+            assertArrayEquals(DATA, kit.memory.bytesOf(file))
+            assertEquals(FsError.AlreadyExists.toString(), errorOf(id))
+        }
+
+    private fun errorOf(id: JobId): String? =
+        kit.queue
+            .observe()
+            .value
+            .first { it.id == id }
+            .error
 
     private fun newFolder(path: FsPath) = JobRequest(JobKind.CreateFolder, listOf(path))
 

@@ -1,8 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
 import android.database.SQLException
-import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderResult
-import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryResult
+import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryResult
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -20,13 +20,13 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The part of `BrowserViewModel` that runs the rename and new folder dialogs. A new or closed dialog
+ * The part of `BrowserViewModel` that runs the rename, new folder and new file dialogs. A new or closed dialog
  * cancels the last one's try, so an old answer never reaches another dialog.
  */
 internal class NameDialogs(
     private val scope: CoroutineScope,
     private val renameEntry: RenameEntryUseCase,
-    private val createFolder: CreateFolderUseCase,
+    private val createEntry: CreateEntryUseCase,
     private val state: () -> BrowserUiState,
     private val emit: (NameResult) -> Unit,
     private val stopReveal: (PaneId, String) -> Unit,
@@ -91,7 +91,9 @@ internal class NameDialogs(
         }
 
     private suspend fun queue(dialog: NameDialog): NameResult {
-        val entry = dialog.entry ?: return createFolder(dialog.folder, dialog.name).toNameResult(dialog.name)
+        val entry =
+            dialog.entry
+                ?: return createEntry(dialog.folder, dialog.name, dialog.creates).toNameResult(dialog.name)
         return renameEntry(dialog.folder.child(entry.name, entry.ref), dialog.name).toNameResult(dialog.name)
     }
 }
@@ -99,7 +101,7 @@ internal class NameDialogs(
 /** How long after its job is queued a row is still shown. After that the job failed or waits for an answer. */
 internal val REVEAL_WITHIN = 5.seconds
 
-/** The dialog [intent] asks for: to rename one row, or for a new folder. Null for a tap from a folder left since. */
+/** The dialog [intent] asks for: to rename one row, or for a new entry. Null for a tap from a folder left since. */
 internal fun TabState.nameDialogFor(
     pane: PaneId,
     intent: PaneIntent,
@@ -110,8 +112,9 @@ internal fun TabState.nameDialogFor(
             target?.entries?.singleOrNull()?.let { NameDialog(pane, folder, it) }
         }
 
-        is PaneIntent.NewFolder -> {
-            NameDialog(pane, folder, entry = null, name = intent.suggestion).takeIf { intent.from == folder }
+        is PaneIntent.NewEntry -> {
+            NameDialog(pane, folder, entry = null, name = intent.suggestion, creates = intent.kind)
+                .takeIf { intent.from == folder }
         }
 
         else -> {
@@ -119,11 +122,11 @@ internal fun TabState.nameDialogFor(
         }
     }
 
-private fun CreateFolderResult.toNameResult(name: String): NameResult =
+private fun CreateEntryResult.toNameResult(name: String): NameResult =
     when (this) {
-        is CreateFolderResult.Queued -> NameResult.Queued(name)
-        CreateFolderResult.InUse -> NameResult.Refused(NameProblem.InUse)
-        is CreateFolderResult.Failed -> NameResult.Refused(error.asNameProblem())
+        is CreateEntryResult.Queued -> NameResult.Queued(name)
+        CreateEntryResult.InUse -> NameResult.Refused(NameProblem.InUse)
+        is CreateEntryResult.Failed -> NameResult.Refused(error.asNameProblem())
     }
 
 private fun RenameEntryResult.toNameResult(name: String): NameResult =

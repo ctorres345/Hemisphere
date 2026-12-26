@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs.undo
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadGate
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.copy
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.move
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.newFile
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.newFolder
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.rename
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoTestKit.Companion.trash
@@ -381,5 +382,74 @@ class UndoTest {
     private companion object {
         /** Enough for the undo to ask for the cancel while the read is held. */
         const val STOP_ASKED_MS = 300L
+    }
+
+    @Test
+    fun `undo of a new file removes it, also where entries are found by id`() =
+        runBlocking {
+            for (byId in listOf(false, true)) {
+                kit = UndoTestKit(idAddressed = byId)
+                seed()
+                assertUndoRestores(newFile(games.child("notes.txt")))
+            }
+        }
+
+    @Test
+    fun `undo of a new file that was written to keeps the file and says so`() =
+        runBlocking<Unit> {
+            seed()
+            val file = games.child("notes.txt")
+            val job = kit.run(newFile(file))
+            kit.file(file, "mine")
+            val written = kit.tree()
+
+            val undone = kit.undo(job)
+
+            assertEquals(JobStatus.Failed to UndoProblem.FILE_NOT_EMPTY, undone.status to undone.error)
+            assertEquals(written, kit.tree())
+        }
+
+    @Test
+    fun `undo of a new file that is gone, or a folder now, changes nothing and says so`() =
+        runBlocking<Unit> {
+            for (isFolder in listOf(false, true)) {
+                seed()
+                val file = games.child("notes.txt")
+                val job = kit.run(newFile(file))
+                kit.memory.delete(file)
+                if (isFolder) kit.memory.addFolder(file)
+                val before = kit.tree()
+
+                val undone = kit.undo(job)
+
+                assertEquals(JobStatus.Failed to UndoProblem.CHANGED, undone.status to undone.error)
+                assertEquals(before, kit.tree())
+            }
+        }
+
+    @Test
+    fun `a folder is copied, moved and sent to Trash with its hidden files`() =
+        runBlocking<Unit> {
+            kit.file(roms.child(".cover").child("a.png"), "picture")
+            kit.file(roms.child(".nomedia"), "")
+            kit.memory.addFolder(games)
+            val hidden = listOf(".cover", ".cover/a.png", ".nomedia")
+
+            kit.run(copy(games, roms))
+            assertEquals(hidden, kit.inside(games.child("ROMs")))
+            kit.run(move(kit.internal, roms))
+            assertEquals(hidden, kit.inside(kit.internal.child("ROMs")))
+            assertEquals(emptyList<String>(), kit.inside(roms))
+
+            val trashed = kit.run(trash(kit.internal.child("ROMs")))
+            assertEquals(emptyList<String>(), kit.inside(kit.internal.child("ROMs")))
+            kit.undo(trashed)
+            assertEquals(hidden, kit.inside(kit.internal.child("ROMs")))
+        }
+
+    /** What [folder] holds at any depth, by path from it. */
+    private suspend fun UndoTestKit.inside(folder: FsPath): List<String> {
+        val start = "$folder".dropLast(1) + "/"
+        return tree().keys.filter { it.startsWith(start) }.map { it.removePrefix(start).dropLast(1) }
     }
 }

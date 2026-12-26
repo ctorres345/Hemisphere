@@ -18,6 +18,7 @@ import io.github.ctorres345.hemisphere.core.model.ProviderRef
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +67,7 @@ private class SignalledProvider(
 @OptIn(ExperimentalCoroutinesApi::class) // advanceTimeBy, advanceUntilIdle, runCurrent
 class ObserveFolderRefreshTest {
     private val dispatcher = StandardTestDispatcher()
+    private val settings = FakeSettingsRepository()
     private val home = FsPath.root(FakeVolumeRepository.TEST_VOLUME)
     private val elsewhere = home.child("Elsewhere")
     private val jobs = FakeJobQueue()
@@ -84,7 +86,13 @@ class ObserveFolderRefreshTest {
     /** Collects [home] and reads it once; the caller cancels the returned job. */
     private fun TestScope.collect(provider: SignalledProvider): Job {
         val useCase =
-            ObserveFolderUseCase(FakeVolumeRepository(provider, home), FakeFolderViewRepository(), jobs, dispatcher)
+            ObserveFolderUseCase(
+                FakeVolumeRepository(provider, home),
+                FakeFolderViewRepository(),
+                jobs,
+                settings,
+                dispatcher,
+            )
         val job = launch { useCase(home, resumed).collect { seen += it } }
         advanceUntilIdle()
         assertEquals(1, provider.memory.listCalls)

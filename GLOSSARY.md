@@ -34,6 +34,10 @@ _Avoid_: drive, disk, storage, mount
 A file or folder inside a volume.
 _Avoid_: item (outside jobs), node, document
 
+**Hidden file**:
+An entry whose name starts with a dot. Shown only while "Show hidden files" is on.
+_Avoid_: dot file, invisible file
+
 ## Jobs
 
 **Job**:

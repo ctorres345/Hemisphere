@@ -11,7 +11,7 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
 import io.github.ctorres345.hemisphere.core.jobs.copy.TestProvider
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
-import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.rename.CreateEntryJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.RestoreJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashJobRunner
@@ -69,9 +69,11 @@ internal class UndoTestKit(
                 JobKind.Move to MoveJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Rename to RenameJobRunner(volumes, jobs.locks, jobs.database),
-                JobKind.CreateFolder to CreateFolderJobRunner(volumes),
+                JobKind.CreateFolder to CreateEntryJobRunner(volumes),
+                JobKind.CreateFile to CreateEntryJobRunner(volumes),
                 JobKind.Restore to RestoreJobRunner(volumes, jobs.locks, support, oldFiles, jobs.database),
                 JobKind.Undo to UndoJobRunner(volumes, trash, oldFiles, jobs.database, Dispatchers.IO, sizes),
+                JobKind.UndoNewFile to UndoNewFileJobRunner(volumes),
                 JobKind.UndoNewFolder to UndoNewFolderJobRunner(volumes, trash),
             ),
             volumes = volumes,
@@ -185,5 +187,7 @@ internal class UndoTestKit(
         ) = JobRequest(JobKind.Rename, listOf(entry), newName = newName)
 
         fun newFolder(folder: FsPath) = JobRequest(JobKind.CreateFolder, listOf(folder))
+
+        fun newFile(file: FsPath) = JobRequest(JobKind.CreateFile, listOf(file))
     }
 }

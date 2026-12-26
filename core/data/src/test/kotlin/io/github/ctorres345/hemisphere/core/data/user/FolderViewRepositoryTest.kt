@@ -57,6 +57,25 @@ class FolderViewRepositoryTest {
         }
 
     @Test
+    fun `every field of a sort is kept after a restart`() =
+        runBlocking {
+            val app = RuntimeEnvironment.getApplication()
+
+            fun open() = Room.databaseBuilder(app, UserDatabase::class.java, "restart.db").build()
+            FolderSort.Field.entries.forEach { field ->
+                val sort = FolderSort(field, descending = true)
+                open().run {
+                    RoomFolderViewRepository(folderViews()).setSort(music, sort)
+                    close()
+                }
+                open().run {
+                    assertEquals(sort, RoomFolderViewRepository(folderViews()).observe(music).first())
+                    close()
+                }
+            }
+        }
+
+    @Test
     fun `a refreshed ref on the same path still finds the sort, and both refs keep seeing it`() =
         runBlocking {
             val before = card.child("Photos", ProviderRef("doc-1"))

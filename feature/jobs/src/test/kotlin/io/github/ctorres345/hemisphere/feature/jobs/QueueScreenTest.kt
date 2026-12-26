@@ -476,6 +476,8 @@ class QueueScreenTest {
         assertEquals("Restored 1 item", title(JobKind.Restore, JobStatus.Done))
         assertEquals("Renaming game0.gba", title(JobKind.Rename))
         assertEquals("Created folder game0.gba", title(JobKind.CreateFolder, JobStatus.Done))
+        assertEquals("Created file game0.gba", title(JobKind.CreateFile, JobStatus.Done))
+        assertEquals("Undid the last change", title(JobKind.UndoNewFile, JobStatus.Done))
         assertEquals("Undoing the last change", title(JobKind.Undo))
         assertEquals("Undid the last change", title(JobKind.UndoNewFolder, JobStatus.Done))
         val toRoot = JobSamples.job(1, JobKind.Move, JobStatus.Done).copy(destination = FsPath.root(VolumeId("sd")))

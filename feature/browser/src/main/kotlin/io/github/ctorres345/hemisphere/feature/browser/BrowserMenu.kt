@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +48,40 @@ internal fun BrowserMenu(
 /** Whether [folder]'s menu is open. Another folder starts with it closed, as when a pulled card moves the pane home. */
 @Composable
 internal fun rememberMenuOpen(folder: FsPath): MutableState<Boolean> = remember(folder) { mutableStateOf(false) }
+
+/** One item of a [BrowserMenu] with a check at its end while [checked]. It is off until that is known: not null. */
+@Composable
+internal fun CheckMenuItem(
+    @StringRes label: Int,
+    checked: Boolean?,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    onClick: () -> Unit,
+) {
+    val colors = HemisphereTheme.colors
+    DropdownMenuItem(
+        text = { Text(stringResource(label), style = HemisphereTheme.typography.body) },
+        leadingIcon = icon?.let { { Icon(painter = painterResource(it), contentDescription = null) } },
+        trailingIcon = {
+            if (checked == true) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(HemisphereSizes.buttonIcon),
+                )
+            }
+        },
+        onClick = onClick,
+        enabled = checked != null,
+        colors =
+            MenuDefaults.itemColors(
+                textColor = colors.textPrimary,
+                leadingIconColor = colors.textSecondary,
+                trailingIconColor = colors.accent.text,
+            ),
+        modifier = modifier.focusRing(fill = true),
+    )
+}
 
 /** One item of a [BrowserMenu]. */
 @Composable

@@ -7,9 +7,11 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -40,7 +42,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Goldens of the name dialogs on a phone and on a handheld: a rename to a name already used, a new folder
- * with touch and with a gamepad (after one press Down), and the More menu that opens it. They are windows of
+ * and a new file with touch and with a gamepad (after one press Down), and the More menu that opens them, with
+ * hidden files shown in the one for a gamepad. They are windows of
  * their own, so the whole screen is captured. Linux renders only, recorded by CI; see
  * `BrowserScreenshotTest` for how to re-record.
  */
@@ -87,6 +90,23 @@ class RenameScreenshotTest(
     @Config(qualifiers = HANDHELD)
     fun menuHandheld() = capture("NewFolder_menu_handheld", PaneLayout.Dual, OPEN_MENU)
 
+    @Test
+    @Config(qualifiers = PHONE)
+    fun menuPhoneGamepad() = capture("NewFolder_menu_phone_gamepad", PaneLayout.Single, OPEN_MENU, InputMode.Gamepad)
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun menuHandheldGamepad() =
+        capture("NewFolder_menu_handheld_gamepad", PaneLayout.Dual, OPEN_MENU, InputMode.Gamepad)
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun newFilePhone() = capture("NewFile_phone", PaneLayout.Single, NEW_FILE)
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun newFileHandheldGamepad() = capture("NewFile_handheld_gamepad", PaneLayout.Dual, NEW_FILE, InputMode.Gamepad)
+
     @OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class)
     private fun capture(
         name: String,
@@ -94,12 +114,15 @@ class RenameScreenshotTest(
         dialog: NameDialog?,
         mode: InputMode = InputMode.Touch,
     ) {
+        val gamepad = mode == InputMode.Gamepad
+        // On a gamepad the menu is captured with the focus on "Show hidden files", which is on.
+        val tab = ROMS.copy(listing = ROMS.listing.copy(showsHidden = gamepad))
         // For every window: in touch mode the dialog's buttons take no focus.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
         val uiState =
             BrowserUiState(
                 shell = ShellState(activePane = PaneId.Left, layout = layout),
-                panes = PaneId.entries.associateWith { PaneState(listOf(ROMS)) },
+                panes = PaneId.entries.associateWith { PaneState(listOf(tab)) },
                 naming = dialog,
             )
         compose.setContent {
@@ -110,7 +133,9 @@ class RenameScreenshotTest(
         compose.waitForIdle()
         if (dialog == OPEN_MENU) {
             compose.onAllNodesWithContentDescription("More actions").onFirst().performClick()
-        } else if (mode == InputMode.Gamepad) {
+            compose.waitForIdle()
+            if (gamepad) compose.onNodeWithText("Show hidden files").requestFocus()
+        } else if (gamepad) {
             compose.onNode(hasSetTextAction()).performKeyInput { pressKey(Key.DirectionDown) }
         }
         compose.waitForIdle()
@@ -157,5 +182,7 @@ class RenameScreenshotTest(
         private val TAKEN =
             NameDialog(PaneId.Left, ROMS.folder, GBA, name = "Legend of the Twin Hemispheres (USA).zip")
         private val NEW_FOLDER = NameDialog(PaneId.Left, ROMS.folder, entry = null, name = "New folder")
+        private val NEW_FILE =
+            NameDialog(PaneId.Left, ROMS.folder, entry = null, name = "New file.txt", creates = Entry.Kind.File)
     }
 }

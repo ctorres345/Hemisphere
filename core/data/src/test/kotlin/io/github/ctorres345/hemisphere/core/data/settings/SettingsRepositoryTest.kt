@@ -13,10 +13,13 @@ import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -82,6 +85,8 @@ class SettingsRepositoryTest {
             assertEquals(Accent.Violet, r.settings.first().accent)
             r.setFaceButtons(FaceButtons.Xbox)
             assertEquals(FaceButtons.Xbox, r.settings.first().faceButtons)
+            r.setShowHiddenFiles(true)
+            assertEquals(true, r.settings.first().showHiddenFiles)
             r.setTrashRetentionDays(7)
             assertEquals(7, r.settings.first().trashRetentionDays)
             r.setTrashRetentionDays(0)
@@ -153,4 +158,21 @@ class SettingsRepositoryTest {
             keys,
         )
     }
+
+    @Test
+    fun `hidden files stay shown after a restart`() =
+        runBlocking<Unit> {
+            val file = folder.root.resolve("restart.preferences_pb")
+
+            suspend fun run(block: suspend (SettingsRepository) -> Unit) {
+                val life = CoroutineScope(Dispatchers.IO + Job())
+                val store = PreferenceDataStoreFactory.create(scope = life, produceFile = { file })
+                block(DataStoreSettingsRepository(store, DeviceClass.Phone))
+                life.coroutineContext.job.cancelAndJoin()
+            }
+
+            run { it.setShowHiddenFiles(true) }
+
+            run { assertEquals(true, it.settings.first().showHiddenFiles) }
+        }
 }

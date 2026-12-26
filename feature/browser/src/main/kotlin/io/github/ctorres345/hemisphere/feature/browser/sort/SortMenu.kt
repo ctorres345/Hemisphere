@@ -2,13 +2,9 @@ package io.github.ctorres345.hemisphere.feature.browser.sort
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -22,6 +18,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
+import io.github.ctorres345.hemisphere.feature.browser.CheckMenuItem
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -94,25 +91,7 @@ private fun SortChoice(
     chosen: Boolean,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label), style = HemisphereTheme.typography.body) },
-        trailingIcon = {
-            if (chosen) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    modifier = Modifier.size(HemisphereSizes.buttonIcon),
-                )
-            }
-        },
-        onClick = onClick,
-        colors =
-            MenuDefaults.itemColors(
-                textColor = HemisphereTheme.colors.textPrimary,
-                trailingIconColor = HemisphereTheme.colors.accent.text,
-            ),
-        modifier = Modifier.focusRing(fill = true).semantics { selected = chosen },
-    )
+    CheckMenuItem(label, chosen, Modifier.semantics { selected = chosen }, onClick = onClick)
 }
 
 @StringRes
@@ -121,4 +100,5 @@ private fun FolderSort.Field.label(): Int =
         FolderSort.Field.Name -> R.string.sort_name
         FolderSort.Field.Size -> R.string.sort_size
         FolderSort.Field.Date -> R.string.sort_date
+        FolderSort.Field.Type -> R.string.sort_type
     }

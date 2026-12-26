@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import io.github.ctorres345.hemisphere.core.model.isHiddenName
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -37,8 +38,12 @@ private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserU
 
 private fun BrowserUiState.withQueued(dialog: NameDialog): BrowserUiState {
     val pane = panes.getValue(dialog.pane)
-    return copy(naming = null, panes = panes + (dialog.pane to pane.withTab(pane.tab.revealing(dialog))))
+    // Its row will not show, so the list waits for nothing and the user is told why.
+    val hides = pane.tab.listing.showsHidden == false && isHiddenName(dialog.name)
+    val tab = pane.tab.withoutRenamed(dialog).copy(reveal = dialog.name.takeUnless { hides })
+    val next = copy(naming = null, panes = panes + (dialog.pane to pane.withTab(tab)))
+    return if (hides) next.withMessage(BrowserMessage.Kind.NameIsHidden) else next
 }
 
-private fun TabState.revealing(dialog: NameDialog): TabState =
-    (dialog.entry?.let { withoutSelected(listOf(it)) } ?: this).copy(reveal = dialog.name)
+private fun TabState.withoutRenamed(dialog: NameDialog): TabState =
+    dialog.entry?.let { withoutSelected(listOf(it)) } ?: this
