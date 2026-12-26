@@ -70,7 +70,7 @@ anything a linter can check is left to the linter and listed only once here.
 
 | Rule | From | Checked by |
 | --- | --- | --- |
-| Copy, move, delete, rename and new folder always go through a use case that enqueues a job on `JobQueue`, never a direct provider call. | arch §4 | Review, Konsist test |
+| Copy, move, delete, rename, new folder and new file always go through a use case that enqueues a job on `JobQueue`, never a direct provider call. | arch §4 | Review, Konsist test |
 | A rename's conflict check skips the entry being renamed; a case-only rename goes through a `.hemisphere-rename-*` temp name that cleanup never deletes, and an orphaned one is renamed back to a visible name. | arch §4 | `core:jobs` tests on a case-insensitive `InMemoryProvider` |
 | `JobQueue.enqueue` refuses a job whose paths overlap an unfinished job's (same path, ancestor or descendant). | arch §4 | `core:jobs` tests |
 | Code that must seek while writing uses `ScratchSpace`, never `File` or `createTempFile`. | arch §3 | Detekt `ForbiddenMethodCall` on the `createTempFile` variants and `ForbiddenImport` on `java.io.File`, both excluding `core:fs`; review |

@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
+import io.github.ctorres345.hemisphere.core.data.settings.SettingsRepository
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.map
@@ -46,12 +48,15 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Streams a folder as [Listing]s (architecture §3): every entry read so far, in the folder's saved
  * sort (folders first), with that sort and `complete = false` until the last batch. The app's own
- * entries (Trash, temp files) are hidden. An error part-way keeps what was read and ends that reading.
+ * entries (Trash, temp files) are never listed, and hidden files only when the user shows them. An error
+ * part-way keeps what was read and ends that reading.
  *
- * When the folder's sort changes, the last listing is sent again in the new order. The folder is read
- * again when the provider signals a change (only a provider with `watch`), or on each [resumed] signal
- * when the provider cannot watch: [REFRESH_DEBOUNCE] after the last of a run of changes, and at least
- * every [REFRESH_MAX_WAIT] while the run goes on. When a job that touched the folder finishes, it is
+ * When the folder's sort changes, or hidden files are shown or not from now on, the last listing is sent
+ * again that way.
+ *
+ * The folder is read again when the provider signals a change (only a provider with `watch`), or on each
+ * [resumed] signal when the provider cannot watch: [REFRESH_DEBOUNCE] after the last of a run of changes, and
+ * at least every [REFRESH_MAX_WAIT] while the run goes on. When a job that touched the folder finishes, it is
  * read again at once, after a reading that is already running; a cancelled job counts as a change, as
  * its clean-up comes after its status. A re-read is sent once, complete, so rows the screen keys by
  * `EntryKey` stay put. The flow never ends; cancelling its collector stops the watch.
@@ -65,13 +70,22 @@ class ObserveFolderUseCase
         private val volumes: VolumeRepository,
         private val folderViews: FolderViewRepository,
         private val jobs: JobQueue,
+        private val settings: SettingsRepository,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) {
-        /** [resumed] signals that the screen came back; it relists only a folder whose provider cannot watch. */
+        /**
+         * [resumed] signals that the screen came back; it relists only a folder whose provider cannot watch.
+         * [withHidden] lists hidden files whatever the user's setting is.
+         */
         operator fun invoke(
             dir: FsPath,
             resumed: Flow<Unit> = emptyFlow(),
-        ): Flow<Listing> = flow { emitAll(sorted(dir, resumed, SortAsRead())) }.flowOn(defaultDispatcher)
+            withHidden: Boolean = false,
+        ): Flow<Listing> =
+            flow {
+                val showsHidden = if (withHidden) flowOf(true) else settings.observeShowHidden()
+                emitAll(combine(sorted(dir, resumed, SortAsRead()), showsHidden, Listing::showing))
+            }.flowOn(defaultDispatcher)
 
         /** Each listing as read, in the latest saved sort; a new sort re-sorts the last listing. */
         private fun sorted(

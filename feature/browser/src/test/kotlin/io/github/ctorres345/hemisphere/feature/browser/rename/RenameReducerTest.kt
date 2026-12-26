@@ -66,7 +66,10 @@ class RenameReducerTest : BrowserViewModelFixture() {
     private fun BrowserViewModel.row(name: String) = tab.listing.entries.first { it.name == name }
 
     private fun BrowserViewModel.startNewFolder(name: String = "New folder") =
-        send(PaneIntent.NewFolder(from = tab.folder, suggestion = name))
+        send(PaneIntent.NewEntry(Entry.Kind.Folder, from = tab.folder, suggestion = name))
+
+    private fun BrowserViewModel.startNewFile(name: String) =
+        send(PaneIntent.NewEntry(Entry.Kind.File, from = tab.folder, suggestion = name))
 
     private val BrowserViewModel.dialog get() = state.value.naming
 
@@ -447,8 +450,70 @@ class RenameReducerTest : BrowserViewModelFixture() {
             viewModel.open("Music")
 
             viewModel.send(PaneIntent.Act(SelectionAction.Rename, from = home, entry = row))
-            viewModel.send(PaneIntent.NewFolder(from = home, suggestion = "New folder"))
+            viewModel.send(PaneIntent.NewEntry(Entry.Kind.Folder, from = home, suggestion = "New folder"))
 
             assertNull(viewModel.dialog)
+        }
+
+    @Test
+    fun `new file queues an empty file and goes to it`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            viewModel.startNewFile("notes.txt")
+
+            viewModel.name(NameIntent.Confirm)
+
+            assertEquals(listOf(JobRequest(JobKind.CreateFile, listOf(home.child("notes.txt")))), jobs.enqueued)
+            assertEquals("notes.txt", viewModel.tab.reveal)
+        }
+
+    @Test
+    fun `a new file with a name that is taken stays in the dialog, also when a hidden file has it`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"), file(".env"))
+            val viewModel = viewModel()
+            viewModel.startNewFile("a.txt")
+            assertEquals(NameProblem.Taken, viewModel.state.value.nameProblem())
+
+            viewModel.name(NameIntent.Edit(".env"))
+            viewModel.name(NameIntent.Confirm)
+
+            assertEquals(NameProblem.Taken, viewModel.dialog?.refusal)
+            assertEquals(emptyList<JobRequest>(), jobs.enqueued)
+        }
+
+    @Test
+    fun `a name that starts with a dot says the entry is hidden now, and nothing is gone to`() =
+        runTest(main.dispatcher) {
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            for (open in listOf<() -> Unit>({ viewModel.startRename("a.txt") }, { viewModel.startNewFile("b") })) {
+                val earlier = viewModel.state.value.message
+                if (earlier != null) viewModel.onIntent(BrowserIntent.MessageShown(earlier.id))
+                open()
+                viewModel.name(NameIntent.Edit(".b"))
+                viewModel.name(NameIntent.Confirm)
+
+                assertNull(viewModel.dialog)
+                assertNull(viewModel.tab.reveal)
+                val message = viewModel.state.value.message
+                assertEquals(BrowserMessage.Kind.NameIsHidden, message?.kind)
+            }
+        }
+
+    @Test
+    fun `while hidden files show, a name that starts with a dot is gone to like any other`() =
+        runTest(main.dispatcher) {
+            settings.setShowHiddenFiles(true)
+            provider.addFolder(home, file("a.txt"))
+            val viewModel = viewModel()
+            viewModel.startRename("a.txt")
+            viewModel.name(NameIntent.Edit(".b"))
+
+            viewModel.name(NameIntent.Confirm)
+
+            assertEquals(".b", viewModel.tab.reveal)
+            assertNull(viewModel.state.value.message)
         }
 }

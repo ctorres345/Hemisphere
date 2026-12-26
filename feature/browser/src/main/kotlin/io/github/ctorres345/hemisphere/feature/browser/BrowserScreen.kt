@@ -237,7 +237,15 @@ internal fun TabContent(
         }
 
         listing.entries.isEmpty() -> {
-            CenteredText(stringResource(R.string.browser_empty_folder), modifier)
+            if (listing.hiddenLeftOut > 0) {
+                CenteredText(
+                    text = stringResource(R.string.browser_only_hidden),
+                    modifier = modifier,
+                    body = stringResource(R.string.browser_only_hidden_hint),
+                )
+            } else {
+                CenteredText(stringResource(R.string.browser_empty_folder), modifier)
+            }
         }
 
         else -> {

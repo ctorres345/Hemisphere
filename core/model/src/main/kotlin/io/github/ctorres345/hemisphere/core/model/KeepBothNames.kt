@@ -29,8 +29,7 @@ object KeepBothNames {
         n: Int,
         limits: VolumeLimits,
     ): String? {
-        val dot = if (kind == Entry.Kind.Folder) -1 else name.lastIndexOf('.')
-        val stem = if (dot > 0) name.take(dot) else name
+        val stem = name.take(stemLength(name, kind))
         val number = " ($n)"
         val next = shortened(stem, number + name.drop(stem.length), limits) ?: shortened(name, number, limits)
         return next?.takeIf { limits.check(it) == null }

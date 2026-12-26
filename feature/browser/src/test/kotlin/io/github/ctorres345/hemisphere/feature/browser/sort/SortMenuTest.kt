@@ -78,7 +78,9 @@ class SortMenuTest {
         openMenu()
 
         listOf("Size", "Descending").forEach { compose.onNodeWithText(it).assertIsSelected() }
-        listOf("Name", "Date modified", "Ascending").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
+        for (other in listOf("Name", "Date modified", "Type", "Ascending")) {
+            compose.onNodeWithText(other).assertIsNotSelected()
+        }
     }
 
     @Test

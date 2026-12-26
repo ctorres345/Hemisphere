@@ -28,16 +28,21 @@ enum class JobKind(
     Extract(isShort = false),
     Rename(isShort = true),
     CreateFolder(isShort = true),
+    CreateFile(isShort = true),
 
     /** Reverses a delete, a move, or what a copy replaced. A rename is reversed by a [Rename]. */
     Undo(isShort = false),
 
     /** Reverses a [CreateFolder]. */
     UndoNewFolder(isShort = true),
+
+    /** Reverses a [CreateFile]. */
+    UndoNewFile(isShort = true),
     ;
 
     /** Whether a job of this kind can be undone while it still runs. Of a copy only what it replaced comes back. */
-    val isUndoable: Boolean get() = this == Move || this == Trash || this == Rename || this == CreateFolder
+    val isUndoable: Boolean
+        get() = this == Move || this == Trash || this == Rename || this == CreateFolder || this == CreateFile
 
     /** Whether it only adds files to its destination, so that what it replaced is all there is to undo. */
     val writesCopies: Boolean get() = this == Copy || this == Extract

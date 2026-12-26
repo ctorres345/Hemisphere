@@ -16,11 +16,11 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | --- | --- |
 | Browse internal storage, SD card and USB OTG | Tabs (one location per pane in the MVP) |
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
-| List view, sort by name, size, date | Search |
+| List view, sort by name, size, date, type; hidden files on or off | Search |
 | Places drawer (phone) and rail (Dual) | Bookmarks |
 | Breadcrumbs | Rar archives, creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
-| Copy, move, rename, new folder | Properties sheet, permissions, hashes |
+| Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
@@ -356,6 +356,10 @@ interface ScratchSpace {
   `core:jobs` owns the rule that names them (`InternalEntries`). `ObserveFolderUseCase` drops
   them from listings, and the job walker skips them, so a whole-volume copy does not copy the
   Trash.
+- **Hidden files** are the user's entries whose name starts with a dot. `ObserveFolderUseCase` and
+  `ObserveFolderCountsUseCase` leave them out unless the setting shows them, and the listing says how many
+  it left out. Turning it on or off reads no folder again. Jobs never look at the setting: a folder is
+  copied, moved or deleted with all it holds.
 - **Threading**: providers are `suspend` and run their blocking work on an injected
   `IoDispatcher`.
 - **Test double**: `InMemoryProvider` in `core:fs-testing` (re-exported by `core:testing`). Every
@@ -380,7 +384,7 @@ explanation. The rule goes by the volume's kind, not the path text: a folder gra
 
 ## 4. `core:jobs`: the job queue
 
-Copy, move, delete, restore, rename and new folder run in a queue that we own. Long jobs run in
+Copy, move, delete, restore, rename, new folder and new file run in a queue that we own. Long jobs run in
 a foreground service. See ADR [0005](adr/0005-job-queue.md).
 
 ```
@@ -408,7 +412,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **Records** that must outlive the job (failures, skips, what Undo needs) grow by one row per
   file they cover. They are written in the same Room transaction that advances the cursor, so a
   crash never leaves finished files without their records and Undo is never silently partial.
-  Undo covers delete, move, rename and new folder (section 5), and of a copy only what it replaced, so a copy
+  Undo covers delete, move, rename, new folder and new file (section 5), and of a copy only what it replaced, so a copy
   writes records only for failures, skips and each Replace, with an Undo step for the new file (no detail). A `Skip` row has the source that was left out. A `Replace` row has
   the removed target and, as its detail, its Trash id (none: deleted for good). It is written before
   the new file takes the name, so a `Failure` after it means the new file never did.
@@ -439,7 +443,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   (`resume(id, sameVolume = true)`). An unfinished case-only rename never asks.
 - **One long job runs at a time per destination volume**; jobs on different volumes may run in
   parallel (at most 2).
-- **Short jobs**: rename and new folder are jobs too, so they share the queue's records, Undo
+- **Short jobs**: rename, new folder and new file are jobs too, so they share the queue's records, Undo
   and errors. They run at once, in the app process, without starting the service and without
   waiting behind a long job. Two jobs may not overlap: `JobQueue.enqueue` checks this
   atomically, in both directions (a short job against queued and running long jobs, and a long
@@ -479,14 +483,14 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   volume, so the file stays hidden.
   A name taken by another entry shows the conflict sheet with Skip and Keep both, never Replace. The
   job asks without holding the volume's job lock.
-- **New folder**: the job's one root is the new folder, so a copy into its parent never blocks
+- **New folder** and **New file**: the job's one root is the new entry, so a copy into its parent never blocks
   it. A taken name is shown as an error in the name dialog, before the job is
-  queued; `AlreadyExists` from the provider is the backstop. Undo deletes the folder only if it
+  queued; `AlreadyExists` from the provider is the backstop. Undo deletes the entry only if it
   is still empty (section 5).
 - **Names**: the use cases check a new name against the volume's limits and refuse the app's own
   names (`.Trash-hemisphere`, `.hemisphere-part-*`, `.hemisphere-rename-*`) with `InvalidName`;
   the runners check again as a backstop. Each short job writes one Undo step: the renamed entry's
-  new path with its old name, or the new folder.
+  new path with its old name, or the new entry.
 - **Fast paths**: a move inside one volume uses `move` when the provider has the `move`
   capability. Copy plus delete is used only across volumes or when `move` is missing. A copy
   inside one volume uses `copy` when the provider has `serverCopy` (network shares, v1.x). A folder
@@ -685,7 +689,7 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
 - Volumes without Trash (read-only, providers that cannot move, folders granted by hand, later
   network) delete permanently, with the `danger` dialog and no Undo. The permanent delete refuses the volume
   root and the Trash folder, and is one `provider.delete` per root, which never follows a link.
-- **Undo** for delete, move, rename and new folder, and for what a copy or move replaced, is a reverse job
+- **Undo** for delete, move, rename, new folder and new file, and for what a copy or move replaced, is a reverse job
   queued in `core:jobs`:
   - Right before a job's end (done, failed or cancelled) is saved, the queue writes one `undo` row if it changed
     something, with the reverse job's kind, roots and new name, and copies the records it needs to `undo_steps`.
@@ -694,7 +698,7 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   - `UndoLastUseCase` offers it for 10 minutes. Undo of a job that still runs cancels it first, waits for its
     cancel cleanup, and reverses only what it finished. The row is claimed in the transaction that queues the
     reverse job, so a double tap undoes once; it is deleted when that job ends. A reverse job has no Undo.
-  - A rename is reversed by a rename, a new folder by `UndoNewFolder` (a short job), all else by `Undo`, a
+  - A rename is reversed by a rename, a new folder or file by `UndoNewFolder` or `UndoNewFile` (short jobs), all else by `Undo`, a
     long job that goes through the steps backwards. It puts moved entries back (across volumes as a checked
     copy, then delete), restores trashed ones, sends a copy that replaced a file to Trash and restores that
     file, makes removed source folders again and removes the folders the move made while they are empty (on SAF
@@ -708,6 +712,7 @@ never a cross-volume copy. See ADR [0007](adr/0007-trash-format.md).
   - Paths are looked up by name, not by a saved ref, which would follow an entry moved again.
   - Undo of a new folder removes it with `deleteEmptyFolder`, so a file that just arrived in it is safe: a folder
     with anything in it is kept, and the job says so. SAF has no such call, so there the empty folder goes to Trash.
+  - Undo of a new file reads its size and deletes it only at 0 bytes, else the job says the file is not empty.
 - **Restore** is a job too. Its roots are the items' id folders. It reads the info file again, recreates
   missing parent folders, and moves the entry back in one `move`. If the original path is taken, it shows the
   conflict sheet (Skip, Replace, Keep both); a folder never merges into one that has its name, so that is a
@@ -826,7 +831,7 @@ between ViewModels.
 | --- | --- |
 | `ObserveFolderUseCase` | Streams a folder's entries, sorted and filtered by its saved view settings |
 | `CopyEntriesUseCase`, `MoveEntriesUseCase` | Checks the target and enqueues a job |
-| `RenameEntryUseCase`, `CreateFolderUseCase` | Checks the name and enqueues a short job |
+| `RenameEntryUseCase`, `CreateEntryUseCase` | Checks the name and enqueues a short job |
 | `DeleteEntriesUseCase` | Sends entries to Trash; on a volume without Trash it returns "needs confirmation" so the screen shows the `danger` dialog first. A confirmed call deletes for good on any volume. A volume that is gone or cannot be changed is an error, never "no Trash" |
 | `RestoreFromTrashUseCase` | Enqueues a restore job |
 | `ObserveJobsUseCase`, `ResolveConflictUseCase` | Job progress and conflict answers |
@@ -896,7 +901,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 
 | Data | Store | Why |
 | --- | --- | --- |
-| Settings: theme, accent, Face buttons, density, Trash retention | Preferences DataStore | Small key-value data, observed as `Flow` |
+| Settings: theme, accent, Face buttons, density, Trash retention, hidden files shown | Preferences DataStore | Small key-value data, observed as `Flow` |
 | "Continue without access" chosen | Preferences DataStore, a file of its own (`access`) | Belongs to one install, like the access itself: never backed up, so a reinstall asks again |
 | Layout pin per orientation | Preferences DataStore, key includes a device-class id | One backup restores correctly on a phone and a handheld |
 | Per-folder view and sort | Room, `user.db` | Many rows, queried by path |

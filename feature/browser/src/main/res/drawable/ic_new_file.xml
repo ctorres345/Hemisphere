@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The prototype's "file" with a plus: a 1.75 stroke with round caps and joins, as the prototype's icons. -->
+    <path
+        android:pathData="M6,3h8l4,4v14H6zM14,3v4h4M12,11v5M9.5,13.5h5"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

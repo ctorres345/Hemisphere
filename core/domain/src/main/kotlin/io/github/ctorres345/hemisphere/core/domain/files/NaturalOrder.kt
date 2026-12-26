@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
+import io.github.ctorres345.hemisphere.core.model.stemLength
 
 /**
  * Names the way people expect: runs of ASCII digits compare as numbers (`file2` before `file10`),
@@ -72,9 +73,24 @@ internal object NaturalOrder : Comparator<String> {
 private val byName: Comparator<Entry> = compareBy(NaturalOrder) { it.name }
 
 /**
+ * By extension, whatever its case. Folders, and files without an extension (`.nomedia` too), come first. It makes
+ * no strings, as a sort compares a folder of 50,000 files several hundred thousand times.
+ */
+private val byExtension: Comparator<Entry> =
+    Comparator { a, b ->
+        var i = stemLength(a.name, a.kind)
+        var j = stemLength(b.name, b.kind)
+        var c = 0
+        while (c == 0 && i < a.name.length && j < b.name.length) {
+            c = a.name[i++].lowercaseChar().compareTo(b.name[j++].lowercaseChar())
+        }
+        if (c != 0) c else (a.name.length - i).compareTo(b.name.length - j)
+    }
+
+/**
  * The order [sort] puts entries in: folders first, then [FolderSort.field] in its direction. Entries
- * without a size or date count as smallest: first when ascending, last when descending. Equal sizes or
- * dates fall back to the natural name order, A to Z.
+ * without a size or date count as smallest: first when ascending, last when descending. Equal sizes, dates
+ * or types fall back to the natural name order, A to Z, which no two names share.
  */
 internal fun FolderSort.comparator(): Comparator<Entry> {
     val byField: Comparator<Entry> =
@@ -82,9 +98,9 @@ internal fun FolderSort.comparator(): Comparator<Entry> {
             FolderSort.Field.Name -> byName
             FolderSort.Field.Size -> compareBy(nullsFirst()) { it.size }
             FolderSort.Field.Date -> compareBy(nullsFirst()) { it.modified }
+            FolderSort.Field.Type -> byExtension
         }
     val ordered =
         compareBy<Entry> { it.kind != Entry.Kind.Folder }.then(if (descending) byField.reversed() else byField)
-    // Equal sizes or dates fall back to A-to-Z names; the name order is total, so it needs no fallback.
     return if (field == FolderSort.Field.Name) ordered else ordered.then(byName)
 }

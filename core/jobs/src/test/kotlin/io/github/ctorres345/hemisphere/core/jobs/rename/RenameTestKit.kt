@@ -57,7 +57,11 @@ internal class RenameTestKit(
         jobs.queue(
             runners =
                 JobKind.entries.associateWith { jobs.runner } +
-                    mapOf(JobKind.Rename to renameRunner, JobKind.CreateFolder to CreateFolderJobRunner(volumes)),
+                    mapOf(
+                        JobKind.Rename to renameRunner,
+                        JobKind.CreateFolder to CreateEntryJobRunner(volumes),
+                        JobKind.CreateFile to CreateEntryJobRunner(volumes),
+                    ),
             volumes = volumes,
         )
     }

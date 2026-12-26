@@ -19,7 +19,7 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.extract.ExtractJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
-import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.rename.CreateEntryJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameRecovery
 import io.github.ctorres345.hemisphere.core.jobs.trash.DeleteFromTrashJobRunner
@@ -31,6 +31,7 @@ import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRepository
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashRetention
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashScan
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.undo.UndoNewFileJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.undo.UndoNewFolderJobRunner
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import kotlinx.coroutines.CoroutineDispatcher
@@ -116,7 +117,12 @@ abstract class JobRunnersModule {
     @Binds
     @IntoMap
     @JobKindKey(JobKind.CreateFolder)
-    internal abstract fun createFolder(runner: CreateFolderJobRunner): JobRunner
+    internal abstract fun createFolder(runner: CreateEntryJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.CreateFile)
+    internal abstract fun createFile(runner: CreateEntryJobRunner): JobRunner
 
     @Binds
     @IntoMap
@@ -127,6 +133,11 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.UndoNewFolder)
     internal abstract fun undoNewFolder(runner: UndoNewFolderJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.UndoNewFile)
+    internal abstract fun undoNewFile(runner: UndoNewFileJobRunner): JobRunner
 }
 
 /**

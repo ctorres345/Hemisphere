@@ -35,7 +35,7 @@ internal class ClipboardSender(
         into: FsPath,
     ): ClipboardResult =
         unlessPrivate(clipboard, into) {
-            val listing = observeFolder(clipboard.from).first { it.complete }
+            val listing = observeFolder(clipboard.from, withHidden = true).first { it.complete }
             when (val error = listing.error) {
                 null -> queue(clipboard, clipboard.leftIn(listing.entries), into, pane = null)
                 FsError.NotFound -> ClipboardResult.Refused(clipboard, ClipboardRefusal.Gone)

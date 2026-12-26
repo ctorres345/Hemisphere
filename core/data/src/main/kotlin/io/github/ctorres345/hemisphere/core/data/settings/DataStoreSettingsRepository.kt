@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -62,6 +63,8 @@ internal class DataStoreSettingsRepository(
         pin: LayoutPin,
     ) = write { it[pinKey(orientation)] = pin.name }
 
+    override suspend fun setShowHiddenFiles(show: Boolean) = write { it[SHOW_HIDDEN_FILES] = show }
+
     private suspend fun write(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit { block(it) }
     }
@@ -77,18 +80,15 @@ internal class DataStoreSettingsRepository(
                 (this[TRASH_RETENTION_DAYS] ?: Settings.DEFAULT.trashRetentionDays).coerceAtLeast(1),
             layoutPinPortrait = enumOrDefault(this[pinKey(Orientation.Portrait)], LayoutPin.Auto),
             layoutPinLandscape = enumOrDefault(this[pinKey(Orientation.Landscape)], LayoutPin.Auto),
+            showHiddenFiles = this[SHOW_HIDDEN_FILES] ?: Settings.DEFAULT.showHiddenFiles,
         )
-
-    private inline fun <reified E : Enum<E>> enumOrDefault(
-        stored: String?,
-        default: E,
-    ): E = enumValues<E>().firstOrNull { it.name == stored } ?: default
 
     internal companion object {
         val THEME = stringPreferencesKey("theme")
         val ACCENT = stringPreferencesKey("accent")
         val FACE_BUTTONS = stringPreferencesKey("face_buttons")
         val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
+        val SHOW_HIDDEN_FILES = booleanPreferencesKey("show_hidden_files")
         private const val RETRY_BASE_MS = 500L
         private const val RETRY_MAX_SHIFT = 6L
 
@@ -101,3 +101,8 @@ internal class DataStoreSettingsRepository(
         )
     }
 }
+
+private inline fun <reified E : Enum<E>> enumOrDefault(
+    stored: String?,
+    default: E,
+): E = enumValues<E>().firstOrNull { it.name == stored } ?: default

@@ -72,7 +72,8 @@ private fun JobKind.liveWords(): TitleWords =
         JobKind.Extract -> TitleWords.Named(R.string.queue_extract)
         JobKind.Rename -> TitleWords.Named(R.string.queue_rename)
         JobKind.CreateFolder -> TitleWords.Named(R.string.queue_create)
-        JobKind.Undo, JobKind.UndoNewFolder -> TitleWords.Plain(R.string.queue_undo)
+        JobKind.CreateFile -> TitleWords.Named(R.string.queue_create_file)
+        JobKind.Undo, JobKind.UndoNewFolder, JobKind.UndoNewFile -> TitleWords.Plain(R.string.queue_undo)
     }
 
 private fun JobKind.doneWords(): TitleWords =
@@ -86,5 +87,6 @@ private fun JobKind.doneWords(): TitleWords =
         JobKind.Extract -> TitleWords.Named(R.string.queue_extract_done)
         JobKind.Rename -> TitleWords.Named(R.string.queue_rename_done)
         JobKind.CreateFolder -> TitleWords.Named(R.string.queue_create_done)
-        JobKind.Undo, JobKind.UndoNewFolder -> TitleWords.Plain(R.string.queue_undo_done)
+        JobKind.CreateFile -> TitleWords.Named(R.string.queue_create_file_done)
+        JobKind.Undo, JobKind.UndoNewFolder, JobKind.UndoNewFile -> TitleWords.Plain(R.string.queue_undo_done)
     }

@@ -22,6 +22,7 @@ internal data class UndoProblem(
         const val NOT_IN_TRASH = "A deleted file is not in Trash any more"
         const val COPY_KEPT = "The original was never removed, and its copy could not be sent to Trash"
         const val NOT_EMPTY = "The new folder is not empty, so it was kept"
+        const val FILE_NOT_EMPTY = "The new file is not empty, so it was kept"
         const val FOLDER_KEPT = "The new folder could not be removed here, so it was kept"
     }
 }
