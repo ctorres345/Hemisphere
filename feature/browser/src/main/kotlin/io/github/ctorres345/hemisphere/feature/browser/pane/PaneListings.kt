@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -59,6 +60,20 @@ internal class PaneListings(
      * the screen in the background nothing is read: the next start lists the pane.
      */
     fun list(pane: PaneId) = list(pane, keepRows = false)
+
+    /**
+     * Opens, shows or closes a tab. Only the tab shown is read: the one before is no longer watched, and rows the
+     * new one still has stay on screen until it is read again.
+     */
+    fun changeTabs(
+        pane: PaneId,
+        result: TabResult,
+    ) {
+        val shown = { state().panes[pane]?.run { tab.id } }
+        val before = shown()
+        emit(pane, PaneResult.Tab(result))
+        if (shown() != before) list(pane, keepRows = true)
+    }
 
     /** Stops listing a pane that hides. */
     fun cancel(pane: PaneId) {

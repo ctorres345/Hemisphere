@@ -14,7 +14,7 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 
 | In the MVP | Out (rest of v1) |
 | --- | --- |
-| Browse internal storage, SD card and USB OTG | Tabs (one location per pane in the MVP) |
+| Browse internal storage, SD card and USB OTG, up to 8 tabs per pane | Moving a tab to the other pane |
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | |
@@ -801,7 +801,7 @@ Each ViewModel has four types, in one package, named after it (`Browser*` for
       val shell: ShellState,             // layout mode, active pane, clipboard tray
       val panes: Map<PaneId, PaneState>, // left, right; Single shows only left
   )
-  data class PaneState(val tabs: List<TabState>, val activeTab: Int)
+  data class PaneState(val tabs: List<TabState>, val activeTab: Int) // 1 to 8 tabs
   data class TabState(val backStack: List<FsPath>, val anchors: Map<EntryKey, Anchor>,
                       val listing: Listing, val selection: Set<EntryKey>)
   ```
@@ -813,8 +813,8 @@ Each ViewModel has four types, in one package, named after it (`Browser*` for
   The last input is not ViewModel state: `core:input` provides it through `LocalInputMode`.
 - **Tabs**: each `TabState` holds its back stack, a scroll anchor for each folder on that back
   stack (the focused entry and first visible row; an anchor is dropped when its folder is
-  popped, so anchors never outnumber the capped stack) and its selection. The MVP has one tab per pane; tabs (rest of v1) add
-  more without changing the state's shape. A search belongs to a folder on the back stack (`TabState.searches`), and
+  popped, so anchors never outnumber the capped stack) and its selection. A pane holds up to 8 (`tabs/`), told apart by `TabState.id`. Only the tab shown is
+  read and watched: a hidden one keeps its rows, and is read again, with those on screen, when it shows. A search belongs to a folder on the back stack (`TabState.searches`), and
   `TabState.rows` is what the list shows: the folder's entries or the search's results, each with its own folder.
   Everything that acts on rows takes them from there. A search is not saved, so it is gone after process death.
 - **Large folders**: each tab's listing is an immutable list that only changes when the folder does.
@@ -925,8 +925,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   `core:platform`.
 - Each tab keeps its own back stack of `FsPath` in `TabState`, saved across process death
   (section 6.1). History is capped at 50 folders per tab, so saved state stays small.
-- When a volume goes away, or can no longer be read, its folders leave every pane's history. A pane showing one opens the home
-  folder with a short message; a pane showing another volume keeps its folder, listing and selection.
+- When a volume goes away, or can no longer be read, its folders leave the history of every tab. A tab showing one, on screen or not, opens the home
+  folder, with a short message when it is on screen; a tab showing another volume keeps its folder, listing and selection.
 - Back restores the scroll anchor, so a gamepad user lands on the folder they left, not the
   first row.
 - System back and Ⓑ go in this order: leave selection mode if it is on; close the active pane's search; then, only while

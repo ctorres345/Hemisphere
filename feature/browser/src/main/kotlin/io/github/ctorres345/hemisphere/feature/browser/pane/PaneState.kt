@@ -8,16 +8,23 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.search.SearchState
+import io.github.ctorres345.hemisphere.feature.browser.tabs.MAX_TABS
 
 /** The two panes. Single shows [Left] only; Dual shows both. */
 enum class PaneId { Left, Right }
 
-/** One pane: its tabs and which one is shown. The MVP has one tab per pane (architecture §6.1). */
+/** One pane: its tabs, never none, and which one is shown (architecture §6.1). Changed in `tabs/TabReducer.kt`. */
 data class PaneState(
     val tabs: List<TabState>,
     val activeTab: Int = 0,
 ) {
     val tab: TabState get() = tabs[activeTab]
+
+    /** Whether the tabs are shown in a row: one alone is not, and stays open. */
+    val hasTabRow: Boolean get() = tabs.size > 1
+
+    /** Whether it can open no more tabs. */
+    val isFull: Boolean get() = tabs.size >= MAX_TABS
 
     /** This pane with [tab] in place of the one shown. */
     fun withTab(tab: TabState): PaneState = copy(tabs = tabs.mapIndexed { i, old -> if (i == activeTab) tab else old })
@@ -43,6 +50,8 @@ data class PaneState(
  *
  * [searches] holds the search the user made in a folder of [backStack], by its place there: one that opened a result
  * is still there when the user comes back. The open folder's own is [search], and [rows] are then its results.
+ *
+ * [id] tells the tab from the others of its pane for as long as it is open.
  */
 data class TabState(
     val backStack: List<FsPath>,
@@ -54,6 +63,7 @@ data class TabState(
     val reveal: String? = null,
     val counts: Map<EntryKey, Int> = emptyMap(),
     val searches: Map<Int, SearchState> = emptyMap(),
+    val id: Int = 0,
 ) {
     init {
         require(backStack.isNotEmpty()) { "a tab always has a folder open" }

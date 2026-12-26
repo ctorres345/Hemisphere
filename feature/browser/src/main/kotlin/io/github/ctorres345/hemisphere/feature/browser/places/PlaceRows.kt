@@ -246,7 +246,7 @@ private fun PlaceItem.iconColor(style: PlaceRowStyle) =
     }
 
 @DrawableRes
-private fun Volume.Kind.icon(): Int =
+internal fun Volume.Kind.icon(): Int =
     when (this) {
         Volume.Kind.Internal -> R.drawable.ic_place_internal
         Volume.Kind.SdCard -> R.drawable.ic_place_sd

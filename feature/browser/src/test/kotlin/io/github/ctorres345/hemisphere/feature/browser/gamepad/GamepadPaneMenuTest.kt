@@ -52,13 +52,13 @@ class GamepadPaneMenuTest : GamepadScreenFixture() {
 
         openMenu("More actions")
         item("Show hidden files").assertIsOff()
-        choose("Show hidden files", stepsBelowFirst = 2)
+        choose("Show hidden files", stepsBelowFirst = 3)
         settle()
         row(".env").assertIsDisplayed()
 
         openMenu("More actions")
         item("Show hidden files").assertIsOn()
-        choose("Show hidden files", stepsBelowFirst = 2)
+        choose("Show hidden files", stepsBelowFirst = 3)
         settle()
         compose.onNodeWithText(".env").assertDoesNotExist()
     }

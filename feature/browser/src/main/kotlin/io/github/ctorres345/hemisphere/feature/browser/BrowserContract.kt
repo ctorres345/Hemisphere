@@ -130,6 +130,9 @@ data class BrowserMessage(
         /** The user copied a folder's path. */
         data object PathCopied : Kind
 
+        /** The user asked for one more tab than a pane holds. */
+        data object TooManyTabs : Kind
+
         /** The user gave a name that starts with a dot while hidden files do not show. */
         data object NameIsHidden : Kind
 
