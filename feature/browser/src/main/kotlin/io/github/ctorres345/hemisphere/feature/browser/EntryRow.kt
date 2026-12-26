@@ -27,10 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -60,8 +57,8 @@ import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsMenu
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionMenu
+import io.github.ctorres345.hemisphere.feature.browser.selection.opensMenu
 import io.github.ctorres345.hemisphere.feature.browser.selection.rowActions
-import io.github.ctorres345.hemisphere.feature.browser.selection.secondaryClick
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 
 /**
@@ -140,12 +137,8 @@ private fun EntryRowContent(
                 // After the ring, so the press highlight is rounded as the prototype's .row:active.
                 .clip(HemisphereShapes.row)
                 .then(if (look.selected) Modifier.background(colors.accent.tint) else Modifier)
-                .secondaryClick(onMenu)
-                .onPreviewKeyEvent { event ->
-                    val menuKey = event.key == Key.Menu && event.type == KeyEventType.KeyUp
-                    if (menuKey) onMenu()
-                    menuKey
-                }.combinedClickable(
+                .opensMenu(onMenu)
+                .combinedClickable(
                     onClick = handlers.onClick,
                     onLongClick = handlers.onLongClick,
                     // A locked folder is never selected; a long-press only says why.

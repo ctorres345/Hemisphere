@@ -256,6 +256,7 @@ internal class DeviceVolumeRepository(
                     // Served only while its folder can be read, so the access screen comes back for a gone card.
                     val provider =
                         held.live(id)?.takeIf { name != null }?.let { safProvider(id, it, GRANTED_FOLDER_LIMITS, live) }
+                    val away = held.live(id) != null && (grant.isOnCardOutOf(cards) || (provider == null && settling))
                     Resolved(
                         Volume(
                             id = id,
@@ -264,9 +265,10 @@ internal class DeviceVolumeRepository(
                             limits = GRANTED_FOLDER_LIMITS,
                             capabilities = provider?.capabilities ?: Capabilities.NONE,
                             access = if (provider != null) Volume.Access.Ready else Volume.Access.NeedsGrant,
+                            away = away && provider == null,
                         ).let { if (provider != null) it.copy(pickedFolder = it.root()) else it },
                         provider,
-                        away = held.live(id) != null && (grant.isOnCardOutOf(cards) || (provider == null && settling)),
+                        away = away,
                     )
                 }
             }

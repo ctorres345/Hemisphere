@@ -5,6 +5,7 @@ package io.github.ctorres345.hemisphere.core.model
  * without a UUID: its [id] was picked by capacity alone, so it may be another card (architecture §3).
  * [pickedFolder] is the folder in it, or its root, that the user picked in the system's folder picker: there
  * browsing starts while the app has no storage access. Null when the user picked none.
+ * [away] is true for a folder granted by hand that cannot be read because its card is out, or not known yet.
  */
 data class Volume(
     val id: VolumeId,
@@ -15,6 +16,7 @@ data class Volume(
     val access: Access = Access.Ready,
     val matchedByCapacity: Boolean = false,
     val pickedFolder: FsPath? = null,
+    val away: Boolean = false,
 ) {
     enum class Kind {
         Internal,

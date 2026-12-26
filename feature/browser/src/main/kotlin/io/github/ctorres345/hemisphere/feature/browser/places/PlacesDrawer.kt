@@ -48,8 +48,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.domain.files.Place
-import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /**
@@ -60,8 +58,7 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 @Composable
 internal fun PlacesDrawer(
     ui: PlacesUi,
-    places: List<Place>,
-    current: VolumeId?,
+    shown: PlacesShown,
     onChoice: (PlaceChoice) -> Unit,
 ) {
     val onDismiss = ui::closeDrawer
@@ -89,7 +86,7 @@ internal fun PlacesDrawer(
             enter = slideInHorizontally { it * towardStartEdge },
             exit = slideOutHorizontally { it * towardStartEdge },
         ) {
-            DrawerSheet(ui, places, current, onChoice)
+            DrawerSheet(ui, shown, onChoice)
         }
     }
 }
@@ -97,8 +94,7 @@ internal fun PlacesDrawer(
 @Composable
 private fun DrawerSheet(
     ui: PlacesUi,
-    places: List<Place>,
-    current: VolumeId?,
+    shown: PlacesShown,
     onChoice: (PlaceChoice) -> Unit,
 ) {
     val title = stringResource(R.string.places_title)
@@ -128,7 +124,15 @@ private fun DrawerSheet(
         verticalArrangement = Arrangement.spacedBy(HemisphereSizes.placeGap),
     ) {
         SectionLabel(stringResource(R.string.places_storage))
-        VolumeRows(places, current, style, onChoice)
+        VolumeRows(shown, style, onChoice)
+        if (shown.bookmarks.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.places_bookmarks))
+            BookmarkRows(shown, style, onChoice)
+        }
+        if (shown.common.isNotEmpty()) {
+            SectionLabel(stringResource(R.string.places_folders))
+            CommonFolderRows(shown, style, onChoice)
+        }
         SectionLabel(title)
         TrashRow(style, onChoice)
         SettingsRow(style, onChoice)

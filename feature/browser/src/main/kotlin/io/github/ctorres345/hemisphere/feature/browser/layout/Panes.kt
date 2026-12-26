@@ -45,11 +45,11 @@ import io.github.ctorres345.hemisphere.core.designsystem.SteppedDownText
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
-import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.TabContent
+import io.github.ctorres345.hemisphere.feature.browser.TabLook
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.Breadcrumbs
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.FolderHeader
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.HeaderFocus
@@ -99,10 +99,12 @@ internal fun Panes(
             key(id) {
                 val active = id == state.shell.activePane
                 val tab = state.panes.getValue(id).tab
+                val saved = state.bookmarks.saved
+                val bookmarked = remember(saved, tab.folder) { state.bookmarks.of(tab.folder) != null }
                 Pane(
                     id,
                     tab,
-                    PaneLook(dual, active, selectionRow, state.volumes),
+                    PaneLook(dual, active, selectionRow, TabLook(state.volumes, bookmarked)),
                     onIntent,
                     handles.getValue(id),
                 )
@@ -113,14 +115,14 @@ internal fun Panes(
 
 /**
  * How a pane is drawn: with a header in Dual, and stepped down when it is not the active one. While the
- * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). [volumes] names the
- * first breadcrumb, which has no name when its volume is not mounted, or not known yet.
+ * active pane is selecting, its header holds a [selectionRow] (prototype `.psel`). The volumes of [tab]
+ * name the first breadcrumb, which has no name when its volume is not mounted, or not known yet.
  */
 private data class PaneLook(
     val dual: Boolean,
     val active: Boolean,
     val selectionRow: Boolean,
-    val volumes: List<Volume>,
+    val tab: TabLook,
 )
 
 /** One pane: in Dual its header, then its folder. In Dual a touch or focus in it makes it active. */
@@ -169,7 +171,7 @@ private fun RowScope.Pane(
         PaneTop(tab, look, handle, onPathCopied = { onIntent(BrowserIntent.PathCopied) }, onIntent = onPaneIntent)
         SteppedDownText(enabled = !look.active) {
             Box(Modifier.weight(1f).holdsFocus(handle, tab, look)) {
-                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position, look.volumes)
+                TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position, look.tab)
             }
         }
     }
@@ -238,7 +240,7 @@ private fun SearchRows(
     onIntent: (PaneIntent) -> Unit,
 ) {
     if (look.dual) {
-        val name = look.volumes.nameOf(tab.folder)
+        val name = look.tab.volumes.nameOf(tab.folder)
         PaneSearchBar(SearchFieldState(tab, name, handle, look.active), onIntent)
     }
     // Single's app bar shows the selection in place of the field.
@@ -258,7 +260,7 @@ private fun PathRow(
     val folder = tab.folder
     val position = handle.position
     val accessDenied = tab.listing.error == FsError.AccessDenied
-    val volume = look.volumes.of(folder)
+    val volume = look.tab.volumes.of(folder)
     val crumbs = remember(folder, volume, accessDenied) { crumbsOf(folder, volume, accessDenied) }
     val onOpenCrumb: (FsPath) -> Unit =
         remember(folder, position, onIntent) {

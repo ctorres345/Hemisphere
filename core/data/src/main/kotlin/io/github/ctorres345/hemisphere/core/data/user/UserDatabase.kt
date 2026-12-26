@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.data.user
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -60,12 +61,52 @@ internal interface FolderViewDao {
 }
 
 /**
- * `user.db` (architecture §8): what the user chose, such as per-folder views. It holds folder paths,
+ * One bookmarked folder. [path] is the folder's `FsPath` text without its ref, and [pathKey] the `EntryKey` of that in
+ * its v1 text form, so a folder has one row however its name was typed.
+ */
+@Entity(tableName = "bookmark", indices = [Index(value = ["path_key"], unique = true)])
+internal data class BookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "path_key") val pathKey: String,
+    val path: String,
+    val name: String,
+)
+
+@Dao
+internal interface BookmarkDao {
+    /** In the order they were added. */
+    @Query("SELECT * FROM bookmark ORDER BY id")
+    fun observe(): Flow<List<BookmarkEntity>>
+
+    /** The new row's id, or -1 when the folder has a row already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(row: BookmarkEntity): Long
+
+    @Query("UPDATE bookmark SET name = :name WHERE id = :id")
+    suspend fun rename(
+        id: Long,
+        name: String,
+    )
+
+    @Query("DELETE FROM bookmark WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+/**
+ * `user.db` (architecture §8): what the user chose, such as per-folder views and bookmarks. It holds folder paths,
  * so it is never cloud backed up (ADR 0008). Schemas are exported to `core/data/schemas`.
  */
-@Database(entities = [FolderViewEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [FolderViewEntity::class, BookmarkEntity::class],
+    version = 2,
+    exportSchema = true,
+    // Version 2 adds the bookmarks.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class UserDatabase : RoomDatabase() {
     abstract fun folderViews(): FolderViewDao
+
+    abstract fun bookmarks(): BookmarkDao
 
     companion object {
         const val FILE_NAME = "user.db"

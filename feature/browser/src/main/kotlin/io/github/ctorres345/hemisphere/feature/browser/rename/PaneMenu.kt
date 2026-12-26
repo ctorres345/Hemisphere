@@ -59,6 +59,10 @@ internal fun PaneMenuButton(
             MenuItem(R.string.new_file, R.drawable.ic_new_file) {
                 choose(PaneIntent.NewEntry(Entry.Kind.File, from = tab.folder, suggestion = newFile))
             }
+            // The root of a volume is in Places already.
+            if (tab.folder.name != null) {
+                MenuItem(R.string.bookmark_add, R.drawable.ic_bookmark) { choose(PaneIntent.AddBookmark(tab.folder)) }
+            }
             val showsHidden = tab.listing.showsHidden
             CheckMenuItem(
                 label = R.string.pane_show_hidden,

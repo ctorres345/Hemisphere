@@ -1,7 +1,9 @@
 package io.github.ctorres345.hemisphere.core.fs
 
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
 
 /** A volume the app already has, as a SAF tree, for placing a new grant ([placeGrant]). */
 internal data class KnownRoot(
@@ -98,3 +100,30 @@ internal fun contains(
     val under = outer.storagePath.isEmpty() || inner.storagePath.startsWith("${outer.storagePath}/", ignoreCase = true)
     return sameTree(outer, inner) || (sameVolume && under)
 }
+
+/**
+ * [path] as these volumes have it now, found by its names. A folder granted by hand is a volume of its own only until
+ * the app can read the storage it is on: from then on its files are found there. Unchanged when no readable volume
+ * has it.
+ */
+fun List<Volume>.locate(path: FsPath): FsPath =
+    firstOrNull { it.id == path.volume }?.root()?.descend(path.segments)
+        ?: TreeRef
+            .parse(path.volume.value)
+            ?.let { tree ->
+                firstNotNullOfOrNull { it.pathOf(tree) }
+            }?.descend(path.segments)
+        ?: path
+
+/** Where the folder [tree] grants is on this volume; null when it is not on it, or cannot be read there. */
+private fun Volume.pathOf(tree: TreeRef): FsPath? =
+    storageTree()?.takeIf { access.browsable && contains(it, tree) }?.let { own ->
+        root().descend(
+            tree.storagePath
+                .drop(own.storagePath.length)
+                .split('/')
+                .filter { it.isNotEmpty() },
+        )
+    }
+
+private fun FsPath.descend(names: List<String>): FsPath = names.fold(this) { path, name -> path.child(name) }

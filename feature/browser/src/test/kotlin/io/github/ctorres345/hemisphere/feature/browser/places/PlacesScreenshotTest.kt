@@ -23,6 +23,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,6 +113,42 @@ class PlacesScreenshotTest(
         capture("needs_storage_handheld_gamepad")
     }
 
+    @Test
+    fun bookmarksPhone() {
+        show(PlacesSamples.withFolders(PaneLayout.Single))
+        openDrawerWithoutTouch()
+        capture("bookmarks_phone")
+    }
+
+    @Test
+    fun bookmarksPhoneGamepad() {
+        show(PlacesSamples.withFolders(PaneLayout.Single), InputMode.Gamepad)
+        openDrawerWithoutTouch()
+        compose.onNodeWithContentDescription("Actions for ROMs").requestFocus()
+        capture("bookmarks_phone_gamepad")
+    }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun bookmarksHandheld() {
+        show(PlacesSamples.withFolders(PaneLayout.Dual))
+        capture("bookmarks_handheld")
+    }
+
+    @Test
+    @Config(qualifiers = HANDHELD)
+    fun bookmarksHandheldGamepad() {
+        show(PlacesSamples.withFolders(PaneLayout.Dual), InputMode.Gamepad)
+        compose.onNodeWithContentDescription("ROMs").requestFocus()
+        capture("bookmarks_handheld_gamepad")
+    }
+
+    @Test
+    fun bookmarkGonePhone() {
+        show(PlacesSamples.bookmarkGone(PaneLayout.Single))
+        capture("bookmark_gone_phone")
+    }
+
     private fun openDrawerWithoutTouch() =
         compose.onNodeWithContentDescription("Places").performSemanticsAction(SemanticsActions.OnClick)
 
@@ -120,12 +157,17 @@ class PlacesScreenshotTest(
         mode: InputMode = InputMode.Touch,
         access: Volume.Access = Volume.Access.Ready,
         internalAccess: Volume.Access = Volume.Access.Ready,
+    ) = show(PlacesSamples.state(layout, access, internalAccess), mode)
+
+    private fun show(
+        state: BrowserUiState,
+        mode: InputMode = InputMode.Touch,
     ) = compose.setContent {
         val modes = LocalInputModeManager.current
         LaunchedEffect(modes) { if (mode.showsFocus) modes.requestInputMode(Keyboard) }
         CompositionLocalProvider(LocalInputMode provides mode) {
             HemisphereTheme(style = style) {
-                BrowserScreen(state = PlacesSamples.state(layout, access, internalAccess), onIntent = {})
+                BrowserScreen(state = state, onIntent = {})
             }
         }
     }

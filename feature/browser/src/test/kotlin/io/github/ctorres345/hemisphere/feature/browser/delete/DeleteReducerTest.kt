@@ -68,7 +68,7 @@ class DeleteReducerTest : BrowserViewModelFixture() {
     private fun BrowserViewModel.openCardWithoutTrash(): Volume {
         val card = Volume(VolumeId("card"), "Card", Volume.Kind.SdCard, capabilities = Capabilities(move = false))
         volumes.mount(card, InMemoryProvider().apply { addFolder(card.root(), a) })
-        onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+        onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
         assertEquals(card.root(), tab.folder)
         return card
     }
