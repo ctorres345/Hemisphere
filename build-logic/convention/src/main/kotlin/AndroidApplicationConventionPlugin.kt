@@ -30,7 +30,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             configureKotlin()
             configureQuality()
             configureComposeDependencies()
-            registerNoInternetPermissionCheck()
+            registerManifestPermissionsCheck()
             registerNativeLibrariesCheck()
             configureLicenses()
         }
@@ -50,14 +50,14 @@ private fun Project.registerNativeLibrariesCheck() {
     }
 }
 
-/** ADR 0008: no INTERNET permission in v1, even one a library merges in. Runs from `./gradlew check`. */
-private fun Project.registerNoInternetPermissionCheck() {
+/** ADR 0008 and 0010: only the permissions we chose, also in what a library merges in. Runs from `./gradlew check`. */
+private fun Project.registerManifestPermissionsCheck() {
     extensions.configure<ApplicationAndroidComponentsExtension> {
         onVariants { variant ->
             val name = variant.name.replaceFirstChar { it.uppercase() }
-            val task = tasks.register<NoInternetPermissionTask>("check${name}NoInternetPermission") {
+            val task = tasks.register<ManifestPermissionsTask>("check${name}ManifestPermissions") {
                 mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-                marker.set(layout.buildDirectory.file("reports/manifest/${variant.name}-no-internet.txt"))
+                marker.set(layout.buildDirectory.file("reports/manifest/${variant.name}-permissions.txt"))
             }
             tasks.named("check").configure { dependsOn(task) }
         }

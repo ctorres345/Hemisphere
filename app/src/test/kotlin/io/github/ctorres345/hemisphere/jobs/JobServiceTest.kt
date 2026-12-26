@@ -17,7 +17,10 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.testing.FakeFtpServer
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.ftp.FtpNotifications
+import io.github.ctorres345.hemisphere.ftp.FtpServiceHost
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -119,6 +122,7 @@ class JobServiceTest {
     fun `the app starts the watch when it starts`() {
         app.idle = false
         app.jobServiceHost = Lazy { host }
+        app.ftpServiceHost = Lazy { FtpServiceHost({ FakeFtpServer() }, { }, FtpNotifications(app), neverRuns) }
         app.mountScan = Lazy { MountScan({ error("no volumes") }, { emptySet() }, neverRuns) }
         app.onCreate()
         queue.add(status = JobStatus.Queued)

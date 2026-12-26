@@ -46,6 +46,7 @@ internal fun Project.configureLicenses() {
         // These texts name their copyright holder, so each library under them needs its own.
         license.allowedLicensesMap.put("0BSD", listOf("org.tukaani:xz"))
         license.allowedLicensesMap.put("BSD-2-Clause", listOf(LIBARCHIVE))
+        license.allowedLicensesMap.put("MIT", listOf("org.slf4j:slf4j-api"))
         license.allowedLicensesMap.put("BSD-3-Clause", listOf("androidx.datastore:datastore-preferences-external-protobuf"))
     }
     val listLibraries =

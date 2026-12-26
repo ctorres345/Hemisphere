@@ -7,6 +7,7 @@ dependencies {
     api(project(":core:fs-testing"))
     api(project(":core:jobs"))
     api(project(":core:data"))
+    api(project(":core:ftp"))
     api(libs.junit)
     api(libs.kotlinx.coroutines.test)
 }
