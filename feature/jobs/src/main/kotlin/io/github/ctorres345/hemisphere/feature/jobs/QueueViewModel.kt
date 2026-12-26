@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.ObserveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResolveConflictUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResumeJobUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.UnlockJobUseCase
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -27,13 +28,17 @@ class QueueViewModel
         private val clearFinished: ClearFinishedUseCase,
         private val resolveConflict: ResolveConflictUseCase,
         private val markFailuresSeen: MarkFailuresSeenUseCase,
+        unlockJob: UnlockJobUseCase,
     ) : MviViewModel<QueueUiState, QueueIntent, QueueResult>(QueueUiState(), ::reduce) {
+        private val passwords = JobPasswords(viewModelScope, unlockJob, { state.value.password }, ::emit)
+
         init {
             viewModelScope.launch {
                 observeJobs().collect { emit(QueueResult.JobsLoaded(it)) }
             }
         }
 
+        @Suppress("CyclomaticComplexMethod") // One branch per intent, each a single call.
         override fun onIntent(intent: QueueIntent) {
             when (intent) {
                 QueueIntent.Open -> emit(QueueResult.SheetOpened)
@@ -44,6 +49,9 @@ class QueueViewModel
                 is QueueIntent.Cancel -> change { cancelJob(intent.id) }
                 QueueIntent.ClearFinished -> change { clearFinished() }
                 is QueueIntent.ShowQuestion -> emit(QueueResult.QuestionShown(intent.id))
+                is QueueIntent.EnterPassword -> emit(QueueResult.Password.Asked(intent.id))
+                is QueueIntent.Unlock -> passwords.tryOne(intent.password)
+                QueueIntent.LeavePassword -> passwords.leave()
                 QueueIntent.AnswerLater -> emit(QueueResult.QuestionLeft)
                 is QueueIntent.SetApplyToAll -> emit(QueueResult.ApplyToAllSet(intent.on))
                 is QueueIntent.Answer -> answer(intent)

@@ -10,10 +10,12 @@ import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.archivers.tar.TarConstants
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import java.time.Instant
 
 /** What only tar can get wrong, packed and not. */
 class TarFormatTest {
@@ -80,6 +82,20 @@ class TarFormatTest {
                     out.closeArchiveEntry()
                 }
             }.toByteArray()
+
+    @Test
+    fun `an impossible date is left out, and any other is kept`() {
+        fun dateOf(seconds: Long): Instant? {
+            val archive = archives.opened(ArchiveType.Tar, tarWithPax("mtime=$seconds"))
+            return checkNotNull(archive.entry(listOf("file"))).modified
+        }
+
+        for (far in listOf(253_402_300_800, 20_000_000_000_000_000, -62_135_596_801)) assertNull(dateOf(far))
+        for (date in listOf(253_402_300_799, 1_700_000_000, 0, -1)) assertEquals(date, dateOf(date)?.epochSecond)
+        // Commons Compress takes the whole archive for broken from there on.
+        val tooFar = archives.open(ArchiveType.Tar, tarWithPax("mtime=${Long.MAX_VALUE}"))
+        assertEquals(FsResult.Err(FsError.Damaged), tooFar)
+    }
 
     /** The line starts with its own length. */
     private fun paxLine(setting: String): String {

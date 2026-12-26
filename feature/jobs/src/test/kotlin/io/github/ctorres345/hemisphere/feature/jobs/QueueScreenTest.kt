@@ -18,11 +18,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
@@ -119,6 +121,8 @@ class QueueScreenTest {
             mapOf(
                 FsError.Damaged to "The archive is damaged or not complete.",
                 FsError.PasswordNeeded to "The archive needs a password.",
+                FsError.PasswordNotSupported to
+                    "The archive is locked with a password. Hemisphere can't open locked rar files.",
                 FsError.Unsafe to "The archive has unsafe contents or too many files. They were not extracted.",
                 FsError.TooMuchMemory to "The archive needs more memory than this device can give.",
                 FsError.InternalStorageFull to "Internal storage is too full to unpack this archive.",
@@ -572,5 +576,28 @@ class QueueScreenTest {
         showSheet()
 
         compose.onNodeWithText("Waiting · Saves.zip › Backups").assertExists()
+    }
+
+    @Test
+    fun `a job that waits for a password asks for it from its row, over the sheet`() {
+        mode = InputMode.Gamepad
+        state = JobSamples.state(JobSamples.needsPassword)
+        showFrame()
+
+        compose.onNodeWithText("Needs the password of the archive").assertIsDisplayed()
+        compose.onNodeWithText("Enter password").assertIsFocused().performClick()
+        val job = JobSamples.needsPassword.state
+        assertEquals(QueueIntent.EnterPassword(job.id), intents.single())
+
+        state = state.copy(password = JobPassword(job))
+        compose.onNodeWithText("“Saves 2026.zip” is locked with a password.").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertIsFocused().performTextInput("secret")
+        compose.onNodeWithText("Unlock").performClick()
+        assertEquals("secret", (intents.last() as QueueIntent.Unlock).password.text)
+
+        state = state.copy(password = JobPassword(job, refusal = FsError.PasswordNeeded))
+        compose.onNodeWithText("That password doesn't open it.", substring = true).assertIsDisplayed()
+        state = state.copy(password = JobPassword(job, refusal = FsError.NotFound))
+        compose.onNodeWithText("The files are not there any more.").assertIsDisplayed()
     }
 }

@@ -31,6 +31,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCas
 import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderViewUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.UnlockArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
@@ -96,7 +97,8 @@ abstract class BrowserViewModelFixture(
         MoveEntriesUseCase(jobs),
         DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
         UndoLastUseCase(jobs),
-        ExtractArchiveUseCase(jobs),
+        ExtractArchiveUseCase(jobs, volumes),
+        UnlockArchiveUseCase(volumes),
         CompressEntriesUseCase(jobs, volumes),
         DescribeReceivedFilesUseCase(sent),
         SaveReceivedFilesUseCase(jobs, volumes) {},

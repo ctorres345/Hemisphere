@@ -105,7 +105,7 @@ internal class BrowsedArchive(
         }
 
     private companion object {
-        val ABOUT_THE_FILE = setOf(FsError.Damaged, FsError.Unsafe, FsError.Unsupported, FsError.PasswordNeeded)
+        val ABOUT_THE_FILE = setOf(FsError.Damaged, FsError.Unsafe, FsError.Unsupported, FsError.PasswordNotSupported)
     }
 }
 

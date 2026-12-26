@@ -57,6 +57,7 @@ import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenInOtherApp
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
 import io.github.ctorres345.hemisphere.feature.browser.places.PlaceChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
@@ -164,6 +165,7 @@ fun BrowserScreen(
         NameDialogHost(state, onIntent)
         BookmarkDialogHost(state.bookmarks.renaming, onIntent)
         DeleteDialogHost(state.deleting, onIntent)
+        PasswordDialogHost(state.passwords.prompt, onIntent)
         DetailsSheetHost(state, onIntent)
     }
 }
@@ -275,7 +277,12 @@ internal fun TabContent(
                     )
                 }.takeIf { look.bookmarked && error == FsError.NotFound }
             Centered(modifier) {
-                ErrorMessage(error, onRetry = { onIntent(PaneIntent.Retry) }, onRemoveBookmark = onRemove)
+                ErrorMessage(
+                    error = error,
+                    onRetry = { onIntent(PaneIntent.Retry) },
+                    onRemoveBookmark = onRemove,
+                    onEnterPassword = { onIntent(PaneIntent.EnterPassword) },
+                )
             }
         }
 
@@ -307,6 +314,7 @@ internal fun ErrorMessage(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onRemoveBookmark: (() -> Unit)? = null,
+    onEnterPassword: () -> Unit = {},
 ) {
     val retry = remember { FocusRequester() }
     Column(
@@ -322,6 +330,9 @@ internal fun ErrorMessage(
         )
         if (error.canRetry()) {
             OutlineButton(stringResource(R.string.browser_retry), onRetry, Modifier.focusRequester(retry))
+        }
+        if (error == FsError.PasswordNeeded) {
+            OutlineButton(stringResource(R.string.browser_enter_password), onEnterPassword)
         }
         if (onRemoveBookmark != null) {
             OutlineButton(
@@ -356,6 +367,7 @@ internal fun FsError.messageRes(): Int =
         FsError.Unsupported -> R.string.browser_error_unsupported
         FsError.Unsafe -> R.string.browser_error_unsafe
         FsError.PasswordNeeded -> R.string.browser_error_password_needed
+        FsError.PasswordNotSupported -> R.string.browser_error_password_not_supported
         FsError.TooMuchMemory -> R.string.browser_error_too_much_memory
         FsError.InternalStorageFull -> R.string.browser_error_internal_storage_full
         else -> R.string.browser_error_generic
@@ -364,5 +376,15 @@ internal fun FsError.messageRes(): Int =
 /** Errors that a second try can fix. */
 internal fun FsError.canRetry(): Boolean = this !in LASTING_ERRORS
 
+/** Whether the message of this error has a button to go on with. */
+internal fun FsError.hasButton(): Boolean = canRetry() || this == FsError.PasswordNeeded
+
 private val LASTING_ERRORS =
-    setOf(FsError.InvalidName, FsError.Unsupported, FsError.Damaged, FsError.Unsafe, FsError.PasswordNeeded)
+    setOf(
+        FsError.InvalidName,
+        FsError.Unsupported,
+        FsError.Damaged,
+        FsError.Unsafe,
+        FsError.PasswordNeeded,
+        FsError.PasswordNotSupported,
+    )

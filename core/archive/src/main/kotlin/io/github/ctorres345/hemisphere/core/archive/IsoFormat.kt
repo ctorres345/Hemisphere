@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.archive
 
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsError
 import java.io.InputStream
 import java.io.SequenceInputStream
@@ -17,6 +18,7 @@ internal object IsoFormat : ArchiveFormat {
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         val image = IsoImage(ListBudget(BufferedSource(source), MAX_READ), source.size())
         val files = IsoFolders(image, volumeOf(image), maxListBytes(Runtime.getRuntime().maxMemory())).read()

@@ -15,6 +15,8 @@ import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
+import io.github.ctorres345.hemisphere.feature.browser.password.reducePassword
+import io.github.ctorres345.hemisphere.feature.browser.password.withPasswordAsked
 import io.github.ctorres345.hemisphere.feature.browser.receive.reduceReceive
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
 import io.github.ctorres345.hemisphere.feature.browser.rename.withoutStaleNaming
@@ -36,6 +38,7 @@ fun reduce(
         .withoutStaleDetails()
         .withoutStaleOpening()
         .withoutStaleSharing()
+        .withPasswordAsked(result)
 
 @Suppress("CyclomaticComplexMethod") // One branch per result, each a single call.
 private fun reduceResult(
@@ -73,6 +76,10 @@ private fun reduceResult(
 
         is BrowserResult.Extract -> {
             reduceExtract(state, result.result)
+        }
+
+        is BrowserResult.Password -> {
+            state.copy(passwords = reducePassword(state.passwords, result.result))
         }
 
         is BrowserResult.OpenFile -> {

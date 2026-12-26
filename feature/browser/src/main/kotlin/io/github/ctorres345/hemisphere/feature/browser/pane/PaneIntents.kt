@@ -139,6 +139,9 @@ sealed interface PaneIntent {
 
     /** List the open folder again after an error. */
     data object Retry : PaneIntent
+
+    /** Ask for the password of the locked archive that is open. */
+    data object EnterPassword : PaneIntent
 }
 
 /** What can change one pane. Wrapped in `BrowserResult.Pane` and reduced by [reducePane]. */

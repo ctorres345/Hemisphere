@@ -20,4 +20,13 @@
     <string name="designsystem_cancel">Cancel</string>
     <!-- The button that ends reading a text. -->
     <string name="designsystem_close">Close</string>
+    <!-- The dialog that asks for the password of an archive. The parameter is the archive's file name. -->
+    <string name="designsystem_password_title">Password needed</string>
+    <string name="designsystem_password_text">“%1$s” is locked with a password.</string>
+    <string name="designsystem_password_field">Password</string>
+    <string name="designsystem_password_show">Show password</string>
+    <string name="designsystem_password_checking">Checking the password…</string>
+    <!-- A locked archive that is damaged cannot be told from a wrong password. -->
+    <string name="designsystem_password_wrong">That password doesn\'t open it. It may be wrong, or the archive is damaged.</string>
+    <string name="designsystem_password_unlock">Unlock</string>
 </resources>

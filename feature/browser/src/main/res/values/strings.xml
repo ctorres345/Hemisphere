@@ -49,7 +49,10 @@
     <!-- An archive or disc image of a kind the app cannot read. -->
     <string name="browser_error_unsupported">Hemisphere can\'t look inside this file. Another app may still open it.</string>
     <string name="browser_error_unsafe">This archive has unsafe contents or too many files, so it isn\'t shown.</string>
-    <string name="browser_error_password_needed">This archive needs a password. Hemisphere can\'t open those yet.</string>
+    <string name="browser_error_password_needed">This archive is locked with a password.</string>
+    <string name="browser_enter_password">Enter password</string>
+    <!-- A rar with a password. -->
+    <string name="browser_error_password_not_supported">This archive is locked with a password. Hemisphere can\'t open locked rar files.</string>
     <string name="browser_error_too_much_memory">This archive needs more memory than this device can give.</string>
     <!-- A file has to be copied to internal storage to be read or handed to another app. -->
     <string name="browser_error_internal_storage_full">Internal storage is too full to unpack this.</string>

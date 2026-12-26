@@ -31,7 +31,7 @@ class ArchivesTest {
         read: (ArchiveEntry) -> InputStream = { error("not read") },
     ): FsResult<Archive> {
         val format =
-            ArchiveFormat { source, _ ->
+            ArchiveFormat { source, _, _ ->
                 object : ArchiveReader {
                     override val entries = entries
 
@@ -44,7 +44,7 @@ class ArchivesTest {
                 }
             }
         latestSource = MemoryChannel(ByteArray(ARCHIVE_SIZE))
-        return CheckedArchives { format }.open(ArchiveType.Zip, latestSource, "x", refuses)
+        return CheckedArchives { format }.open(ArchiveType.Zip, latestSource, "x", refuses = refuses)
     }
 
     private fun opened(vararg entries: ArchiveEntry): Archive = (open(entries.toList()) as FsResult.Ok).value
@@ -209,6 +209,7 @@ class ArchivesTest {
                     ArchiveFormat {
                         _,
                         _,
+                        _,
                         ->
                         throw failure
                     }
@@ -224,7 +225,7 @@ class ArchivesTest {
             object : SeekableSource by latestSource {
                 override fun read(into: ByteBuffer): Int = throw java.nio.file.AccessDeniedException("x")
             }
-        val format = ArchiveFormat { source, _ -> source.read(ByteBuffer.allocate(1)).let { error("read") } }
+        val format = ArchiveFormat { source, _, _ -> source.read(ByteBuffer.allocate(1)).let { error("read") } }
         val opened = CheckedArchives { format }.open(ArchiveType.Zip, broken, "x")
 
         assertEquals(FsResult.Err(FsError.AccessDenied), opened)

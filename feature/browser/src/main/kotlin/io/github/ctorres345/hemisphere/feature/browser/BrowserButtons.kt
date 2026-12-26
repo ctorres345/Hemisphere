@@ -10,14 +10,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.Dp
+import io.github.ctorres345.hemisphere.core.designsystem.CompactButtons
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
@@ -68,12 +66,6 @@ internal fun OutlineButton(
             modifier = modifier.then(buttonModifier),
         ) { Text(text) }
     }
-}
-
-/** Material would reserve 48dp around the 40dp button and the ring would float; touch reaches 48dp anyway. */
-@Composable
-internal fun CompactButtons(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content)
 }
 
 internal val buttonModifier =

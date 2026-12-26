@@ -141,6 +141,10 @@ class ObserveJobsUseCaseTest {
             delay(1_000)
             assertEquals(JobNeed.Space, last().need)
 
+            jobs.setState(job.copy(status = JobStatus.Paused, error = "PasswordNeeded"))
+            delay(1_000)
+            assertEquals(JobNeed.Password, last().need)
+
             jobs.setState(job.copy(status = JobStatus.Paused))
             delay(1_000)
             assertNull(last().need)

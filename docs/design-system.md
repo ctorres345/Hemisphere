@@ -519,9 +519,17 @@ and Add bookmark are not there, a row's menu has only Open in new tab, Open with
 Rename and Delete are off in the action bar. Copying into it from the other pane says why not. While one
 file is unpacked for another app a snackbar says so. If the archive goes away the pane goes home, with a snackbar.
 
+**Password dialog** (HEM-135, `PasswordDialog`): the look of the name dialogs, titled "Password needed", with the name of
+the archive, the password, Show password (a checkbox row, so a gamepad reaches it with Down), the line for what is wrong,
+then Cancel (outlined) and Unlock (filled, off while the field is empty). The text shows as dots until Show password is
+ticked, and the keyboard learns nothing from it. While the password is tried the line says so; a wrong one says that it
+may be wrong or that the archive is damaged, and what was typed stays. It opens by itself for a locked zip or 7z that is
+tapped or extracted. After Cancel the pane says that the archive is locked, with an Enter password button that has
+the focus on a gamepad. A job that needs a password has the same button in the queue sheet. A locked rar only says that it can't be opened.
+
 **Extract** (HEM-130): between Rename and Delete in the row's menu of an archive (zip, 7z, tar, `tar.gz` and
 its like, gz, bz2, xz); when one archive is selected it is
-under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the
+under More (Single) and in the Dual header's More. It asks nothing but a password: the files go into a folder named like the
 archive, beside it, and a snackbar says so. The progress chip and the conflict sheet are a copy's.
 
 **Compress** (HEM-136): after Extract in every row's menu, and under More for a selection. It opens the

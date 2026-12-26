@@ -1,5 +1,7 @@
 package io.github.ctorres345.hemisphere.core.fs
 
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
@@ -27,6 +29,15 @@ interface VolumeRepository {
      * also for a folder granted by hand whose card is out. `AccessDenied` for a volume that needs a grant.
      */
     fun providerFor(volume: VolumeId): FsResult<FileSystemProvider>
+
+    /**
+     * Opens the locked archive at [archive] with [password], for as long as the app runs: `PasswordNeeded` then no
+     * longer comes from what reads it. It does come from here when the password is wrong.
+     */
+    suspend fun unlock(
+        archive: FsPath,
+        password: ArchivePassword,
+    ): FsResult<Unit> = FsResult.Err(FsError.Unsupported)
 
     /**
      * The volumes reachable now. Emits the current list on collect, then again when one mounts or goes away.

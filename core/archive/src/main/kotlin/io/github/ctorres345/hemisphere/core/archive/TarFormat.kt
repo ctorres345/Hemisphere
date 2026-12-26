@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.archive
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsError
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
@@ -24,6 +25,7 @@ internal class TarFormat(
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         fun tar() = ForwardTar(compression?.unpack(source) ?: JumpingStream(BufferedSource(source)), heap)
 

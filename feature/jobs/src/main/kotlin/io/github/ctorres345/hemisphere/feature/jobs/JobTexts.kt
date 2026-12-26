@@ -60,6 +60,7 @@ internal val ObservedJob.needText: Int?
         when (need) {
             JobNeed.Card, JobNeed.CardConfirmation -> R.string.queue_needs_card
             JobNeed.Space -> R.string.queue_needs_space
+            JobNeed.Password -> R.string.queue_needs_password
             null -> R.string.queue_waiting_answer.takeIf { state.status == JobStatus.WaitingForConflict }
         }
 

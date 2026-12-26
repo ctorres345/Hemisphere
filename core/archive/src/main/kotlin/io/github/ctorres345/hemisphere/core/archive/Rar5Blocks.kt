@@ -30,7 +30,7 @@ internal class Rar5Blocks(
         return when (type) {
             MAIN -> start(header, next)
             FILE -> file(header, flags, extraSize, end until next)
-            LOCK -> passwordNeeded()
+            LOCK -> lockedRar()
             END -> RarBlock.End(header.number().toInt() has END_HAS_NEXT, number = null, next = next)
             else -> RarBlock.Other(next)
         }

@@ -52,6 +52,7 @@ dependencies {
     implementation(project(":core:fs"))
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    implementation(libs.zip4j)
 
     testImplementation(project(":core:fs-testing"))
     androidTestImplementation(project(":core:fs-testing"))

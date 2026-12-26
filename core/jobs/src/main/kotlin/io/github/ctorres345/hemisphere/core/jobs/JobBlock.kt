@@ -35,12 +35,20 @@ private val KNOWN_FAILURES =
         FsError.FileTooLarge,
         FsError.Damaged,
         FsError.PasswordNeeded,
+        FsError.PasswordNotSupported,
         FsError.Unsafe,
         FsError.TooMuchMemory,
         FsError.InternalStorageFull,
         FsError.NotLent,
         FsError.Unsupported,
     )
+
+/** The error of a job paused until the user gives the password of its archive, which was never saved. */
+internal val NEEDS_PASSWORD: String = describe(FsError.PasswordNeeded)
+
+/** Whether this job is paused until the user gives the password of its archive. */
+val JobState.needsPassword: Boolean
+    get() = status == JobStatus.Paused && error == NEEDS_PASSWORD
 
 /** Whether this job is paused because its destination is full. */
 val JobState.needsSpace: Boolean

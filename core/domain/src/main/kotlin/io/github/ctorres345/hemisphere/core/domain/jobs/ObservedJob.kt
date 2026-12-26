@@ -14,6 +14,9 @@ enum class JobNeed {
 
     /** Its destination is full. */
     Space,
+
+    /** Its archive is locked, and the password is not known: it is never saved ([UnlockJobUseCase]). */
+    Password,
 }
 
 /**

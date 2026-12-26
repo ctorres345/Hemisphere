@@ -46,8 +46,32 @@ fun reduce(
             state.copy(question = state.question?.copy(applyToAll = result.on))
         }
 
+        is QueueResult.Password -> {
+            state.withPassword(result)
+        }
+
         is QueueResult.Answered -> {
             state.withAnswer(result)
+        }
+    }
+
+private fun QueueUiState.withPassword(result: QueueResult.Password): QueueUiState =
+    when (result) {
+        is QueueResult.Password.Asked -> {
+            val job = active.firstOrNull { it.state.id == result.id && it.needsPassword }
+            copy(password = job?.let { JobPassword(it.state) }, changeFailed = false)
+        }
+
+        QueueResult.Password.Submitted -> {
+            copy(password = password?.copy(isChecking = true, refusal = null))
+        }
+
+        is QueueResult.Password.Refused -> {
+            copy(password = password?.copy(isChecking = false, refusal = result.reason))
+        }
+
+        QueueResult.Password.Closed -> {
+            copy(password = null)
         }
     }
 
@@ -84,6 +108,7 @@ private fun QueueUiState.withJobs(read: List<ObservedJob>): QueueUiState {
         chip = chipOf(active, finished),
         question = shown,
         following = following.takeIf { shown == null },
+        password = password?.takeIf { dialog -> active.any { it.state.id == dialog.job.id && it.needsPassword } },
         announced = news(jobs) ?: announced?.takeIf { said -> jobs.any { it.isStillAt(said) } },
         loaded = true,
     )

@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.archive
 
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import java.io.InputStream
 
 /** One file packed on its own, such as `game.iso.gz`. Its size is not known before all of it was unpacked once. */
@@ -10,6 +11,7 @@ internal class PackedFileFormat(
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         val entry =
             compression.unpack(source).use {

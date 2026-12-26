@@ -23,6 +23,7 @@ private fun FsError?.archiveMessageRes(): Int =
     when (this) {
         FsError.Damaged -> R.string.queue_error_damaged
         FsError.PasswordNeeded -> R.string.queue_error_password_needed
+        FsError.PasswordNotSupported -> R.string.queue_error_password_not_supported
         FsError.Unsafe -> R.string.queue_error_unsafe
         FsError.TooMuchMemory -> R.string.queue_error_too_much_memory
         FsError.InternalStorageFull -> R.string.queue_error_internal_storage_full

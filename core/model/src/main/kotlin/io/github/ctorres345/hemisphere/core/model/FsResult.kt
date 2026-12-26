@@ -47,8 +47,11 @@ sealed interface FsError {
     /** What a file holds is not what it says: a cut or changed archive. */
     data object Damaged : FsError
 
-    /** An archive's file is locked with a password. */
+    /** An archive's file is locked with a password, which was not given or is wrong. */
     data object PasswordNeeded : FsError
+
+    /** An archive is locked with a password, and of a kind that is not opened with one. */
+    data object PasswordNotSupported : FsError
 
     /** An archive, or an entry of it, that could do harm: a path that leads out of its folder, or a zip bomb. */
     data object Unsafe : FsError

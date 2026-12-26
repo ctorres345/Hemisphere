@@ -6,7 +6,9 @@ import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
+import io.github.ctorres345.hemisphere.core.jobs.JobPausedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
+import io.github.ctorres345.hemisphere.core.jobs.NEEDS_PASSWORD
 import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.jobs.copy.awaitProvider
 import io.github.ctorres345.hemisphere.core.jobs.failure
@@ -48,6 +50,7 @@ internal class SourceArchives(
                         .andThen { opener.open(it, file, InternalEntries::isReserved, reader = job) }
                 }
             }
+        archive.pauseForPassword()
         return archive.andThen {
             FsResult.Ok(
                 ArchiveProvider(it, FsPath.root(root.volume), name = "", ::positionOf, written),
@@ -93,6 +96,11 @@ internal fun Archive.leftOutRecords(
         .take(MAX_LEFT_OUT_RECORDS)
         .map { failure(archive.child(it), FsError.Unsafe) }
         .toList()
+
+/** Pauses the job when this archive is locked, until the user gives the password. */
+internal fun FsResult<Archive>.pauseForPassword() {
+    if (this is FsResult.Err && error == FsError.PasswordNeeded) throw JobPausedException(NEEDS_PASSWORD)
+}
 
 /** One record each, but an archive made of nothing else must not fill the database. */
 private const val MAX_LEFT_OUT_RECORDS = 1000

@@ -41,13 +41,13 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumKind
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumMatch
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumProgress
 import io.github.ctorres345.hemisphere.core.domain.details.Checksums
 import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
-import io.github.ctorres345.hemisphere.feature.browser.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.feature.browser.messageRes
 import io.github.ctorres345.hemisphere.feature.browser.rename.NAME_KEYBOARD
 import kotlinx.coroutines.launch

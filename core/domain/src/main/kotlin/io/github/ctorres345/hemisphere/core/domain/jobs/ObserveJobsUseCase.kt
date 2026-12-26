@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.domain.jobs
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.jobs.failure
 import io.github.ctorres345.hemisphere.core.jobs.needsCard
+import io.github.ctorres345.hemisphere.core.jobs.needsPassword
 import io.github.ctorres345.hemisphere.core.jobs.needsSpace
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -97,6 +98,7 @@ class ObserveJobsUseCase internal constructor(
         when {
             needsCard -> if (needsVolumeConfirmation) JobNeed.CardConfirmation else JobNeed.Card
             needsSpace -> JobNeed.Space
+            needsPassword -> JobNeed.Password
             else -> null
         }
 

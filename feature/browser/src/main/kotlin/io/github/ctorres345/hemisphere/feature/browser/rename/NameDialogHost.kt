@@ -2,20 +2,11 @@ package io.github.ctorres345.hemisphere.feature.browser.rename
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,27 +23,21 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
+import io.github.ctorres345.hemisphere.core.designsystem.FormDialog
+import io.github.ctorres345.hemisphere.core.designsystem.FormProblem
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
-import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
+import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.stemLength
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
@@ -60,7 +45,6 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.FilledButton
 import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
-import io.github.ctorres345.hemisphere.feature.browser.leavesWithUpAndDown
 
 /** Shows the dialog for a rename or a new folder, file or zip while one is open. */
 @Composable
@@ -105,46 +89,12 @@ internal fun NameFormDialog(
     form: NameForm,
     onIntent: (NameIntent) -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = { onIntent(NameIntent.Dismiss) },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            shape = HemisphereShapes.sheet,
-            color = HemisphereTheme.colors.surfaceOverlay,
-            contentColor = HemisphereTheme.colors.textPrimary,
-            modifier =
-                Modifier
-                    .padding(horizontal = HemisphereSpacing.l)
-                    .widthIn(max = HemisphereSizes.sheetWidth)
-                    .fillMaxWidth()
-                    .reportsInput(),
-        ) {
-            NameFormContent(form, onIntent)
-        }
-    }
-}
-
-@Composable
-private fun NameFormContent(
-    form: NameForm,
-    onIntent: (NameIntent) -> Unit,
-) {
-    val title = stringResource(form.title)
-    Column(
-        modifier =
-            Modifier
-                .semantics { paneTitle = title }
-                .verticalScroll(rememberScrollState())
-                .padding(HemisphereSpacing.l),
-        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
-    ) {
-        Text(title, style = HemisphereTheme.typography.title, modifier = Modifier.semantics { heading() })
+    FormDialog(stringResource(form.title), onDismiss = { onIntent(NameIntent.Dismiss) }) {
         val shown = form.problem ?: form.refusal
         val confirm = remember { FocusRequester() }
         val confirmUnlessOff = if (form.problem == null) confirm else FocusRequester.Default
         NameField(form, shown != null, onIntent, Modifier.focusProperties { down = confirmUnlessOff })
-        ProblemLine(shown)
+        FormProblem(shown?.text())
         Row(
             modifier = Modifier.align(Alignment.End),
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
@@ -156,24 +106,6 @@ private fun NameFormContent(
                 modifier = Modifier.focusRequester(confirm),
                 enabled = form.problem == null,
             )
-        }
-    }
-}
-
-@Composable
-private fun ProblemLine(problem: NameProblem?) {
-    Row(
-        modifier =
-            Modifier
-                .heightIn(min = HemisphereSpacing.l)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
-    ) {
-        if (problem != null) {
-            val danger = HemisphereTheme.colors.danger
-            Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = danger)
-            Text(problem.text(), style = HemisphereTheme.typography.meta, color = danger)
         }
     }
 }

@@ -45,6 +45,11 @@ internal object JobSamples {
             job(6, JobKind.Move, JobStatus.Paused, items = 6, bytes(60, 240)),
             need = JobNeed.CardConfirmation,
         )
+    val needsPassword =
+        ObservedJob(
+            job(14, JobKind.Extract, JobStatus.Paused, items = 1).copy(roots = listOf(roms.child("Saves 2026.zip"))),
+            need = JobNeed.Password,
+        )
     val done =
         ObservedJob(job(7, JobKind.Copy, JobStatus.Done, items = 12, bytes(340, 340)))
     val failed =

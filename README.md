@@ -58,7 +58,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Look inside archives**: zip, rar, 7z, tar, gz, bz2 and xz open like a folder. Copy out only the files you
   want, or open one in another app. Disc images (iso) too, with Look inside in their menu.
 - **Extract archives** and disc images. The files go into a folder next to the archive.
-  Archives with a password can't be opened yet.
+  Zip and 7z files with a password ask for it. The app never saves the password.
 - **Make a zip** from any files and folders you select.
 - **Previews** of pictures, videos and APKs in the file list.
 - **List or grid**, remembered for each folder.

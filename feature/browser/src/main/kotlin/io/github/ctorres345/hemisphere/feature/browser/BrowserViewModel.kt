@@ -31,6 +31,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCas
 import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderViewUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.UnlockArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
@@ -70,6 +71,9 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordActions
+import io.github.ctorres345.hemisphere.feature.browser.password.passwordPromptIn
+import io.github.ctorres345.hemisphere.feature.browser.password.shownPanesInside
 import io.github.ctorres345.hemisphere.feature.browser.places.cardOut
 import io.github.ctorres345.hemisphere.feature.browser.places.placeToOpen
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveActions
@@ -121,6 +125,7 @@ class BrowserViewModel
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
         extractArchive: ExtractArchiveUseCase,
+        unlockArchive: UnlockArchiveUseCase,
         compressEntries: CompressEntriesUseCase,
         describeReceivedFiles: DescribeReceivedFilesUseCase,
         saveReceivedFiles: SaveReceivedFilesUseCase,
@@ -195,6 +200,18 @@ class BrowserViewModel
 
         private val extractions =
             ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
+
+        private val passwords =
+            PasswordActions(
+                scope = viewModelScope,
+                unlockArchive = unlockArchive,
+                prompt = { state.value.passwords.prompt },
+                emit = { emit(BrowserResult.Password(it)) },
+                onUnlocked = { asked ->
+                    asked.extraction?.let(extractions::start)
+                    state.value.shownPanesInside(asked.archive).forEach(listings::list)
+                },
+            )
 
         private val details =
             DetailsActions(
@@ -294,6 +311,10 @@ class BrowserViewModel
 
                 is BrowserIntent.Delete -> {
                     deletes.onIntent(intent.intent)
+                }
+
+                is BrowserIntent.Password -> {
+                    passwords.onIntent(intent.intent)
                 }
 
                 is BrowserIntent.Bookmark -> {
@@ -402,6 +423,14 @@ class BrowserViewModel
 
                 PaneIntent.RemoveBookmark -> {
                     state.value.panes[pane]?.let { bookmarks.removeOf(it.tab.folder) }
+                }
+
+                PaneIntent.EnterPassword -> {
+                    passwords.ask(
+                        state.value.panes[pane]
+                            ?.tab
+                            ?.passwordPromptIn(pane),
+                    )
                 }
 
                 is PaneIntent.Search -> {

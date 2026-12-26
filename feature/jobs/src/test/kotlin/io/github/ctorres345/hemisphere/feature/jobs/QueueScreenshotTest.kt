@@ -149,6 +149,9 @@ class QueueScreenshotTest(
         )
 
     @Test
+    fun passwordSheet() = captureSheet("QueueSheet_password", JobSamples.state(JobSamples.needsPassword))
+
+    @Test
     fun emptySheet() = captureSheet("QueueSheet_empty", JobSamples.state())
 
     private fun captureConflict(

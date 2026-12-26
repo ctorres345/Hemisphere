@@ -13,6 +13,9 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.folderName
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordPrompt
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordResult
+import io.github.ctorres345.hemisphere.feature.browser.password.reducePassword
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
@@ -30,6 +33,11 @@ data class Extraction(
 /** What Extract did. Wrapped in `BrowserResult.Extract`. */
 sealed interface ExtractResult {
     data class Queued(
+        val what: Extraction,
+    ) : ExtractResult
+
+    /** The archive needs its password first. */
+    data class Locked(
         val what: Extraction,
     ) : ExtractResult
 
@@ -83,6 +91,14 @@ internal fun reduceExtract(
             state
                 .withoutSelected(what.pane, listOf(LocatedEntry(what.folder, what.archive)))
                 .withMessage(BrowserMessage.Kind.Extract(ExtractNotice.Started(folder)))
+        }
+
+        is ExtractResult.Locked -> {
+            val what = result.what
+            state.panes[what.pane]?.tab?.let { tab ->
+                val prompt = PasswordPrompt(what.pane, tab.folder, what.path, what)
+                state.copy(passwords = reducePassword(state.passwords, PasswordResult.Asked(prompt)))
+            } ?: state
         }
 
         is ExtractResult.Refused -> {
