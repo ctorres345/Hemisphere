@@ -40,10 +40,10 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
                           ┌──────────┐
                           │   app    │  Activity, DI root, nav host, job service
                           └────┬─────┘
-        ┌──────────────┬───────┴───────┬────────────────┐
-        ▼              ▼               ▼                ▼
- feature:browser  feature:jobs  feature:settings  feature:trash     UI layer
-        └──────────────┴───────┬───────┴────────────────┘           (screens, ViewModels)
+        ┌──────────────┬───────┴───────┬────────────────┬──────────────┐
+        ▼              ▼               ▼                ▼              ▼
+ feature:browser  feature:jobs  feature:settings  feature:trash  feature:crash     UI layer
+        └──────────────┴───────┬───────┴────────────────┴──────────────┘           (screens, ViewModels)
                                │  (features also use core:designsystem, core:input, core:mvi,
                                ▼   core:platform; simplified, the table below is authoritative)
                          ┌───────────┐
@@ -60,7 +60,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 
 | Module | Owns | Depends on |
 | --- | --- | --- |
-| `app` | `MainActivity`, Hilt root, top-level Navigation 3 host, the job service, manifest permissions | every module |
+| `app` | `MainActivity`, Hilt root, top-level Navigation 3 host, the job service, the crash handler, manifest permissions | every module |
 | `core:model` | Plain Kotlin value types shared by every layer: `VolumeId`, `FsPath`, `EntryKey`, `Entry`, `Listing`, `FsResult`, `FsError`, `Capabilities`, job states | nothing (a pure Kotlin/JVM module) |
 | `core:designsystem` | Tokens generated from `tokens/*.json`, `HemisphereTheme`, shared components, the focus ring, `InputMode` and `LocalInputMode`, button-hint glyphs | nothing in the app |
 | `core:input` | Last-input tracking (touch or gamepad), the gamepad map, Face buttons setting, key and axis handling, `OnGamepadAction` for screens. It sets the value of `LocalInputMode`. | `core:designsystem`, `core:data` |
@@ -70,12 +70,13 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data`, `core:archive` |
 | `core:archive` | Reading archive files (section 3): the formats, and the checks that keep a hostile archive from writing outside its folder or filling the storage | `core:model` (`api`), `core:fs`; `core:fs-testing` (tests only) |
-| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the license list the build puts in the APK | `core:fs` |
+| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, the license list the build puts in the APK | `core:fs` |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
 | `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
 | `feature:browser` | The Browser screen: shell (Single and Dual), panes, file list, selection, clipboard tray | `core:domain`, `core:designsystem`, `core:input`, `core:platform`, `core:mvi` |
 | `feature:jobs` | Progress chip, queue sheet, conflict sheet. `app` shows them above every screen (Browser, Trash, Settings), so a conflict can be answered from anywhere. | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
+| `feature:crash` | The report of the last crash, which `app` shows over every screen on the next start (ADR [0008](adr/0008-privacy.md)) | `core:domain`, `core:designsystem`, `core:mvi` |
 | `feature:trash` | The Trash screen: list, restore, empty | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 
 Rules:
@@ -85,7 +86,7 @@ Rules:
 - A `feature:*` module never depends on another `feature:*` module. Features talk through
   `app` (navigation keys) or through a `core:*` module.
 - `core:*` modules never depend on `feature:*`.
-- A `feature:*` module depends on `core:domain`, `core:designsystem`, `core:input`, `core:mvi` and (for
+- A `feature:*` module depends only on `core:domain`, `core:designsystem`, `core:input`, `core:mvi` and (for
   sharing) `core:platform`, never on `core:fs`, `core:jobs` or `core:data`. `core:domain` takes
   the data modules as `implementation` and exposes only `core:model` as `api`, so providers, the
   `JobQueue` and repositories are not reached through `core:domain`. A build file could still
@@ -907,6 +908,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Trash index | Room, `state.db` (cache only) | Rebuilt from `.trashinfo` files |
 | Bookmarks (rest of v1) | Room, `user.db` | |
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |
+| Report of the last crash | A text file in `core:data`, `crash-report.txt` | Written while the app crashes, so nothing that needs a coroutine. It holds no exception messages, which can name files. Deleted when the user closes it |
 | Network credentials (v1.x) | Encrypted with an Android Keystore key, beside `state.db` | Never backed up |
 
 - Features read settings and saved data only through use cases in `core:domain`, which call the
@@ -918,7 +920,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   restore (the queue, the Trash index).
   Android backup works on whole files, so the split is what makes the rules below possible.
 - Backup rules (`dataExtractionRules` on Android 12+, `fullBackupContent` below) are an
-  allowlist: only the files named here are backed up, so files added later (logs, crash reports)
+  allowlist: only the files named here are backed up, so files added later (logs)
   stay on the device. They live in `app/src/main/res/xml` and `xml-v28`; `BackupRulesTest` checks
   them against the file names in the code.
   - The DataStore settings file: cloud backup and device-to-device transfer. It holds no paths.
@@ -926,7 +928,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot
     limit a rule to device-to-device (that flag needs Android 9), so there `user.db` is not
     backed up at all.
-  - `state.db`, `volumes.db`, the `access` DataStore file and the encrypted credentials: never backed up.
+  - `state.db`, `volumes.db`, the `access` DataStore file, the crash report and the encrypted credentials: never backed up.
 
 ## 9. Dependency injection
 
