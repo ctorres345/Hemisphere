@@ -60,7 +60,6 @@ private class NewZip(
         return count
     }
 
-    /** Packs the next piece of the open file, or starts the next entry. */
     private fun packMore() {
         val from = file
         if (from == null) {

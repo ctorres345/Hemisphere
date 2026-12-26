@@ -9,6 +9,14 @@ package io.github.ctorres345.hemisphere.core.model
 object KeepBothNames {
     private const val FIRST = 2
 
+    /** [name] when it is free, else what comes [next]; a taken [name] that no number makes allowed stays as it is. */
+    fun free(
+        name: String,
+        kind: Entry.Kind,
+        limits: VolumeLimits,
+        isTaken: (String) -> Boolean,
+    ): String = if (isTaken(name)) next(name, kind, limits, isTaken) ?: name else name
+
     /**
      * The first name after [name] that [limits] allow and [isTaken] does not know, or `null` when no
      * numbered form of [name] is allowed. [isTaken] compares by `EntryKey`, as the volume does.

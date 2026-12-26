@@ -4,9 +4,11 @@ import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.copy.compareCodePoints
+import io.github.ctorres345.hemisphere.core.jobs.orThrow
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.KeepBothNames
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 
@@ -60,17 +62,10 @@ internal class SourceWalk(
      * What a search found can come from several folders and have one name. In the zip only one of them would be found
      * again, so the others get a number. Case does not make a difference, as it does not on a FAT card.
      */
-    private fun freeName(entry: Entry): String {
-        val isTaken = { name: String -> name.lowercase() in rootNames }
-        val name =
-            if (isTaken(entry.name)) {
-                KeepBothNames.next(entry.name, entry.kind, VolumeLimits.NONE, isTaken) ?: entry.name
-            } else {
-                entry.name
-            }
-        rootNames += name.lowercase()
-        return name
-    }
+    private fun freeName(entry: Entry): String =
+        KeepBothNames
+            .free(entry.name, entry.kind, VolumeLimits.NONE) { it.lowercase() in rootNames }
+            .also { rootNames += it.lowercase() }
 
     private suspend fun childrenOf(folder: Packed): List<Packed> {
         val entries = mutableListOf<Entry>()
@@ -83,21 +78,18 @@ internal class SourceWalk(
     }
 }
 
-internal fun <T> FsResult<T>.orThrow(): T =
-    when (this) {
-        is FsResult.Ok -> value
-        is FsResult.Err -> throw FsErrorException(error)
-    }
-
-/** The files a walk finds and their bytes. What cannot be read counts as nothing. */
-internal suspend fun SourceWalk.count(onItem: (Long) -> Unit) {
+/** How many entries a walk finds, and the bytes of their files. What cannot be read counts as nothing. */
+internal suspend fun SourceWalk.total(): JobProgress {
+    var items = 0L
+    var bytes = 0L
     while (true) {
-        val item =
+        val entry =
             try {
-                next() ?: return
+                next()?.entry ?: return JobProgress(itemsTotal = items, bytesTotal = bytes)
             } catch (ignored: FsErrorException) {
                 continue
             }
-        onItem(if (item.entry.kind == Entry.Kind.File) item.entry.size ?: 0 else 0)
+        items++
+        if (entry.kind == Entry.Kind.File) bytes += entry.size ?: 0
     }
 }

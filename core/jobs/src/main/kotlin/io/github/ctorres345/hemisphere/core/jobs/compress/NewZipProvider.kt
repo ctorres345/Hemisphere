@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.archive.newZip
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.jobs.copy.StartOverException
+import io.github.ctorres345.hemisphere.core.jobs.orThrow
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError

@@ -106,13 +106,7 @@ private class PackingJob(
     val replaces: Boolean get() = job.conflictOf(request.roots.single())?.choice == ConflictChoice.Replace
 
     suspend fun count(walk: SourceWalk) {
-        var items = 0L
-        var bytes = 0L
-        walk.count {
-            items++
-            bytes += it
-        }
-        total = JobProgress(itemsTotal = items, bytesTotal = bytes)
+        total = walk.total()
     }
 
     override fun started() {

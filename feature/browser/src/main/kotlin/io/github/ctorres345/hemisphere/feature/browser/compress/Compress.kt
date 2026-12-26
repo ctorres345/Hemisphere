@@ -21,10 +21,8 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.nameKey
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 
-/** The end of a zip's name. */
 private const val ZIP = ".zip"
 
-/** What a zip is called when no name gives it one. */
 private const val NAMELESS = "Archive"
 
 /** The dialog that names the zip [intent] asks for, which goes into the open folder; null when it asks for none. */
@@ -52,8 +50,7 @@ private fun BrowserUiState.zipNameFor(
     val stem = (one?.run { name.take(stemLength(name, kind)) } ?: volumes.nameOf(folder)).orEmpty()
     val name = KeepBothNames.shortened(stem.trimStart('.').ifBlank { NAMELESS }, ZIP, limits) ?: (NAMELESS + ZIP)
     val taken = tab.listing.entries.mapTo(HashSet()) { folder.nameKey(it.name) }
-    val isTaken = { wanted: String -> folder.nameKey(wanted) in taken }
-    return if (isTaken(name)) KeepBothNames.next(name, Entry.Kind.File, limits, isTaken) ?: name else name
+    return KeepBothNames.free(name, Entry.Kind.File, limits) { folder.nameKey(it) in taken }
 }
 
 /** What the zip is called when the user types [typed]: the end is added when it is missing. Blank stays as it is. */
