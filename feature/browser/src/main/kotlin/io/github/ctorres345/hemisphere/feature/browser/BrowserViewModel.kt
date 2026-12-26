@@ -47,7 +47,6 @@ import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardActions
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
-import io.github.ctorres345.hemisphere.feature.browser.compress.zipDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
 import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
 import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractActions
@@ -67,6 +66,7 @@ import io.github.ctorres345.hemisphere.feature.browser.places.cardOut
 import io.github.ctorres345.hemisphere.feature.browser.places.placeToOpen
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveActions
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
+import io.github.ctorres345.hemisphere.feature.browser.rename.NameJobs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearches
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
@@ -157,9 +157,7 @@ class BrowserViewModel
         private val nameDialogs =
             NameDialogs(
                 scope = viewModelScope,
-                renameEntry = renameEntry,
-                createEntry = createEntry,
-                compressEntries = compressEntries,
+                jobs = NameJobs(renameEntry, createEntry, compressEntries),
                 state = { state.value },
                 emit = { emit(BrowserResult.Naming(it)) },
                 stopReveal = { pane, name -> emit(BrowserResult.Pane(pane, PaneResult.Revealed(name))) },
@@ -398,7 +396,7 @@ class BrowserViewModel
         ) {
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
-            val naming = tab.nameDialogFor(pane, intent) ?: state.value.zipDialogFor(pane, intent)
+            val naming = state.value.nameDialogFor(pane, intent)
             val handedOver = tab.handedOverBy(pane, intent, hasActiveJobs)
             val choice = tab.choiceFor(intent)
             val bookmarked = tab.bookmarkedBy(intent)

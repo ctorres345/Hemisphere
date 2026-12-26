@@ -583,8 +583,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   the temp file, a full storage, a pulled card, the conflict for a name taken meanwhile and Undo of a replaced file are
   the copy's, and nothing is built on internal storage first. Progress counts what goes in. The zip has a file's time
   and an empty folder, and leaves out the app's own files (`InternalEntries`) and so the zip's own temp file.
-  Half a backup helps nobody: a file or folder that cannot be read, or changes size while it is read, ends the job without
-  a zip, and `JobState.currentItem` then names it. What was packed cannot be found again after a pause, so a
+  Half a backup helps nobody: a file or folder that cannot be read ends the job without a zip, and
+  `JobState.currentItem` then names it. When a file changes size while it is read, the zip starts over, once. What was packed cannot be found again after a pause, so a
   paused zip starts over. A zip too large for the volume (4 GB on FAT32) fails with `FileTooLarge`.
 - **Receive** (HEM-138) is a copy whose source is another app: `ReceiveJobRunner` gives the copy a read-only provider over
   the received files. Their URIs and sizes are in the job's `options`, and each root is the file's new name in a folder that

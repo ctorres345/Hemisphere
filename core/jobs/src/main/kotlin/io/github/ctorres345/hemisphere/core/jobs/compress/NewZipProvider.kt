@@ -42,7 +42,7 @@ internal class NewZipProvider(
     ): FsResult<Source> {
         if (offset != 0L) return FsResult.Err(FsError.Unsupported)
         report.started()
-        return FsResult.Ok(newZip(Entries(walkOf(), report, currentCoroutineContext()), maxSize))
+        return FsResult.Ok(newZip(maxSize, Entries(walkOf(), report, currentCoroutineContext())::next))
     }
 }
 
@@ -72,36 +72,21 @@ private class Entries(
     private val walk: SourceWalk,
     private val report: PackingReport,
     private val context: CoroutineContext,
-) : Iterator<NewEntry> {
-    private var next: Packed? = null
+) {
     private var isFirst = true
 
-    override fun hasNext(): Boolean {
-        if (next == null) {
-            if (!isFirst) report.packed()
-            isFirst = false
-            next = named { blocking { walk.next() } }
-        }
-        return next != null
+    fun next(): NewEntry? {
+        if (!isFirst) report.packed()
+        isFirst = false
+        return named { blocking { walk.next() } }?.let(::entryOf)
     }
 
-    override fun next(): NewEntry {
-        if (!hasNext()) throw NoSuchElementException()
-        val item = checkNotNull(next)
-        next = null
+    private fun entryOf(item: Packed): NewEntry {
         report.at(item.source)
         val size = item.entry.size
-        return NewEntry(
-            path = item.path,
-            size = size,
-            modified = item.entry.modified,
-            open =
-                if (item.entry.kind == Entry.Kind.Folder) {
-                    null
-                } else {
-                    { WatchedFile(named { blocking { item.provider.openRead(item.source, 0).orThrow() } }, size) }
-                },
-        )
+        val open = { WatchedFile(named { blocking { item.provider.openRead(item.source, 0).orThrow() } }, size) }
+        val isFolder = item.entry.kind == Entry.Kind.Folder
+        return NewEntry(item.path, size, item.entry.modified, open.takeUnless { isFolder })
     }
 
     /** Without the job of [context]: what fails here is for the one who reads the zip, and must not end that job. */

@@ -7,10 +7,10 @@ import io.github.ctorres345.hemisphere.feature.browser.compress.zipNameOf
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 
 /**
- * The open rename, new folder or new file dialog in [pane]. It names [entry] of [folder], or a new entry
+ * The open dialog for a rename or a new folder, file or zip in [pane]. It names [entry] of [folder], or a new entry
  * there, of the kind [creates], when [entry] is null. The pane has [openFolder] open, which is another one than
- * [folder] for a search result. With [packs] the new entry is a zip of them. [refusal] is why the last try was refused; it goes away
- * as the user types.
+ * [folder] for a search result. With [packs] the new entry is a zip of them. [refusal] is why the last try was
+ * refused; it goes away as the user types.
  */
 data class NameDialog(
     val pane: PaneId,

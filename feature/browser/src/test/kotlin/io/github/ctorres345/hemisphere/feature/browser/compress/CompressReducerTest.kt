@@ -73,7 +73,7 @@ class CompressReducerTest {
         assertEquals("a name with a dot in front would hide the zip", "config.zip", state.dialog(listed[2])?.name)
         assertEquals("ROMs.zip", state.dialog()?.name)
         assertEquals(listed.map { LocatedEntry(roms, it) }, state.dialog()?.packs)
-        assertEquals("Archive.zip", stateOf(card.root(), *listed).dialog()?.name)
+        assertEquals("SD card.zip", stateOf(card.root(), *listed).dialog()?.name)
     }
 
     @Test

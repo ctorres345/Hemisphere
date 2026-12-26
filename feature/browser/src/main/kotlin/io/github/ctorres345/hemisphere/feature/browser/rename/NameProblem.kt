@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.of
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /** Why a name cannot be used, or why the last try was refused. */
@@ -43,12 +44,10 @@ sealed interface NameProblem {
 /** What is wrong with the name in the open dialog, checked as the user types; null when it can be tried. */
 fun BrowserUiState.nameProblem(): NameProblem? {
     val dialog = naming ?: return null
-    return limitsAt(dialog.folder).problemWith(dialog.finalName) ?: NameProblem.Taken.takeIf { isUsedByAnotherRow(dialog) }
+    val limits = volumes.of(dialog.folder)?.limits ?: VolumeLimits.NONE
+    return limits.problemWith(dialog.finalName)
+        ?: NameProblem.Taken.takeIf { isUsedByAnotherRow(dialog) }
 }
-
-/** The limits of the volume of [folder]. */
-internal fun BrowserUiState.limitsAt(folder: FsPath): VolumeLimits =
-    volumes.firstOrNull { it.id == folder.volume }?.limits ?: VolumeLimits.NONE
 
 private fun VolumeLimits.problemWith(name: String): NameProblem? {
     val illegal = name.firstOrNull { it in VolumeLimits.ALWAYS_FORBIDDEN || it in forbiddenNameChars }

@@ -25,8 +25,8 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
-import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
+import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -42,9 +42,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Goldens of the name dialogs on a phone and on a handheld: a rename to a name already used, a new folder
- * a new file and a new zip with touch and with a gamepad (after one press Down), and the More menu that opens them, with
- * hidden files shown in the one for a gamepad. They are windows of
+ * Goldens of the name dialogs on a phone and on a handheld: a rename to a name already used, a new folder,
+ * a new file and a new zip with touch and with a gamepad (after one press Down), and the More menu that opens
+ * them, with hidden files shown in the one for a gamepad. They are windows of
  * their own, so the whole screen is captured. Linux renders only, recorded by CI; see
  * `BrowserScreenshotTest` for how to re-record.
  */
@@ -113,8 +113,7 @@ class RenameScreenshotTest(
 
     @Test
     @Config(qualifiers = HANDHELD)
-    fun compressHandheldGamepad() =
-        capture("Compress_handheld_gamepad", PaneLayout.Dual, COMPRESS, InputMode.Gamepad)
+    fun compressHandheldGamepad() = capture("Compress_handheld_gamepad", PaneLayout.Dual, COMPRESS, InputMode.Gamepad)
 
     @OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class)
     private fun capture(

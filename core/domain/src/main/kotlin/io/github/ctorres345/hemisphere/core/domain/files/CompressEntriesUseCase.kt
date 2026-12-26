@@ -28,7 +28,12 @@ class CompressEntriesUseCase
             name: String,
         ): CompressEntriesResult {
             volumes.refusalOf(destination.child(name))?.let { return CompressEntriesResult.Failed(it) }
-            return when (val result = jobs.enqueue(JobRequest(JobKind.Compress, sources, destination, newName = name))) {
+            return when (
+                val result =
+                    jobs.enqueue(
+                        JobRequest(JobKind.Compress, sources, destination, newName = name),
+                    )
+            ) {
                 is EnqueueResult.Accepted -> CompressEntriesResult.Queued(result.id)
                 EnqueueResult.InUse -> CompressEntriesResult.InUse
             }

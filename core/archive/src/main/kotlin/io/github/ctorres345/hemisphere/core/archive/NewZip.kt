@@ -8,35 +8,24 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.attribute.FileTime
-import java.time.Instant
 
 /**
- * A file or folder to put in a new archive as [path], its names from the top of the archive. [size] is the bytes a
- * file is expected to have, or `null` when nobody knows. [open] gives them; a folder has none.
- */
-class NewEntry(
-    val path: List<String>,
-    val size: Long?,
-    val modified: Instant?,
-    val open: (() -> InputStream)?,
-)
-
-/**
- * The bytes of a new zip that holds [entries]. It is made while it is read: an entry is asked for once the one before
- * it is packed, so a zip of any size takes little memory. What [entries] or a file of it throws comes out of the read
- * as it is. [maxSize] is the most the zip may take: one more byte is `FileTooLarge`.
+ * The bytes of a new zip that holds what [nextEntry] gives until it gives `null`. It is made while it is read: an entry
+ * is asked for once the one before it is packed, so a zip of any size takes little memory. What [nextEntry] or a file
+ * of it throws comes out of the read as it is. [maxSize] is the most the zip may take: one more byte is
+ * `FileTooLarge`.
  *
  * Names are in UTF-8 and marked so, times are in UTC, and a zip or a file over 4 GB, or more than 65,535 entries, is
  * written as zip64.
  */
 fun newZip(
-    entries: Iterator<NewEntry>,
     maxSize: Long? = null,
-): InputStream = NewZip(entries, maxSize)
+    nextEntry: () -> NewEntry?,
+): InputStream = NewZip(maxSize, nextEntry)
 
 private class NewZip(
-    private val entries: Iterator<NewEntry>,
     private val maxSize: Long?,
+    private val nextEntry: () -> NewEntry?,
 ) : InputStream() {
     private val made = Made()
     private val zip = Packer(made)
@@ -56,10 +45,15 @@ private class NewZip(
         length: Int,
     ): Int {
         if (length == 0) return 0
-        while (made.isEmpty) {
-            if (isEnded) return -1
-            packMore()
-        }
+        while (made.isEmpty && !isEnded) packMore()
+        return if (made.isEmpty) -1 else give(bytes, start, length)
+    }
+
+    private fun give(
+        bytes: ByteArray,
+        start: Int,
+        length: Int,
+    ): Int {
         val count = made.take(bytes, start, length)
         given += count
         if (maxSize != null && given > maxSize) throw FsErrorException(FsError.FileTooLarge)
@@ -69,21 +63,11 @@ private class NewZip(
     /** Packs the next piece of the open file, or starts the next entry. */
     private fun packMore() {
         val from = file
-        when {
-            from != null -> {
-                val count = from.read(chunk)
-                if (count >= 0) zip.write(chunk, 0, count) else endFile(from)
-            }
-
-            entries.hasNext() -> {
-                start(entries.next())
-            }
-
-            else -> {
-                zip.setUseZip64(Zip64Mode.AsNeeded)
-                zip.finish()
-                isEnded = true
-            }
+        if (from == null) {
+            nextEntry()?.let(::start) ?: end()
+        } else {
+            val count = from.read(chunk)
+            if (count >= 0) zip.write(chunk, 0, count) else endFile(from)
         }
     }
 
@@ -106,6 +90,12 @@ private class NewZip(
         file = null
         from.close()
         zip.closeArchiveEntry()
+    }
+
+    private fun end() {
+        zip.setUseZip64(Zip64Mode.AsNeeded)
+        zip.finish()
+        isEnded = true
     }
 
     override fun close() {

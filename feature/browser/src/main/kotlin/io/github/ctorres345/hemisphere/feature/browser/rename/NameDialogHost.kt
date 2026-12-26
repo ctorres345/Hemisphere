@@ -246,5 +246,4 @@ private fun NameDialog.titleRes(): Int =
     }
 
 @StringRes
-private fun NameDialog.confirmRes(): Int =
-    if (entry == null && packs.isEmpty()) R.string.name_create else titleRes()
+private fun NameDialog.confirmRes(): Int = if (entry == null && packs.isEmpty()) R.string.name_create else titleRes()

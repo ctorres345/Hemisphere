@@ -149,7 +149,10 @@ class QueueScreenTest {
         compose.onNodeWithText(text, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("A file is too large for this storage.", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Hemisphere can't change", substring = true, useUnmergedTree = true).assertDoesNotExist()
-        assertEquals("Compressing 2 items: $text", ObservedJob(unread, failure = FsError.AccessDenied).announcement(context))
+        assertEquals(
+            "Compressing 2 items: $text",
+            ObservedJob(unread, failure = FsError.AccessDenied).announcement(context),
+        )
     }
 
     @Test

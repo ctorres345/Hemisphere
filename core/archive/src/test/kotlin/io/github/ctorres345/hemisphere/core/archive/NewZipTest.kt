@@ -35,7 +35,15 @@ class NewZipTest {
 
     private fun folder(path: String) = NewEntry(path.split('/'), null, time, open = null)
 
-    private fun zip(vararg entries: NewEntry): ByteArray = newZip(entries.iterator()).use { it.readBytes() }
+    private fun zipOf(
+        entries: Iterable<NewEntry>,
+        maxSize: Long? = null,
+    ): InputStream {
+        val left = entries.iterator()
+        return newZip(maxSize) { if (left.hasNext()) left.next() else null }
+    }
+
+    private fun zip(vararg entries: NewEntry): ByteArray = zipOf(entries.asIterable()).use { it.readBytes() }
 
     private fun javaReads(zip: ByteArray): Map<String, Pair<ZipEntry, ByteArray>> =
         ZipInputStream(ByteArrayInputStream(zip)).use { input ->
@@ -45,8 +53,7 @@ class NewZipTest {
                 .associateBy { it.first.name }
         }
 
-    private fun opened(zip: ByteArray): Archive =
-        (TestArchives().open(ArchiveType.Zip, zip) as FsResult.Ok).value
+    private fun opened(zip: ByteArray): Archive = (TestArchives().open(ArchiveType.Zip, zip) as FsResult.Ok).value
 
     @Test
     fun `another reader finds the same files, folders, dates and names`() {
@@ -97,7 +104,7 @@ class NewZipTest {
         val count = 70_000
         val entries = generateSequence(0) { it + 1 }.take(count).map { file("f/$it", ByteArray(0)) }
 
-        val archive = opened(newZip(entries.iterator()).use { it.readBytes() })
+        val archive = opened(zipOf(entries.asIterable()).use { it.readBytes() })
 
         assertEquals(count, archive.list(listOf("f"))?.size)
     }
@@ -107,7 +114,7 @@ class NewZipTest {
     fun `a file over 4 GB, and one behind it, come out whole`() {
         val size = 4_400_000_000
         val large = NewEntry(listOf("large"), size, time) { Repeated(noise, size) }
-        val zip = newZip(listOf(large, file("behind", text)).iterator())
+        val zip = zipOf(listOf(large, file("behind", text)))
 
         ZipInputStream(zip.buffered()).use { input ->
             assertEquals("large", input.nextEntry?.name)
@@ -122,10 +129,10 @@ class NewZipTest {
     fun `a zip over the limit of its storage fails, and one at the limit does not`() {
         val whole = zip(file("a", noise))
 
-        assertArrayEquals(whole, newZip(listOf(file("a", noise)).iterator(), whole.size.toLong()).readBytes())
+        assertArrayEquals(whole, zipOf(listOf(file("a", noise)), whole.size.toLong()).readBytes())
         val failure =
             assertThrows(FsErrorException::class.java) {
-                newZip(listOf(file("a", noise)).iterator(), whole.size - 1L).readBytes()
+                zipOf(listOf(file("a", noise)), whole.size - 1L).readBytes()
             }
         assertEquals(FsError.FileTooLarge, failure.error)
     }
@@ -148,7 +155,7 @@ class NewZipTest {
                     isClosed = true
                 }
             }
-        val zip = newZip(listOf(NewEntry(listOf("a"), 5, time) { broken }).iterator())
+        val zip = zipOf(listOf(NewEntry(listOf("a"), 5, time) { broken }))
 
         assertSame(cause, assertThrows(IOException::class.java) { zip.use { it.readBytes() } })
         assertTrue(isClosed)
@@ -157,7 +164,9 @@ class NewZipTest {
     private fun CRC32.sumOf(bytes: InputStream): Long {
         val buffer = ByteArray(1 shl 16)
         val checked = CheckedInputStream(bytes, this)
-        while (checked.read(buffer) >= 0) Unit
+        do {
+            val read = checked.read(buffer)
+        } while (read >= 0)
         return value
     }
 

@@ -1,13 +1,8 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
 import android.database.SQLException
-import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
-import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryResult
-import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
-import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryResult
-import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
-import io.github.ctorres345.hemisphere.feature.browser.compress.toNameResult
+import io.github.ctorres345.hemisphere.feature.browser.compress.zipDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -22,14 +17,12 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The part of `BrowserViewModel` that runs the dialogs for a rename and for a new folder, file or zip. A new or closed dialog
- * cancels the last one's try, so an old answer never reaches another dialog.
+ * The part of `BrowserViewModel` that runs the dialogs for a rename and for a new folder, file or zip. A new or closed
+ * dialog cancels the last one's try, so an old answer never reaches another dialog.
  */
 internal class NameDialogs(
     private val scope: CoroutineScope,
-    private val renameEntry: RenameEntryUseCase,
-    private val createEntry: CreateEntryUseCase,
-    private val compressEntries: CompressEntriesUseCase,
+    private val jobs: NameJobs,
     private val state: () -> BrowserUiState,
     private val emit: (NameResult) -> Unit,
     private val stopReveal: (PaneId, String) -> Unit,
@@ -87,28 +80,23 @@ internal class NameDialogs(
     /** Queues the job. A full device cannot save it: the dialog says so, unless it was closed meanwhile. */
     private suspend fun submit(dialog: NameDialog): NameResult =
         try {
-            queue(dialog)
+            jobs.queue(dialog)
         } catch (ignored: SQLException) {
             currentCoroutineContext().ensureActive()
             NameResult.Refused(NameProblem.NotSaved)
         }
-
-    private suspend fun queue(dialog: NameDialog): NameResult {
-        val name = dialog.finalName
-        val entry = dialog.entry
-        return when {
-            entry != null -> renameEntry(dialog.folder.child(entry.name, entry.ref), name).toNameResult(name)
-            dialog.packs.isEmpty() -> createEntry(dialog.folder, name, dialog.creates).toNameResult(name)
-            else -> compressEntries(dialog.packs.map { it.path }, dialog.folder, name).toNameResult(name)
-        }
-    }
 }
 
 /** How long after its job is queued a row is still shown. After that the job failed or waits for an answer. */
 internal val REVEAL_WITHIN = 5.seconds
 
-/** The dialog [intent] asks for: to rename one row, or for a new entry. Null for a tap from a folder left since. */
-internal fun TabState.nameDialogFor(
+/** The dialog [intent] asks for: a rename, a new entry or a zip. Null for a tap from a folder left since. */
+internal fun BrowserUiState.nameDialogFor(
+    pane: PaneId,
+    intent: PaneIntent,
+): NameDialog? = panes[pane]?.tab?.nameDialogFor(pane, intent) ?: zipDialogFor(pane, intent)
+
+private fun TabState.nameDialogFor(
     pane: PaneId,
     intent: PaneIntent,
 ): NameDialog? =
@@ -126,19 +114,4 @@ internal fun TabState.nameDialogFor(
         else -> {
             null
         }
-    }
-
-private fun CreateEntryResult.toNameResult(name: String): NameResult =
-    when (this) {
-        is CreateEntryResult.Queued -> NameResult.Queued(name)
-        CreateEntryResult.InUse -> NameResult.Refused(NameProblem.InUse)
-        is CreateEntryResult.Failed -> NameResult.Refused(error.asNameProblem())
-    }
-
-private fun RenameEntryResult.toNameResult(name: String): NameResult =
-    when (this) {
-        is RenameEntryResult.Queued -> NameResult.Queued(name)
-        RenameEntryResult.Unchanged -> NameResult.Closed
-        RenameEntryResult.InUse -> NameResult.Refused(NameProblem.InUse)
-        is RenameEntryResult.Failed -> NameResult.Refused(error.asNameProblem())
     }
