@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -43,10 +44,17 @@ private object DefaultSortOnly : FolderViewRepository {
 
 class ObserveFolderUseCaseTest {
     private val dispatcher = StandardTestDispatcher()
+    private val settings = FakeSettingsRepository()
     private val home = FsPath.root(FakeVolumeRepository.TEST_VOLUME)
 
     private fun observe(provider: InMemoryProvider) =
-        ObserveFolderUseCase(FakeVolumeRepository(provider, home), DefaultSortOnly, FakeJobQueue(), dispatcher)
+        ObserveFolderUseCase(
+            FakeVolumeRepository(provider, home),
+            DefaultSortOnly,
+            FakeJobQueue(),
+            settings,
+            dispatcher,
+        )
 
     private fun test(block: suspend TestScope.() -> Unit) = runTest(dispatcher) { block() }
 
@@ -114,7 +122,16 @@ class ObserveFolderUseCaseTest {
 
             val listing = observe(provider)(home).first { it.complete }
 
-            assertEquals(Listing(listOf(file("a")), complete = true, FsError.Io("disk"), FolderSort.DEFAULT), listing)
+            assertEquals(
+                Listing(
+                    listOf(file("a")),
+                    complete = true,
+                    FsError.Io("disk"),
+                    FolderSort.DEFAULT,
+                    showsHidden = false,
+                ),
+                listing,
+            )
         }
 
     @Test
@@ -122,7 +139,7 @@ class ObserveFolderUseCaseTest {
         test {
             val provider = InMemoryProvider().apply { addFolder(home) }
             assertEquals(
-                listOf(Listing(emptyList(), complete = true, sort = FolderSort.DEFAULT)),
+                listOf(Listing(emptyList(), complete = true, sort = FolderSort.DEFAULT, showsHidden = false)),
                 observe(provider)(home).take(1).toList(),
             )
         }
@@ -132,7 +149,15 @@ class ObserveFolderUseCaseTest {
         test {
             val listing = observe(InMemoryProvider())(FsPath.root(VolumeId("gone"))).take(1).toList()
             assertEquals(
-                listOf(Listing(emptyList(), complete = true, FsError.VolumeUnavailable, FolderSort.DEFAULT)),
+                listOf(
+                    Listing(
+                        emptyList(),
+                        complete = true,
+                        FsError.VolumeUnavailable,
+                        FolderSort.DEFAULT,
+                        showsHidden = false,
+                    ),
+                ),
                 listing,
             )
         }
@@ -150,7 +175,13 @@ class ObserveFolderUseCaseTest {
                         }
                 }
             val useCase =
-                ObserveFolderUseCase(FakeVolumeRepository(stalls, home), DefaultSortOnly, FakeJobQueue(), dispatcher)
+                ObserveFolderUseCase(
+                    FakeVolumeRepository(stalls, home),
+                    DefaultSortOnly,
+                    FakeJobQueue(),
+                    settings,
+                    dispatcher,
+                )
             val seen = mutableListOf<Listing>()
 
             val job = launch { useCase(home).collect { seen += it } }

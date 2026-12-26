@@ -37,7 +37,7 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
  *
  * [volumes] are the mounted volumes: the breadcrumbs name a folder's volume from them.
  *
- * [naming] is the open rename or new folder dialog, if any.
+ * [naming] is the open rename, new folder or new file dialog, if any.
  *
  * [deleting] is the open question before a delete for good, if any.
  *
@@ -105,6 +105,9 @@ data class BrowserMessage(
 
         /** The user copied a folder's path. */
         data object PathCopied : Kind
+
+        /** The user gave a name that starts with a dot while hidden files do not show. */
+        data object NameIsHidden : Kind
 
         /** A tapped file did not open. */
         data class NotOpened(

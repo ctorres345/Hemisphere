@@ -421,13 +421,18 @@ HEM-73):
   row is never selected, but the `accent.tint` pair is kept as a guard in case that changes.
 
 **Sort menu** (HEM-57): a `sort` icon button, in the app bar in Single and at the end of each pane's header
-in Dual. The menu lists Name, Size and Date modified, a divider, then Ascending and Descending; a check marks
-the saved field and direction. Folders always come first. A choice closes the menu, is remembered for that
+in Dual. The menu lists Name, Size, Date modified and Type (HEM-140), a divider, then Ascending and Descending; a check marks
+the saved field and direction. Folders always come first. Type goes by extension, then by name. A choice closes the menu, is remembered for that
 folder and shows the top of the list. A locked folder has no sort button.
 
 **More menu** (HEM-61): a `more` icon button, last in the app bar in Single and after the sort button in each
-pane's header in Dual. It lists New folder; the prototype's other items come with their tickets. A locked
-folder has no More button.
+pane's header in Dual. It lists New folder, New file and Show hidden files (HEM-140); the prototype's other items come with
+their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
+folder and both panes. A locked folder has no More button.
+
+**Hidden files** (HEM-140): while they are not shown, a folder that holds nothing else says "This folder has only
+hidden files" and names the switch, in the empty state's layout. A new or renamed entry whose name starts with a
+dot goes out of sight at once, so a snackbar says so and the list goes nowhere.
 
 **Clipboard tray** (HEM-59, prototype `.tray`): Single only, under the list, at least `size.clipboardTray` =
 56dp high, in `surface.overlay` with the sheet radius. The icon of Copy or Move, "2 items · Copy" over
@@ -437,11 +442,11 @@ a paste empties it. Paste reads the source folder again first: items deleted sin
 snackbar says how many. A refusal ("A folder can't be moved into itself.") is a snackbar too, and what was
 chosen stays on the tray, or selected in Dual. Pasting a copy into the items' own folder keeps both without asking.
 
-**Name dialogs** (HEM-61, Rename and New folder): a centered dialog in `surface.overlay`, sheet radius, up to
+**Name dialogs** (HEM-61, Rename, New folder and New file): a centered dialog in `surface.overlay`, sheet radius, up to
 `size.sheetWidth` = 520dp wide. Title, the name, a line for what is wrong with it (it keeps its height
 when empty, so the buttons stay in place), then Cancel (outlined) and
 Rename or Create (filled). The name has focus at once: a file's name is selected without its extension, a
-folder's in full. It is checked as the user types; a problem shows in `danger` with the `info` icon and turns
+folder's in full. A new file starts as "New file.txt". It is checked as the user types; a problem shows in `danger` with the `info` icon and turns
 the filled button off. A refusal that comes after confirming ("In use by a job") keeps the button on, so the
 user can try again. D-pad Up and Down leave the text field. After it closes, the list goes to the new or
 renamed row, with focus on a gamepad unless the user has moved to the other pane. A row that takes more than

@@ -28,6 +28,7 @@ internal fun ShowMessage(
             BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
             BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
             BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
+            BrowserMessage.Kind.NameIsHidden -> stringResource(R.string.name_hidden_message)
             is BrowserMessage.Kind.NotOpened -> shown.kind.problem.text()
             is BrowserMessage.Kind.NotShared -> shown.kind.problem.text()
             is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()

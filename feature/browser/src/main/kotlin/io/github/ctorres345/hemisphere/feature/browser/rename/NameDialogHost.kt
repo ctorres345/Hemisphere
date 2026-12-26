@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,13 +60,14 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.reportsInput
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.stemLength
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.FilledButton
 import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
 
-/** Shows the rename or new folder dialog while one is open. */
+/** Shows the rename, new folder or new file dialog while one is open. */
 @Composable
 internal fun NameDialogHost(
     state: BrowserUiState,
@@ -102,7 +104,7 @@ private fun NameDialogContent(
     onIntent: (NameIntent) -> Unit,
 ) {
     val renames = dialog.entry != null
-    val title = stringResource(if (renames) R.string.action_rename else R.string.new_folder)
+    val title = stringResource(dialog.titleRes())
     Column(
         modifier =
             Modifier
@@ -158,7 +160,8 @@ private fun NameField(
     onIntent: (NameIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val initial = TextFieldValue(dialog.name, TextRange(0, dialog.lengthWithoutExtension()))
+    val initial =
+        TextFieldValue(dialog.name, TextRange(0, stemLength(dialog.name, dialog.entry?.kind ?: dialog.creates)))
     var value by rememberSaveable(stateSaver = saverOr(initial)) { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -218,7 +221,10 @@ private fun saverOr(initial: TextFieldValue): Saver<TextFieldValue, Any> =
 
 private fun TextFieldValue.withoutLineBreaks() = copy(text = text.replace('\n', ' '))
 
-private fun NameDialog.lengthWithoutExtension(): Int {
-    val dot = if (entry?.kind == Entry.Kind.File) name.lastIndexOf('.') else -1
-    return if (dot > 0) dot else name.length
-}
+@StringRes
+private fun NameDialog.titleRes(): Int =
+    when {
+        entry != null -> R.string.action_rename
+        creates == Entry.Kind.File -> R.string.new_file
+        else -> R.string.new_folder
+    }

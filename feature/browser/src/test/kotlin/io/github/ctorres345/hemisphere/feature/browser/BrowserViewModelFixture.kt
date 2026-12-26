@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
-import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
@@ -21,6 +21,7 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.SetShowHiddenFilesUseCase
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
@@ -67,18 +68,19 @@ abstract class BrowserViewModelFixture(
         ObserveSettingsUseCase(settings),
         ObserveVolumesUseCase(volumes),
         RenameEntryUseCase(jobs, volumes),
-        CreateFolderUseCase(jobs, volumes),
+        CreateEntryUseCase(jobs, volumes),
         CopyEntriesUseCase(jobs),
         MoveEntriesUseCase(jobs),
         DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
         UndoLastUseCase(jobs),
         ExtractArchiveUseCase(jobs),
-        ObserveFolderUseCase(volumes, folderViews, jobs, main.dispatcher),
-        ObserveFolderCountsUseCase(volumes, jobs, main.dispatcher),
+        ObserveFolderUseCase(volumes, folderViews, jobs, settings, main.dispatcher),
+        ObserveFolderCountsUseCase(volumes, jobs, settings, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
         SetLayoutPinUseCase(settings),
         RequestVolumeGrantUseCase(grants),
         SetFolderSortUseCase(folderViews),
+        SetShowHiddenFilesUseCase(settings),
         HasActiveJobsUseCase(jobs),
     )
 

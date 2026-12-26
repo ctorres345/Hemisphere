@@ -185,6 +185,7 @@ internal class UndoLog(
         return when {
             made == null -> null
             kind == JobKind.Rename -> JobRequest(JobKind.Rename, listOf(made), newName = step?.detail)
+            kind == JobKind.CreateFile -> JobRequest(JobKind.UndoNewFile, listOf(made))
             else -> JobRequest(JobKind.UndoNewFolder, listOf(made))
         }
     }

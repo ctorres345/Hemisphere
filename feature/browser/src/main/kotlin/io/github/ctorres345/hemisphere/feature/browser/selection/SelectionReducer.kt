@@ -46,13 +46,27 @@ fun reduceSelection(
 /**
  * Drops selected keys [listing] no longer lists, such as a file deleted outside the app. Only a
  * complete listing without an error counts: a refresh emits the rows read so far, and a row not read
- * yet is not gone.
+ * yet is not gone. A hidden file goes with any listing that leaves those out.
  */
-fun TabState.prunedTo(listing: Listing): TabState {
-    if (!selecting || !listing.complete || listing.error != null) return this
-    val listed = listing.entries.mapTo(HashSet(), ::keyOf)
-    return copy(selection = selection.filterTo(HashSet()) { it in listed }).withoutStaleAnchor()
-}
+fun TabState.prunedTo(listing: Listing): TabState =
+    when {
+        !selecting -> {
+            this
+        }
+
+        listing.complete && listing.error == null -> {
+            val listed = listing.entries.mapTo(HashSet(), ::keyOf)
+            copy(selection = selection.filterTo(HashSet()) { it in listed }).withoutStaleAnchor()
+        }
+
+        listing.showsHidden == false -> {
+            withoutSelected(this.listing.entries.filter { it.isHidden })
+        }
+
+        else -> {
+            this
+        }
+    }
 
 /**
  * Whether [result], a press on this tab, reaches a row Android keeps private: the row pressed, or one

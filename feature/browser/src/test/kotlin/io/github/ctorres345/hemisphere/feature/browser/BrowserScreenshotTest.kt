@@ -65,6 +65,13 @@ class BrowserScreenshotTest(
     @Test
     fun empty() = capture("empty", done(emptyList()))
 
+    /** A folder whose files are all hidden, while hidden files do not show. */
+    @Test
+    fun onlyHidden() {
+        val listing = Listing(emptyList(), complete = true, showsHidden = false, hiddenLeftOut = 1)
+        capture("only-hidden", done(emptyList()).copy(listing = listing))
+    }
+
     @Test
     fun error() = capture("error", done(emptyList(), FsError.AccessDenied))
 

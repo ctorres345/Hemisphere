@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
-import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
@@ -22,8 +22,8 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
+import io.github.ctorres345.hemisphere.core.domain.settings.SetShowHiddenFilesUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
-import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
@@ -86,7 +86,7 @@ class BrowserViewModel
         observeSettings: ObserveSettingsUseCase,
         observeVolumes: ObserveVolumesUseCase,
         renameEntry: RenameEntryUseCase,
-        createFolder: CreateFolderUseCase,
+        createEntry: CreateEntryUseCase,
         copyEntries: CopyEntriesUseCase,
         moveEntries: MoveEntriesUseCase,
         deleteEntries: DeleteEntriesUseCase,
@@ -98,6 +98,7 @@ class BrowserViewModel
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
+        private val setShowHiddenFiles: SetShowHiddenFilesUseCase,
         private val hasActiveJobs: HasActiveJobsUseCase,
     ) : MviViewModel<BrowserUiState, BrowserIntent, BrowserResult>(
             initialState(savedState, getHomeFolder),
@@ -124,7 +125,7 @@ class BrowserViewModel
             NameDialogs(
                 scope = viewModelScope,
                 renameEntry = renameEntry,
-                createFolder = createFolder,
+                createEntry = createEntry,
                 state = { state.value },
                 emit = { emit(BrowserResult.Naming(it)) },
                 stopReveal = { pane, name -> emit(BrowserResult.Pane(pane, PaneResult.Revealed(name))) },
@@ -284,13 +285,7 @@ class BrowserViewModel
         private fun toggleLayout() {
             val orientation = window?.orientation ?: return
             val pin = if (state.value.shell.layout == PaneLayout.Dual) LayoutPin.Single else LayoutPin.Dual
-            viewModelScope.launch {
-                // A failed write keeps the layout shown; the user can tap again.
-                try {
-                    setLayoutPin(orientation, pin)
-                } catch (ignored: IOException) {
-                }
-            }
+            save { setLayoutPin(orientation, pin) }
         }
 
         private fun onPaneIntent(
@@ -303,6 +298,7 @@ class BrowserViewModel
             val naming = tab.nameDialogFor(pane, intent)
             val file = tab.fileToOpen(pane, intent)
             val shared = tab.filesToShare(pane, intent)
+            val choice = tab.choiceFor(intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -327,12 +323,12 @@ class BrowserViewModel
                     emit(BrowserResult.Share(ShareResult.Asked(shared)))
                 }
 
-                intent is PaneIntent.Retry -> {
-                    listings.list(pane)
+                choice != null -> {
+                    save(choice)
                 }
 
-                intent is PaneIntent.Sort && intent.from == tab.folder -> {
-                    sort(intent.from, intent.sort)
+                intent is PaneIntent.Retry -> {
+                    listings.list(pane)
                 }
 
                 intent is PaneIntent.Revealed -> {
@@ -359,14 +355,28 @@ class BrowserViewModel
             return chosen != null || delete != null || extraction != null
         }
 
-        private fun sort(
-            folder: FsPath,
-            sort: FolderSort,
-        ) {
+        /** What [intent] saves about how folders are shown; null when it saves nothing. The listings follow it. */
+        private fun TabState.choiceFor(intent: PaneIntent): (suspend () -> Unit)? =
+            when {
+                intent is PaneIntent.Sort && intent.from == folder -> {
+                    { setFolderSort(intent.from, intent.sort) }
+                }
+
+                intent is PaneIntent.ShowHidden -> {
+                    { setShowHiddenFiles(intent.show) }
+                }
+
+                else -> {
+                    null
+                }
+            }
+
+        /** Runs [write], which saves a choice. A failed one keeps what is shown; the user can choose again. */
+        private fun save(write: suspend () -> Unit) {
             viewModelScope.launch {
-                // A failed write keeps the order shown; the user can choose again.
                 try {
-                    setFolderSort(folder, sort)
+                    write()
+                } catch (ignored: IOException) {
                 } catch (ignored: SQLException) {
                 }
             }

@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.domain.files
 
+import io.github.ctorres345.hemisphere.core.data.settings.SettingsRepository
 import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
@@ -8,8 +9,10 @@ import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobState
+import io.github.ctorres345.hemisphere.core.model.isHiddenName
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -20,10 +23,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.selects.select
 import javax.inject.Inject
 
-/** How many items [folder] holds, without the app's own; null when that cannot be read. */
+/** How many items [folder] holds, without the app's own and what the user does not show; null when not readable. */
 data class FolderCount(
     val folder: FsPath,
     val items: Int?,
@@ -34,20 +38,27 @@ data class FolderCount(
  * holds without reading what is not looked at. A folder scrolled away before its turn is not counted.
  *
  * Each folder is counted once. It is counted again when a job that touched it finishes, and on each `resumed`
- * signal, as another app may have changed it. The flow never ends.
+ * signal, as another app may have changed it, and when hidden files are shown or not from now on. The flow never
+ * ends.
  */
 class ObserveFolderCountsUseCase
     @Inject
     constructor(
         private val volumes: VolumeRepository,
         private val jobs: JobQueue,
+        private val settings: SettingsRepository,
         @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     ) {
-        /** [shown] is the folders on screen now, in the order to count them. */
+        /** [shown] is the folders on screen now, in the order to count them; it starts again with each collector. */
+        @OptIn(ExperimentalCoroutinesApi::class) // transformLatest
         operator fun invoke(
             shown: Flow<List<FsPath>>,
             resumed: Flow<Unit> = emptyFlow(),
-        ): Flow<FolderCount> = flow { emitCounts(shown, resumed) }.flowOn(defaultDispatcher)
+        ): Flow<FolderCount> =
+            settings
+                .observeShowHidden()
+                .transformLatest { showsHidden -> emitCounts(shown, resumed, showsHidden) }
+                .flowOn(defaultDispatcher)
 
         /**
          * One folder is read at a time. That reading goes on while events come and go, and stops only when its folder
@@ -56,6 +67,7 @@ class ObserveFolderCountsUseCase
         private suspend fun FlowCollector<FolderCount>.emitCounts(
             shown: Flow<List<FsPath>>,
             resumed: Flow<Unit>,
+            showsHidden: Boolean,
         ) = coroutineScope {
             val events =
                 merge(
@@ -66,7 +78,8 @@ class ObserveFolderCountsUseCase
             val folders = Folders()
             var reading: Reading? = null
             while (true) {
-                reading = reading ?: folders.next()?.let { Reading(it, async { FolderCount(it, count(it)) }) }
+                reading =
+                    reading ?: folders.next()?.let { Reading(it, async { FolderCount(it, count(it, showsHidden)) }) }
                 select {
                     events.onReceive { event ->
                         val current = reading
@@ -84,10 +97,13 @@ class ObserveFolderCountsUseCase
             }
         }
 
-        private suspend fun count(dir: FsPath): Int? {
+        private suspend fun count(
+            dir: FsPath,
+            showsHidden: Boolean,
+        ): Int? {
             val provider = (volumes.providerFor(dir.volume) as? FsResult.Ok)?.value
             val names = (provider?.childNames(dir) as? FsResult.Ok)?.value
-            return names?.count { !InternalEntries.isInternal(it) }
+            return names?.count { !InternalEntries.isInternal(it) && (showsHidden || !isHiddenName(it)) }
         }
     }
 

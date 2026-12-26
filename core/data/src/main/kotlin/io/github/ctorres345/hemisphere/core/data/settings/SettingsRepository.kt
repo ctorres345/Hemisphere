@@ -35,4 +35,6 @@ interface SettingsRepository {
         orientation: Orientation,
         pin: LayoutPin,
     )
+
+    suspend fun setShowHiddenFiles(show: Boolean)
 }

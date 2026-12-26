@@ -2,6 +2,8 @@ package io.github.ctorres345.hemisphere.core.domain.files
 
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.model.Entry.Kind.File
+import io.github.ctorres345.hemisphere.core.model.Entry.Kind.Folder
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
@@ -14,16 +16,16 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class CreateFolderUseCaseTest {
+class CreateEntryUseCaseTest {
     private val jobs = FakeJobQueue()
     private val memory = InMemoryProvider(caseInsensitive = true)
     private val root = FsPath.root(VolumeId("sd"), caseInsensitive = true)
-    private val createFolder = CreateFolderUseCase(jobs, FakeVolumeRepository(memory, root, VolumeLimits.FAT32))
+    private val createEntry = CreateEntryUseCase(jobs, FakeVolumeRepository(memory, root, VolumeLimits.FAT32))
 
     @Test
     fun `a folder name with a colon on FAT32 is refused with InvalidName`() =
         runTest {
-            assertEquals(CreateFolderResult.Failed(FsError.InvalidName), createFolder(root, "Saves: old"))
+            assertEquals(CreateEntryResult.Failed(FsError.InvalidName), createEntry(root, "Saves: old", Folder))
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
         }
 
@@ -38,7 +40,7 @@ class CreateFolderUseCaseTest {
                 ".TRASH-HEMISPHERE",
                 ".Hemisphere-Part-1",
             )) {
-                assertEquals(name, CreateFolderResult.Failed(FsError.InvalidName), createFolder(root, name))
+                assertEquals(name, CreateEntryResult.Failed(FsError.InvalidName), createEntry(root, name, Folder))
             }
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
         }
@@ -48,14 +50,14 @@ class CreateFolderUseCaseTest {
         runTest {
             memory.addFolder(root.child("Saves"))
 
-            assertEquals(CreateFolderResult.Failed(FsError.AlreadyExists), createFolder(root, "saves"))
+            assertEquals(CreateEntryResult.Failed(FsError.AlreadyExists), createEntry(root, "saves", Folder))
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
         }
 
     @Test
     fun `a free name queues a short job whose root is the new folder`() =
         runTest {
-            assertEquals(CreateFolderResult.Queued(JobId(1)), createFolder(root, "Saves"))
+            assertEquals(CreateEntryResult.Queued(JobId(1)), createEntry(root, "Saves", Folder))
             assertEquals(listOf(JobRequest(JobKind.CreateFolder, listOf(root.child("Saves")))), jobs.enqueued)
         }
 
@@ -64,7 +66,7 @@ class CreateFolderUseCaseTest {
         runTest {
             jobs.refuseNext = true
 
-            assertEquals(CreateFolderResult.InUse, createFolder(root, "Saves"))
+            assertEquals(CreateEntryResult.InUse, createEntry(root, "Saves", Folder))
         }
 
     @Test
@@ -72,7 +74,18 @@ class CreateFolderUseCaseTest {
         runTest {
             val gone = FsPath.root(VolumeId("usb"))
 
-            assertEquals(CreateFolderResult.Failed(FsError.VolumeUnavailable), createFolder(gone, "Saves"))
+            assertEquals(CreateEntryResult.Failed(FsError.VolumeUnavailable), createEntry(gone, "Saves", Folder))
             assertEquals(emptyList<JobRequest>(), jobs.enqueued)
+        }
+
+    @Test
+    fun `a new file is queued as one, and never in place of an entry that is there`() =
+        runTest {
+            assertEquals(CreateEntryResult.Queued(JobId(1)), createEntry(root, "a.txt", File))
+            assertEquals(listOf(JobRequest(JobKind.CreateFile, listOf(root.child("a.txt")))), jobs.enqueued)
+
+            memory.addFolder(root.child("Saves"))
+            assertEquals(CreateEntryResult.Failed(FsError.AlreadyExists), createEntry(root, "SAVES", File))
+            assertEquals(1, jobs.enqueued.size)
         }
 }

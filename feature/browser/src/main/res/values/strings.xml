@@ -17,6 +17,9 @@
     <string name="browser_pane_right">Right pane</string>
     <string name="browser_pane_active">%1$s, active</string>
     <string name="browser_empty_folder">This folder is empty</string>
+    <!-- In place of the line above when all that the folder holds is hidden. The second names pane_show_hidden. -->
+    <string name="browser_only_hidden">This folder has only hidden files</string>
+    <string name="browser_only_hidden_hint">Turn on “Show hidden files” in the More actions menu to see them.</string>
     <!-- How many items a folder holds: on its row, and in the header of the open one. -->
     <plurals name="browser_items">
         <item quantity="one">%1$,d item</item>
@@ -94,7 +97,13 @@
     <string name="breadcrumb_path_copied">Path copied</string>
     <string name="pane_menu">More actions</string>
     <string name="new_folder">New folder</string>
-    <!-- Read by TalkBack for the text field in the rename and new folder dialogs. -->
+    <string name="new_file">New file</string>
+    <!-- The name filled in for a new file. -->
+    <string name="new_file_name">New file.txt</string>
+    <string name="pane_show_hidden">Show hidden files</string>
+    <!-- After a rename to, or a new entry with, a name that starts with a dot. It names pane_show_hidden. -->
+    <string name="name_hidden_message">Names that start with a dot are hidden. Turn on “Show hidden files” to see them.</string>
+    <!-- Read by TalkBack for the text field in the rename, new folder and new file dialogs. -->
     <string name="name_field">Name</string>
     <string name="name_create">Create</string>
     <string name="name_cancel">Cancel</string>
@@ -184,6 +193,7 @@
     <string name="sort_name">Name</string>
     <string name="sort_size">Size</string>
     <string name="sort_date">Date modified</string>
+    <string name="sort_type">Type</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
 </resources>

@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -27,6 +28,7 @@ import kotlin.random.Random
 @OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle
 class ObserveFolderSortTest {
     private val dispatcher = StandardTestDispatcher()
+    private val settings = FakeSettingsRepository()
     private val home = FsPath.root(FakeVolumeRepository.TEST_VOLUME)
     private val views = FakeFolderViewRepository()
     private val provider =
@@ -40,7 +42,8 @@ class ObserveFolderSortTest {
                 folder("a"),
             )
         }
-    private val observe = ObserveFolderUseCase(FakeVolumeRepository(provider, home), views, FakeJobQueue(), dispatcher)
+    private val observe =
+        ObserveFolderUseCase(FakeVolumeRepository(provider, home), views, FakeJobQueue(), settings, dispatcher)
 
     private fun Listing.names() = entries.map { it.name }
 
@@ -95,7 +98,8 @@ class ObserveFolderSortTest {
         // Its own scheduler, so sorting moves on only when the test runs it.
         val sorting = StandardTestDispatcher(TestCoroutineScheduler())
         val large = InMemoryProvider().apply { addFolder(home, *Array(10_000) { file("$it", size = it.toLong()) }) }
-        val observeLarge = ObserveFolderUseCase(FakeVolumeRepository(large, home), views, FakeJobQueue(), sorting)
+        val observeLarge =
+            ObserveFolderUseCase(FakeVolumeRepository(large, home), views, FakeJobQueue(), settings, sorting)
         val collector = CoroutineScope(UnconfinedTestDispatcher())
         val seen = mutableListOf<Listing>()
         collector.launch { observeLarge(home).collect { seen += it } }
@@ -129,5 +133,32 @@ class ObserveFolderSortTest {
         val order = FolderSort(FolderSort.Field.Size).comparator()
 
         assertEquals(listOf("y", "x", "w"), entries.sortedWith(order).map { it.name })
+    }
+
+    @Test
+    fun `by type the extension decides in any case, then the name, after folders and files without one`() {
+        val entries =
+            listOf(
+                file("b.zip"),
+                file("z.GBA"),
+                file("README"),
+                file("a10.gba"),
+                file(".nomedia"),
+                folder("saves.old"),
+                file("a2.gba"),
+                file("a.tar.gz"),
+            )
+        val byType = FolderSort(FolderSort.Field.Type)
+
+        val names = entries.sortedWith(byType.comparator()).map { it.name }
+
+        assertEquals(
+            listOf("saves.old", ".nomedia", "README", "a2.gba", "a10.gba", "z.GBA", "a.tar.gz", "b.zip"),
+            names,
+        )
+        assertEquals(
+            listOf("saves.old", "b.zip", "a.tar.gz", "a2.gba", "a10.gba", "z.GBA"),
+            entries.sortedWith(byType.copy(descending = true).comparator()).map { it.name }.take(6),
+        )
     }
 }

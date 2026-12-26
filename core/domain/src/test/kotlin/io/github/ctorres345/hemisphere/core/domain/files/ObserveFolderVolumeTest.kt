@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle
 class ObserveFolderVolumeTest {
     private val dispatcher = StandardTestDispatcher()
+    private val settings = FakeSettingsRepository()
     private val card = Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard)
     private val roms = card.root().child("ROMs")
     private val provider =
@@ -39,7 +41,8 @@ class ObserveFolderVolumeTest {
 
     private fun test(block: suspend TestScope.() -> Unit) =
         runTest(dispatcher) {
-            val useCase = ObserveFolderUseCase(volumes, FakeFolderViewRepository(), FakeJobQueue(), dispatcher)
+            val useCase =
+                ObserveFolderUseCase(volumes, FakeFolderViewRepository(), FakeJobQueue(), settings, dispatcher)
             val job = launch { useCase(roms, resumed).collect { seen += it } }
             advanceUntilIdle()
             assertEquals(listOf("a.gba"), names())

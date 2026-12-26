@@ -122,8 +122,8 @@ class RenameScreenTest {
 
             is BrowserIntent.Pane -> {
                 when (val inPane = intent.intent) {
-                    is PaneIntent.NewFolder -> {
-                        open(intent.pane, entry = null, name = inPane.suggestion)
+                    is PaneIntent.NewEntry -> {
+                        open(intent.pane, entry = null, name = inPane.suggestion, creates = inPane.kind)
                     }
 
                     is PaneIntent.Act -> {
@@ -152,8 +152,10 @@ class RenameScreenTest {
         pane: PaneId,
         entry: Entry?,
         name: String = entry?.name.orEmpty(),
+        creates: Entry.Kind = Entry.Kind.Folder,
     ) {
-        apply(BrowserResult.Naming(NameResult.Opened(NameDialog(pane, tabOf(pane).folder, entry, name))))
+        val dialog = NameDialog(pane, tabOf(pane).folder, entry, name, creates = creates)
+        apply(BrowserResult.Naming(NameResult.Opened(dialog)))
     }
 
     private fun openAndWait(
@@ -215,6 +217,20 @@ class RenameScreenTest {
         button("Create").assertIsEnabled().performClick()
 
         assertEquals(NameIntent.Confirm, names.last())
+    }
+
+    @Test
+    fun `New file in the More menu opens the dialog, where typing keeps the extension filled in`() {
+        show()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        button("New file").performClick()
+        compose.onNode(hasText("New file") and !hasClickAction()).assertIsDisplayed()
+        field.assertTextEquals("New file.txt").assertIsFocused()
+
+        field.performTextInput("notes")
+
+        field.assertTextEquals("notes.txt")
+        button("Create").assertIsEnabled()
     }
 
     @Test

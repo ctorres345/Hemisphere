@@ -11,15 +11,38 @@ data class Entry(
     val ref: ProviderRef? = null,
 ) {
     enum class Kind { Folder, File }
+
+    /** Whether [name] says that this entry is hidden ([isHiddenName]). */
+    val isHidden: Boolean get() = isHiddenName(name)
+}
+
+/** Whether an entry called [name] is hidden: its name starts with a dot, as in `.nomedia`. */
+fun isHiddenName(name: String): Boolean = name.startsWith('.')
+
+/**
+ * How much of [name] comes before its extension: up to a file's last dot. A folder, a name with no dot and a name
+ * whose only dot comes first have no extension, so it is all of the name.
+ */
+fun stemLength(
+    name: String,
+    kind: Entry.Kind,
+): Int {
+    val dot = if (kind == Entry.Kind.File) name.lastIndexOf('.') else -1
+    return if (dot > 0) dot else name.length
 }
 
 /**
  * One emission of a folder listing: everything read so far, in the folder's saved [sort], plus whether
  * reading is done. [sort] is null while the saved sort is not known yet.
+ *
+ * [showsHidden] says whether hidden entries are among [entries], null while that is not known yet. When they
+ * are not, [hiddenLeftOut] is how many were read.
  */
 data class Listing(
     val entries: List<Entry>,
     val complete: Boolean,
     val error: FsError? = null,
     val sort: FolderSort? = null,
+    val showsHidden: Boolean? = null,
+    val hiddenLeftOut: Int = 0,
 )

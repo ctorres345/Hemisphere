@@ -9,9 +9,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
+import io.github.ctorres345.hemisphere.feature.browser.CheckMenuItem
 import io.github.ctorres345.hemisphere.feature.browser.MenuItem
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
@@ -21,7 +26,7 @@ import io.github.ctorres345.hemisphere.feature.browser.rememberMenuOpen
 /**
  * The button that opens [tab]'s More menu: in the app bar in Single, in each pane's header in Dual. Nothing
  * can be put in a folder Android keeps private, so it has no button. It steps down when its pane is not the
- * [active] one.
+ * [active] one. "Show hidden files" waits for the saved setting, as the sort button does for its sort.
  */
 @Composable
 internal fun PaneMenuButton(
@@ -42,10 +47,26 @@ internal fun PaneMenuButton(
             )
         }
         BrowserMenu(expanded = open, onDismiss = { open = false }) {
-            val suggestion = stringResource(R.string.new_folder)
-            MenuItem(R.string.new_folder, R.drawable.ic_new_folder) {
+            val choose: (PaneIntent) -> Unit = {
                 open = false
-                onIntent(PaneIntent.NewFolder(from = tab.folder, suggestion = suggestion))
+                onIntent(it)
+            }
+            val newFolder = stringResource(R.string.new_folder)
+            MenuItem(R.string.new_folder, R.drawable.ic_new_folder) {
+                choose(PaneIntent.NewEntry(Entry.Kind.Folder, from = tab.folder, suggestion = newFolder))
+            }
+            val newFile = stringResource(R.string.new_file_name)
+            MenuItem(R.string.new_file, R.drawable.ic_new_file) {
+                choose(PaneIntent.NewEntry(Entry.Kind.File, from = tab.folder, suggestion = newFile))
+            }
+            val showsHidden = tab.listing.showsHidden
+            CheckMenuItem(
+                label = R.string.pane_show_hidden,
+                checked = showsHidden,
+                icon = R.drawable.ic_hidden,
+                modifier = Modifier.semantics { toggleableState = ToggleableState(showsHidden == true) },
+            ) {
+                choose(PaneIntent.ShowHidden(showsHidden != true))
             }
         }
     }

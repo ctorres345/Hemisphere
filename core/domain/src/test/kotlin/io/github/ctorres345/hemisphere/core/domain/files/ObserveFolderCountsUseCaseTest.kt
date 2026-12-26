@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
+import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class) // advanceUntilIdle
 class ObserveFolderCountsUseCaseTest {
     private val dispatcher = StandardTestDispatcher()
+    private val settings = FakeSettingsRepository()
     private val home = FsPath.root(FakeVolumeRepository.TEST_VOLUME)
     private val roms = home.child("ROMs")
     private val saves = home.child("Saves")
@@ -42,7 +44,7 @@ class ObserveFolderCountsUseCaseTest {
 
     private fun counting(block: suspend TestScope.() -> Unit) =
         runTest(dispatcher) {
-            val useCase = ObserveFolderCountsUseCase(FakeVolumeRepository(provider, home), jobs, dispatcher)
+            val useCase = ObserveFolderCountsUseCase(FakeVolumeRepository(provider, home), jobs, settings, dispatcher)
             val job = launch { useCase(shown, resumed).collect { seen += it } }
             advanceUntilIdle()
             block()
@@ -154,5 +156,21 @@ class ObserveFolderCountsUseCaseTest {
             resumed.emit(Unit)
             advanceUntilIdle()
             assertEquals(FolderCount(roms, 1), seen.last())
+        }
+
+    @Test
+    fun `hidden files are counted only while they are shown, and the folders on screen follow the switch`() =
+        counting {
+            provider.addFolder(saves, file(".thumbs"), folder(".old"), file("a.sav"))
+            show(saves)
+            assertEquals(listOf(FolderCount(saves, 1)), seen)
+
+            settings.setShowHiddenFiles(true)
+            advanceUntilIdle()
+            assertEquals(FolderCount(saves, 3), seen.last())
+
+            settings.setShowHiddenFiles(false)
+            advanceUntilIdle()
+            assertEquals(FolderCount(saves, 1), seen.last())
         }
 }

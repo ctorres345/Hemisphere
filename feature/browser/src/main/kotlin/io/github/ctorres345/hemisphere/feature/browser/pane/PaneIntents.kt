@@ -66,12 +66,18 @@ sealed interface PaneIntent {
     ) : PaneIntent
 
     /**
-     * Ask for the name of a new folder in [from], with [suggestion] filled in. Dropped unless [from] is
+     * Ask for the name of a new entry of [kind] in [from], with [suggestion] filled in. Dropped unless [from] is
      * still the open folder.
      */
-    data class NewFolder(
+    data class NewEntry(
+        val kind: Entry.Kind,
         val from: FsPath,
         val suggestion: String,
+    ) : PaneIntent
+
+    /** Show hidden files from now on, or not, in every folder. */
+    data class ShowHidden(
+        val show: Boolean,
     ) : PaneIntent
 
     /** The list showed the row [name] that `TabState.reveal` asked for. */
