@@ -52,6 +52,30 @@ class UserMigrationTest {
     }
 
     @Test
+    fun `version 2 becomes version 3 with its folder views and bookmarks kept, and takes a view`() {
+        helper.createDatabase(NAME, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO folder_view (entry_key, path_lookup, sort_field, descending) " +
+                    "VALUES ('k', 'p', 'Size', 1)",
+            )
+            db.execSQL("INSERT INTO bookmark (path_key, path, name) VALUES ('k', 'p', 'ROMs')")
+        }
+
+        helper.runMigrationsAndValidate(NAME, 3, true).use { db ->
+            db.query("SELECT sort_field, descending, view_mode FROM folder_view").use {
+                it.moveToFirst()
+                assertEquals(listOf("Size", "1", null), List(3, it::getString))
+                assertEquals(1, it.count)
+            }
+            db.query("SELECT name FROM bookmark").use {
+                it.moveToFirst()
+                assertEquals("ROMs", it.getString(0))
+            }
+            db.execSQL("UPDATE folder_view SET view_mode = 'Grid'")
+        }
+    }
+
+    @Test
     fun `a version 1 file opens in the app as it is built`() {
         helper.createDatabase(NAME, 1).close()
 
@@ -62,7 +86,7 @@ class UserMigrationTest {
                     UserDatabase::class.java,
                     NAME,
                 ).build()
-        assertEquals(2, room.openHelper.writableDatabase.version)
+        assertEquals(3, room.openHelper.writableDatabase.version)
         room.close()
     }
 

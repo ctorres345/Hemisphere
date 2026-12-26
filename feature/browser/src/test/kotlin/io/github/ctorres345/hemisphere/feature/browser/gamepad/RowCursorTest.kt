@@ -1,6 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.gamepad
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -11,7 +11,7 @@ import org.junit.Test
 
 class RowCursorTest {
     private val cursor = RowCursor()
-    private val list = LazyListState()
+    private val list = LazyGridState()
     private val folder = FsPath.root(VolumeId("primary"))
 
     private fun show(

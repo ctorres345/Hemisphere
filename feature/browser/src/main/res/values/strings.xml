@@ -154,6 +154,8 @@
     <string name="bookmark_added_before">“%1$s” is in your bookmarks already.</string>
     <string name="bookmark_not_saved">The bookmark couldn\'t be saved. The device may be full.</string>
     <string name="bookmark_card_out_message">“%1$s” is on a card or drive that isn\'t in. Put it in to open the bookmark.</string>
+    <!-- In the More menu, with a check while on: the folder shows as tiles, not rows. -->
+    <string name="pane_grid">Grid view</string>
     <string name="pane_show_hidden">Show hidden files</string>
     <!-- After a rename to, or a new entry with, a name that starts with a dot. It names pane_show_hidden. -->
     <string name="name_hidden_message">Names that start with a dot are hidden. Turn on “Show hidden files” to see them.</string>

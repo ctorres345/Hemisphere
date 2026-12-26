@@ -83,6 +83,15 @@ object HemisphereSizes {
     val fileIcon: Dp = ThemeTokens.sizeFileIcon
     val fileIconGamepad: Dp = ThemeTokens.sizeFileIconGamepad
 
+    /** The narrowest tile of a grid: as many fit side by side as the width has room for, from 2 to 6. */
+    val gridTile: Dp = ThemeTokens.sizeGridTile
+
+    /** The file icon in a grid's tile. */
+    val gridIcon: Dp = ThemeTokens.sizeGridIcon
+
+    /** The size a preview is read at for a grid, whose tiles are about as wide. */
+    val gridPreview: Dp = ThemeTokens.sizeGridPreview
+
     /** The breadcrumb row with a gamepad; in touch mode it is a full row high (prototype `.crumbs`). */
     val crumbBarGamepad: Dp = ThemeTokens.sizeCrumbBarGamepad
 

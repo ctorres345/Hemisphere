@@ -1,6 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,7 +19,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 internal fun ReportFoldersShown(
     tab: TabState,
-    listState: LazyListState,
+    listState: LazyGridState,
     onIntent: (PaneIntent) -> Unit,
 ) {
     val currentOnIntent by rememberUpdatedState(onIntent)

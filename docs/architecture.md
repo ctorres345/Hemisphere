@@ -15,8 +15,8 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | In the MVP | Out (rest of v1) |
 | --- | --- |
 | Browse internal storage, SD card and USB OTG, up to 8 tabs per pane | Moving a tab to the other pane |
-| Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
-| List view, sort by name, size, date, type; hidden files on or off | |
+| Single and Dual layouts, Auto mode, per-orientation pin | Gallery view |
+| List and grid view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | |
 | Breadcrumbs, search by name | Creating 7z and tar archives |
 | Selection (touch and gamepad) | Image viewer, text editor |
@@ -969,10 +969,10 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 
 | Data | Store | Why |
 | --- | --- | --- |
-| Settings: theme, accent, Face buttons, density, Trash retention, hidden files shown | Preferences DataStore | Small key-value data, observed as `Flow` |
+| Settings: theme, accent, Face buttons, density, Trash retention, hidden files shown, view of folders without their own | Preferences DataStore | Small key-value data, observed as `Flow` |
 | "Continue without access" chosen | Preferences DataStore, a file of its own (`access`) | Belongs to one install, like the access itself: never backed up, so a reinstall asks again |
 | Layout pin per orientation | Preferences DataStore, key includes a device-class id | One backup restores correctly on a phone and a handheld |
-| Per-folder view and sort | Room, `user.db` | Many rows, queried by path |
+| Per-folder view and sort | Room, `user.db` | Many rows, queried by path. One row holds both; a folder that only has its own sort has no view of its own |
 | Job queue (jobs, cursors, records, Undo) | Room, `state.db` | Must survive process death |
 | Trash index | Room, `state.db` (cache only) | Rebuilt from `.trashinfo` files |
 | Bookmarks | Room, `user.db` | One row per folder, by the `EntryKey` of its path without a ref. A bookmark of a card that is out stays. One made in a folder granted by hand is found on its storage once the app can read that (`locate`) |

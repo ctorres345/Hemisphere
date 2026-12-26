@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -61,15 +62,15 @@ internal class DataStoreSettingsRepository(
     override suspend fun setLayoutPin(
         orientation: Orientation,
         pin: LayoutPin,
-    ) = write { it[pinKey(orientation)] = pin.name }
+    ) = write { it[pinKey(deviceClass, orientation)] = pin.name }
 
     override suspend fun setShowHiddenFiles(show: Boolean) = write { it[SHOW_HIDDEN_FILES] = show }
+
+    override suspend fun setViewMode(view: ViewMode) = write { it[VIEW_MODE] = view.name }
 
     private suspend fun write(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         store.edit { block(it) }
     }
-
-    private fun pinKey(orientation: Orientation) = pinKey(deviceClass, orientation)
 
     private fun Preferences.toSettings() =
         Settings(
@@ -78,9 +79,10 @@ internal class DataStoreSettingsRepository(
             faceButtons = enumOrDefault(this[FACE_BUTTONS], Settings.DEFAULT.faceButtons),
             trashRetentionDays =
                 (this[TRASH_RETENTION_DAYS] ?: Settings.DEFAULT.trashRetentionDays).coerceAtLeast(1),
-            layoutPinPortrait = enumOrDefault(this[pinKey(Orientation.Portrait)], LayoutPin.Auto),
-            layoutPinLandscape = enumOrDefault(this[pinKey(Orientation.Landscape)], LayoutPin.Auto),
+            layoutPinPortrait = enumOrDefault(this[pinKey(deviceClass, Orientation.Portrait)], LayoutPin.Auto),
+            layoutPinLandscape = enumOrDefault(this[pinKey(deviceClass, Orientation.Landscape)], LayoutPin.Auto),
             showHiddenFiles = this[SHOW_HIDDEN_FILES] ?: Settings.DEFAULT.showHiddenFiles,
+            viewMode = enumOrDefault(this[VIEW_MODE], Settings.DEFAULT.viewMode),
         )
 
     internal companion object {
@@ -89,6 +91,7 @@ internal class DataStoreSettingsRepository(
         val FACE_BUTTONS = stringPreferencesKey("face_buttons")
         val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
         val SHOW_HIDDEN_FILES = booleanPreferencesKey("show_hidden_files")
+        val VIEW_MODE = stringPreferencesKey("view_mode")
         private const val RETRY_BASE_MS = 500L
         private const val RETRY_MAX_SHIFT = 6L
 

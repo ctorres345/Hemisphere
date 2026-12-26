@@ -1,8 +1,9 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
-import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,41 +47,18 @@ class EntryRowsTest : BrowserViewModelFixture() {
     @get:Rule
     val compose = createComposeRule()
 
-    private class RecordingScope : LazyListScope {
-        val keys = mutableListOf<Any?>()
-
-        override fun item(
-            key: Any?,
-            contentType: Any?,
-            content: @Composable LazyItemScope.() -> Unit,
-        ) {
-            keys += key
-        }
-
-        override fun items(
-            count: Int,
-            key: ((index: Int) -> Any)?,
-            contentType: (index: Int) -> Any?,
-            itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
-        ) {
-            repeat(count) { keys += key?.invoke(it) }
-        }
-
-        @Deprecated("Not used by the browser list", level = DeprecationLevel.HIDDEN)
-        override fun stickyHeader(
-            key: Any?,
-            contentType: Any?,
-            content: @Composable LazyItemScope.() -> Unit,
-        ): Unit = error("not used")
-    }
-
     private fun keysFor(
         entries: List<Entry>,
         error: FsError? = null,
-    ): List<Any?> {
+    ): List<Any> {
         val tab =
             TabState(backStack = listOf(FsPath.root(VolumeId("v"))), listing = Listing(entries, complete = true, error))
-        return RecordingScope().apply { entryRows(tab) }.keys
+        lateinit var list: LazyGridState
+        compose.setContent {
+            list = rememberLazyGridState()
+            HemisphereTheme { LazyVerticalGrid(GridCells.Fixed(1), state = list) { entryRows(tab) } }
+        }
+        return compose.runOnIdle { list.layoutInfo.visibleItemsInfo.map { it.key } }
     }
 
     @Test
@@ -88,7 +66,7 @@ class EntryRowsTest : BrowserViewModelFixture() {
         val keys = keysFor(listOf(file("a.txt"), file("a.txt"), folder("a.txt")))
 
         assertEquals(3, keys.size)
-        assertEquals(3, keys.filterNotNull().toSet().size)
+        assertEquals(3, keys.toSet().size)
     }
 
     @Test
@@ -96,7 +74,7 @@ class EntryRowsTest : BrowserViewModelFixture() {
         val keys = keysFor(listOf(file("error-row"), file("error-row")), FsError.Io(null))
 
         assertEquals(3, keys.size)
-        assertEquals(3, keys.filterNotNull().toSet().size)
+        assertEquals(3, keys.toSet().size)
     }
 
     @Test

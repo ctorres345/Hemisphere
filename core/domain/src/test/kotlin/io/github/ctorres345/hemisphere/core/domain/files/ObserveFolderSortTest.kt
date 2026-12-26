@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
@@ -91,6 +92,22 @@ class ObserveFolderSortTest {
             job.cancel()
 
             assertEquals(bySize, seen.last().sort)
+        }
+
+    @Test
+    fun `each listing says how the folder shows, the user's default when nothing is chosen for it`() =
+        runTest(dispatcher) {
+            val seen = mutableListOf<Listing>()
+            val job = launch { observe(home).collect { seen += it } }
+            advanceUntilIdle()
+            settings.setViewMode(ViewMode.Grid)
+            advanceUntilIdle()
+            views.setView(home, ViewMode.List)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(listOf(ViewMode.List, ViewMode.Grid, ViewMode.List), seen.map { it.view }.takeLast(3))
+            assertEquals(1, provider.listCalls)
         }
 
     @Test

@@ -35,6 +35,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -131,6 +132,7 @@ class SettingsScreenTest {
         pick("Portrait", "Dual")
         pick("Landscape", "Single")
         pick("Face buttons", "Nintendo")
+        pick("Show folders as", "Grid")
         pick("Keep deleted files", "90 days")
 
         assertEquals(
@@ -140,6 +142,7 @@ class SettingsScreenTest {
                 SettingsIntent.LayoutPinChosen(Orientation.Portrait, LayoutPin.Dual),
                 SettingsIntent.LayoutPinChosen(Orientation.Landscape, LayoutPin.Single),
                 SettingsIntent.FaceButtonsChosen(FaceButtons.Nintendo),
+                SettingsIntent.ViewModeChosen(ViewMode.Grid),
                 SettingsIntent.TrashRetentionChosen(90),
             ),
             sent,

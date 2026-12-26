@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
 import io.github.ctorres345.hemisphere.feature.browser.search.SearchIntent
@@ -71,6 +72,12 @@ sealed interface PaneIntent {
         val entry: Entry,
         val from: FsPath,
         val type: OpenAsType,
+    ) : PaneIntent
+
+    /** Show [from] as a list or a grid from now on. Dropped unless it is still the open folder. */
+    data class View(
+        val view: ViewMode,
+        val from: FsPath,
     ) : PaneIntent
 
     /** Sort [from] by [sort] from now on. Dropped unless [from] is still the open folder. */

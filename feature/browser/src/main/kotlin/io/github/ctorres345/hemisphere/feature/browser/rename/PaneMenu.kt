@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
 import io.github.ctorres345.hemisphere.feature.browser.CheckMenuItem
 import io.github.ctorres345.hemisphere.feature.browser.MenuItem
@@ -29,8 +30,8 @@ import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
 /**
  * The button that opens [tab]'s More menu: in the app bar in Single, in each pane's header in Dual. Nothing
  * can be put in a folder Android keeps private, so it has no button; inside an archive it has less. It
- * steps down when its pane is not the [active] one. A [closable] tab can be closed from here. "Show hidden
- * files" waits for the saved setting, as the sort button does for its sort.
+ * steps down when its pane is not the [active] one. A [closable] tab can be closed from here. "Grid view" and
+ * "Show hidden files" wait for what is saved, as the sort button does for its sort.
  */
 @Composable
 internal fun PaneMenuButton(
@@ -64,6 +65,18 @@ internal fun PaneMenuButton(
             // The root of a volume is in Places already.
             if (tab.folder.name != null && !tab.isReadOnly) {
                 MenuItem(R.string.bookmark_add, R.drawable.ic_bookmark) { choose(PaneIntent.AddBookmark(tab.folder)) }
+            }
+            // What a search found has no other view.
+            if (tab.search == null) {
+                val isGrid = tab.listing.view?.let { it == ViewMode.Grid }
+                CheckMenuItem(
+                    label = R.string.pane_grid,
+                    checked = isGrid,
+                    icon = R.drawable.ic_grid,
+                    modifier = Modifier.semantics { toggleableState = ToggleableState(isGrid == true) },
+                ) {
+                    choose(PaneIntent.View(if (isGrid == true) ViewMode.List else ViewMode.Grid, from = tab.folder))
+                }
             }
             val showsHidden = tab.listing.showsHidden
             CheckMenuItem(

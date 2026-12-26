@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * One folder's saved view. [entryKey] is the folder's `EntryKey` in its v1 text form and is what
  * lookups use. [pathLookup] is the folder's `FsPath` text without its ref, which finds the row again
- * when the key no longer matches.
+ * when the key no longer matches. [viewMode] is null when the user chose only a sort.
  */
 @Entity(tableName = "folder_view", indices = [Index(value = ["path_lookup"])])
 internal data class FolderViewEntity(
@@ -25,6 +25,7 @@ internal data class FolderViewEntity(
     @ColumnInfo(name = "path_lookup") val pathLookup: String,
     @ColumnInfo(name = "sort_field") val sortField: String,
     val descending: Boolean,
+    @ColumnInfo(name = "view_mode") val viewMode: String? = null,
 )
 
 @Dao
@@ -43,6 +44,15 @@ internal interface FolderViewDao {
         pathLookup: String,
     ): Flow<FolderViewEntity?>
 
+    @Query(
+        "SELECT * FROM folder_view WHERE entry_key = :entryKey OR path_lookup = :pathLookup " +
+            "ORDER BY entry_key = :entryKey DESC LIMIT 1",
+    )
+    suspend fun find(
+        entryKey: String,
+        pathLookup: String,
+    ): FolderViewEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(row: FolderViewEntity)
 
@@ -52,11 +62,19 @@ internal interface FolderViewDao {
         pathLookup: String,
     )
 
-    /** Keeps one row per folder: drops any row under the same key or path, then writes [row] under its key. */
+    /**
+     * Applies [choice] to the row of the folder that [unset] names, which is that row with nothing chosen in it.
+     * Keeps one row per folder, under its key of now, and none for a folder with nothing chosen.
+     */
     @Transaction
-    suspend fun replace(row: FolderViewEntity) {
+    suspend fun change(
+        unset: FolderViewEntity,
+        choice: (FolderViewEntity) -> FolderViewEntity,
+    ) {
+        val before = find(unset.entryKey, unset.pathLookup) ?: unset
+        val row = choice(before).copy(entryKey = unset.entryKey, pathLookup = unset.pathLookup)
         delete(row.entryKey, row.pathLookup)
-        insert(row)
+        if (row != unset) insert(row)
     }
 }
 
@@ -98,10 +116,10 @@ internal interface BookmarkDao {
  */
 @Database(
     entities = [FolderViewEntity::class, BookmarkEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // Version 2 adds the bookmarks.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // Version 2 adds the bookmarks, version 3 how a folder shows.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class UserDatabase : RoomDatabase() {
     abstract fun folderViews(): FolderViewDao

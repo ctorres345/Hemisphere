@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.Settings
 import io.github.ctorres345.hemisphere.core.model.ThemeSetting
+import io.github.ctorres345.hemisphere.core.model.ViewMode
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -37,4 +38,7 @@ interface SettingsRepository {
     )
 
     suspend fun setShowHiddenFiles(show: Boolean)
+
+    /** How folders show that the user chose no view for. */
+    suspend fun setViewMode(view: ViewMode)
 }

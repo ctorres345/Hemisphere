@@ -1,10 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -18,8 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.model.Volume
@@ -28,6 +28,9 @@ import io.github.ctorres345.hemisphere.feature.browser.archive.openedInside
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.FollowTarget
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.RowCursor
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.ShownRows
+import io.github.ctorres345.hemisphere.feature.browser.grid.EntryGrid
+import io.github.ctorres345.hemisphere.feature.browser.grid.KeepPlaceInNewView
+import io.github.ctorres345.hemisphere.feature.browser.grid.shownAs
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -39,9 +42,9 @@ import io.github.ctorres345.hemisphere.feature.browser.sort.ScrollToTopOnNewSort
 import io.github.ctorres345.hemisphere.feature.browser.tabs.TabFocus
 
 /**
- * The open folder's rows, or what a search found, each then with where it is among [volumes]. Opening a folder hands
- * the pane the anchor of the folder being left; when the user comes back, the list scrolls to that anchor once its row
- * has loaded, and a gamepad or keyboard user gets focus back on the row they opened (architecture §7).
+ * The open folder's rows or tiles, or what a search found, each then with where it is among [volumes]. Opening a
+ * folder hands the pane the anchor of the folder being left; when the user comes back, the list scrolls to that anchor
+ * once its row has loaded, and a gamepad or keyboard user gets focus back on the row they opened (architecture §7).
  */
 @Composable
 internal fun EntryList(
@@ -51,7 +54,7 @@ internal fun EntryList(
     position: ListPosition = remember { ListPosition() },
     volumes: List<Volume> = emptyList(),
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     val cursor = position.cursor
     DisposableEffect(cursor, listState, tab.id) {
         onDispose { cursor.hide(listState, tab.id) }
@@ -69,6 +72,7 @@ internal fun EntryList(
             val userIsElsewhere = lostPlace != null || position.tabs.isInRow
             if (cursor.contentFocused || !userIsElsewhere) focus.requestFocus()
         }
+    KeepPlaceInNewView(tab.shownAs, listState, cursor)
     ScrollToTopOnNewSort(tab.listing.sort, listState)
     ShowFirstResults(tab.search, keys.firstOrNull(), cursor, listState)
     KeepPressedRowInView(tab, keys, listState)
@@ -98,27 +102,33 @@ internal fun EntryList(
     val shownRow = revealed ?: start?.focusedRow
     val shownFocus = remember(shownRow, focus) { RowFocus(focus) { it == shownRow } }
     val targetFocus = remember(cursor, target) { RowFocus(target) { it == cursor.target } }
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize(),
-        // The prototype's .list ends with an s2 gap below the last row.
-        contentPadding = PaddingValues(bottom = HemisphereSpacing.s),
-    ) {
+    EntryGrid(tab.shownAs, listState, modifier.movesByLine(cursor)) { tileWidth ->
         entryRows(
             tab = tab,
             keys = keys,
             callbacks = callbacks,
             focusOn = listOf(shownFocus, targetFocus),
-            volumes = volumes,
+            shape = RowShape(volumes, tileWidth),
         )
     }
 }
+
+/** Up and Down keep the column in a grid, also past the lines on screen. */
+private fun Modifier.movesByLine(cursor: RowCursor): Modifier =
+    onKeyEvent { event ->
+        val isPress = event.type == KeyEventType.KeyDown
+        when (event.key) {
+            Key.DirectionDown -> isPress && cursor.toHiddenLine(down = true)
+            Key.DirectionUp -> isPress && cursor.toHiddenLine(down = false)
+            else -> false
+        }
+    }
 
 @Composable
 private fun rememberRowCallbacks(
     tab: TabState,
     keys: List<String>,
-    listState: LazyListState,
+    listState: LazyGridState,
     cursor: RowCursor,
     onIntent: (PaneIntent) -> Unit,
 ): RowCallbacks {
@@ -159,7 +169,7 @@ private fun rememberRestored(
     tab: TabState,
     anchor: ScrollAnchor?,
     keys: List<String>,
-    listState: LazyListState,
+    listState: LazyGridState,
     focusRow: () -> Unit,
 ): Boolean {
     if (anchor == null) return true
@@ -217,7 +227,7 @@ private val LEAVING_ACTIONS =
     setOf(SelectionAction.ShowInFolder, SelectionAction.OpenInNewTab, SelectionAction.LookInside)
 
 /** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
-internal fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
+internal fun LazyGridState.anchor(focusedRow: String?): ScrollAnchor {
     // The first visible entry row; the error row above the entries is not one.
     val first = layoutInfo.visibleItemsInfo.firstOrNull { it.key != ERROR_ROW_KEY }
     return ScrollAnchor(

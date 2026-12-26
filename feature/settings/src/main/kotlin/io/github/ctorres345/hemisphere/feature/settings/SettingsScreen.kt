@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -233,19 +232,7 @@ private fun SettingsSections(
         onChoose = { onIntent(SettingsIntent.FaceButtonsChosen(it)) },
     )
 
-    SectionHeader(stringResource(R.string.settings_section_files))
-    // A value saved outside the choices (a restored backup) still shows, selected.
-    val days =
-        remember(settings.trashRetentionDays) {
-            (TRASH_RETENTION_CHOICES + settings.trashRetentionDays).distinct().sorted()
-        }
-    SettingPicker(
-        title = stringResource(R.string.settings_trash),
-        hint = stringResource(R.string.settings_trash_hint),
-        choices = days.map { it to pluralStringResource(R.plurals.settings_trash_days, it, it) },
-        selected = settings.trashRetentionDays,
-        onChoose = { onIntent(SettingsIntent.TrashRetentionChosen(it)) },
-    )
+    FilesSection(settings, onIntent)
 
     SectionHeader(stringResource(R.string.settings_section_about))
     SettingRow(stringResource(R.string.settings_version), value = device.version)

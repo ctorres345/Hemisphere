@@ -1,6 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.sort
 
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,7 +16,7 @@ import io.github.ctorres345.hemisphere.core.model.FolderSort
 @Composable
 internal fun ScrollToTopOnNewSort(
     sort: FolderSort?,
-    listState: LazyListState,
+    listState: LazyGridState,
 ) {
     var shown by remember { mutableStateOf(sort) }
     LaunchedEffect(sort) {
