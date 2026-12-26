@@ -83,11 +83,6 @@ internal class DataStoreSettingsRepository(
             showHiddenFiles = this[SHOW_HIDDEN_FILES] ?: Settings.DEFAULT.showHiddenFiles,
         )
 
-    private inline fun <reified E : Enum<E>> enumOrDefault(
-        stored: String?,
-        default: E,
-    ): E = enumValues<E>().firstOrNull { it.name == stored } ?: default
-
     internal companion object {
         val THEME = stringPreferencesKey("theme")
         val ACCENT = stringPreferencesKey("accent")
@@ -106,3 +101,8 @@ internal class DataStoreSettingsRepository(
         )
     }
 }
+
+private inline fun <reified E : Enum<E>> enumOrDefault(
+    stored: String?,
+    default: E,
+): E = enumValues<E>().firstOrNull { it.name == stored } ?: default
