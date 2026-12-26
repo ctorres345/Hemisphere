@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.text
+import io.github.ctorres345.hemisphere.feature.browser.clipboard.folderName
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.text
 import io.github.ctorres345.hemisphere.feature.browser.delete.action
 import io.github.ctorres345.hemisphere.feature.browser.delete.text
@@ -38,6 +39,7 @@ internal fun ShowMessage(
             is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
             is BrowserMessage.Kind.Bookmark -> shown.kind.notice.text()
             is BrowserMessage.Kind.Extract -> shown.kind.notice.text()
+            is BrowserMessage.Kind.Compressing -> stringResource(R.string.compress_started, folderName(shown.kind.name))
             is BrowserMessage.Kind.Receive -> shown.kind.notice.text()
         }
     val currentOnIntent by rememberUpdatedState(onIntent)

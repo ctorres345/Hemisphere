@@ -163,6 +163,11 @@ data class BrowserMessage(
             val notice: ExtractNotice,
         ) : Kind
 
+        /** The zip called [name] is being made. */
+        data class Compressing(
+            val name: String,
+        ) : Kind
+
         /** What came of the files that another app sent. */
         data class Receive(
             val notice: ReceiveNotice,

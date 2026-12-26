@@ -57,12 +57,13 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
   are removed for good. Where there is no Trash, the app asks before it deletes for good.
 - **Extract archives**: zip, rar, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
   Archives with a password can't be opened yet.
+- **Make a zip** from any files and folders you select.
 - **Open files in your default app**, or pick another with Open with. APKs open in Android's installer.
 - **Share** one or many files, and save files that other apps share with Hemisphere.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: creating zip files, tabs, grid view, video
+Still being built for the first release: tabs, grid view, video
 previews and file details.
 
 ## Gamepad controls

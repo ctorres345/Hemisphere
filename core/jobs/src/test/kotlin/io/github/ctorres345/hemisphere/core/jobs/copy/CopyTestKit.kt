@@ -30,7 +30,9 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withTimeout
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
@@ -173,6 +175,12 @@ internal class TestProvider(
 
     @Volatile var isPulled = false
 
+    /** Runs before a file is opened to read, and is what `openRead` answers instead when it gives an error. */
+    @Volatile var onOpenRead: ((FsPath) -> FsError?)? = null
+
+    /** A folder that cannot be listed, and why. */
+    @Volatile var listError: Pair<FsPath, FsError>? = null
+
     @Volatile var dropWrites = 0
 
     @Volatile var gate: ReadGate? = null
@@ -262,11 +270,15 @@ internal class TestProvider(
         return inner.rename(path, newName)
     }
 
+    override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> =
+        listError?.takeIf { it.first == dir }?.let { flowOf(FsResult.Err(it.second)) } ?: inner.list(dir)
+
     override suspend fun openRead(
         path: FsPath,
         offset: Long,
     ): FsResult<Source> {
         synchronized(readOffsets) { readOffsets += offset }
+        onOpenRead?.invoke(path)?.let { return FsResult.Err(it) }
         return when (val opened = inner.openRead(path, offset)) {
             is FsResult.Err -> opened
             is FsResult.Ok -> FsResult.Ok(WatchedSource(opened.value, gate.also { gate = null }))

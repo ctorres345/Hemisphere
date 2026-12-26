@@ -97,6 +97,8 @@
     <string name="action_rename">Rename</string>
     <!-- Takes the files out of an archive, into a folder of its name. -->
     <string name="action_extract">Extract</string>
+    <!-- Packs the selected files into a new zip. -->
+    <string name="action_compress">Compress</string>
     <string name="action_share">Share</string>
     <string name="action_more">More</string>
     <!-- Opens the folder that a search result is in, at that result. -->
@@ -186,6 +188,8 @@
     <string name="clipboard_already_there">The items are already in that folder.</string>
     <!-- %1$s is the new folder, named after the archive. -->
     <string name="extract_started">Extracting to %1$s</string>
+    <!-- %1$s is the name of the new zip, as "games.zip". -->
+    <string name="compress_started">Compressing to %1$s</string>
     <!-- The tray with files that another app sent, until the user has picked a folder. -->
     <string name="receive_title">Files to save</string>
     <plurals name="receive_items">

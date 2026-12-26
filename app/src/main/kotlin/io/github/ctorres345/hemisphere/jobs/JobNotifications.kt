@@ -214,6 +214,8 @@ class JobNotifications
 
                     JobKind.Extract -> R.string.job_extract
 
+                    JobKind.Compress -> R.string.job_compress
+
                     JobKind.Receive -> R.string.job_receive
 
                     JobKind.Undo -> R.string.job_undo

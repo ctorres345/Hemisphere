@@ -9,6 +9,7 @@
     <string name="job_delete">Deleting files</string>
     <string name="job_restore">Restoring files</string>
     <string name="job_extract">Extracting files</string>
+    <string name="job_compress">Compressing files</string>
     <string name="job_receive">Saving files</string>
     <string name="job_undo">Undoing changes</string>
     <!-- Done and total, as sizes: "1.2 GB of 3 GB". -->

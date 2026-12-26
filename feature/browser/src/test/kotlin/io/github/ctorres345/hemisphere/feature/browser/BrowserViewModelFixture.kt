@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
@@ -88,6 +89,7 @@ abstract class BrowserViewModelFixture(
         DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
         UndoLastUseCase(jobs),
         ExtractArchiveUseCase(jobs),
+        CompressEntriesUseCase(jobs, volumes),
         DescribeReceivedFilesUseCase(sent),
         SaveReceivedFilesUseCase(jobs, volumes) {},
         ObserveFolderUseCase(volumes, folderViews, jobs, settings, main.dispatcher),

@@ -18,13 +18,13 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | |
-| Breadcrumbs, search by name | Creating archives, looking inside one |
+| Breadcrumbs, search by name | Creating 7z and tar archives, looking inside an archive |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
-| Extract zip, 7z, rar, tar and gz, bz2 and xz files into a folder beside them | |
+| Extract zip, 7z, rar, tar and gz, bz2 and xz files into a folder beside them; pack files into a zip | |
 | Share files, open them in another app, save files that other apps send | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
@@ -578,6 +578,14 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   "Counting files". While a file is read, it may not give more bytes than its list says and its checksum must match.
   Any part of a rar in parts will do: when it is `Damaged` by itself, the job finds the others in the same folder by
   their names (`ArchiveType.partsOf`) and reads them as one file. Without one of them the archive is `Damaged`.
+- **Compress** (HEM-136) is a copy of one file, the new zip, which is made while it is copied: `CompressJobRunner` gives
+  the copy a read-only provider with that one file, and reading it reads the roots (`newZip` in `core:archive`). So
+  the temp file, a full storage, a pulled card, the conflict for a name taken meanwhile and Undo of a replaced file are
+  the copy's, and nothing is built on internal storage first. Progress counts what goes in. The zip has a file's time
+  and an empty folder, and leaves out the app's own files (`InternalEntries`) and so the zip's own temp file.
+  Half a backup helps nobody: a file or folder that cannot be read, or changes size while it is read, ends the job without
+  a zip, and `JobState.currentItem` then names it. What was packed cannot be found again after a pause, so a
+  paused zip starts over. A zip too large for the volume (4 GB on FAT32) fails with `FileTooLarge`.
 - **Receive** (HEM-138) is a copy whose source is another app: `ReceiveJobRunner` gives the copy a read-only provider over
   the received files. Their URIs and sizes are in the job's `options`, and each root is the file's new name in a folder that
   does not exist, so that a root never clashes with a job on real files. The name another app gives is untrusted:

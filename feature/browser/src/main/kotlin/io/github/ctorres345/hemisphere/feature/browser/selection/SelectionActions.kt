@@ -22,6 +22,7 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.AddBookmark -> R.string.bookmark_add
         SelectionAction.Share -> R.string.action_share
         SelectionAction.Extract -> R.string.action_extract
+        SelectionAction.Compress -> R.string.action_compress
         SelectionAction.DeleteForever -> R.string.action_delete_forever
     }
 
@@ -38,6 +39,7 @@ internal fun SelectionAction.icon(): Int =
         SelectionAction.AddBookmark -> R.drawable.ic_bookmark
         SelectionAction.Share -> R.drawable.ic_share
         SelectionAction.Extract -> R.drawable.ic_extract
+        SelectionAction.Compress -> R.drawable.ic_compress
     }
 
 /** A delete is drawn in `danger`, with its icon and label (design-system §10). A disabled action is tertiary. */

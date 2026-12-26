@@ -33,7 +33,8 @@ internal fun BrowserUiState.withoutStaleNaming(): BrowserUiState {
 
 private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserUiState {
     val tab = panes[dialog.pane]?.tab ?: return this
-    val locked = tab.lock.locked || dialog.entry?.let(tab::isLocked) == true
+    val named = listOfNotNull(dialog.entry) + dialog.packs.map { it.entry }
+    val locked = tab.lock.locked || named.any(tab::isLocked)
     return if (locked) withMessage(BrowserMessage.Kind.FolderIsPrivate) else copy(naming = dialog)
 }
 
@@ -41,10 +42,16 @@ private fun BrowserUiState.withQueued(dialog: NameDialog): BrowserUiState {
     val pane = panes.getValue(dialog.pane)
     val hides = pane.tab.listing.showsHidden == false && isHiddenName(dialog.name)
     val shows = !hides && pane.tab.search == null
-    val tab = pane.tab.withoutRenamed(dialog).copy(reveal = dialog.name.takeIf { shows })
+    val tab = pane.tab.withoutUsed(dialog).copy(reveal = dialog.name.takeIf { shows })
     val next = copy(naming = null, panes = panes + (dialog.pane to pane.withTab(tab)))
-    return if (hides) next.withMessage(BrowserMessage.Kind.NameIsHidden) else next
+    return when {
+        hides -> next.withMessage(BrowserMessage.Kind.NameIsHidden)
+        dialog.packs.isNotEmpty() -> next.withMessage(BrowserMessage.Kind.Compressing(dialog.name))
+        else -> next
+    }
 }
 
-private fun TabState.withoutRenamed(dialog: NameDialog): TabState =
-    dialog.entry?.let { withoutSelected(listOf(LocatedEntry(dialog.folder, it))) } ?: this
+private fun TabState.withoutUsed(dialog: NameDialog): TabState {
+    val used = dialog.packs + listOfNotNull(dialog.entry?.let { LocatedEntry(dialog.folder, it) })
+    return if (used.isEmpty()) this else withoutSelected(used)
+}

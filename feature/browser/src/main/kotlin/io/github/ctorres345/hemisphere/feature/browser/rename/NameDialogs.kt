@@ -1,11 +1,13 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
 import android.database.SQLException
+import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryResult
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryResult
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.compress.toNameResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -20,13 +22,14 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The part of `BrowserViewModel` that runs the rename, new folder and new file dialogs. A new or closed dialog
+ * The part of `BrowserViewModel` that runs the dialogs for a rename and for a new folder, file or zip. A new or closed dialog
  * cancels the last one's try, so an old answer never reaches another dialog.
  */
 internal class NameDialogs(
     private val scope: CoroutineScope,
     private val renameEntry: RenameEntryUseCase,
     private val createEntry: CreateEntryUseCase,
+    private val compressEntries: CompressEntriesUseCase,
     private val state: () -> BrowserUiState,
     private val emit: (NameResult) -> Unit,
     private val stopReveal: (PaneId, String) -> Unit,
@@ -91,10 +94,13 @@ internal class NameDialogs(
         }
 
     private suspend fun queue(dialog: NameDialog): NameResult {
-        val entry =
-            dialog.entry
-                ?: return createEntry(dialog.folder, dialog.name, dialog.creates).toNameResult(dialog.name)
-        return renameEntry(dialog.folder.child(entry.name, entry.ref), dialog.name).toNameResult(dialog.name)
+        val name = dialog.finalName
+        val entry = dialog.entry
+        return when {
+            entry != null -> renameEntry(dialog.folder.child(entry.name, entry.ref), name).toNameResult(name)
+            dialog.packs.isEmpty() -> createEntry(dialog.folder, name, dialog.creates).toNameResult(name)
+            else -> compressEntries(dialog.packs.map { it.path }, dialog.folder, name).toNameResult(name)
+        }
     }
 }
 

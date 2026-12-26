@@ -38,6 +38,7 @@ import io.github.ctorres345.hemisphere.core.input.GamepadActions
 import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -130,6 +131,25 @@ class QueueScreenTest {
         showSheet()
 
         reasons.values.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
+    }
+
+    @Test
+    fun `a zip that was not made says which file could not be read`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val failed = JobSamples.job(1, JobKind.Compress, JobStatus.Failed, items = 2)
+        val unread = failed.copy(currentItem = failed.roots.last())
+        state =
+            JobSamples.state(
+                ObservedJob(unread, failure = FsError.AccessDenied),
+                ObservedJob(failed.copy(id = JobId(2)), failure = FsError.FileTooLarge),
+            )
+        showSheet()
+
+        val text = "Could not read ${failed.roots.last().name}. The zip was not made."
+        compose.onNodeWithText(text, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("A file is too large for this storage.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hemisphere can't change", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        assertEquals("Compressing 2 items: $text", ObservedJob(unread, failure = FsError.AccessDenied).announcement(context))
     }
 
     @Test
@@ -496,6 +516,8 @@ class QueueScreenTest {
         assertEquals("Restored 1 item", title(JobKind.Restore, JobStatus.Done))
         assertEquals("Extracting game0.gba", title(JobKind.Extract))
         assertEquals("Extracted game0.gba", title(JobKind.Extract, JobStatus.Done))
+        assertEquals("Compressing 1 item", title(JobKind.Compress))
+        assertEquals("Compressed 1 item", title(JobKind.Compress, JobStatus.Done))
         assertEquals("Renaming game0.gba", title(JobKind.Rename))
         assertEquals("Created folder game0.gba", title(JobKind.CreateFolder, JobStatus.Done))
         assertEquals("Created file game0.gba", title(JobKind.CreateFile, JobStatus.Done))

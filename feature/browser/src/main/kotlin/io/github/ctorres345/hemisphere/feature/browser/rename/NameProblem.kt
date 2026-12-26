@@ -43,9 +43,12 @@ sealed interface NameProblem {
 /** What is wrong with the name in the open dialog, checked as the user types; null when it can be tried. */
 fun BrowserUiState.nameProblem(): NameProblem? {
     val dialog = naming ?: return null
-    val limits = volumes.firstOrNull { it.id == dialog.folder.volume }?.limits ?: VolumeLimits.NONE
-    return limits.problemWith(dialog.name) ?: NameProblem.Taken.takeIf { isUsedByAnotherRow(dialog) }
+    return limitsAt(dialog.folder).problemWith(dialog.finalName) ?: NameProblem.Taken.takeIf { isUsedByAnotherRow(dialog) }
 }
+
+/** The limits of the volume of [folder]. */
+internal fun BrowserUiState.limitsAt(folder: FsPath): VolumeLimits =
+    volumes.firstOrNull { it.id == folder.volume }?.limits ?: VolumeLimits.NONE
 
 private fun VolumeLimits.problemWith(name: String): NameProblem? {
     val illegal = name.firstOrNull { it in VolumeLimits.ALWAYS_FORBIDDEN || it in forbiddenNameChars }
@@ -59,11 +62,12 @@ private fun VolumeLimits.problemWith(name: String): NameProblem? {
 }
 
 private fun BrowserUiState.isUsedByAnotherRow(dialog: NameDialog): Boolean {
-    val wanted = dialog.folder.nameKey(dialog.name)
+    val name = dialog.finalName
+    val wanted = dialog.folder.nameKey(name)
     val tab = panes.getValue(dialog.pane).tab
     return tab.entriesOf(dialog.folder).any {
         val renamed = it.name == dialog.entry?.name && it.ref == dialog.entry.ref
-        !renamed && it.name.length == dialog.name.length && dialog.folder.nameKey(it.name) == wanted
+        !renamed && it.name.length == name.length && dialog.folder.nameKey(it.name) == wanted
     }
 }
 
@@ -71,7 +75,8 @@ private fun BrowserUiState.isUsedByAnotherRow(dialog: NameDialog): Boolean {
 private fun TabState.entriesOf(dir: FsPath): List<Entry> =
     if (dir == folder) listing.entries else rows.filter { it.folder == dir }.map { it.entry }
 
-private fun FsPath.nameKey(name: String): EntryKey = EntryKey.of(volume, listOf(name), caseInsensitive)
+/** The key of an entry called [name], to compare with others of this same folder. */
+internal fun FsPath.nameKey(name: String): EntryKey = EntryKey.of(volume, listOf(name), caseInsensitive)
 
 /** What the dialog says about an error from a use case. */
 internal fun FsError.asNameProblem(): NameProblem =
