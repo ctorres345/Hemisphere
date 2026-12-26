@@ -45,6 +45,7 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
 import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
+import io.github.ctorres345.hemisphere.feature.crash.CrashReportHost
 import io.github.ctorres345.hemisphere.feature.jobs.QueueHost
 import io.github.ctorres345.hemisphere.jobs.AnswerRequest
 import io.github.ctorres345.hemisphere.jobs.NotificationPermission
@@ -56,9 +57,10 @@ import javax.inject.Inject
 
 /**
  * The only Activity. Hosts the app back stack ([HemisphereNavHost]) with the job queue's chip above every
- * screen ([QueueHost]). It tracks the last input used (touch, gamepad or keyboard), which it provides to the
- * UI as [LocalInputMode]. The theme follows the saved settings live ([HemisphereAppTheme]), with no Activity
- * recreate. The splash screen stays up until that theme is drawn ([SplashGate]).
+ * screen ([QueueHost]), and offers the report of the last crash ([CrashReportHost]). It tracks the last input
+ * used (touch, gamepad or keyboard), which it provides to the UI as [LocalInputMode]. The theme follows the saved
+ * settings live ([HemisphereAppTheme]), with no Activity recreate. The splash screen stays up until that theme is
+ * drawn ([SplashGate]).
  *
  * It also owns the SAF tree picker: while started it launches the picker for each
  * [GrantRequests] request, one at a time, and hands the picked tree to [TreeGrants]. A result that
@@ -141,6 +143,7 @@ class MainActivity : ComponentActivity() {
                         askedFor = askedFor,
                         onAskedForShown = { askedFor = null },
                     ) { HemisphereNavHost(shareUris) }
+                    CrashReportHost(viewModel = hiltViewModel())
                 }
             }
         }

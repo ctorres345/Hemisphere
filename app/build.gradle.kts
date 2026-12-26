@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:mvi"))
     implementation(project(":feature:browser"))
+    implementation(project(":feature:crash"))
     implementation(project(":feature:jobs"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:trash"))

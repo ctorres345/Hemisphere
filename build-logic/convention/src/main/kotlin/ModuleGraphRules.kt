@@ -30,6 +30,7 @@ internal object ModuleGraphRules {
             FS_TESTING to setOf(MODEL, ":core:fs"),
             TESTING to setOf(MODEL, FS_TESTING) + dataLayer,
             ":feature:browser" to featureDeps,
+            ":feature:crash" to setOf(":core:domain", ":core:designsystem", MVI),
             ":feature:jobs" to featureDeps - ":core:platform",
             ":feature:settings" to featureDeps - ":core:platform",
             ":feature:trash" to featureDeps - ":core:platform",

@@ -461,6 +461,11 @@ counting folders) and that it can't be undone. Cancel, then the action in `dange
 outlined. With a gamepad or keyboard, focus starts on Cancel, and a button held down since before the dialog
 opened presses nothing in it.
 
+**Crash report** (HEM-151, `ReportDialog`, no prototype artboard): on the start after a crash, a dialog over any
+screen. The title says that the app crashed; the text says that nothing is sent unless it is shared; the report
+follows in `meta`. They scroll together. Close and Share report, both outlined. With a gamepad or keyboard, focus
+starts on the text, where Up and Down scroll, and past the end move to the buttons. A tap beside it does nothing.
+
 **Delete** (HEM-60): Delete, in the action bar, the Dual header and a row's menu, sends to Trash at once. The
 snackbar says "3 items moved to Trash" with Undo. Delete forever is under More (in the row's menu it is the last
 item) and opens the danger dialog. Where there is no Trash, Delete opens that dialog too, and it first says why:

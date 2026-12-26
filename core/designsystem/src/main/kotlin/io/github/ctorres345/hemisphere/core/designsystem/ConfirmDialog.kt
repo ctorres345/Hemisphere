@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.DialogProperties
 
 /**
  * Asks before something that has a side effect the user may not expect, and that can be put right after. For
@@ -34,7 +35,7 @@ fun ConfirmDialog(
     }
 }
 
-/** The button of a [ConfirmDialog] that goes on. */
+/** The button of a [ConfirmDialog] or a [ReportDialog] that goes on. */
 class ConfirmAction(
     val label: String,
     val onClick: () -> Unit,
@@ -53,28 +54,55 @@ internal fun QuestionDialog(
     modifier: Modifier = Modifier,
     confirmButton: @Composable () -> Unit,
 ) {
+    val cancel = remember { FocusRequester() }
+    HemisphereDialog(
+        title = title,
+        onDismiss = onDismiss,
+        startsOn = cancel,
+        modifier = modifier,
+        dismissButton = {
+            OutlinedDialogButton(onDismiss, HemisphereTheme.colors.textPrimary, Modifier.focusRequester(cancel)) {
+                Text(stringResource(R.string.designsystem_cancel))
+            }
+        },
+        confirmButton = confirmButton,
+    ) { Text(text, style = HemisphereTheme.typography.body) }
+}
+
+/**
+ * The look of every dialog, and its way in: with a gamepad or a keyboard, focus starts on [startsOn], and a press
+ * that started before the dialog opened does nothing in it.
+ */
+@Suppress("LongParameterList") // The parts of Material's AlertDialog, which it wraps.
+@Composable
+internal fun HemisphereDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    startsOn: FocusRequester,
+    dismissButton: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) {
     val colors = HemisphereTheme.colors
     val showsFocus = LocalInputMode.current.showsFocus
-    val cancel = remember { FocusRequester() }
     LaunchedEffect(showsFocus) {
         withFrameNanos {}
-        if (showsFocus) cancel.requestFocus()
+        if (showsFocus) startsOn.requestFocus()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.reportsInput().ignoresHeldPress(),
         title = { Text(title, style = HemisphereTheme.typography.title) },
-        text = { Text(text, style = HemisphereTheme.typography.body) },
-        dismissButton = {
-            OutlinedDialogButton(onDismiss, colors.textPrimary, Modifier.focusRequester(cancel)) {
-                Text(stringResource(R.string.designsystem_cancel))
-            }
-        },
+        text = content,
+        dismissButton = dismissButton,
         confirmButton = confirmButton,
         shape = HemisphereShapes.sheet,
         containerColor = colors.surfaceOverlay,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
+        properties = properties,
     )
 }
 
