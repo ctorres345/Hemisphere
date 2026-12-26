@@ -19,6 +19,7 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
 import io.github.ctorres345.hemisphere.core.jobs.extract.ExtractJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
+import io.github.ctorres345.hemisphere.core.jobs.receive.ReceiveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateEntryJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.RenameRecovery
@@ -108,6 +109,11 @@ abstract class JobRunnersModule {
     @IntoMap
     @JobKindKey(JobKind.Extract)
     internal abstract fun extract(runner: ExtractJobRunner): JobRunner
+
+    @Binds
+    @IntoMap
+    @JobKindKey(JobKind.Receive)
+    internal abstract fun receive(runner: ReceiveJobRunner): JobRunner
 
     @Binds
     @IntoMap

@@ -26,6 +26,12 @@ enum class JobKind(
 
     /** Writes what an archive, its one root, holds into a new folder of the destination: [JobRequest.newName]. */
     Extract(isShort = false),
+
+    /**
+     * Writes files that another app sent into the destination. A root has the name that a file gets, in a folder that
+     * does not exist; [JobRequest.options] says where to read it.
+     */
+    Receive(isShort = false),
     Rename(isShort = true),
     CreateFolder(isShort = true),
     CreateFile(isShort = true),
@@ -45,7 +51,7 @@ enum class JobKind(
         get() = this == Move || this == Trash || this == Rename || this == CreateFolder || this == CreateFile
 
     /** Whether it only adds files to its destination, so that what it replaced is all there is to undo. */
-    val writesCopies: Boolean get() = this == Copy || this == Extract
+    val writesCopies: Boolean get() = this == Copy || this == Extract || this == Receive
 
     /** Whether everything it does is a delete that nothing can undo. */
     val isPermanentDelete: Boolean get() = this == Delete || this == DeleteFromTrash

@@ -66,23 +66,29 @@ import io.github.ctorres345.hemisphere.feature.browser.places.RailActions
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesShown
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
+import io.github.ctorres345.hemisphere.feature.browser.receive.BackCancelsReceive
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveFiles
+import io.github.ctorres345.hemisphere.feature.browser.receive.SentFiles
+import io.github.ctorres345.hemisphere.feature.browser.receive.waitingFiles
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
 import io.github.ctorres345.hemisphere.feature.browser.share.OpenShareSheet
 
-/** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. */
+/** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. [sent] is to be saved. */
 @Composable
 fun BrowserRoute(
     viewModel: BrowserViewModel,
     shareUris: ShareUriProvider,
     exits: BrowserExits,
     modifier: Modifier = Modifier,
+    sent: SentFiles? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     OpenInOtherApp(state.opening, shareUris, viewModel::onIntent)
     OpenShareSheet(state.sharing, shareUris, viewModel::onIntent)
+    ReceiveFiles(state.received, sent, viewModel::onIntent)
     BrowserScreen(
         state = state,
         onIntent = viewModel::onIntent,
@@ -127,6 +133,7 @@ fun BrowserScreen(
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
     // Back clears a selection first, so it stays in the app at a root folder too.
     BackHandler(enabled = tab?.handlesBack == true) { onPaneIntent(PaneIntent.Back) }
+    BackCancelsReceive(state.waitingFiles != null && tab?.handlesBack != true, onIntent)
     if (tab != null) FocusWhenListed(tab, activePane, ifNoRows = placesUi.button.takeIf { !dual })
     BrowserGamepad(
         state,

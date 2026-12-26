@@ -103,6 +103,7 @@ internal class VolumeGuard(
      * `Unproven` too. Trash, restore, rename, and a copy or move that stopped between items record nothing either,
      * but destroy nothing: `Same`, on the volume id alone. The item of an extraction is inside its archive, which
      * is not opened here, so the archive stands for it: `ArchiveProvider` checks what the temp file already has.
+     * What another app sent is on no card, so only the destination counts.
      */
     private suspend fun compare(
         request: JobRequest,
@@ -146,10 +147,10 @@ internal class VolumeGuard(
         source: Entry?,
         landed: Entry?,
     ): Boolean =
-        if (request.kind == JobKind.Extract) {
-            source?.kind == Entry.Kind.File
-        } else {
-            source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
+        when (request.kind) {
+            JobKind.Extract -> source?.kind == Entry.Kind.File
+            JobKind.Receive -> true
+            else -> source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
         }
 
     private fun moveDeletedSource(

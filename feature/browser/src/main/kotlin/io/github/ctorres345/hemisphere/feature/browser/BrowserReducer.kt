@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
+import io.github.ctorres345.hemisphere.feature.browser.receive.reduceReceive
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
 import io.github.ctorres345.hemisphere.feature.browser.rename.withoutStaleNaming
 import io.github.ctorres345.hemisphere.feature.browser.search.SearchResult
@@ -71,6 +72,10 @@ private fun reduceResult(
 
         is BrowserResult.Share -> {
             reduceShare(state, result.result)
+        }
+
+        is BrowserResult.Receive -> {
+            reduceReceive(state, result.result)
         }
 
         BrowserResult.PathCopied -> {

@@ -39,6 +39,8 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModel
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveFiles
+import io.github.ctorres345.hemisphere.feature.browser.receive.SentFiles
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -54,6 +56,9 @@ abstract class GamepadScreenFixture : BrowserViewModelFixture() {
     private lateinit var view: View
     protected var mode by mutableStateOf(InputMode.Gamepad)
     protected lateinit var viewModel: BrowserViewModel
+
+    /** What the app was sent. */
+    protected var arriving by mutableStateOf<SentFiles?>(null)
 
     @Before
     fun fillHome() {
@@ -75,6 +80,7 @@ abstract class GamepadScreenFixture : BrowserViewModelFixture() {
                 LaunchedEffect(modes) { modes.requestInputMode(Keyboard) }
                 HemisphereTheme {
                     val state by viewModel.state.collectAsState()
+                    ReceiveFiles(state.received, arriving, viewModel::onIntent)
                     BrowserScreen(state = state, onIntent = viewModel::onIntent)
                 }
             }

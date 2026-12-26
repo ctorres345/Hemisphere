@@ -14,6 +14,7 @@ internal fun FsError?.messageRes(): Int =
         FsError.ReadOnly -> R.string.queue_error_read_only
         FsError.VolumeUnavailable -> R.string.queue_error_volume_unavailable
         FsError.FileTooLarge -> R.string.queue_error_file_too_large
+        FsError.NotLent -> R.string.queue_error_not_lent
         else -> archiveMessageRes()
     }
 

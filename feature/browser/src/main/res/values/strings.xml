@@ -186,6 +186,23 @@
     <string name="clipboard_already_there">The items are already in that folder.</string>
     <!-- %1$s is the new folder, named after the archive. -->
     <string name="extract_started">Extracting to %1$s</string>
+    <!-- The tray with files that another app sent, until the user has picked a folder. -->
+    <string name="receive_title">Files to save</string>
+    <plurals name="receive_items">
+        <item quantity="one">%1$d file to save</item>
+        <item quantity="other">%1$d files to save</item>
+    </plurals>
+    <!-- A file's size, then its name, whose end may not fit. -->
+    <string name="receive_size_name">%1$s · %2$s</string>
+    <string name="receive_save">Save here</string>
+    <string name="receive_cancel">Cancel, save nothing</string>
+    <!-- %2$s is a folder name. -->
+    <plurals name="receive_saving">
+        <item quantity="one">Saving %1$d file to %2$s</item>
+        <item quantity="other">Saving %1$d files to %2$s</item>
+    </plurals>
+    <string name="receive_nothing">There is no file in this that Hemisphere can save.</string>
+    <string name="receive_too_many">These are too many files to save at once. Share fewer of them.</string>
     <!-- The message after a delete, with an Undo button. -->
     <plurals name="delete_trashed">
         <item quantity="one">%1$d item moved to Trash</item>

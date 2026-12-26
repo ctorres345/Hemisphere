@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.action
 import io.github.ctorres345.hemisphere.feature.browser.delete.text
 import io.github.ctorres345.hemisphere.feature.browser.extract.text
 import io.github.ctorres345.hemisphere.feature.browser.open.text
+import io.github.ctorres345.hemisphere.feature.browser.receive.text
 import io.github.ctorres345.hemisphere.feature.browser.share.text
 
 /** Shows [message] in the snackbar, in place of the one showing, and tells the ViewModel when it is done. */
@@ -37,6 +38,7 @@ internal fun ShowMessage(
             is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
             is BrowserMessage.Kind.Bookmark -> shown.kind.notice.text()
             is BrowserMessage.Kind.Extract -> shown.kind.notice.text()
+            is BrowserMessage.Kind.Receive -> shown.kind.notice.text()
         }
     val currentOnIntent by rememberUpdatedState(onIntent)
     val action = (shown.kind as? BrowserMessage.Kind.Delete)?.notice?.action { currentOnIntent(it) }

@@ -27,6 +27,10 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveIntent
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveNotice
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveResult
+import io.github.ctorres345.hemisphere.feature.browser.receive.Received
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialog
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameIntent
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameResult
@@ -53,6 +57,8 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
  * [sharing] is the files the screen is to open the share sheet for, cleared by [BrowserIntent.FilesShared].
  * [lastSharingId] only grows too.
  *
+ * [received] is what another app sent, until it is saved or the user cancels.
+ *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
  * [lastMessageId] only grows, so a message never has the id of one already shown.
  */
@@ -69,6 +75,7 @@ data class BrowserUiState(
     val lastOpeningId: Int = 0,
     val sharing: Sharing? = null,
     val lastSharingId: Int = 0,
+    val received: Received? = null,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
 ) {
@@ -155,6 +162,11 @@ data class BrowserMessage(
         data class Extract(
             val notice: ExtractNotice,
         ) : Kind
+
+        /** What came of the files that another app sent. */
+        data class Receive(
+            val notice: ReceiveNotice,
+        ) : Kind
     }
 }
 
@@ -237,6 +249,11 @@ sealed interface BrowserIntent {
         val problem: ShareProblem?,
     ) : BrowserIntent
 
+    /** Files from another app: they arrived, or the user saved or dropped them. */
+    data class Receive(
+        val intent: ReceiveIntent,
+    ) : BrowserIntent
+
     /** The screen put a folder's path on the system clipboard, and the system does not say so itself. */
     data object PathCopied : BrowserIntent
 
@@ -307,6 +324,11 @@ sealed interface BrowserResult {
     /** Files are to go to the share sheet, or did. */
     data class Share(
         val result: ShareResult,
+    ) : BrowserResult
+
+    /** Something happened with the files that another app sent. */
+    data class Receive(
+        val result: ReceiveResult,
     ) : BrowserResult
 
     /** A folder's path was copied: the user is told. */

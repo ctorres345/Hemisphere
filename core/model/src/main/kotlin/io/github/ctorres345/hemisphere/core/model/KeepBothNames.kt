@@ -35,8 +35,8 @@ object KeepBothNames {
         return next?.takeIf { limits.check(it) == null }
     }
 
-    /** `null` when not even one character of [stem] fits before [tail]. */
-    private fun shortened(
+    /** [stem], shortened until it fits before [tail]; `null` when not even one character does. */
+    fun shortened(
         stem: String,
         tail: String,
         limits: VolumeLimits,

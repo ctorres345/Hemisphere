@@ -153,10 +153,22 @@ internal class UndoLog(
                 request.kind.writesCopies -> dao.replacedToTrash(id.value)
                 else -> 0
             }
-        return when (request.kind.takeIf { undone > 0 }) {
-            null -> null
-            JobKind.Trash, JobKind.Move, JobKind.Copy, JobKind.Extract -> JobRequest(JobKind.Undo, claims(id, request))
-            else -> short(id, request.kind)
+        val kind = request.kind
+        return when {
+            undone <= 0 -> {
+                null
+            }
+
+            kind.writesCopies || kind == JobKind.Trash || kind == JobKind.Move -> {
+                JobRequest(
+                    JobKind.Undo,
+                    claims(id, request),
+                )
+            }
+
+            else -> {
+                short(id, kind)
+            }
         }
     }
 
