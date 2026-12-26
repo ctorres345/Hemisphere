@@ -1,0 +1,34 @@
+name: libarchive
+
+# Fails when libarchive, which core:archive builds from source, has a newer release. No other tool sees that, and its
+# releases often fix a crash that a crafted rar can cause. What to do is in core/archive/src/main/cpp/README.md.
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  newest:
+    name: libarchive-newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare with the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          header=core/archive/src/main/cpp/libarchive/archive.h
+          ours="$(sed -n 's/.*ARCHIVE_VERSION_ONLY_STRING "\(.*\)".*/\1/p' "$header")"
+          newest="$(gh api repos/libarchive/libarchive/releases/latest --jq .tag_name)"
+          echo "Ours is $ours, the newest is ${newest#v}."
+          if [[ "$ours" != "${newest#v}" ]]; then
+            echo "::error::libarchive ${newest#v} is out. See core/archive/src/main/cpp/README.md."
+            exit 1
+          fi

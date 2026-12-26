@@ -15,6 +15,11 @@ import org.gradle.kotlin.dsl.register
 /** What a release ships; debug builds list the same, so tests read the release's list. */
 private const val SHIPPED_CLASSPATH = "releaseRuntimeClasspath"
 
+/** It is built from source in `core:archive`, so it is in no classpath. */
+private const val LIBARCHIVE = "org.libarchive:libarchive"
+private const val NATIVE_CODE = "core/archive/src/main/cpp"
+private const val LIBARCHIVE_HEADER = "$NATIVE_CODE/libarchive/archive.h"
+
 /** The assets the Licenses screen reads (`AssetLicensesRepository` in `core:data`). */
 private const val LIBRARIES_ASSET = "licenses/libraries.json"
 private const val APP_LICENSE_ASSET = "licenses/app.txt"
@@ -40,6 +45,7 @@ internal fun Project.configureLicenses() {
         license.allowedLicenses.add("Apache-2.0")
         // These texts name their copyright holder, so each library under them needs its own.
         license.allowedLicensesMap.put("0BSD", listOf("org.tukaani:xz"))
+        license.allowedLicensesMap.put("BSD-2-Clause", listOf(LIBARCHIVE))
         license.allowedLicensesMap.put("BSD-3-Clause", listOf("androidx.datastore:datastore-preferences-external-protobuf"))
     }
     val listLibraries =
@@ -60,6 +66,9 @@ internal fun Project.configureLicenses() {
             description = "Fails when a library the release ships is not in the app's license list, or its license has no text."
             listing.set(listLibraries.flatMap { it.outputDirectory.file(LIBRARIES_ASSET) })
             marker.set(layout.buildDirectory.file("reports/licenses/check.txt"))
+            val header = providers.fileContents(rootProject.layout.projectDirectory.file(LIBARCHIVE_HEADER)).asText
+            sources.from(rootProject.layout.projectDirectory.dir(NATIVE_CODE).asFileTree.matching { exclude("**/*.md") })
+            vendored.putAll(header.map { mapOf("$LIBARCHIVE:${LicenseRules.libarchiveVersion(it)}" to LIBARCHIVE) })
         }
     tasks.named("check").configure { dependsOn(check) }
     extensions.configure<ApplicationAndroidComponentsExtension> {

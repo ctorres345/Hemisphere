@@ -15,6 +15,7 @@ private fun formatOf(
     when (type) {
         ArchiveType.Zip -> ZipFormat
         ArchiveType.SevenZip -> SevenZipFormat(scratch)
+        ArchiveType.Rar -> RarFormat(scratch)
         ArchiveType.Tar -> TarFormat(scratch)
         ArchiveType.TarGzip -> TarFormat(scratch, Compression.Gzip)
         ArchiveType.TarBzip2 -> TarFormat(scratch, Compression.Bzip2)

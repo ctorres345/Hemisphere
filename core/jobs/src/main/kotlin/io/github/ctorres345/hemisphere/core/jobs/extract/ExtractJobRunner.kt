@@ -2,6 +2,8 @@ package io.github.ctorres345.hemisphere.core.jobs.extract
 
 import io.github.ctorres345.hemisphere.core.archive.Archive
 import io.github.ctorres345.hemisphere.core.archive.Archives
+import io.github.ctorres345.hemisphere.core.archive.joined
+import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
@@ -23,6 +25,7 @@ import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.failure
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
@@ -109,16 +112,79 @@ internal class ExtractJobRunner(
         val context = currentCoroutineContext()
         return volumes.awaitProvider(root.volume).andThen { provider ->
             withContext(NonCancellable + ioDispatcher) {
-                files.open(provider, root, ensureActive = context::ensureActive).andThen {
-                    archives.open(
-                        type,
-                        StoppableSource(it, context),
-                        name = ArchiveType.folderName(fileName).orEmpty(),
-                        refuses = InternalEntries::isReserved,
-                    )
+                suspend fun openAs(parts: List<FsPath>) =
+                    openParts(provider, parts, context).andThen {
+                        archives.open(
+                            type,
+                            StoppableSource(it, context),
+                            name = ArchiveType.folderName(fileName).orEmpty(),
+                            refuses = InternalEntries::isReserved,
+                        )
+                    }
+                // By itself first: whole archives can be called `part1` and `part2` too.
+                val alone = openAs(listOf(root))
+                if (!alone.isDamaged()) return@withContext alone
+                partsOf(provider, root, context).andThen { parts ->
+                    val before = parts.takeWhile { it != root }
+                    val withoutRoot = if (before.isEmpty()) alone else openAs(before)
+                    when {
+                        // Those are a whole set, so this file is no part of it.
+                        withoutRoot is FsResult.Ok -> alone.also { runCatching { withoutRoot.value.close() } }
+
+                        parts.size == 1 || !withoutRoot.isDamaged() -> withoutRoot
+
+                        else -> openAs(parts)
+                    }
                 }
             }
         }
+    }
+
+    private fun FsResult<*>.isDamaged() = this is FsResult.Err && error == FsError.Damaged
+
+    private suspend fun openParts(
+        provider: FileSystemProvider,
+        parts: List<FsPath>,
+        context: CoroutineContext,
+    ): FsResult<SeekableSource> {
+        val opened = mutableListOf<SeekableSource>()
+        var areAllOpen = false
+        try {
+            for (part in parts) {
+                when (val source = files.open(provider, part, ensureActive = context::ensureActive)) {
+                    is FsResult.Ok -> opened += source.value
+                    is FsResult.Err -> return source
+                }
+            }
+            return FsResult.Ok(joined(opened)).also { areAllOpen = true }
+        } finally {
+            // Also when the job is stopped.
+            if (!areAllOpen) opened.forEach { runCatching { it.close() } }
+        }
+    }
+
+    /** The archive at [root] and the other files of the same folder that are parts of it, by their names. */
+    private suspend fun partsOf(
+        provider: FileSystemProvider,
+        root: FsPath,
+        context: CoroutineContext,
+    ): FsResult<List<FsPath>> {
+        val name = root.name.orEmpty()
+        if (!ArchiveType.mayHaveParts(name)) return FsResult.Ok(listOf(root))
+        val beside = mutableMapOf<String, Entry>()
+        var failure: FsResult.Err? = null
+        provider.list(root.parent()).collect { batch ->
+            context.ensureActive()
+            when (batch) {
+                is FsResult.Ok -> batch.value.filter { it.kind == Entry.Kind.File }.associateByTo(beside) { it.name }
+                is FsResult.Err -> failure = batch
+            }
+        }
+        return failure ?: FsResult.Ok(
+            ArchiveType.partsOf(name, beside.keys).map { part ->
+                if (part == name) root else root.parent().child(part, beside.getValue(part).ref)
+            },
+        )
     }
 
     /** As a copy's. */

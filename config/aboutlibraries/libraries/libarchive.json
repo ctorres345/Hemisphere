@@ -1,0 +1,9 @@
+{
+  "uniqueId": "org.libarchive:libarchive",
+  "artifactVersion": "3.8.12",
+  "name": "libarchive",
+  "website": "https://www.libarchive.org",
+  "licenses": [
+    "BSD-2-Clause"
+  ]
+}

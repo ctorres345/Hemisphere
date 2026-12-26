@@ -51,14 +51,14 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Safe with your files.** When a name is taken you choose Skip, Replace or Keep both. Deleted files
   go to Trash, where you can restore them for 30 days (you can change this in Settings). After that they
   are removed for good. Where there is no Trash, the app asks before it deletes for good.
-- **Extract archives**: zip, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
+- **Extract archives**: zip, rar, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
   Archives with a password can't be opened yet.
 - **Open files in other apps**, and APKs in Android's installer.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: rar archives, creating zip files, search, bookmarks, tabs, grid
-view, video previews and file details.
+Still being built for the first release: creating zip files, search, bookmarks, tabs, grid view, video
+previews and file details.
 
 ## Gamepad controls
 

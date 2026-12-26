@@ -141,9 +141,6 @@ private class SevenZipRuns(
         val LOCK = SevenZMethod.AES256SHA256
         val ABOUT_A_RUN = setOf(FsError.Damaged, FsError.PasswordNeeded, FsError.TooMuchMemory, FsError.Unsupported)
 
-        /** A link of Windows ("reparse point"). */
-        const val WINDOWS_LINK = 0x400
-
         /** Set by 7-Zip on Unix: the upper half is then the file's mode. */
         const val HAS_UNIX_MODE = 0x8000
         const val UNIX_MODE_AT = 16

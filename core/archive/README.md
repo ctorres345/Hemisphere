@@ -1,6 +1,6 @@
 # `:core:archive`
 
-Reads archives: what they hold, and the bytes of each file. Zip, 7z, tar (also packed with gzip, bzip2 or xz) and
+Reads archives: what they hold, and the bytes of each file. Zip, 7z, rar, tar (also packed with gzip, bzip2 or xz) and
 single gz, bz2 and xz files.
 
 What this module owns and may depend on: [docs/architecture.md §2](../../docs/architecture.md#2-modules).
@@ -15,3 +15,7 @@ failures `readingArchive` names.
 
 A format whose files are packed as one describes them as `FileRuns` and reads them through `RunReader`, which finds a way
 to give them in any order (architecture §3 "Files packed as one").
+
+Rar is unpacked by native code, [libarchive](src/main/cpp/README.md). The unit tests run it too, built with the
+computer's own C compiler (`cc`). `RarOnDeviceTest` runs the build for phones, and is not part of `./gradlew check` or
+CI. Run it on an emulator before a change to `src/main/cpp`: `./gradlew :core:archive:connectedDebugAndroidTest`.

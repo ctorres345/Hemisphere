@@ -41,6 +41,7 @@ internal fun archiveOf(
     when (type) {
         ArchiveType.Zip -> zipOf { items.forEach { putZip(it) } }
         ArchiveType.SevenZip -> sevenZipOf(items)
+        ArchiveType.Rar -> rarOf(items)
         ArchiveType.Tar -> tarOf(items)
         ArchiveType.TarGzip -> pack(ArchiveType.Gzip, tarOf(items))
         ArchiveType.TarBzip2 -> pack(ArchiveType.Bzip2, tarOf(items))

@@ -13,3 +13,18 @@ Archives that Commons Compress can read but not make, made with 7-Zip 23.01 and 
 | `sparse-many.tar.xz` | `tar -S --format=pax` of 1,638,400 bytes of zeros with an `x` at every 8,192nd, and a file behind it |
 | `sparse-long-name.tar.xz` | `tar -S --format=gnu` of a file with a name of 150 letters and an `x` at each of 41 places |
 | `sparse-bomb.tar.xz` | `tar -S` of 3 GiB without any data |
+
+Rar files, which no free program makes: rar 4.20 made the `rar4` ones and rar 7.00 the `rar5` ones, both with
+`TZ=UTC`, from `a.txt` (`seq 5 3000`), `zero` (empty), `b/numbers.txt` (`seq 1 4000`), `日本/é.txt` (`seq 1 50`), `link`
+(to `a.txt`) and `empty` (a folder), in that order. The locked and `blake2` ones hold only `a.txt`.
+
+| File | How it was made |
+| --- | --- |
+| `rar4.rar`, `rar5.rar` | `rar a -ds -ol` |
+| `rar4-solid.rar`, `rar5-solid.rar` | the same with `-s` |
+| `rar4-text.rar` | `rar a -ds -m5 -mct+ -mcd- -mca- -mcc- -mce- -mci-`: the way to pack that is meant for text (PPMd), alone |
+| `rar4-set.part01.rar` and on | `rar a -ds -v3000b` |
+| `rar4-old-set.rar`, `.r00` and on | the same with `-vn`, for the old names |
+| `rar5-set.part01.rar` and on | `rar a -ds -s -v1000b` |
+| `rar4-locked.rar`, `rar5-locked.rar` | `rar a -psecret`, and with `-hpsecret` for `-locked-names` |
+| `rar5-blake2.rar` | `rar a -htb -m0`: another checksum in place of CRC-32, and not packed, so only that shows a changed byte |
