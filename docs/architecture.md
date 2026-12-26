@@ -65,10 +65,10 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:model` | Plain Kotlin value types shared by every layer: `VolumeId`, `FsPath`, `EntryKey`, `Entry`, `Listing`, `FsResult`, `FsError`, `Capabilities`, job states | nothing (a pure Kotlin/JVM module) |
 | `core:designsystem` | Tokens generated from `tokens/*.json`, `HemisphereTheme`, shared components, the focus ring, `InputMode` and `LocalInputMode`, button-hint glyphs | nothing in the app |
 | `core:input` | Last-input tracking (touch or gamepad), the gamepad map, Face buttons setting, key and axis handling, `OnGamepadAction` for screens. It sets the value of `LocalInputMode`. | `core:designsystem`, `core:data` |
-| `core:platform` | Small Android-side interfaces a screen needs directly: `ShareUriProvider` (section 3) | `core:model` |
+| `core:platform` | Small Android-side interfaces a screen needs directly: `ShareUriProvider` and `FilePreviews` (section 3) | `core:model` |
 | `core:mvi` | The shared strict-MVI base (section 6.1): `MviViewModel` and the `Reducer` type. No Compose. | nothing in the app |
 | `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
-| `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
+| `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` and `FilePreviews` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data`, `core:archive` |
 | `core:archive` | Reading archive files (section 3): the formats, and the checks that keep a hostile archive from writing outside its folder or filling the storage | `core:model` (`api`), `core:fs`; `core:fs-testing` (tests only) |
 | `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, the license list the build puts in the APK | `core:fs` |
@@ -252,6 +252,15 @@ interface ScratchSpace {
   each one is granted, for reading only. The files wait in the Browser's state (`sharing`) as a tapped file does.
   Android fails an app whose `Intent` is too big (1 MB for everything in flight), so the Browser measures it first
   and refuses above a quarter of that. More than 1,000 files are refused without looking them up.
+- **Previews** (HEM-145): `FilePreviews` in `core:platform`, implemented in `core:fs` with Android's own readers, so
+  no image library ships. A photo is decoded at the size of the preview (`ImageDecoder`, or `BitmapFactory` before
+  Android 10), a video gives the frame in its middle, and an `.apk` its icon. Android reads a package by path only, so an
+  APK on a card read through SAF keeps its type's icon. So does a file that cannot be read, a JPEG or HEIF over 128 megapixels,
+  another picture over 32, as its format can need memory for every pixel, and one more than 32 times longer than wide. A row asks once it has been
+  on screen for 100 ms and stops when it leaves; two files are read at a time. Previews are kept in
+  memory (an eighth of the app's, at most 48 MB) and in the cache folder (`previews`, at most 64 MB, the ones unused
+  for the longest time go first), by the file's `EntryKey`, size and date, so a changed file gets a new one. The names of those
+  files say nothing, and Android never backs up the cache folder.
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
   `VolumeRepository` lists volumes and emits when one is mounted or removed. At start it lists internal
   storage at once and the cards once each has answered the read and write probe, which takes seconds on a
@@ -321,7 +330,7 @@ interface ScratchSpace {
     at the granted folder, and never has Trash (we do not create trash folders
     inside a folder the user picked).
 - **MediaStore** is not a provider. After a write, `core:fs` asks MediaStore to rescan the
-  changed paths so other apps see them. Gallery thumbnails (rest of v1) read from MediaStore.
+  changed paths so other apps see them. It knows nothing of hidden folders or most cards, so previews do not come from it.
 - **Errors** are values: `FsResult` is `Ok` or `Err(FsError)`. `FsError` is a sealed type
   (`NotFound`, `AccessDenied`, `NoSpace`, `AlreadyExists`, `ReadOnly`, `Unsupported`, `VolumeUnavailable`,
   `FileTooLarge`, `InvalidName`, `AuthRequired`, `Offline`, `Timeout`, `Io(cause)`). The MVP
@@ -958,6 +967,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Bookmarks | Room, `user.db` | One row per folder, by the `EntryKey` of its path without a ref. A bookmark of a card that is out stays. One made in a folder granted by hand is found on its storage once the app can read that (`locate`) |
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |
 | Report of the last crash | A text file in `core:data`, `crash-report.txt` | Written while the app crashes, so nothing that needs a coroutine. It holds no exception messages, which can name files. Deleted when the user closes it |
+| Previews of files | Pictures in the app's cache folder, `previews` | Android may empty it, and never backs it up |
 | Network credentials (v1.x) | Encrypted with an Android Keystore key, beside `state.db` | Never backed up |
 
 - Features read settings and saved data only through use cases in `core:domain`, which call the

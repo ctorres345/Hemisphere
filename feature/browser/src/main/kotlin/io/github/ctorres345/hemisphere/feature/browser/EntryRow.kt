@@ -49,12 +49,14 @@ import io.github.ctorres345.hemisphere.core.designsystem.SelectionCheck
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.fileType
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.crumbsOf
 import io.github.ctorres345.hemisphere.feature.browser.of
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsMenu
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
+import io.github.ctorres345.hemisphere.feature.browser.preview.rememberPreview
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionMenu
 import io.github.ctorres345.hemisphere.feature.browser.selection.opensMenu
@@ -83,19 +85,20 @@ internal class RowHandlers(
 )
 
 /**
- * One file or folder row: its type's icon, its name, over its folder for a search result, then its size or how many
- * items it holds. A
- * folder Android keeps private shows a lock. Rows take focus, with the shared ring, for D-pad users.
+ * One file or folder row: its type's icon or its preview, its name, then its size or how many items it holds. A
+ * search result has its folder below the name. A folder Android keeps private shows a lock. Rows take focus, with
+ * the shared ring, for D-pad users.
  * A long-press selects; a secondary click (mouse), the Menu key or a gamepad's Ⓧ opens the row's menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EntryRow(
-    entry: Entry,
+    row: LocatedEntry,
     look: RowLook,
     handlers: RowHandlers,
     modifier: Modifier = Modifier,
 ) {
+    val entry = row.entry
     var menu by remember { mutableStateOf(false) }
     var openAsMenu by remember { mutableStateOf(false) }
     val onMenu = remember { { menu = true } }
@@ -107,7 +110,7 @@ internal fun EntryRow(
                     .onFocusChanged { handlers.onFocusChanged(it.hasFocus, onMenu) }
                     .padding(horizontal = HemisphereSpacing.xs),
         ) {
-            EntryRowContent(entry, look, handlers, onMenu)
+            EntryRowContent(row, look, handlers, onMenu)
             SelectionMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
@@ -122,11 +125,12 @@ internal fun EntryRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EntryRowContent(
-    entry: Entry,
+    row: LocatedEntry,
     look: RowLook,
     handlers: RowHandlers,
     onMenu: () -> Unit,
 ) {
+    val entry = row.entry
     val colors = HemisphereTheme.colors
     val minHeight = if (look.place == null) LocalInputMode.current.rowHeight else HemisphereRowHeight.comfortable
     Row(
@@ -152,7 +156,7 @@ private fun EntryRowContent(
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
         if (look.selecting) SelectionCheck(look.selected)
-        EntryIcon(entry.fileType)
+        EntryIcon(entry.fileType, preview = rememberPreview(row))
         RowName(entry.name, look, Modifier.weight(1f))
         if (look.locked) {
             Icon(

@@ -45,9 +45,11 @@ import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
 import io.github.ctorres345.hemisphere.core.input.PopupWindow
 import io.github.ctorres345.hemisphere.core.input.connectedGamepadVendorId
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.platform.FilePreviews
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.core.platform.TreePickerContract
 import io.github.ctorres345.hemisphere.core.platform.TreePickerInput
+import io.github.ctorres345.hemisphere.feature.browser.preview.LocalFilePreviews
 import io.github.ctorres345.hemisphere.feature.crash.CrashReportHost
 import io.github.ctorres345.hemisphere.feature.jobs.QueueHost
 import io.github.ctorres345.hemisphere.jobs.AnswerRequest
@@ -81,6 +83,8 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var rootGrantPrompts: RootGrantPrompts
 
     @Inject lateinit var shareUris: ShareUriProvider
+
+    @Inject lateinit var previews: FilePreviews
 
     @Inject lateinit var notificationPermission: NotificationPermission
 
@@ -148,6 +152,7 @@ class MainActivity : ComponentActivity() {
                     LocalInputReporter provides popupInput,
                     LocalGamepadActions provides gamepadActions,
                     LocalFaceButtonLayout provides buttons,
+                    LocalFilePreviews provides previews,
                 ) {
                     QueueHost(
                         viewModel = hiltViewModel(),

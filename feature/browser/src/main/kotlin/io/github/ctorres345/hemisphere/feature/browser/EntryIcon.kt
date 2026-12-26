@@ -1,13 +1,18 @@
 package io.github.ctorres345.hemisphere.feature.browser
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import io.github.ctorres345.hemisphere.core.designsystem.FileTypeColors
 import io.github.ctorres345.hemisphere.core.designsystem.FileTypePalette
@@ -19,13 +24,15 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.model.FileType
 
 /**
- * A row's icon for its [type], in that type's color on a pale tile of it. It keeps its color in the inactive
- * pane. TalkBack does not read it: the name and the row label say the type (design-system §14).
+ * A row's icon for its [type], in that type's color on a pale tile of it, or the file's [preview] on that tile. It
+ * keeps its color in the inactive pane. TalkBack does not read it: the name and the row label say the type
+ * (design-system §14).
  */
 @Composable
 internal fun EntryIcon(
     type: FileType,
     modifier: Modifier = Modifier,
+    preview: ImageBitmap? = null,
 ) {
     val colors = HemisphereTheme.colors.fileTypes.of(type)
     val gamepad = LocalInputMode.current == InputMode.Gamepad
@@ -36,12 +43,21 @@ internal fun EntryIcon(
                 .background(colors.tile, HemisphereShapes.tile),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(type.icon()),
-            contentDescription = null,
-            tint = colors.icon,
-            modifier = Modifier.size(if (gamepad) HemisphereSizes.fileIconGamepad else HemisphereSizes.fileIcon),
-        )
+        if (preview == null) {
+            Icon(
+                painter = painterResource(type.icon()),
+                contentDescription = null,
+                tint = colors.icon,
+                modifier = Modifier.size(if (gamepad) HemisphereSizes.fileIconGamepad else HemisphereSizes.fileIcon),
+            )
+        } else {
+            Image(
+                bitmap = preview,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(HemisphereShapes.tile),
+            )
+        }
     }
 }
 

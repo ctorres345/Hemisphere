@@ -398,6 +398,10 @@ or how many items a folder holds ("24 items"). A folder is counted when its row 
 come a moment after the name; until then, and when the folder cannot be read, there is nothing in its place. Trash
 rows have no icon.
 
+**Previews** (HEM-145): a picture, a video (one frame) or an APK (its icon) fills the row's icon tile, cut to its middle
+and to the tile's radius. The type's icon shows until the preview is there, and stays when there is none; the row never
+moves. TalkBack does not read a preview.
+
 **Locked folders** (`Android/data`, `Android/obb`, which Android keeps private; HEM-34, designed in
 HEM-73):
 
