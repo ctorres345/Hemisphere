@@ -148,7 +148,9 @@ class ArchiveVolumesTest {
             // The names are looked at when all is read, so nothing stops the opening itself any more.
             launch(Dispatchers.Default) {
                 val reader = currentCoroutineContext().job
-                opener.open(memory, file, refuses = { false.also { reader.cancel() } })
+                val result = opener.open(memory, file, refuses = { false.also { reader.cancel() } })
+                // It can be done before this coroutine waits for it. Then the archive does reach it.
+                (result as? FsResult.Ok)?.value?.close()
             }.join()
 
             assertFalse(opened.single().isOpen)

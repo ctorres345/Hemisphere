@@ -26,9 +26,11 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.Share -> R.string.action_share
         SelectionAction.Extract -> R.string.action_extract
         SelectionAction.Compress -> R.string.action_compress
+        SelectionAction.Details -> R.string.action_details
         SelectionAction.DeleteForever -> R.string.action_delete_forever
     }
 
+@Suppress("CyclomaticComplexMethod") // One branch per action, each a single value.
 @DrawableRes
 internal fun SelectionAction.icon(): Int =
     when (this) {
@@ -45,6 +47,7 @@ internal fun SelectionAction.icon(): Int =
         SelectionAction.Share -> R.drawable.ic_share
         SelectionAction.Extract -> R.drawable.ic_extract
         SelectionAction.Compress -> R.drawable.ic_compress
+        SelectionAction.Details -> R.drawable.ic_details
     }
 
 /** A delete is drawn in `danger`, with its icon and label (design-system §10). A disabled action is tertiary. */

@@ -6,6 +6,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.ctorres345.hemisphere.core.fs.FileFactsReader
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.platform.FilePreviews
@@ -29,4 +30,11 @@ object PreviewModule {
             disk = PreviewDiskCache(context.cacheDir.resolve("previews")),
             ioDispatcher = ioDispatcher,
         )
+
+    @Provides
+    fun fileFacts(
+        @ApplicationContext context: Context,
+        volumes: VolumeRepository,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): FileFactsReader = AndroidFileFactsReader(context, volumes, ioDispatcher)
 }

@@ -15,7 +15,18 @@ internal fun videoPreview(
     context: Context,
     source: ShareSource,
     sizePx: Int,
-): Bitmap? {
+): Bitmap? =
+    readVideo(context, source) {
+        val middle = (number(MediaMetadataRetriever.METADATA_KEY_DURATION) ?: 0) / 2 * MICROS_PER_MILLI
+        frame(middle, sizePx)?.filling(sizePx)
+    }
+
+/** What [read] finds in the video at [source]. */
+internal fun <T> readVideo(
+    context: Context,
+    source: ShareSource,
+    read: MediaMetadataRetriever.() -> T,
+): T {
     val video = MediaMetadataRetriever()
     try {
         when (source) {
@@ -24,8 +35,7 @@ internal fun videoPreview(
 
             is ShareSource.Document -> video.setDataSource(context, source.uri.toUri())
         }
-        val middle = (video.number(MediaMetadataRetriever.METADATA_KEY_DURATION) ?: 0) / 2 * MICROS_PER_MILLI
-        return video.frame(middle, sizePx)?.filling(sizePx)
+        return video.read()
     } finally {
         video.release()
     }
@@ -44,7 +54,7 @@ private fun MediaMetadataRetriever.frame(
     return if (canScale) getScaledFrameAtTime(timeMicros, NEAR, box, box) else getFrameAtTime(timeMicros, NEAR)
 }
 
-private fun MediaMetadataRetriever.number(key: Int): Long? = extractMetadata(key)?.toLongOrNull()
+internal fun MediaMetadataRetriever.number(key: Int): Long? = extractMetadata(key)?.toLongOrNull()
 
 /** A frame that can be read by itself, which is much faster than the exact one. */
 private const val NEAR = MediaMetadataRetriever.OPTION_CLOSEST_SYNC

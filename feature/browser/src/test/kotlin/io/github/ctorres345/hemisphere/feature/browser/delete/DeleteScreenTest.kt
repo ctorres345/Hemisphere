@@ -224,7 +224,7 @@ class DeleteScreenTest : BrowserViewModelFixture() {
         button("More").assertIsFocused()
 
         press(Key.DirectionCenter)
-        press(Key.DirectionDown)
+        repeat(2) { press(Key.DirectionDown) }
         button("Delete forever").assertIsFocused()
         press(Key.DirectionCenter)
         button("Cancel").assertIsFocused()

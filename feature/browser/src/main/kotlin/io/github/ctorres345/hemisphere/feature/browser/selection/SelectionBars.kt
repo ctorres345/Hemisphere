@@ -184,6 +184,7 @@ private val OVERFLOW_ACTIONS =
         SelectionAction.Share,
         SelectionAction.Extract,
         SelectionAction.Compress,
+        SelectionAction.Details,
         SelectionAction.DeleteForever,
     )
 

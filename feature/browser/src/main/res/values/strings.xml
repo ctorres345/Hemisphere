@@ -299,4 +299,74 @@
     <!-- Between the folders in the path under a search result: "SD card › ROMs › GBA". -->
     <string name="search_path_separator" translatable="false">\u0020›\u0020</string>
     <string name="search_results_removed">That storage was removed. Its results are gone.</string>
+    <string name="action_details">Details</string>
+    <!-- The title of the details of several rows. -->
+    <plurals name="details_title">
+        <item quantity="one">%1$,d item</item>
+        <item quantity="other">%1$,d items</item>
+    </plurals>
+    <string name="details_name">Name</string>
+    <string name="details_place">In</string>
+    <string name="details_type">Type</string>
+    <string name="details_size">Size</string>
+    <string name="details_contains">Contains</string>
+    <string name="details_modified">Date modified</string>
+    <string name="details_pixels">Picture size</string>
+    <string name="details_length">Length</string>
+    <string name="details_app">App</string>
+    <string name="details_version">Version</string>
+    <!-- "4000 × 3000", in pixels. -->
+    <string name="details_pixels_value">%1$d × %2$d</string>
+    <!-- "1.2 GB (1,234,567,890 bytes)" -->
+    <plurals name="details_size_value">
+        <item quantity="one">%1$s (%2$,d byte)</item>
+        <item quantity="other">%1$s (%2$,d bytes)</item>
+    </plurals>
+    <plurals name="details_files">
+        <item quantity="one">%1$,d file</item>
+        <item quantity="other">%1$,d files</item>
+    </plurals>
+    <plurals name="details_folders">
+        <item quantity="one">%1$,d folder</item>
+        <item quantity="other">%1$,d folders</item>
+    </plurals>
+    <!-- "12 files, 3 folders" -->
+    <string name="details_files_and_folders">%1$s, %2$s</string>
+    <!-- "12 files, 3 folders so far…": the count goes on. -->
+    <string name="details_so_far">%1$s so far…</string>
+    <string name="details_private_left_out">Folders that Android keeps private are not counted.</string>
+    <string name="details_unread_left_out">Some items could not be read and are not counted.</string>
+    <!-- "Image (JPG)" -->
+    <string name="details_type_value">%1$s (%2$s)</string>
+    <string name="details_type_folder">Folder</string>
+    <string name="details_type_image">Picture</string>
+    <string name="details_type_video">Video</string>
+    <string name="details_type_audio">Audio</string>
+    <string name="details_type_archive">Archive</string>
+    <string name="details_type_apk">Android app</string>
+    <string name="details_type_rom">Game</string>
+    <string name="details_type_document">Document</string>
+    <string name="details_type_code">Code or settings</string>
+    <string name="details_type_other">File</string>
+    <string name="details_close">Close</string>
+    <string name="checksum_title">Checksums</string>
+    <string name="checksum_hint">They show if a download is complete, or if two files are the same.</string>
+    <string name="checksum_calculate">Calculate</string>
+    <string name="checksum_stop">Stop</string>
+    <string name="checksum_again">Try again</string>
+    <string name="checksum_crc32" translatable="false">CRC32</string>
+    <string name="checksum_md5" translatable="false">MD5</string>
+    <string name="checksum_sha1" translatable="false">SHA-1</string>
+    <string name="checksum_sha256" translatable="false">SHA-256</string>
+    <!-- "1.2 GB of 30 GB read" -->
+    <string name="checksum_reading">%1$s of %2$s read</string>
+    <string name="checksum_reading_unknown">%1$s read</string>
+    <string name="checksum_changed">This file changed. Try again.</string>
+    <!-- The parameter is the name of a checksum, such as MD5. -->
+    <string name="checksum_copy">Copy %1$s</string>
+    <string name="checksum_copied">%1$s copied</string>
+    <string name="checksum_compare">Compare with</string>
+    <string name="checksum_compare_hint">Paste a checksum here</string>
+    <string name="checksum_match">Match. It is the %1$s of this file.</string>
+    <string name="checksum_no_match">No match. This file has other checksums.</string>
 </resources>

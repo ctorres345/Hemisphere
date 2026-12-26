@@ -37,6 +37,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.SheetWindow
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 
 /** The queue sheet in its window. */
@@ -44,7 +45,7 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 internal fun QueueSheet(
     state: QueueUiState,
     onIntent: (QueueIntent) -> Unit,
-) = JobSheet(onClose = { onIntent(QueueIntent.Close) }) { QueueSheetContent(state, onIntent, it) }
+) = SheetWindow(onClose = { onIntent(QueueIntent.Close) }) { QueueSheetContent(state, onIntent, it) }
 
 /**
  * What the sheet holds: the active jobs, then the finished ones with Clear, then Close. With a gamepad or a

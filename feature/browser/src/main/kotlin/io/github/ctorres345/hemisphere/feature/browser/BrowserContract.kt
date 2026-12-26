@@ -18,6 +18,9 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialog
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
+import io.github.ctorres345.hemisphere.feature.browser.details.Details
+import io.github.ctorres345.hemisphere.feature.browser.details.DetailsIntent
+import io.github.ctorres345.hemisphere.feature.browser.details.DetailsResult
 import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractNotice
 import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
@@ -58,6 +61,8 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
  *
  * [passwords] holds the open question for the password of an archive, if any.
  *
+ * [details] is what the details sheet shows, while it is open.
+ *
  * [opening] is the tapped file the screen is to open in another app, cleared by [BrowserIntent.FileOpened].
  * [lastOpeningId] only grows, like [lastMessageId].
  *
@@ -79,6 +84,7 @@ data class BrowserUiState(
     val naming: NameDialog? = null,
     val deleting: DeleteDialog? = null,
     val passwords: PasswordState = PasswordState(),
+    val details: Details? = null,
     val opening: FileOpening? = null,
     val lastOpeningId: Int = 0,
     val sharing: Sharing? = null,
@@ -268,6 +274,11 @@ sealed interface BrowserIntent {
         val intent: PasswordIntent,
     ) : BrowserIntent
 
+    /** What the user did in the details sheet. */
+    data class ShowDetails(
+        val intent: DetailsIntent,
+    ) : BrowserIntent
+
     /** The screen started another app for the opening [id], or [problem] says why not. */
     data class FileOpened(
         val id: Int,
@@ -335,6 +346,11 @@ sealed interface BrowserResult {
     /** Delete, its danger dialog or Undo did something. */
     data class Delete(
         val result: DeleteResult,
+    ) : BrowserResult
+
+    /** The details sheet opened, learned something or closed. */
+    data class ShowDetails(
+        val result: DetailsResult,
     ) : BrowserResult
 
     /** The bookmarks or the common folders changed, or the dialog that names a bookmark. */

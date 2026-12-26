@@ -53,7 +53,7 @@ internal fun Bitmap.filling(
     return square
 }
 
-private fun ShareSource.open(context: Context): InputStream =
+internal fun ShareSource.open(context: Context): InputStream =
     when (this) {
         is ShareSource.LocalFile -> {
             file.inputStream()
@@ -111,6 +111,16 @@ private fun decodeBefore10(
     val upright = if (options.outMimeType in HEIF) Matrix() else open().use { ExifInterface(it).upright() }
     return open().use { BitmapFactory.decodeStream(it, null, options) }?.filling(sizePx, upright)
 }
+
+/** Whether a photo's sides change places as it is turned upright. */
+internal fun ExifInterface.liesOnItsSide(): Boolean =
+    getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) in
+        setOf(
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE,
+        )
 
 /** What turns a photo upright that was taken with the camera held another way. */
 private fun ExifInterface.upright(): Matrix {

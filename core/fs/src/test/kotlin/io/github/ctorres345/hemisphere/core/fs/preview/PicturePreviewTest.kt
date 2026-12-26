@@ -6,7 +6,11 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import io.github.ctorres345.hemisphere.core.fs.ShareSource
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.model.FileFacts
 import io.github.ctorres345.hemisphere.core.model.FileType
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -63,6 +67,30 @@ class PicturePreviewTest {
         val exif = "Exif".encodeToByteArray() + byteArrayOf(0, 0) + tiff
         val marker = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (exif.size + 2).toByte())
         return copyOfRange(0, 2) + marker + exif + copyOfRange(2, size)
+    }
+
+    private fun factsOf(
+        bytes: ByteArray,
+        type: FileType = FileType.Image,
+    ): FileFacts? {
+        val file: File = folder.newFile().apply { writeBytes(bytes) }
+        val context = RuntimeEnvironment.getApplication() as Application
+        val reader = AndroidFileFactsReader(context, FakeVolumeRepository(InMemoryProvider()), Dispatchers.Unconfined)
+        return reader.factsOf(ShareSource.LocalFile(file), type)
+    }
+
+    @Test
+    fun `the size of a picture is that of the picture held upright`() {
+        assertEquals(FileFacts.Picture(width = 600, height = 200), factsOf(picture()))
+        assertEquals(FileFacts.Picture(width = 200, height = 600), factsOf(picture().takenAt(6)))
+        assertEquals(FileFacts.Picture(width = 600, height = 200), factsOf(picture().takenAt(3)))
+    }
+
+    @Test
+    fun `a broken file says nothing about itself`() {
+        val broken = "not a picture".toByteArray()
+
+        listOf(FileType.Image, FileType.Video, FileType.Apk).forEach { assertNull(factsOf(broken, it)) }
     }
 
     private fun preview(
