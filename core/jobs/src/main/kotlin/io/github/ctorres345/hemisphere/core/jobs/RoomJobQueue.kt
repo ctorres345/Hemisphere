@@ -14,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobConflict
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
@@ -73,6 +74,7 @@ internal class RoomJobQueue(
     private val dao: JobsDao = database.jobs(),
 ) : JobQueue {
     private val undoLog = UndoLog(database)
+    private val claims = PathClaims()
     private val failures = FailureLog(database.failures())
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
@@ -107,17 +109,26 @@ internal class RoomJobQueue(
         return withContext(NonCancellable) { saveAndList(request, onSaved) }
     }
 
+    override suspend fun <T : Any> withClaim(
+        paths: List<FsPath>,
+        block: suspend () -> T,
+    ): T? =
+        claims.hold(
+            paths,
+            claim = { locked { !overlapsJob { PathOverlap.clashes(paths, it) } && claims.take(paths) } },
+            block = block,
+        )
+
+    private suspend fun overlapsJob(clashes: (JobRequest) -> Boolean): Boolean =
+        dao.unfinished(FINISHED).any { row -> row.savedRequest()?.let(clashes) == true }
+
     private suspend fun saveAndList(
         request: JobRequest,
         onSaved: suspend () -> Unit,
     ): EnqueueResult {
         val saved =
             database.withTransaction {
-                val busy =
-                    dao.unfinished(FINISHED).any { row ->
-                        row.savedRequest()?.let { PathOverlap.clashes(request, it) } ==
-                            true
-                    }
+                val busy = claims.overlap(request) || overlapsJob { PathOverlap.clashes(request, it) }
                 if (busy) null else dao.insert(request.toEntity()).also { onSaved() }
             }
         return if (saved == null) {

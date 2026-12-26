@@ -80,6 +80,24 @@ _Avoid_: recycle bin, bin
 Reverses the last job that deleted, moved, renamed or made something, with a job of its own.
 _Avoid_: revert, rollback
 
+## FTP server
+
+**FTP server**:
+Shares one folder with a computer on the same network, while the user has it on. The screen calls it "Share over Wi-Fi".
+_Avoid_: file sharing (that is sending files to another app), hotspot
+
+**Shared folder**:
+The one folder the FTP server shows, with all in it.
+_Avoid_: root, home
+
+**Client**:
+The program on the computer that is connected to the FTP server.
+_Avoid_: user, peer
+
+**Claim**:
+Paths held by work that is no job, such as an upload to the FTP server, so that no job changes them meanwhile.
+_Avoid_: lock
+
 ## Input
 
 **Input mode**:

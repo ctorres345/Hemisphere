@@ -9,4 +9,5 @@ dependencies {
     implementation(project(":core:fs"))
     implementation(project(":core:jobs"))
     implementation(project(":core:data"))
+    implementation(project(":core:ftp"))
 }

@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
@@ -27,6 +28,18 @@ interface JobQueue {
      * writes into it.
      */
     suspend fun enqueue(request: JobRequest): EnqueueResult
+
+    /**
+     * Runs [block], which changes [paths] without a job, while they are its own: it claims each one as a job
+     * claims a root, so [enqueue] answers [EnqueueResult.InUse] for a job that overlaps. Returns `null`, and
+     * [block] does not run, when a job that is not finished or another claim overlaps. A claim is not saved: it
+     * ends with [block]. For changes another device makes, such as an upload to the FTP server; what the user does
+     * in the app is a job.
+     */
+    suspend fun <T : Any> withClaim(
+        paths: List<FsPath>,
+        block: suspend () -> T,
+    ): T?
 
     /**
      * Returns once [observe] shows the jobs saved by an earlier run of the app; until then it is empty. It also

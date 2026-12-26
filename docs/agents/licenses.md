@@ -24,7 +24,7 @@ libarchive is built from source in `core:archive`, so it is in no classpath: it 
 Some Apache libraries come with a NOTICE file, which must ship too. Nothing checks this. `jakarta.inject-api`
 has one, and the build keeps it in the APK as `META-INF/NOTICE.md`. Android's build drops `META-INF/NOTICE` and
 `NOTICE.txt`, so the `packaging` rule in `app` joins every `NOTICE.txt` (Commons Compress and the Commons
-libraries it uses) into one. A library with a `META-INF/NOTICE` needs the same rule for that name.
+libraries it uses) into one, and every `NOTICE` (Apache FtpServer and MINA) into another.
 
 BSD, 0BSD and MIT texts name their copyright holder. They are allowed per library, not for all, because each
 library needs the text with its own name in it.

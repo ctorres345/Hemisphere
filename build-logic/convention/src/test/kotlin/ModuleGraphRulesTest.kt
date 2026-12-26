@@ -82,8 +82,9 @@ class ModuleGraphRulesTest {
 
     @Test
     fun `the required set is the edges section 2 states`() {
-        val model = listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data", ":core:platform", ":core:domain")
-        val dataLayer = listOf(":core:fs", ":core:jobs", ":core:data")
+        val model =
+            listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data", ":core:ftp", ":core:platform", ":core:domain")
+        val dataLayer = listOf(":core:fs", ":core:jobs", ":core:data", ":core:ftp")
         val expected =
             model.map { ModuleGraphRules.Required(it, Scope.API, ":core:model") } +
                 dataLayer.map { ModuleGraphRules.Required(":core:domain", Scope.IMPLEMENTATION, it) } +
@@ -137,6 +138,7 @@ class ModuleGraphRulesTest {
                 ":core:archive",
                 ":core:jobs",
                 ":core:data",
+                ":core:ftp",
                 ":core:platform",
             ),
             ModuleGraphRules.withoutSharedTesting,
@@ -171,7 +173,7 @@ class ModuleGraphRulesTest {
 
     @Test
     fun `the data layer and core archive may use core fs-testing in tests only`() {
-        listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data").forEach { module ->
+        listOf(":core:fs", ":core:archive", ":core:jobs", ":core:data", ":core:ftp").forEach { module ->
             assertEquals(emptyList<String>(), violations(Edge(module, Scope.TEST, ":core:fs-testing", "testImplementation")))
             assertEquals(1, violations(Edge(module, Scope.IMPLEMENTATION, ":core:fs-testing", "implementation")).size)
         }

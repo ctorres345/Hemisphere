@@ -1,0 +1,5 @@
+# A shared file implements FtpServer's FtpFile (22 calls) and the data connection its factory (13), so both raise
+# the function threshold from 11.
+complexity:
+  TooManyFunctions:
+    thresholdInClasses: 26
