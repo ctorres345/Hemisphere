@@ -35,6 +35,7 @@ import io.github.ctorres345.hemisphere.feature.browser.search.ShowFirstResults
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.sort.ScrollToTopOnNewSort
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabFocus
 
 /**
  * The open folder's rows, or what a search found, each then with where it is among [volumes]. Opening a folder hands
@@ -51,19 +52,22 @@ internal fun EntryList(
 ) {
     val listState = rememberLazyListState()
     val cursor = position.cursor
-    DisposableEffect(cursor, listState) {
-        onDispose { cursor.hide(listState) }
+    DisposableEffect(cursor, listState, tab.id) {
+        onDispose { cursor.hide(listState, tab.id) }
     }
     val rows = tab.rows
     val keys = remember(rows) { tab.rowKeys() }
     val focus = remember { FocusRequester() }
     // Read once: the place is where this list starts, and it moves on from there.
-    val lostPlace = remember { cursor.lostPlace?.takeIf { it.folder == tab.folder && tab.search == null }?.anchor }
+    val lostPlace = remember { cursor.lostPlace?.takeIf { it.isIn(tab) }?.anchor }
     val start = lostPlace ?: tab.anchor
-    RestoreAnchor(tab, start, keys, listState) {
-        // The pane may not be the one in use when its card comes back.
-        if (lostPlace == null || cursor.contentFocused) focus.requestFocus()
-    }
+    val restored =
+        rememberRestored(tab, start, keys, listState) {
+            // The pane may not be the one in use when its card comes back, and a tab chosen in their row keeps
+            // the focus.
+            val userIsElsewhere = lostPlace != null || position.tabs.isInRow
+            if (cursor.contentFocused || !userIsElsewhere) focus.requestFocus()
+        }
     ScrollToTopOnNewSort(tab.listing.sort, listState)
     ShowFirstResults(tab.search, keys.firstOrNull(), cursor, listState)
     KeepPressedRowInView(tab, keys, listState)
@@ -76,7 +80,11 @@ internal fun EntryList(
         remember(rows, keys, tab.errorRowCount, tab.isComplete) {
             ShownRows(tab.folder, rows, keys, tab.errorRowCount, tab.isComplete, found = tab.search != null)
         }
-    SideEffect { cursor.show(shown, listState, focusGoesElsewhere = revealed != null) }
+    val startRow = start?.run { focusedRow ?: firstVisibleRow }
+    SideEffect {
+        cursor.show(shown, listState, startRow, focusGoesElsewhere = revealed != null)
+        cursor.restoring = !restored
+    }
     val target = remember { FocusRequester() }
     FollowTarget(cursor, listState, target)
     if (tab.reveal != null && revealed != null) {
@@ -142,17 +150,17 @@ private fun rememberRowCallbacks(
 
 /**
  * Scrolls to [anchor] once its first visible row is listed; then, on a gamepad or a keyboard, focuses its row,
- * the one opened, through [focusRow].
+ * the one opened, through [focusRow]. Returns whether that is done.
  */
 @Composable
-private fun RestoreAnchor(
+private fun rememberRestored(
     tab: TabState,
     anchor: ScrollAnchor?,
     keys: List<String>,
     listState: LazyListState,
     focusRow: () -> Unit,
-) {
-    if (anchor == null) return
+): Boolean {
+    if (anchor == null) return true
     val currentFocusRow by rememberUpdatedState(focusRow)
     val inputMode = LocalInputMode.current
     // Saveable, so a rotation or process death keeps where the user scrolled since, instead of jumping back.
@@ -170,6 +178,7 @@ private fun RestoreAnchor(
             currentFocusRow()
         }
     }
+    return restored
 }
 
 internal val TabState.errorRowCount: Int get() = if (error != null) 1 else 0
@@ -181,21 +190,28 @@ internal val TabState.errorRowCount: Int get() = if (error != null) 1 else 0
 internal class ListPosition {
     val cursor = RowCursor()
 
+    /** The focus in the row of tabs above the list. */
+    val tabs = TabFocus()
+
     fun read(): ScrollAnchor? = cursor.list?.anchor(focusedRow = null)
 
     /**
      * [intent] with where the user is, when it is one from a menu or a button that leaves these rows for others.
      */
     fun saveIn(intent: PaneIntent): PaneIntent {
-        val place = cursor.list?.anchor(focusedRow = cursor.lastInView())
+        val place = cursor.list?.takeUnless { cursor.restoring }?.anchor(focusedRow = cursor.lastInView())
         val inner = (intent as? PaneIntent.Search)?.intent
         return when {
             inner is SearchIntent.Open -> PaneIntent.Search(inner.copy(leaving = place))
-            intent is PaneIntent.Act && intent.action == SelectionAction.ShowInFolder -> intent.copy(leaving = place)
+            intent is PaneIntent.Tab -> intent.copy(leaving = place)
+            intent is PaneIntent.Act && intent.action in LEAVING_ACTIONS -> intent.copy(leaving = place)
             else -> intent
         }
     }
 }
+
+/** What a row's menu has that shows other rows. */
+private val LEAVING_ACTIONS = setOf(SelectionAction.ShowInFolder, SelectionAction.OpenInNewTab)
 
 /** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
 internal fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {

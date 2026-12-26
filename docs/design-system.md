@@ -297,7 +297,7 @@ PHONE (Single)                         HANDHELD (Dual)
 | Bookmarks | "Add to bookmarks" is in a folder's menu and in the More menu, except at the root of a storage. A bookmark's row ends in a ⋮ button for Rename and Remove bookmark; a long-press or Ⓧ opens that menu too. One whose card is out is dimmed (`text.tertiary`) and says "Card not in"; choosing it says so in a message. One the app has no access to is dimmed and asks for the grant. One whose folder is gone opens on "This folder no longer exists." with Retry and Remove bookmark |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
 | Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
-| Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
+| Tabs | Per pane, compact chips, up to 8, in a row above the header (Dual) or the breadcrumbs (Single). With one tab there is no row. A chip has the storage's icon and the open folder's name; the one shown is filled and has a ✕, and the row ends in a + for New tab, which opens at the root of the storage. "Open in new tab" is first in a folder's menu; New tab and Close tab are in the More menu too. L2/R2 switch, and go round at the ends. A closed tab makes way for the one after it, or the one before the last. While selecting in Dual, the selection takes the row's place |
 | Back stack | One per tab; system back follows the active tab |
 | Search | Scoped to the current folder and all below it; a chip widens it to all storage (§13) |
 
@@ -416,7 +416,7 @@ HEM-73):
   in it: no New button, no New folder, New file or Select all in the menu, no Paste in the clipboard
   tray (Single), and in Dual, Copy or Move to the pane showing it is refused with the same snackbar.
   Nothing in the list takes focus, so focus falls back as in the empty state (§14 Focus order: the
-  pane's first tab in Dual, the Places button in Single). The
+  pane itself in Dual, the Places button in Single). The
   hint footer shows only `Ⓐ Choose` and `Ⓑ Back` (plus the layout hint): no Menu or Mark.
 - The lock icon pairs (3:1 against every surface it sits on) are in the contrast matrix. A locked
   row is never selected, but the `accent.tint` pair is kept as a guard in case that changes.
@@ -427,7 +427,7 @@ the saved field and direction. Folders always come first. Type goes by extension
 folder and shows the top of the list. A locked folder has no sort button.
 
 **More menu** (HEM-61): a `more` icon button, last in the app bar in Single and after the sort button in each
-pane's header in Dual. It lists New folder, New file, Add to bookmarks (HEM-143,
+pane's header in Dual. It lists New folder, New file, New tab, Close tab (HEM-144, with more than one), Add to bookmarks (HEM-143,
 not at the root of a storage) and Show hidden files (HEM-140); the prototype's other items come with their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
 folder and both panes. A locked folder has no More button.
 
@@ -570,13 +570,15 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 - Dual: rail → left pane (tabs → breadcrumbs → sort and More → list) → right pane. In RTL the panes swap
   sides and the order follows what is on screen.
 - Sheets and dialogs trap focus until closed. On close, focus goes back to the element that opened them.
+- Switching tabs puts focus on the row it was on in that tab. From the row of tabs it goes to that tab's chip. When a
+  tab closes there, it goes to the tab that takes its place, or to the rows when the row of tabs goes.
 - Opening a folder puts focus on its first row. Going up puts focus on the folder you came from.
 - When a folder changes under the user, focus stays on its row. If that row is gone (deleted or moved), the
   row that took its place gets it, or the new last row.
 - After Retry, and when a pulled card comes back, focus stays in the pane: on the row the user was on, or the
   first one. When it fails again, focus stays on Retry.
-- When a folder has no rows (empty or locked), focus stays in its pane: in Dual it goes to that
-  pane's first tab, in Single to the Places button. This holds when opening the folder, on L1/R1
+- When a folder has no rows (empty or locked), focus stays in its pane: in Dual the
+  pane itself takes it, in Single it goes to the Places button. This holds when opening the folder, on L1/R1
   into its pane and on L2/R2 onto its tab, so Ⓐ never flips the layout or opens the queue by accident.
 
 ### Announcements

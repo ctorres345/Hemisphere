@@ -63,7 +63,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: tabs, grid view, video
+Still being built for the first release: grid view, video
 previews and file details.
 
 ## Gamepad controls

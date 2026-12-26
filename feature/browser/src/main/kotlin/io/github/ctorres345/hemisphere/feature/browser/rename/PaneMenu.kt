@@ -22,15 +22,18 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.rememberMenuOpen
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
 
 /**
  * The button that opens [tab]'s More menu: in the app bar in Single, in each pane's header in Dual. Nothing
  * can be put in a folder Android keeps private, so it has no button. It steps down when its pane is not the
- * [active] one. "Show hidden files" waits for the saved setting, as the sort button does for its sort.
+ * [active] one. A [closable] tab can be closed from here. "Show hidden files" waits for the saved setting, as the
+ * sort button does for its sort.
  */
 @Composable
 internal fun PaneMenuButton(
     tab: TabState,
+    closable: Boolean,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = true,
@@ -58,6 +61,10 @@ internal fun PaneMenuButton(
             val newFile = stringResource(R.string.new_file_name)
             MenuItem(R.string.new_file, R.drawable.ic_new_file) {
                 choose(PaneIntent.NewEntry(Entry.Kind.File, from = tab.folder, suggestion = newFile))
+            }
+            MenuItem(R.string.tab_new, R.drawable.ic_new_tab) { choose(PaneIntent.Tab(TabIntent.New)) }
+            if (closable) {
+                MenuItem(R.string.tab_close, R.drawable.ic_close) { choose(PaneIntent.Tab(TabIntent.Close(tab.id))) }
             }
             // The root of a volume is in Places already.
             if (tab.folder.name != null) {

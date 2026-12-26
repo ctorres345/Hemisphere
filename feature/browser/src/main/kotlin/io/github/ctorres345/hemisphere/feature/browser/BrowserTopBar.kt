@@ -42,7 +42,8 @@ internal fun ScreenTopBar(
     onIntent: (BrowserIntent) -> Unit,
 ) {
     if (state.shell.layout == PaneLayout.Dual) return
-    val tab = state.panes[state.shell.activePane]?.tab
+    val pane = state.panes[state.shell.activePane]
+    val tab = pane?.tab
     val name = tab?.folder?.let(state::nameOf)
     if (singleSelection != null) {
         val everywhere = tab?.search?.everywhere == true
@@ -67,7 +68,7 @@ internal fun ScreenTopBar(
                     SortButton(tab, onPaneIntent)
                 }
                 SwitchToDualButton(onClick = { onIntent(BrowserIntent.ToggleLayout) })
-                if (tab != null) PaneMenuButton(tab, onPaneIntent)
+                if (tab != null) PaneMenuButton(tab, closable = pane.hasTabRow, onPaneIntent)
             },
         )
     }

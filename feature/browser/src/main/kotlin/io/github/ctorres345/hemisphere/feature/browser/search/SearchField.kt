@@ -61,12 +61,12 @@ internal fun SearchField(
     modifier: Modifier = Modifier,
 ) {
     val search = state.tab.search ?: return
-    var value by remember(state.pane, state.tab.folder) {
+    var value by remember(state.pane, state.tab.id, state.tab.folder) {
         mutableStateOf(TextFieldValue(search.text, TextRange(search.text.length)))
     }
     val focus = state.pane.searchField
     LaunchedEffect(Unit) {
-        if (state.active && search.text.isEmpty()) {
+        if (state.active && search.text.isEmpty() && !state.pane.tabs.isInRow) {
             withFrameNanos {}
             focus.requestFocus()
         }

@@ -75,6 +75,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
 import io.github.ctorres345.hemisphere.feature.browser.share.OpenShareSheet
+import io.github.ctorres345.hemisphere.feature.browser.tabs.rememberOnPaneIntent
 
 /** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. [sent] is to be saved. */
 @Composable
@@ -126,10 +127,7 @@ fun BrowserScreen(
     ShowMessage(state.message, snackbars, onIntent)
     val placesUi = rememberPlacesUi(dual)
     val activePane = placesUi.panes.getValue(paneId)
-    val onPaneIntent: (PaneIntent) -> Unit =
-        remember(paneId, activePane, onIntent) {
-            { onIntent(BrowserIntent.Pane(paneId, activePane.position.saveIn(it))) }
-        }
+    val onPaneIntent = rememberOnPaneIntent(paneId, state.panes[paneId], activePane, onIntent)
     val onChoice = rememberOnChoice(placesUi, paneId, onIntent, exits)
     // Back clears a selection first, so it stays in the app at a root folder too.
     BackHandler(enabled = tab?.handlesBack == true) { onPaneIntent(PaneIntent.Back) }
@@ -227,10 +225,14 @@ private fun ReportWindow(onIntent: (BrowserIntent) -> Unit) {
     }
 }
 
-/** What a tab is drawn from beside its state: the [volumes], and whether its folder is [bookmarked]. */
+/**
+ * What a tab is drawn from beside its state: the [volumes], and whether its folder is [bookmarked] and it is
+ * [closable], as the only tab of a pane is not.
+ */
 internal data class TabLook(
     val volumes: List<Volume> = emptyList(),
     val bookmarked: Boolean = false,
+    val closable: Boolean = false,
 )
 
 /** A bookmarked folder that is gone offers to remove its bookmark. */
@@ -288,8 +290,9 @@ internal fun TabContent(
         }
 
         else -> {
-            // A new list state for each visit to a folder or a search, so a scroll anchor is restored once per visit.
-            key(tab.folder.key, search != null) {
+            // A new list state for each tab and each visit to a folder or a search, so a scroll anchor is restored
+            // once per visit.
+            key(tab.id, tab.folder.key, search != null) {
                 EntryList(tab, onIntent = onIntent, modifier = modifier, position = position, volumes = look.volumes)
             }
         }

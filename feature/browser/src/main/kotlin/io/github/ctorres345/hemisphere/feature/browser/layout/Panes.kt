@@ -61,6 +61,7 @@ import io.github.ctorres345.hemisphere.feature.browser.of
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.pane.holdFocusWithoutRows
 import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
@@ -73,6 +74,8 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.PaneSelectionHe
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
 import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabRow
+import io.github.ctorres345.hemisphere.feature.browser.tabs.rememberOnPaneIntent
 
 /**
  * The panes on screen: in Single the active pane alone, in Dual both side by side, the left one first
@@ -98,13 +101,23 @@ internal fun Panes(
             }
             key(id) {
                 val active = id == state.shell.activePane
-                val tab = state.panes.getValue(id).tab
+                val pane = state.panes.getValue(id)
+                val tab = pane.tab
                 val saved = state.bookmarks.saved
                 val bookmarked = remember(saved, tab.folder) { state.bookmarks.of(tab.folder) != null }
                 Pane(
                     id,
-                    tab,
-                    PaneLook(dual, active, selectionRow, TabLook(state.volumes, bookmarked)),
+                    pane,
+                    PaneLook(
+                        dual,
+                        active,
+                        selectionRow,
+                        TabLook(
+                            state.volumes,
+                            bookmarked,
+                            closable = pane.hasTabRow,
+                        ),
+                    ),
                     onIntent,
                     handles.getValue(id),
                 )
@@ -129,19 +142,19 @@ private data class PaneLook(
 @Composable
 private fun RowScope.Pane(
     id: PaneId,
-    tab: TabState,
+    pane: PaneState,
     look: PaneLook,
     onIntent: (BrowserIntent) -> Unit,
     handle: PaneHandle,
 ) {
-    val onPaneIntent: (PaneIntent) -> Unit =
-        remember(id, handle, onIntent) { { onIntent(BrowserIntent.Pane(id, handle.position.saveIn(it))) } }
+    val tab = pane.tab
+    val onPaneIntent = rememberOnPaneIntent(id, pane, handle, onIntent)
     val activate by rememberUpdatedState { if (!look.active) onIntent(BrowserIntent.Activate(id)) }
     SideEffect {
         val cursor = handle.position.cursor
         if (!look.active || tab.isDoneWithoutRows) cursor.opening = null
         // Opening that folder again starts anew, and closing a search goes by the place saved as it opened.
-        if (cursor.lostPlace?.folder != tab.folder || tab.search != null) cursor.lostPlace = null
+        if (cursor.lostPlace?.isIn(tab) != true) cursor.lostPlace = null
     }
     // Named by the side it is drawn on: RTL mirrors the row, so the left pane shows on the right.
     val onLeft = (id == PaneId.Left) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
@@ -168,7 +181,7 @@ private fun RowScope.Pane(
                     }
                 },
     ) {
-        PaneTop(tab, look, handle, onPathCopied = { onIntent(BrowserIntent.PathCopied) }, onIntent = onPaneIntent)
+        PaneTop(pane, look, handle, onPathCopied = { onIntent(BrowserIntent.PathCopied) }, onIntent = onPaneIntent)
         SteppedDownText(enabled = !look.active) {
             Box(Modifier.weight(1f).holdsFocus(handle, tab, look)) {
                 TabContent(tab, onPaneIntent, Modifier.fillMaxSize(), handle.position, look.tab)
@@ -178,30 +191,34 @@ private fun RowScope.Pane(
 }
 
 /**
- * What is above a pane's rows: in Dual its bar and its selection, and in both layouts where it is or what it searches.
+ * What is above a pane's rows: in Dual its bar, then its tabs when it has more than one, and where it is or what it
+ * searches. In Dual the selection takes the place of the tabs (prototype `.psel`).
  */
 @Composable
 private fun PaneTop(
-    tab: TabState,
+    pane: PaneState,
     look: PaneLook,
     handle: PaneHandle,
     onPathCopied: () -> Unit,
     onIntent: (PaneIntent) -> Unit,
 ) {
+    val tab = pane.tab
     // Composed in both layouts (empty in Single), so the content below keeps its place on a switch.
-    if (look.dual) {
-        PaneAccentBar(look.active)
-        when {
-            !look.selectionRow -> {}
+    if (look.dual) PaneAccentBar(look.active)
+    when {
+        look.selectionRow && look.active -> {
+            val summary = remember(tab.listing, tab.search?.results, tab.selection) { tab.selectionSummary() }
+            PaneSelectionHeader(summary, tab.folder, onIntent)
+        }
 
-            look.active -> {
-                val summary = remember(tab.listing, tab.search?.results, tab.selection) { tab.selectionSummary() }
-                PaneSelectionHeader(summary, tab.folder, onIntent)
+        pane.hasTabRow -> {
+            SteppedDownText(enabled = !look.active) {
+                TabRow(pane, look.tab.volumes, look.active, handle, onIntent)
             }
+        }
 
-            else -> {
-                Spacer(Modifier.height(HemisphereSizes.selectionBar))
-            }
+        look.selectionRow -> {
+            Spacer(Modifier.height(HemisphereSizes.selectionBar))
         }
     }
     val search = tab.search
@@ -295,7 +312,7 @@ private fun PathRow(
             val size = Modifier.size(LocalInputMode.current.crumbBarHeight)
             SearchButton(tab, onIntent, size, look.active)
             SortButton(tab, onIntent, size, look.active)
-            PaneMenuButton(tab, onIntent, size, look.active)
+            PaneMenuButton(tab, look.tab.closable, onIntent, size, look.active)
         }
     }
 }

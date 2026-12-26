@@ -9,13 +9,14 @@ import io.github.ctorres345.hemisphere.feature.browser.ListPosition
 /**
  * What the screen needs from a pane it draws, for a control outside the pane (Places). [focus] moves focus to its rows
  * and [searchField] to the text of its search; [focusWhenListed] asks for that once the open folder has them.
- * [position] is where the user is in the list. UI-only, so it is not in the state.
+ * [position] is where the user is in the list, and [tabs] the focus in the tab row. UI-only, so it is not in the state.
  */
 internal class PaneHandle {
     val focus = FocusRequester()
     val searchField = FocusRequester()
     var focusWhenListed by mutableStateOf(false)
     val position = ListPosition()
+    val tabs get() = position.tabs
 
     /**
      * Takes the focus that a control gave up by leaving the screen, as the selection's Copy button does: first

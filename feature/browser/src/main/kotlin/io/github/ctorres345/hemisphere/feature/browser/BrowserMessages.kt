@@ -27,18 +27,7 @@ internal fun ShowMessage(
     onIntent: (BrowserIntent) -> Unit,
 ) {
     val shown = message ?: return
-    val text =
-        when (shown.kind) {
-            is BrowserMessage.Kind.Plain -> stringResource(shown.kind.textRes())
-            is BrowserMessage.Kind.NotOpened -> shown.kind.problem.text()
-            is BrowserMessage.Kind.NotShared -> shown.kind.problem.text()
-            is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Bookmark -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Extract -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Compressing -> stringResource(R.string.compress_started, folderName(shown.kind.name))
-            is BrowserMessage.Kind.Receive -> shown.kind.notice.text()
-        }
+    val text = shown.kind.text()
     val currentOnIntent by rememberUpdatedState(onIntent)
     val action = (shown.kind as? BrowserMessage.Kind.Delete)?.notice?.action { currentOnIntent(it) }
     val context = LocalContext.current
@@ -49,6 +38,20 @@ internal fun ShowMessage(
     }
 }
 
+@Composable
+private fun BrowserMessage.Kind.text(): String =
+    when (this) {
+        is BrowserMessage.Kind.Plain -> stringResource(textRes())
+        is BrowserMessage.Kind.NotOpened -> problem.text()
+        is BrowserMessage.Kind.NotShared -> problem.text()
+        is BrowserMessage.Kind.Clipboard -> notice.text()
+        is BrowserMessage.Kind.Delete -> notice.text()
+        is BrowserMessage.Kind.Bookmark -> notice.text()
+        is BrowserMessage.Kind.Extract -> notice.text()
+        is BrowserMessage.Kind.Compressing -> stringResource(R.string.compress_started, folderName(name))
+        is BrowserMessage.Kind.Receive -> notice.text()
+    }
+
 @StringRes
 private fun BrowserMessage.Kind.Plain.textRes(): Int =
     when (this) {
@@ -56,5 +59,6 @@ private fun BrowserMessage.Kind.Plain.textRes(): Int =
         BrowserMessage.Kind.VolumeRemoved -> R.string.places_volume_removed
         BrowserMessage.Kind.ResultsRemoved -> R.string.search_results_removed
         BrowserMessage.Kind.PathCopied -> R.string.breadcrumb_path_copied
+        BrowserMessage.Kind.TooManyTabs -> R.string.tab_too_many
         BrowserMessage.Kind.NameIsHidden -> R.string.name_hidden_message
     }

@@ -68,6 +68,21 @@ internal object PlacesSamples {
         return state(layout).copy(placesSettled = true, bookmarks = BookmarksState(saved, common))
     }
 
+    /** Three tabs in the left pane, the second shown, and two in the right one, the first shown. */
+    fun withTabs(layout: PaneLayout): BrowserUiState {
+        val state = nested(layout)
+        val shown = state.panes.getValue(PaneId.Left).tab
+        val card = TabState(backStack = listOf(SD.root()))
+        val right = state.panes.getValue(PaneId.Right).tab
+        val left = listOf(TabState(backStack = listOf(home)), shown.copy(id = 1), card.copy(id = 2))
+        val panes =
+            mapOf(
+                PaneId.Left to PaneState(left, activeTab = 1),
+                PaneId.Right to PaneState(listOf(right, card.copy(id = 1))),
+            )
+        return state.copy(panes = panes)
+    }
+
     /** The first bookmark of [withFolders] open, with its folder deleted. */
     fun bookmarkGone(layout: PaneLayout): BrowserUiState {
         val state = withFolders(layout)

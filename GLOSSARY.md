@@ -12,6 +12,10 @@ _Avoid_: panel, column, window
 The pane that receives input and actions. Marked with an accent bar.
 _Avoid_: focused pane, current pane
 
+**Tab**:
+One open folder in a pane, with its own history, place and selection. A pane holds up to 8 and shows one.
+_Avoid_: page, window
+
 **Layout mode**:
 Auto, Single or Dual.
 _Avoid_: view mode (that word is for List, Grid, Gallery)

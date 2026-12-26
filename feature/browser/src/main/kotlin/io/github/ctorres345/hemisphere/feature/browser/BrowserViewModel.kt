@@ -74,6 +74,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
 import io.github.ctorres345.hemisphere.feature.browser.selection.rowOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import io.github.ctorres345.hemisphere.feature.browser.share.ShareResult
+import io.github.ctorres345.hemisphere.feature.browser.tabs.tabResultFor
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
@@ -382,9 +383,10 @@ class BrowserViewModel
                 }
 
                 else -> {
-                    state.value.panes[pane]
-                        ?.tab
-                        ?.let { onTabIntent(pane, it, intent) }
+                    state.value.panes[pane]?.let { shown ->
+                        val tabs = shown.tabResultFor(intent)
+                        if (tabs == null) onTabIntent(pane, shown.tab, intent) else listings.changeTabs(pane, tabs)
+                    }
                 }
             }
         }

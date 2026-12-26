@@ -117,11 +117,11 @@ internal fun TabState.withoutSelected(items: List<LocatedEntry>): TabState {
 internal fun TabState.withoutStaleAnchor(): TabState =
     if (selectionAnchor != null && selectionAnchor !in selection) copy(selectionAnchor = null) else this
 
-/** This state with [items] no longer selected in [pane]. */
+/** This state with [items] no longer selected in [pane]: in all its tabs, as the user may have gone to another. */
 internal fun BrowserUiState.withoutSelected(
     pane: PaneId,
     items: List<LocatedEntry>,
 ): BrowserUiState {
     val shown = panes[pane] ?: return this
-    return copy(panes = panes + (pane to shown.withTab(shown.tab.withoutSelected(items))))
+    return copy(panes = panes + (pane to shown.copy(tabs = shown.tabs.map { it.withoutSelected(items) })))
 }

@@ -12,6 +12,8 @@ import io.github.ctorres345.hemisphere.feature.browser.search.SearchIntent
 import io.github.ctorres345.hemisphere.feature.browser.search.SearchResult
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionResult
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabResult
 
 /** What the user can do in one pane. Wrapped in `BrowserIntent.Pane` (architecture §6.1). */
 sealed interface PaneIntent {
@@ -105,6 +107,12 @@ sealed interface PaneIntent {
         val intent: SearchIntent,
     ) : PaneIntent
 
+    /** Do [intent] with the pane's tabs. This one goes back to [leaving] when it shows again, as in [OpenEntry]. */
+    data class Tab(
+        val intent: TabIntent,
+        val leaving: ScrollAnchor? = null,
+    ) : PaneIntent
+
     /** The list showed the row [name] that `TabState.reveal` asked for. */
     data class Revealed(
         val name: String,
@@ -163,6 +171,11 @@ sealed interface PaneResult {
     /** The open folder's search opened or changed. */
     data class Search(
         val result: SearchResult,
+    ) : PaneResult
+
+    /** The pane's tabs changed, or which one shows. */
+    data class Tab(
+        val result: TabResult,
     ) : PaneResult
 
     /** The row [name] was shown, so the list is free again. */

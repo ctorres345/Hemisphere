@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 @StringRes
 internal fun SelectionAction.label(): Int =
     when (this) {
+        SelectionAction.OpenInNewTab -> R.string.action_open_new_tab
         SelectionAction.OpenWith -> R.string.action_open_with
         SelectionAction.OpenAs -> R.string.action_open_as
         SelectionAction.ShowInFolder -> R.string.action_show_in_folder
@@ -29,6 +30,7 @@ internal fun SelectionAction.label(): Int =
 @DrawableRes
 internal fun SelectionAction.icon(): Int =
     when (this) {
+        SelectionAction.OpenInNewTab -> R.drawable.ic_new_tab
         SelectionAction.OpenWith -> R.drawable.ic_open_with
         SelectionAction.OpenAs -> R.drawable.ic_open_as
         SelectionAction.ShowInFolder -> R.drawable.ic_show_in_folder

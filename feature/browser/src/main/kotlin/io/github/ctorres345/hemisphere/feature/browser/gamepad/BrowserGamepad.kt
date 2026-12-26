@@ -11,6 +11,8 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
+import io.github.ctorres345.hemisphere.feature.browser.tabs.prepare
 
 /**
  * Does what the gamepad's buttons ask of the Browser ([commandFor]) while it is the screen in front.
@@ -35,7 +37,7 @@ internal fun BrowserGamepad(
         }
         when (command) {
             is GamepadCommand.Send -> {
-                onIntent(command.intent)
+                if (!listsCovered || !command.intent.changesTabs) onIntent(command.intent.prepared(state, panes))
                 (command.intent as? BrowserIntent.Activate)?.let { panes.getValue(it.pane).takeFocus() }
             }
 
@@ -52,6 +54,19 @@ internal fun BrowserGamepad(
         command != null
     }
 }
+
+private val BrowserIntent.changesTabs: Boolean get() = this is BrowserIntent.Pane && intent is PaneIntent.Tab
+
+/** With where the user is, and the focus moved along when the tab changes ([prepare]). */
+private fun BrowserIntent.prepared(
+    state: BrowserUiState,
+    panes: Map<PaneId, PaneHandle>,
+): BrowserIntent =
+    if (this is BrowserIntent.Pane) {
+        copy(intent = panes.getValue(pane).prepare(state.panes[pane], intent))
+    } else {
+        this
+    }
 
 /** Without rows to go to, the pane itself takes the focus. */
 private fun PaneHandle.takeFocus() {

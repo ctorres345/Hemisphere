@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesSamples
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -64,6 +65,21 @@ class GamepadActionMapperTest {
     fun `Single has no other pane to switch to`() {
         assertNull(single.commandFor(GamepadAction.PrevPane, row, ltr = true))
         assertNull(single.commandFor(GamepadAction.NextPane, row, ltr = true))
+    }
+
+    @Test
+    fun `L2 and R2 switch the tabs of the active pane when it has more than one`() {
+        val right = dual.panes.getValue(PaneId.Right)
+        val tabs = right.copy(tabs = listOf(right.tab, right.tab.copy(id = 1)))
+        val state =
+            dual.copy(shell = dual.shell.copy(activePane = PaneId.Right), panes = dual.panes + (PaneId.Right to tabs))
+
+        assertEquals(
+            listOf(false, true).map {
+                GamepadCommand.Send(BrowserIntent.Pane(PaneId.Right, PaneIntent.Tab(TabIntent.Step(forward = it))))
+            },
+            listOf(GamepadAction.PrevTab, GamepadAction.NextTab).map { state.commandFor(it, row = null, ltr = false) },
+        )
     }
 
     @Test
