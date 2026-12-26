@@ -219,7 +219,7 @@ class DeleteScreenTest : BrowserViewModelFixture() {
         show(InputMode.Gamepad)
         longPress("a.txt")
         button("Copy").requestFocus()
-        repeat(3) { press(Key.DirectionRight) }
+        repeat(4) { press(Key.DirectionRight) }
         button("More").assertIsFocused()
 
         press(Key.DirectionCenter)

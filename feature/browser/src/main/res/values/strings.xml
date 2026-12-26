@@ -49,6 +49,11 @@
     <string name="open_no_app">No app can open this file</string>
     <string name="open_not_found">This file no longer exists.</string>
     <string name="open_failed">Hemisphere can\'t open this file.</string>
+    <!-- The messages after Share when Android's share sheet did not open. Nothing was sent. -->
+    <string name="share_too_many">That is too many files to share at once. Select fewer.</string>
+    <string name="share_failed">Hemisphere can\'t share this file.</string>
+    <string name="share_many_not_found">Some of these files no longer exist. Nothing was shared.</string>
+    <string name="share_many_failed">Some of these files can\'t be shared. Nothing was shared.</string>
     <!-- Android 11 only: before an app file opens in the installer while a job is running. -->
     <string name="open_install_title">This may pause your jobs</string>
     <string name="open_install_text">Android may close Hemisphere when it opens an app to install, and your running jobs pause. Open Hemisphere again to resume them.</string>
@@ -78,6 +83,7 @@
     <string name="action_rename">Rename</string>
     <!-- Takes the files out of an archive, into a folder of its name. -->
     <string name="action_extract">Extract</string>
+    <string name="action_share">Share</string>
     <string name="action_more">More</string>
     <string name="action_delete_forever">Delete forever</string>
     <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->

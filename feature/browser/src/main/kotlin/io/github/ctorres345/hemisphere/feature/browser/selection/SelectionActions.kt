@@ -16,6 +16,7 @@ internal fun SelectionAction.label(): Int =
         SelectionAction.Move -> R.string.action_move
         SelectionAction.Delete -> R.string.action_delete
         SelectionAction.Rename -> R.string.action_rename
+        SelectionAction.Share -> R.string.action_share
         SelectionAction.Extract -> R.string.action_extract
         SelectionAction.DeleteForever -> R.string.action_delete_forever
     }
@@ -27,6 +28,7 @@ internal fun SelectionAction.icon(): Int =
         SelectionAction.Move -> R.drawable.ic_move
         SelectionAction.Delete, SelectionAction.DeleteForever -> R.drawable.ic_delete
         SelectionAction.Rename -> R.drawable.ic_rename
+        SelectionAction.Share -> R.drawable.ic_share
         SelectionAction.Extract -> R.drawable.ic_extract
     }
 

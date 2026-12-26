@@ -69,6 +69,7 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.selection.handlesBack
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.share.OpenShareSheet
 
 /** The Browser screen bound to its ViewModel. The only composable that sees the ViewModel. */
 @Composable
@@ -80,6 +81,7 @@ fun BrowserRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     OpenInOtherApp(state.opening, shareUris, viewModel::onIntent)
+    OpenShareSheet(state.sharing, shareUris, viewModel::onIntent)
     BrowserScreen(
         state = state,
         onIntent = viewModel::onIntent,
