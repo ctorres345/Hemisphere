@@ -7,6 +7,8 @@ import io.github.ctorres345.hemisphere.feature.browser.bookmarks.reduceBookmarks
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
+import io.github.ctorres345.hemisphere.feature.browser.details.reduceDetails
+import io.github.ctorres345.hemisphere.feature.browser.details.withoutStaleDetails
 import io.github.ctorres345.hemisphere.feature.browser.extract.reduceExtract
 import io.github.ctorres345.hemisphere.feature.browser.open.reduceOpenFile
 import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
@@ -31,6 +33,7 @@ fun reduce(
     reduceResult(state, result)
         .withoutStaleNaming()
         .withoutStaleDelete()
+        .withoutStaleDetails()
         .withoutStaleOpening()
         .withoutStaleSharing()
 
@@ -58,6 +61,10 @@ private fun reduceResult(
 
         is BrowserResult.Delete -> {
             reduceDelete(state, result.result)
+        }
+
+        is BrowserResult.ShowDetails -> {
+            reduceDetails(state, result.result)
         }
 
         is BrowserResult.Bookmark -> {
@@ -172,6 +179,7 @@ private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): Brow
 private fun BrowserUiState.withoutDialogsOff(readable: Set<VolumeId>): BrowserUiState =
     copy(
         naming = naming?.takeIf { it.folder.storage in readable },
+        details = details?.takeIf { shown -> shown.items.all { it.folder.storage in readable } },
         deleting = deleting?.takeIf { dialog -> dialog.what.items.all { it.folder.storage in readable } },
     )
 

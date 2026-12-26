@@ -47,6 +47,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.SheetWindow
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
@@ -57,7 +58,7 @@ internal fun ConflictSheet(
     question: ConflictQuestion,
     changeFailed: Boolean,
     onIntent: (QueueIntent) -> Unit,
-) = JobSheet(onClose = { onIntent(QueueIntent.AnswerLater) }) {
+) = SheetWindow(onClose = { onIntent(QueueIntent.AnswerLater) }) {
     ConflictSheetContent(question, changeFailed, onIntent, it)
 }
 

@@ -8,6 +8,9 @@ import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.GetFileFactsUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.MeasureItemsUseCase
+import io.github.ctorres345.hemisphere.core.domain.details.ReadChecksumsUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CompressEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
@@ -52,6 +55,8 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
 import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
+import io.github.ctorres345.hemisphere.feature.browser.details.DetailsActions
+import io.github.ctorres345.hemisphere.feature.browser.details.detailsFor
 import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractActions
 import io.github.ctorres345.hemisphere.feature.browser.extract.extractionFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
@@ -128,6 +133,9 @@ class BrowserViewModel
         addBookmark: AddBookmarkUseCase,
         renameBookmark: RenameBookmarkUseCase,
         removeBookmark: RemoveBookmarkUseCase,
+        measureItems: MeasureItemsUseCase,
+        getFileFacts: GetFileFactsUseCase,
+        readChecksums: ReadChecksumsUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
@@ -187,6 +195,16 @@ class BrowserViewModel
 
         private val extractions =
             ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
+
+        private val details =
+            DetailsActions(
+                scope = viewModelScope,
+                measureItems = measureItems,
+                getFileFacts = getFileFacts,
+                readChecksums = readChecksums,
+                state = { state.value.details },
+                emit = { emit(BrowserResult.ShowDetails(it)) },
+            )
 
         private val receiving =
             ReceiveActions(
@@ -280,6 +298,10 @@ class BrowserViewModel
 
                 is BrowserIntent.Bookmark -> {
                     bookmarks.onIntent(intent.intent)
+                }
+
+                is BrowserIntent.ShowDetails -> {
+                    details.onIntent(intent.intent)
                 }
 
                 is BrowserIntent.FileOpened -> {
@@ -424,7 +446,7 @@ class BrowserViewModel
                     nameDialogs.open(naming)
                 }
 
-                startsJob(pane, tab, intent) -> {}
+                actsOn(pane, tab, intent) -> {}
 
                 handedOver != null -> {
                     emit(handedOver)
@@ -451,8 +473,8 @@ class BrowserViewModel
             }
         }
 
-        /** Starts the copy, move, delete or extraction [intent] asks for, and says whether it asked for one. */
-        private fun startsJob(
+        /** Starts the copy, move, delete or extraction [intent] asks for, or opens the details. False for none. */
+        private fun actsOn(
             pane: PaneId,
             tab: TabState,
             intent: PaneIntent,
@@ -460,10 +482,12 @@ class BrowserViewModel
             val chosen = tab.clipboardFor(intent)
             val delete = tab.deleteRequestFor(pane, intent)
             val extraction = tab.extractionFor(pane, intent)
+            val asked = tab.detailsFor(pane, intent)
             chosen?.let { clipboard.start(pane, it) }
             delete?.let(deletes::start)
             extraction?.let(extractions::start)
-            return chosen != null || delete != null || extraction != null
+            asked?.let(details::open)
+            return listOf(chosen, delete, extraction, asked).any { it != null }
         }
 
         /**
