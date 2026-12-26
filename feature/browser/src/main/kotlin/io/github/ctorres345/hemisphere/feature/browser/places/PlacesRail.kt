@@ -44,9 +44,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.domain.files.Place
-import io.github.ctorres345.hemisphere.core.model.Volume
-import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.R
 
 /**
@@ -61,8 +58,7 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 @Composable
 internal fun PlacesRail(
     ui: PlacesUi,
-    places: List<Place>,
-    current: VolumeId?,
+    shown: PlacesShown,
     actions: RailActions,
     modifier: Modifier = Modifier,
 ) {
@@ -76,7 +72,7 @@ internal fun PlacesRail(
     val title = stringResource(R.string.places_title)
     val colors = HemisphereTheme.colors
     val focus = remember { FocusRequester() }
-    KeepFocusAsRowsChange(places.map { it.volume }, { focused }, focus)
+    KeepFocusAsRowsChange(shown.rowKeys, { focused }, focus)
     if (ui.railTapped) KeepFocusInside(focused, focus)
     BackHandler(enabled = ui.railTapped) {
         ui.railTapped = false
@@ -102,8 +98,7 @@ internal fun PlacesRail(
                 .focusGroup(),
         ) {
             RailRows(
-                places = places,
-                current = current,
+                shown = shown,
                 style =
                     PlaceRowStyle(
                         height = HemisphereRowHeight.default,
@@ -122,18 +117,18 @@ internal fun PlacesRail(
 }
 
 /**
- * Asks for focus again when a change of [volumes] took away the row that had it. Android gives that focus to
+ * Asks for focus again when a change of [rows] took away the row that had it. Android gives that focus to
  * something else on the screen, but only after the change is applied: hence the wait for a frame.
  */
 @Composable
 private fun KeepFocusAsRowsChange(
-    volumes: List<Volume>,
+    rows: List<Any>,
     focused: () -> Boolean,
     focus: FocusRequester,
 ) {
     val currentFocused by rememberUpdatedState(focused)
-    val focusedBefore = remember(volumes) { Snapshot.withoutReadObservation(focused) }
-    LaunchedEffect(volumes) {
+    val focusedBefore = remember(rows) { Snapshot.withoutReadObservation(focused) }
+    LaunchedEffect(rows) {
         if (!focusedBefore) return@LaunchedEffect
         withFrameNanos {}
         if (!currentFocused()) focus.requestFocus()
@@ -157,8 +152,7 @@ private fun DismissOnOutsideTap(onDismiss: () -> Unit) {
 
 @Composable
 private fun RailRows(
-    places: List<Place>,
-    current: VolumeId?,
+    shown: PlacesShown,
     style: PlaceRowStyle,
     onChoice: (PlaceChoice) -> Unit,
 ) {
@@ -170,8 +164,11 @@ private fun RailRows(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
         ) {
-            VolumeRows(places, current, style, onChoice)
+            VolumeRows(shown, style, onChoice)
+            // Before the folders: a long list of them would push it off the screen.
             TrashRow(style, onChoice)
+            BookmarkRows(shown, style, onChoice)
+            CommonFolderRows(shown, style, onChoice)
         }
         SingleLayoutRow(style, onChoice)
         SettingsRow(style, onChoice)

@@ -56,6 +56,7 @@ internal fun FilledButton(
 internal fun OutlineButton(
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     CompactButtons {
         OutlinedButton(
@@ -64,7 +65,7 @@ internal fun OutlineButton(
             border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textPrimary),
             contentPadding = BUTTON_PADDING,
-            modifier = buttonModifier,
+            modifier = modifier.then(buttonModifier),
         ) { Text(text) }
     }
 }

@@ -4,6 +4,10 @@ import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
@@ -11,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveCommonFoldersUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderCountsUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
@@ -28,9 +33,13 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
+import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 import io.github.ctorres345.hemisphere.core.model.layoutFor
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkActions
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkResult
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.bookmarkedBy
 import io.github.ctorres345.hemisphere.feature.browser.breadcrumbs.openedByCrumb
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardActions
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
@@ -50,6 +59,8 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.places.cardOut
+import io.github.ctorres345.hemisphere.feature.browser.places.placeToOpen
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearches
@@ -61,6 +72,8 @@ import io.github.ctorres345.hemisphere.feature.browser.share.ShareResult
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -98,6 +111,11 @@ class BrowserViewModel
         observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
         searchFiles: SearchFilesUseCase,
+        observeBookmarks: ObserveBookmarksUseCase,
+        observeCommonFolders: ObserveCommonFoldersUseCase,
+        addBookmark: AddBookmarkUseCase,
+        renameBookmark: RenameBookmarkUseCase,
+        removeBookmark: RemoveBookmarkUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
@@ -158,15 +176,31 @@ class BrowserViewModel
         private val extractions =
             ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
 
-        private val freeSpaceRefreshes =
+        private val bookmarks =
+            BookmarkActions(
+                scope = viewModelScope,
+                addBookmark = addBookmark,
+                renameBookmark = renameBookmark,
+                removeBookmark = removeBookmark,
+                state = { state.value.bookmarks },
+                emit = { emit(BrowserResult.Bookmark(it)) },
+            )
+
+        /** Places came into view: its free space and its common folders are read again. */
+        private val placesRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
         init {
             savedState.setSavedStateProvider(SavedPanes.KEY) { SavedPanes.save(state.value.panes) }
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(listings::list)
-            observePlaces(freeSpaceRefreshes)
+            observePlaces(placesRefreshes)
                 .onEach { applyPlaces(BrowserResult.PlacesChanged(it.places, getHomeFolder(), it.settled)) }
+                .launchIn(viewModelScope)
+            merge(
+                observeBookmarks().map { BookmarkResult.Listed(it) },
+                observeCommonFolders(placesRefreshes).map { BookmarkResult.CommonFound(it) },
+            ).onEach { emit(BrowserResult.Bookmark(it)) }
                 .launchIn(viewModelScope)
             observeSettings()
                 .onEach {
@@ -207,7 +241,7 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.PlacesShown -> {
-                    freeSpaceRefreshes.tryEmit(Unit)
+                    placesRefreshes.tryEmit(Unit)
                 }
 
                 is BrowserIntent.Naming -> {
@@ -220,6 +254,10 @@ class BrowserViewModel
 
                 is BrowserIntent.Delete -> {
                     deletes.onIntent(intent.intent)
+                }
+
+                is BrowserIntent.Bookmark -> {
+                    bookmarks.onIntent(intent.intent)
                 }
 
                 is BrowserIntent.FileOpened -> {
@@ -239,7 +277,7 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.Started -> {
-                    if (listings.onStarted()) freeSpaceRefreshes.tryEmit(Unit)
+                    if (listings.onStarted()) placesRefreshes.tryEmit(Unit)
                 }
 
                 BrowserIntent.Stopped -> {
@@ -247,7 +285,7 @@ class BrowserViewModel
                 }
 
                 BrowserIntent.Resumed -> {
-                    if (listings.onResumed()) freeSpaceRefreshes.tryEmit(Unit)
+                    if (listings.onResumed()) placesRefreshes.tryEmit(Unit)
                 }
             }
         }
@@ -261,22 +299,28 @@ class BrowserViewModel
         }
 
         /**
-         * Opens a place's root in the active pane. Does nothing for a volume removed since. Where it is open already,
-         * a search there makes way for its rows.
+         * Opens a place's root, or a folder on it, in the active pane. One that is not there now does not open,
+         * which the user is told for a folder. Where it is open already, a search there makes way for its rows.
          */
         private fun openPlace(intent: BrowserIntent.OpenPlace) {
             val current = state.value
-            val place = current.places.firstOrNull { it.volume.id == intent.volume }
-            if (place == null || !place.volume.access.browsable) return
-            val root = place.volume.root()
+            val target = current.placeToOpen(intent.folder)
             val pane = current.shell.activePane
             val tab = current.panes[pane]?.tab
-            if (tab?.folder == root) {
-                if (tab.search != null) searches.close(pane)
-                return
+            when {
+                target == null -> {
+                    current.cardOut(intent.folder)?.let { emit(BrowserResult.Bookmark(BookmarkResult.Told(it))) }
+                }
+
+                tab?.folder?.isSamePlaceAs(target) == true -> {
+                    if (tab.search != null) searches.close(pane)
+                }
+
+                else -> {
+                    emit(BrowserResult.Pane(pane, PaneResult.Opened(target, intent.leaving)))
+                    listings.list(pane)
+                }
             }
-            emit(BrowserResult.Pane(pane, PaneResult.Opened(root, intent.leaving)))
-            listings.list(pane)
         }
 
         /** Shows the layout the pin and window call for; lists a pane that shows, stops one that hides. */
@@ -308,6 +352,10 @@ class BrowserViewModel
                     counts.onFoldersShown(pane, intent)
                 }
 
+                PaneIntent.RemoveBookmark -> {
+                    state.value.panes[pane]?.let { bookmarks.removeOf(it.tab.folder) }
+                }
+
                 is PaneIntent.Search -> {
                     searches.onIntent(pane, intent.intent)
                 }
@@ -330,6 +378,7 @@ class BrowserViewModel
             val naming = tab.nameDialogFor(pane, intent)
             val handedOver = tab.handedOverBy(pane, intent, hasActiveJobs)
             val choice = tab.choiceFor(intent)
+            val bookmarked = tab.bookmarkedBy(intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
@@ -352,6 +401,10 @@ class BrowserViewModel
 
                 handedOver != null -> {
                     emit(handedOver)
+                }
+
+                bookmarked != null -> {
+                    bookmarks.add(bookmarked)
                 }
 
                 choice != null -> {

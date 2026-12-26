@@ -1,6 +1,10 @@
 package io.github.ctorres345.hemisphere.core.fs
 
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.root
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -126,5 +130,47 @@ class VolumeOverlapTest {
         assertNull(TreeRef.parse("content://x/document/abc"))
         assertNull(TreeRef.parse("content://x/tree/%zz"))
         assertNull(TreeRef("com.example.docs", "a:b").storageVolume)
+    }
+
+    @Test
+    fun `a path in a folder granted by hand is found on its storage once that can be read`() {
+        val internal = Volume(PrimaryVolume, "Internal storage", Volume.Kind.Internal, VolumeLimits.EXFAT)
+        val sdCard = Volume(card, "SD card", Volume.Kind.SdCard)
+        val uri = "content://$EXTERNAL_STORAGE_AUTHORITY/tree/primary%3ADocuments%2FNotes"
+        val granted = Volume(VolumeId(uri), "Notes", Volume.Kind.GrantedFolder)
+        val saved = granted.root().child("2026")
+
+        assertEquals(saved, listOf(internal, sdCard, granted).locate(saved))
+        assertEquals(
+            internal
+                .root()
+                .child("Documents")
+                .child("Notes")
+                .child("2026"),
+            listOf(sdCard, internal).locate(saved),
+        )
+        assertEquals(saved, listOf(sdCard).locate(saved))
+    }
+
+    @Test
+    fun `a path in a folder granted by hand is not looked for on a storage the app cannot read`() {
+        val locked =
+            Volume(PrimaryVolume, "Internal storage", Volume.Kind.Internal, access = Volume.Access.NeedsGrant)
+        val inner = VolumeId("content://$EXTERNAL_STORAGE_AUTHORITY/tree/primary%3ADocuments%2FNotes")
+        val outer = VolumeId("content://$EXTERNAL_STORAGE_AUTHORITY/tree/primary%3ADocuments")
+        val documents = Volume(outer, "Documents", Volume.Kind.GrantedFolder)
+        val saved = FsPath.root(inner).child("2026")
+
+        assertEquals(documents.root().child("Notes").child("2026"), listOf(locked, documents).locate(saved))
+        assertEquals(saved, listOf(locked).locate(saved))
+    }
+
+    @Test
+    fun `a path of a card is written as the card has it now, and kept while the card is out`() {
+        val saved = FsPath.root(card).child("ROMs")
+        val sdCard = Volume(card, "SD card", Volume.Kind.SdCard, VolumeLimits.EXFAT)
+
+        assertEquals(sdCard.root().child("ROMs"), listOf(sdCard).locate(saved))
+        assertEquals(saved, emptyList<Volume>().locate(saved))
     }
 }

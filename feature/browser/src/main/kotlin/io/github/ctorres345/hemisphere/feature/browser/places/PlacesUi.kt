@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
+import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneHandle
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
@@ -47,6 +48,14 @@ internal fun rememberPlacesUi(dual: Boolean): PlacesUi {
     return ui
 }
 
+/** The rows of Places, made again only when something they show changes. */
+@Composable
+internal fun rememberPlacesShown(state: BrowserUiState): PlacesShown {
+    val (saved, common) = state.bookmarks
+    val open = state.activePane?.tab?.folder
+    return remember(state.places, state.placesSettled, state.volumes, saved, common, open) { state.placesShown() }
+}
+
 /**
  * Does what the user chose, for the active [pane]. Remembered, so Places does not redraw each time a
  * listing or the selection changes.
@@ -65,9 +74,13 @@ internal fun rememberOnChoice(
             when (choice) {
                 is PlaceChoice.Open -> {
                     val opened = ui.panes.getValue(pane)
-                    onIntent(BrowserIntent.OpenPlace(choice.volume, leaving = opened.position.read()))
+                    onIntent(BrowserIntent.OpenPlace(choice.folder, opened.position.read()))
                     focusManager.clearFocus()
                     opened.focusWhenListed = true
+                }
+
+                is PlaceChoice.Change -> {
+                    onIntent(BrowserIntent.Bookmark(choice.intent))
                 }
 
                 is PlaceChoice.Grant -> {

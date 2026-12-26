@@ -12,8 +12,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
 /**
- * Binds `user.db` and [FolderViewRepository]. Migrations are added to the builder with each schema
- * version and never fall back to destructive migration (architecture §8).
+ * Binds `user.db`, [FolderViewRepository] and [BookmarkRepository]. Each schema version brings its
+ * migration, on [UserDatabase] or added to the builder, and never falls back to destructive migration
+ * (architecture §8).
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -33,4 +34,9 @@ object UserDataModule {
     @Singleton
     internal fun folderViewRepository(database: UserDatabase): FolderViewRepository =
         RoomFolderViewRepository(database.folderViews())
+
+    @Provides
+    @Singleton
+    internal fun bookmarkRepository(database: UserDatabase): BookmarkRepository =
+        RoomBookmarkRepository(database.bookmarks())
 }

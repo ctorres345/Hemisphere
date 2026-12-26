@@ -38,7 +38,7 @@ class PlacesReducerTest : BrowserViewModelFixture() {
             viewModel.onIntent(BrowserIntent.WindowChanged(handheld))
             viewModel.onIntent(BrowserIntent.Activate(PaneId.Right))
 
-            viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+            viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
 
             assertEquals(card.root(), viewModel.folderOf(PaneId.Right))
             assertEquals(home, viewModel.folderOf(PaneId.Left))
@@ -56,7 +56,7 @@ class PlacesReducerTest : BrowserViewModelFixture() {
             val viewModel = viewModel()
             val leaving = ScrollAnchor(focusedRow = null, firstVisibleRow = "row", firstVisibleOffset = 7)
 
-            viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving))
+            viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving))
             viewModel.send(PaneIntent.Back)
 
             assertEquals(home, viewModel.tab.folder)
@@ -68,7 +68,7 @@ class PlacesReducerTest : BrowserViewModelFixture() {
         runTest(main.dispatcher) {
             val viewModel = viewModel()
 
-            viewModel.onIntent(BrowserIntent.OpenPlace(home.volume, leaving = null))
+            viewModel.onIntent(BrowserIntent.OpenPlace(home, leaving = null))
 
             assertEquals(listOf(home), viewModel.tab.backStack)
         }
@@ -93,7 +93,7 @@ class PlacesReducerTest : BrowserViewModelFixture() {
             volumes.mount(locked, cardProvider)
             val viewModel = viewModel()
 
-            viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+            viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
             viewModel.onIntent(BrowserIntent.RequestGrant(locked))
 
             assertEquals(home, viewModel.tab.folder)

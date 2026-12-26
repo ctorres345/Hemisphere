@@ -92,6 +92,9 @@ class FsPath(
     /** The folder that holds this entry; the volume root is its own parent. */
     fun parent(): FsPath = FsPath(volume, segments.dropLast(1), null, caseInsensitive, idAddressed)
 
+    /** The same place, found by its name alone: a ref can go stale, as when its folder is replaced by another. */
+    fun withoutRef(): FsPath = FsPath(volume, segments, null, caseInsensitive, idAddressed)
+
     override fun equals(other: Any?): Boolean = other is FsPath && other.key == key
 
     override fun hashCode(): Int = key.hashCode()

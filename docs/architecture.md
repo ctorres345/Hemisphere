@@ -17,7 +17,7 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Browse internal storage, SD card and USB OTG | Tabs (one location per pane in the MVP) |
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date, type; hidden files on or off | |
-| Places drawer (phone) and rail (Dual) | Bookmarks |
+| Places drawer (phone) and rail (Dual) | |
 | Breadcrumbs, search by name | Creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
@@ -857,6 +857,8 @@ between ViewModels.
 | `RestoreFromTrashUseCase` | Enqueues a restore job |
 | `ObserveJobsUseCase`, `ResolveConflictUseCase` | Job progress and conflict answers |
 | `ObservePlacesUseCase`, `RequestVolumeGrantUseCase` | The volumes Places lists, with their free space, and "Grant access" on one |
+| `ObserveBookmarksUseCase`, `AddBookmarkUseCase`, `RenameBookmarkUseCase`, `RemoveBookmarkUseCase` | The bookmarks Places lists, and changes to them |
+| `ObserveCommonFoldersUseCase` | Where Download, Pictures and the other common folders are, for those that exist |
 | `ObserveLimitedBrowsingUseCase`, `BrowseWithoutAccessUseCase` | Whether the app can go on without storage access, and the user's choice to do so |
 | `ObserveSettingsUseCase`, `SetThemeUseCase`… | Settings |
 
@@ -928,7 +930,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Per-folder view and sort | Room, `user.db` | Many rows, queried by path |
 | Job queue (jobs, cursors, records, Undo) | Room, `state.db` | Must survive process death |
 | Trash index | Room, `state.db` (cache only) | Rebuilt from `.trashinfo` files |
-| Bookmarks (rest of v1) | Room, `user.db` | |
+| Bookmarks | Room, `user.db` | One row per folder, by the `EntryKey` of its path without a ref. A bookmark of a card that is out stays. One made in a folder granted by hand is found on its storage once the app can read that (`locate`) |
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |
 | Report of the last crash | A text file in `core:data`, `crash-report.txt` | Written while the app crashes, so nothing that needs a coroutine. It holds no exception messages, which can name files. Deleted when the user closes it |
 | Network credentials (v1.x) | Encrypted with an Android Keystore key, beside `state.db` | Never backed up |

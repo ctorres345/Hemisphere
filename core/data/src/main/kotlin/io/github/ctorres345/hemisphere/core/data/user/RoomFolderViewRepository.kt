@@ -41,5 +41,5 @@ internal class RoomFolderViewRepository(
         )
 
     /** The path text without its ref, which stays the same when the provider refreshes the ref. */
-    private fun FsPath.lookup(): String = FsPath(volume, segments, null, caseInsensitive, idAddressed).encode()
+    private fun FsPath.lookup(): String = withoutRef().encode()
 }

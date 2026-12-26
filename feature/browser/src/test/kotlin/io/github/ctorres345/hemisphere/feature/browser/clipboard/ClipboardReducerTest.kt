@@ -206,7 +206,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
             val card = Volume(VolumeId("sd"), "SD card", Volume.Kind.SdCard)
             volumes.mount(card, InMemoryProvider().apply { addFolder(card.root(), a) })
             val viewModel = viewModel()
-            viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+            viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
             viewModel.act(SelectionAction.Copy, entry = a)
             volumes.unmount(card.id)
 

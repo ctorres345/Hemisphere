@@ -12,16 +12,29 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 /**
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last.
  * [ShowInFolder] is for a search result only: it opens the folder that has it. The
- * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith] and
- * [OpenAs] are in a row's menu only.
+ * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith],
+ * [OpenAs] and [AddBookmark] are in a row's menu only.
  */
-enum class SelectionAction { OpenWith, OpenAs, ShowInFolder, Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
+enum class SelectionAction {
+    OpenWith,
+    OpenAs,
+    ShowInFolder,
+    Copy,
+    Move,
+    Rename,
+    AddBookmark,
+    Share,
+    Extract,
+    Delete,
+    DeleteForever,
+}
 
-/** What a row's menu offers for this entry, [found] by a search or not. A folder has none of the actions for files. */
+/** What a row's menu offers for this entry, [found] by a search or not. Some are for files only, one for folders. */
 internal fun Entry.rowActions(found: Boolean): List<SelectionAction> =
     SelectionAction.entries.filter { action ->
         when (action) {
             SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
+            SelectionAction.AddBookmark -> kind == Entry.Kind.Folder
             SelectionAction.OpenAs -> hasUnknownType
             SelectionAction.ShowInFolder -> found
             SelectionAction.Extract -> isExtractable
@@ -71,7 +84,7 @@ data class SelectionSummary(
     /** Whether [action] can run on this selection. */
     fun allows(action: SelectionAction): Boolean =
         when (action) {
-            SelectionAction.OpenWith, SelectionAction.OpenAs -> false
+            SelectionAction.OpenWith, SelectionAction.OpenAs, SelectionAction.AddBookmark -> false
             SelectionAction.Rename -> canRename
             SelectionAction.Share -> canShare
             SelectionAction.ShowInFolder -> found && count == 1

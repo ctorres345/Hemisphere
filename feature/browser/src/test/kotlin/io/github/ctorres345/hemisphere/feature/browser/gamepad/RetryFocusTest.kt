@@ -120,7 +120,7 @@ class RetryFocusTest : GamepadScreenFixture() {
         volumes.mount(card, cardProvider)
         show()
         press(KeyEvent.KEYCODE_BUTTON_R1)
-        viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+        viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
         settle()
         compose.onNodeWithText("f00.txt").requestFocus()
         repeat(4) { page(down = true) }
@@ -145,7 +145,7 @@ class RetryFocusTest : GamepadScreenFixture() {
         volumes.mount(card, cardProvider)
         show()
         press(KeyEvent.KEYCODE_BUTTON_R1)
-        viewModel.onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+        viewModel.onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
         settle()
         volumes.mount(internal.copy(access = Volume.Access.NeedsGrant), provider)
         settle()

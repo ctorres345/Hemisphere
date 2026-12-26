@@ -1,8 +1,11 @@
 package io.github.ctorres345.hemisphere.feature.browser.places
 
+import io.github.ctorres345.hemisphere.core.domain.files.CommonFolder
 import io.github.ctorres345.hemisphere.core.domain.files.Place
+import io.github.ctorres345.hemisphere.core.model.Bookmark
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FolderSort
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
@@ -11,6 +14,7 @@ import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.ShellState
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarksState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -48,6 +52,33 @@ internal object PlacesSamples {
                 Place(USB, freeBytes = 8_000_000_000),
             ),
     )
+
+    /** Two bookmarks, the second on a card that is out, and the common folders of a new device. */
+    fun withFolders(layout: PaneLayout): BrowserUiState {
+        val taken = VolumeId("taken")
+        val saved =
+            listOf(
+                Bookmark(1, SD.root().child("ROMs"), "ROMs"),
+                Bookmark(2, FsPath.root(taken).child("Saves"), "Old saves"),
+            )
+        val common =
+            listOf(CommonFolder.Downloads, CommonFolder.Pictures, CommonFolder.Camera).associateWith {
+                home.child(it.folderName)
+            }
+        return state(layout).copy(placesSettled = true, bookmarks = BookmarksState(saved, common))
+    }
+
+    /** The first bookmark of [withFolders] open, with its folder deleted. */
+    fun bookmarkGone(layout: PaneLayout): BrowserUiState {
+        val state = withFolders(layout)
+        val gone = Listing(emptyList(), complete = true, error = FsError.NotFound)
+        val folder =
+            state.bookmarks.saved
+                .first()
+                .folder
+        val pane = PaneState(listOf(TabState(backStack = listOf(home, folder), listing = gone)))
+        return state.copy(panes = state.panes + (PaneId.Left to pane))
+    }
 
     /** The left pane two folders down, so its header has folders above the open one. */
     fun nested(layout: PaneLayout): BrowserUiState {
