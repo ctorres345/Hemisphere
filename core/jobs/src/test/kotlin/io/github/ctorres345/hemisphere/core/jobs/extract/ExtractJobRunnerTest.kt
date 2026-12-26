@@ -48,6 +48,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
+import java.util.Base64
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -300,6 +301,94 @@ class ExtractJobRunnerTest {
         assertEquals(JobStatus.Done to 0, end.status to end.itemsFailed)
         assertEquals(files.toList(), kit.names(folder))
     }
+
+    /** The two parts of a rar with the empty files `a` and `b`. Only rar can make one. */
+    private val rarSet =
+        listOf(
+            "UmFyIRoHAQBTKjRFAwEAAWsbR4EKAgIAAAAAAAEBYY+CPUIDBQAB",
+            "UmFyIRoHAQDtVTTXBAEAAwHRSk4YCgICAAAAAAABAWIZsjo1AwUAAA==",
+        ).map { Base64.getDecoder().decode(it) }
+
+    private fun putRarSet(count: Int = rarSet.size): List<FsPath> =
+        rarSet.take(count).mapIndexed { index, part ->
+            root.child("game.part${index + 1}.rar").also { kit.memory.putFile(it, part) }
+        }
+
+    private fun requestFor(path: FsPath) = JobRequest(JobKind.Extract, listOf(path), root, newName = "game")
+
+    @Test
+    fun `a rar in parts comes out whole from any of them`() =
+        runBlocking<Unit> {
+            for (part in putRarSet()) {
+                val job = awaitEnd(queue.enqueue(requestFor(part)).id())
+
+                assertEquals(JobStatus.Done to 0, job.status to job.itemsFailed)
+                assertEquals(listOf("a", "b"), kit.names(folder))
+                assertEquals(0, kit.provider.openSources)
+                kit.memory.delete(folder)
+            }
+        }
+
+    @Test
+    fun `whole rars that are called like parts are not taken for a set`() =
+        runBlocking<Unit> {
+            val whole =
+                mapOf(
+                    "one" to "UmFyIRoHAQDFGjMyAwEAAB0C0/gLAgAAAAAAAQNvbmUZsjo1AwUAAA==",
+                    "two" to "UmFyIRoHAQDFGjMyAwEAAIoOdZMLAgAAAAAAAQN0d28Zsjo1AwUAAA==",
+                )
+            val paths =
+                whole.values.mapIndexed { index, rar ->
+                    root
+                        .child(
+                            "game.part${index + 1}.rar",
+                        ).also { kit.memory.putFile(it, Base64.getDecoder().decode(rar)) }
+                }
+            for ((path, file) in paths.zip(whole.keys)) {
+                assertEquals(JobStatus.Done, awaitEnd(queue.enqueue(requestFor(path)).id()).status)
+                assertEquals(listOf(file), kit.names(folder))
+                kit.memory.delete(folder)
+            }
+
+            kit.memory.putFile(paths.last(), checkNotNull(kit.memory.bytesOf(paths.last())).copyOf(20))
+            assertEquals(FsError.Damaged, awaitEnd(queue.enqueue(requestFor(paths.last())).id()).failure)
+            assertEquals(0, kit.provider.openSources)
+        }
+
+    @Test
+    fun `a damaged file called like the next part of a whole set is not taken for that set`() =
+        runBlocking<Unit> {
+            val parts = putRarSet()
+            val other = root.child("game.part${parts.size + 1}.rar")
+            kit.memory.putFile(other, rarSet.first().copyOf(20))
+
+            assertEquals(FsError.Damaged, awaitEnd(queue.enqueue(requestFor(other)).id()).failure)
+            assertEquals(0, kit.provider.openSources)
+            assertEquals(JobStatus.Done, awaitEnd(queue.enqueue(requestFor(parts.last())).id()).status)
+        }
+
+    @Test
+    fun `a rar without its last part writes nothing`() =
+        runBlocking<Unit> {
+            val part = putRarSet(count = 1).single()
+
+            assertEquals(FsError.Damaged, awaitEnd(queue.enqueue(requestFor(part)).id()).failure)
+            assertEquals(listOf(part.name), kit.names(root))
+        }
+
+    @Test
+    fun `parts that cannot all be opened are all closed`() =
+        runBlocking<Unit> {
+            val parts = putRarSet()
+            kit.provider.randomAccessError = FsError.Unsupported
+            scratch = MemoryScratchSpace(room = rarSet.first().size.toLong())
+
+            val job = awaitEnd(queue.enqueue(requestFor(parts.first())).id())
+
+            assertEquals(FsError.InternalStorageFull, job.failure)
+            assertEquals("the first part, by itself and then in the set", 2, scratch.files.count { it.size() > 0 })
+            assertTrue(scratch.files.none { it.isOpen })
+        }
 
     @Test
     fun `what is no archive fails and writes nothing`() =

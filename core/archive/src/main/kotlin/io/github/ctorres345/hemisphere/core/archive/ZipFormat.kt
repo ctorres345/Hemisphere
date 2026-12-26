@@ -8,8 +8,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.apache.commons.compress.archivers.zip.ZipMethod
 import java.io.InputStream
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
 import java.time.Instant
 import java.util.zip.CRC32
 
@@ -30,17 +28,6 @@ internal object ZipFormat : ArchiveFormat {
         limited.isListRead = true
         return ZipReader(zip)
     }
-
-    /**
-     * How long a zip's list may be for an app that has [heap] bytes of memory. At worst (tiny names, or many empty
-     * extra fields) a byte of the list takes about 20 in memory, and a third of the heap may go to it: about 40,000
-     * files for 256 MB.
-     */
-    fun maxListBytes(heap: Long): Long = minOf(heap / HEAP_SHARE / HEAP_PER_LIST_BYTE, MAX_LIST_BYTES)
-
-    private const val MAX_LIST_BYTES = 12L * 1024 * 1024
-    private const val HEAP_SHARE = 3
-    private const val HEAP_PER_LIST_BYTE = 20
 }
 
 private class ZipReader(
@@ -94,14 +81,7 @@ private fun guessedNameOf(
     zipped: ZipArchiveEntry,
     raw: ByteArray,
 ): String {
-    val name =
-        try {
-            raw.decodeToString(throwOnInvalidSequence = true)
-        } catch (
-            @Suppress("SwallowedException") e: CharacterCodingException, // it is not UTF-8
-        ) {
-            String(raw, DOS_LETTERS)
-        }
+    val name = dosOrUtf8(raw)
     // Some Windows tools write `\` between names, as Commons Compress knows too.
     val hasDosSeparators = zipped.platform == ZipArchiveEntry.PLATFORM_FAT && '/' !in name
     return if (hasDosSeparators) name.replace('\\', '/') else name
@@ -116,8 +96,5 @@ private fun unicodeNameOf(
     val sum = CRC32().apply { update(raw) }.value
     return field.takeIf { it.nameCRC32 == sum }?.unicodeName?.toString(Charsets.UTF_8)
 }
-
-private val DOS_LETTERS: Charset =
-    if (Charset.isSupported("IBM437")) Charset.forName("IBM437") else Charsets.ISO_8859_1
 
 private const val NO_TIME = -1L

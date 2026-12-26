@@ -31,7 +31,21 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             configureQuality()
             configureComposeDependencies()
             registerNoInternetPermissionCheck()
+            registerNativeLibrariesCheck()
             configureLicenses()
+        }
+    }
+}
+
+/** Of the release only: every variant takes the same libraries. Runs from `./gradlew check`. */
+private fun Project.registerNativeLibrariesCheck() {
+    extensions.configure<ApplicationAndroidComponentsExtension> {
+        onVariants(selector().withBuildType("release")) { variant ->
+            val task = tasks.register<NativeLibrariesTask>("checkNativeLibraries") {
+                mergedLibraries.set(variant.artifacts.get(SingleArtifact.MERGED_NATIVE_LIBS))
+                marker.set(layout.buildDirectory.file("reports/native-libraries.txt"))
+            }
+            tasks.named("check").configure { dependsOn(task) }
         }
     }
 }

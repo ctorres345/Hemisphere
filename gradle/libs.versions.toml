@@ -7,6 +7,9 @@ kotlin = "2.4.21"
 android-compileSdk = "37"
 android-minSdk = "26"
 android-targetSdk = "37"
+# Build the rar unpacker (core/archive/src/main/cpp). Pinned for reproducible builds. The NDK is the one AGP asks for.
+ndk = "28.2.13676358"
+cmake = "3.31.6"
 
 androidx-activity = "1.13.0"
 # 1.20+ waits for detekt 2 (HEM-23), see compose-bom.

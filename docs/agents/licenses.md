@@ -8,6 +8,10 @@ The build makes that list, so adding or updating a library usually needs nothing
 - `checkLicenses`, part of `./gradlew check`, compares the list with the library files the release ships.
 - The setup is `LicensesConvention.kt` in `build-logic/`.
 
+libarchive is built from source in `core:archive`, so it is in no classpath: it is listed by
+`config/aboutlibraries/libraries/libarchive.json`, and `checkLicenses` compares that with the version in its
+`archive.h`. It also fails when a file of our native code says that it is from unRAR.
+
 ## When the build fails
 
 | Message | What to do |
@@ -15,7 +19,7 @@ The build makes that list, so adding or updating a library usually needs nothing
 | "Detected usage of not allowed licenses" | Check that the license is compatible with GPLv3 (ADR 0004). If it is, add its id to the allow-list in `LicensesConvention.kt` and its text as below. If it is not, do not use the library. |
 | "Detected libraries without license information" | Find the license in the library's repository and add `config/aboutlibraries/libraries/<name>.json` with its `uniqueId` (`group:name`) and `licenses`. |
 | "... has no text" | Add `config/aboutlibraries/licenses/<id>.json` with `hash` and `spdxId` (both the SPDX id), `name`, `url` and `content`. |
-| "... ships but is not listed" | The generator missed it. Look at the AboutLibraries version first: version 14 left `lifecycle-viewmodel` out. A local `.jar` or `.aar` is never listed; use a Maven library. |
+| "... ships but is not listed" | The generator missed it. For `org.libarchive:libarchive`, set the version in its file in `config/aboutlibraries/libraries/`. For others, look at the AboutLibraries version first: version 14 left `lifecycle-viewmodel` out. A local `.jar` or `.aar` is never listed; use a Maven library. |
 
 Some Apache libraries come with a NOTICE file, which must ship too. Nothing checks this. `jakarta.inject-api`
 has one, and the build keeps it in the APK as `META-INF/NOTICE.md`. Android's build drops `META-INF/NOTICE` and

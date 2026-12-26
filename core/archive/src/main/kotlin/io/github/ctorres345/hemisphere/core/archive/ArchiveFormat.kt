@@ -67,6 +67,21 @@ internal fun kindOf(
     }
 }
 
+/** What the [attributes] of an entry, a Unix mode when it [isUnix] and else those of Windows, say it is. */
+internal fun kindOf(
+    attributes: Int,
+    isUnix: Boolean,
+    isFolder: Boolean,
+): ArchiveEntry.Kind =
+    if (!isUnix && attributes has WINDOWS_LINK) {
+        ArchiveEntry.Kind.Special
+    } else {
+        kindOf(if (isUnix) attributes else 0, isFolder)
+    }
+
+/** The attribute of a link of Windows ("reparse point"). */
+internal const val WINDOWS_LINK = 0x400
+
 /** The `S_IFMT` bits of a Unix mode; none are set in an archive made on Windows. */
 private const val UNIX_TYPE = 0xF000
 private const val UNIX_FOLDER = 0x4000

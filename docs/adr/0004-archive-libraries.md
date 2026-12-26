@@ -20,9 +20,15 @@ small JNI wrapper in `core:archive`.
 
 ## Consequences
 
-- RAR is extract-only. libarchive cannot read encrypted RAR archives or every multi-volume set.
-  Those show `FsError.Unsupported` with a clear message, and the release notes list the
-  limits.
+- RAR is extract-only, and libarchive cannot unpack every kind. These are refused whole with a clear message
+  (`FsError.Unsupported`), and the release notes list them: solid archives of RAR 4 and older, archives from
+  before RAR 2.9 (2002), and RAR 5 archives with a dictionary over 64 MB or the packing that RAR 7 added.
+  On a 32-bit device also RAR 5 archives that hold a file of 2 GB or more.
+  Archives with a password say so (`FsError.PasswordNeeded`).
+- One kind only shows while it is unpacked: RAR 4 with its text compression forced on (`-mct+`). libarchive fails on
+  some of those files, and they are reported as damaged. RAR's own settings do not make them: at every level, 9,883
+  files packed with RAR 4.20 came out right.
 - Creating RAR files is not possible with any free library.
 - libarchive is native code: the ticket that adds RAR to `core:archive` builds it with the
-  NDK for every ABI we ship, and its version is tracked by Dependabot or a manual check.
+  NDK for every ABI we ship. Dependabot does not see it, so the weekly `libarchive` workflow fails when there is a
+  newer release.

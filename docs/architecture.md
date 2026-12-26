@@ -18,13 +18,13 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date | Search |
 | Places drawer (phone) and rail (Dual) | Bookmarks |
-| Breadcrumbs | Rar archives, creating archives, looking inside one |
+| Breadcrumbs | Creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
-| Extract zip, 7z, tar and gz, bz2 and xz files into a folder beside them | |
+| Extract zip, 7z, rar, tar and gz, bz2 and xz files into a folder beside them | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
 | Light, Dark, AMOLED and the 8 accents | |
@@ -340,6 +340,11 @@ interface ScratchSpace {
   be unpacked from the start of a run. `RunReader` in `core:archive` goes through a run once and keeps in a scratch file
   what it comes by that the walk will still ask for. It leaves as much of internal storage free as the whole archive
   unpacks to, since the files may be going there. Without room it unpacks the run again: slower, but right.
+- **Rar** has two halves in `core:archive`. `RarList` reads what the archive holds, in Kotlin. libarchive, which is
+  native code, only unpacks: `RarInput` writes it a new, plain rar around the packed bytes of the files it is asked
+  for. So a crafted name, link or date never reaches native code, and neither does a set of parts, which libarchive
+  reads wrong when a part ends inside the start of a packed block. `src/main/cpp/README.md` there says how libarchive
+  is built and updated.
 - **Seekable writes** (planned, not built yet: 7z creation, rest of v1): `SevenZOutputFile` needs a
   `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a scratch file, writes
   the archive to it, then copies it to the destination through
@@ -546,6 +551,8 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   (`PasswordNeeded`) or one that takes more memory to unpack than the app may use (`TooMuchMemory`). A packed tar and
   a single packed file have no list, so they are unpacked once before the first file is written, which shows as
   "Counting files". While a file is read, it may not give more bytes than its list says and its checksum must match.
+  Any part of a rar in parts will do: when it is `Damaged` by itself, the job finds the others in the same folder by
+  their names (`ArchiveType.partsOf`) and reads them as one file. Without one of them the archive is `Damaged`.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field

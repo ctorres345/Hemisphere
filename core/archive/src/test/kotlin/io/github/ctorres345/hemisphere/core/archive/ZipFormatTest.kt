@@ -183,8 +183,8 @@ class ZipFormatTest {
     fun `a small device takes a shorter list`() {
         val megabyte = 1024L * 1024
 
-        assertTrue(ZipFormat.maxListBytes(128 * megabyte) < 128 * megabyte / 50)
-        assertTrue(ZipFormat.maxListBytes(256 * megabyte) > 4 * megabyte)
+        assertTrue(maxListBytes(128 * megabyte) < 128 * megabyte / 50)
+        assertTrue(maxListBytes(256 * megabyte) > 4 * megabyte)
     }
 
     private companion object {
