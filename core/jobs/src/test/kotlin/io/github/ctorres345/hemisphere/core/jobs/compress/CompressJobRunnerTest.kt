@@ -24,6 +24,8 @@ import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -221,6 +223,57 @@ class CompressJobRunnerTest {
 
             assertEquals(JobStatus.Done, compress().status)
             assertArrayEquals(bytes(30), read()["Saves/a.sav"])
+        }
+
+    @Test
+    fun `a save rewritten in its old size while it is packed starts the zip over`() =
+        runBlocking<Unit> {
+            val rewritten = bytes(20, seed = 9)
+            put(saves.child("a.sav"), size = 20)
+            kit.provider.afterFirstRead = { kit.memory.putFile(saves.child("a.sav"), rewritten, CopyTestKit.NOW) }
+
+            assertEquals(JobStatus.Done, compress().status)
+            assertArrayEquals(rewritten, read()["Saves/a.sav"])
+        }
+
+    @Test
+    fun `a file that grew after its folder was listed is packed as it is now`() =
+        runBlocking<Unit> {
+            put(saves.child("a.sav"))
+            put(saves.child("b.sav"), size = 20)
+            var opened = 0
+            kit.provider.onOpenRead = {
+                if (opened++ == 0) put(saves.child("b.sav"), size = 30)
+                null
+            }
+
+            assertEquals(JobStatus.Done, compress().status)
+            assertArrayEquals(bytes(30), read()["Saves/b.sav"])
+            assertEquals("each file is opened once", 2, opened)
+        }
+
+    @Test
+    fun `a pulled card of a later file pauses the job, and the zip is made once it is back`() =
+        runBlocking<Unit> {
+            val card = Volume(VolumeId("card"), "Card", Volume.Kind.SdCard)
+            val onCard = FsPath.root(card.id).child("c.sav")
+            kit.volumes.mount(card, kit.provider)
+            put(saves.child("a.sav"))
+            put(onCard)
+            kit.provider.onOpenRead = { path ->
+                if (path == onCard) kit.volumes.unmount(card.id)
+                FsError.VolumeUnavailable.takeIf { path == onCard }
+            }
+
+            val id = queue.enqueue(request.copy(roots = listOf(saves, onCard))).id()
+            queue.awaitStatus(id, JobStatus.Paused)
+            assertEquals(listOf("Saves"), kit.names(games))
+            kit.provider.onOpenRead = null
+            kit.volumes.mount(card, kit.provider)
+            queue.resume(id)
+
+            assertEquals(JobStatus.Done, awaitEnd(id).status)
+            assertEquals(setOf("Saves/", "Saves/a.sav", "c.sav"), read().keys)
         }
 
     @Test

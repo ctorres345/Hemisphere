@@ -74,7 +74,7 @@ private class NewZip(
         val bytes = entry.open?.invoke()
         file = bytes
         val name = entry.path.joinToString("/")
-        val packed = ZipArchiveEntry(if (bytes == null) "$name/" else name)
+        val packed = Named(if (bytes == null) "$name/" else name, isFolder = bytes == null)
         entry.modified?.let { packed.setLastModifiedTime(FileTime.from(it)) }
         if (bytes == null) packed.size = 0 else entry.size?.let { packed.size = it }
         // The sizes are written behind the file, in four or eight bytes each, which is settled before it is packed. A
@@ -108,6 +108,25 @@ private class NewZip(
 
         /** Files over this are written as zip64, well before they need it. */
         const val SMALL = 4_000_000_000L
+    }
+}
+
+/**
+ * An entry marked as made on Unix, with the rights a new file or folder gets there. Marked as from DOS, which is
+ * the default, Commons Compress takes each `\` in a name for a `/`.
+ */
+private class Named(
+    name: String,
+    isFolder: Boolean,
+) : ZipArchiveEntry(name) {
+    init {
+        unixMode = if (isFolder) FOLDER_MODE else FILE_MODE
+        setName(name)
+    }
+
+    private companion object {
+        const val FOLDER_MODE = 0x41ed // 040755
+        const val FILE_MODE = 0x81a4 // 0100644
     }
 }
 

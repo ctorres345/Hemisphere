@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.jobs.compress
 
+import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
@@ -8,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobCursor
 import io.github.ctorres345.hemisphere.core.jobs.JobFailedException
 import io.github.ctorres345.hemisphere.core.jobs.JobRecord
 import io.github.ctorres345.hemisphere.core.jobs.JobRunner
+import io.github.ctorres345.hemisphere.core.jobs.JobVolumes
 import io.github.ctorres345.hemisphere.core.jobs.RecordType
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
@@ -18,6 +20,7 @@ import io.github.ctorres345.hemisphere.core.jobs.copy.discardTempIfMounted
 import io.github.ctorres345.hemisphere.core.jobs.fail
 import io.github.ctorres345.hemisphere.core.jobs.orFail
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobProgress
@@ -26,6 +29,7 @@ import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -55,7 +59,7 @@ internal class CompressJobRunner(
         val limits = volumes.limitsFor(destination.volume).orFail()
         InternalEntries.checkName(name, limits)?.fail()
         val zip = destination.child(name)
-        val packing = PackingJob(job)
+        val packing = PackingJob(job, JobVolumes(volumes, job.request))
         // The old zip a Replace gives up can be in a folder that goes in.
         val isOldZip = { path: FsPath -> packing.replaces && path.isSamePlaceAs(zip) }
         val walkOf = { SourceWalk(job.request.roots, { volumes.awaitProvider(it.volume) }, isOldZip) }
@@ -91,6 +95,7 @@ internal class CompressJobRunner(
  */
 private class PackingJob(
     private val job: JobContext,
+    private val volumes: JobVolumes,
 ) : JobContext by job,
     PackingReport {
     override val request = job.request.copy(roots = job.request.roots.take(1))
@@ -102,6 +107,7 @@ private class PackingJob(
     private var bytesTold = 0L
     private var current: FsPath? = null
     private var unreadable: FsPath? = null
+    private var error: FsError? = null
 
     val replaces: Boolean get() = job.conflictOf(request.roots.single())?.choice == ConflictChoice.Replace
 
@@ -114,6 +120,7 @@ private class PackingJob(
         bytes = 0
         bytesTold = 0
         unreadable = null
+        error = null
     }
 
     override fun at(source: FsPath) {
@@ -132,8 +139,12 @@ private class PackingJob(
         items++
     }
 
-    override fun failedAt(source: FsPath?) {
+    override fun failedAt(
+        source: FsPath?,
+        cause: IOException,
+    ) {
         unreadable = source
+        error = (cause as? FsErrorException)?.error ?: FsError.Io(cause.message.orEmpty())
     }
 
     private val packed: JobProgress
@@ -156,7 +167,11 @@ private class PackingJob(
         records: List<JobRecord>,
     ) {
         val isFailed = records.any { it.type == RecordType.Failure }
-        if (isFailed) job.progress(packed, unreadable)
+        if (isFailed) {
+            // The copy looks after the card of the first root only.
+            volumes.pauseIfGone(error)
+            job.progress(packed, unreadable)
+        }
         val named =
             records.map { if (it.type == RecordType.Failure) it.copy(path = unreadable ?: it.path) else it }
         job.itemFinished(cursor, packed, named)

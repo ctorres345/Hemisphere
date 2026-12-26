@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.archive.newZip
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.jobs.copy.StartOverException
+import io.github.ctorres345.hemisphere.core.jobs.copy.millis
 import io.github.ctorres345.hemisphere.core.jobs.orThrow
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -61,8 +62,11 @@ internal interface PackingReport {
     /** The entry it was [at] is packed. */
     fun packed()
 
-    /** [source] cannot be read. */
-    fun failedAt(source: FsPath?)
+    /** [source] cannot be read, for [cause]. */
+    fun failedAt(
+        source: FsPath?,
+        cause: IOException,
+    )
 }
 
 /**
@@ -84,11 +88,15 @@ private class Entries(
 
     private fun entryOf(item: Packed): NewEntry {
         report.at(item.source)
-        val size = item.entry.size
-        val open = { WatchedFile(named { blocking { item.provider.openRead(item.source, 0).orThrow() } }, size) }
-        val isFolder = item.entry.kind == Entry.Kind.Folder
-        return NewEntry(item.path, size, item.entry.modified, open.takeUnless { isFolder })
+        if (item.entry.kind == Entry.Kind.Folder) return NewEntry(item.path, null, item.entry.modified, open = null)
+        // Its folder can have been listed long ago.
+        val now = item.stat()
+        return NewEntry(item.path, now.size, now.modified) {
+            WatchedFile(named { blocking { item.provider.openRead(item.source, 0).orThrow() } }, item, now)
+        }
     }
+
+    private fun Packed.stat(): Entry = named { blocking { provider.stat(source).orThrow() } }
 
     /** Without the job of [context]: what fails here is for the one who reads the zip, and must not end that job. */
     private fun <T> blocking(step: suspend () -> T): T {
@@ -101,17 +109,18 @@ private class Entries(
         try {
             read()
         } catch (e: IOException) {
-            report.failedAt(walk.current)
+            report.failedAt(walk.current, e)
             throw e
         }
 
     /**
-     * [file], which has to have [size] bytes. When it has not, it changed since its folder was listed, as a save does
-     * while its game runs, and the zip starts over.
+     * [file], which is [item] and has to stay as it [was]. When it does not, as a save that is written while its game
+     * runs, the zip starts over.
      */
     private inner class WatchedFile(
         private val file: InputStream,
-        private val size: Long?,
+        private val item: Packed,
+        private val was: Entry,
     ) : InputStream() {
         private var length = 0L
 
@@ -126,11 +135,21 @@ private class Entries(
                 context.ensureActive()
                 val read = file.read(bytes, start, count)
                 if (read > 0) length += read
-                val isOther = size != null && (length > size || (read < 0 && length < size))
-                if (isOther) throw StartOverException("a file changed while it was packed")
+                if (isTooLong() ||
+                    (read < 0 && isOther())
+                ) {
+                    throw StartOverException("a file changed while it was packed")
+                }
                 if (read > 0) blocking { report.read(read) }
                 read
             }
+
+        private fun isTooLong(): Boolean = was.size?.let { length > it } == true
+
+        private fun isOther(): Boolean {
+            val now = item.stat()
+            return now.size != was.size || now.millis() != was.millis() || (was.size != null && length != was.size)
+        }
 
         override fun close() = file.close()
     }

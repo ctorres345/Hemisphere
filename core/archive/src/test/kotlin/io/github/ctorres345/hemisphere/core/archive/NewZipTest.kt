@@ -4,6 +4,8 @@ import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsResult
+import org.apache.commons.compress.archivers.zip.ZipFile
+import org.apache.commons.compress.utils.SeekableInMemoryByteChannel
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -123,6 +125,25 @@ class NewZipTest {
             assertArrayEquals(text, input.readBytes())
             assertNull(input.nextEntry)
         }
+    }
+
+    @Test
+    fun `the list of a zip says how large a file over 4 GB is, and where the next one starts`() {
+        val size = 4_400_000_000
+        val large = NewEntry(listOf("large"), size, time) { Repeated(ByteArray(1 shl 16), size) }
+        val zip = zipOf(listOf(large, file("behind", text))).use { it.readBytes() }
+
+        ZipFile.builder().setSeekableByteChannel(SeekableInMemoryByteChannel(zip)).get().use {
+            assertEquals(size, it.getEntry("large").size)
+            assertArrayEquals(text, it.getInputStream(it.getEntry("behind")).readBytes())
+        }
+    }
+
+    @Test
+    fun `a backslash in a name stays one`() {
+        val zip = zip(file("a\\b.sav", noise), folder("c\\d"))
+
+        assertEquals(setOf("a\\b.sav", "c\\d/"), javaReads(zip).keys)
     }
 
     @Test
