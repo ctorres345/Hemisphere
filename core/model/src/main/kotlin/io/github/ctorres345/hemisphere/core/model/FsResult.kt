@@ -44,6 +44,21 @@ sealed interface FsError {
 
     data object Timeout : FsError
 
+    /** What a file holds is not what it says: a cut or changed archive. */
+    data object Damaged : FsError
+
+    /** An archive's file is locked with a password. */
+    data object PasswordNeeded : FsError
+
+    /** An archive, or an entry of it, that could do harm: a path that leads out of its folder, or a zip bomb. */
+    data object Unsafe : FsError
+
+    /** An archive that can only be unpacked with more memory than the app may use. */
+    data object TooMuchMemory : FsError
+
+    /** Internal storage has no room for the copy of an archive that unpacking it needs, wherever the files go. */
+    data object InternalStorageFull : FsError
+
     /** Any other I/O failure. [message] is for logs only, never shown to the user. */
     data class Io(
         val message: String?,

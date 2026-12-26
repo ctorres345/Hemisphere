@@ -76,7 +76,7 @@ internal class RoomJobContext(
     override fun conflictOf(source: FsPath): AskedConflict? = asked.of(source)
 
     override suspend fun ask(conflict: ConflictDetails): ConflictChoice {
-        // HEM-48: progress is saved only while the job is Running, so before it waits.
+        // Progress is saved only while the job is Running, so before it waits.
         flushWhileRunning()
         return asked.ask(conflict)
     }

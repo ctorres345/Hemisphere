@@ -101,7 +101,8 @@ internal class VolumeGuard(
      * destination folder or with another source size or modified time; `Unproven` when only the temp file
      * is missing, which a pull can lose. A permanent delete records nothing and cannot be undone, so it is
      * `Unproven` too. Trash, restore, rename, and a copy or move that stopped between items record nothing either,
-     * but destroy nothing: `Same`, on the volume id alone.
+     * but destroy nothing: `Same`, on the volume id alone. The item of an extraction is inside its archive, which
+     * is not opened here, so the archive stands for it: `ArchiveProvider` checks what the temp file already has.
      */
     private suspend fun compare(
         request: JobRequest,
@@ -111,7 +112,7 @@ internal class VolumeGuard(
         if (request.kind.isPermanentDelete && request.roots.any(onCard)) return Match.Unproven
         val destination = request.copiesTo
         val position = WalkPosition.decode(cursor.currentItem)
-        val source = position?.sourceIn(request)
+        val source = position?.let { sourceAt(it, request) }
         val landed = destination?.let { entry(cursor, position, it) }
         return when {
             destination == null -> Match.Same
@@ -123,8 +124,13 @@ internal class VolumeGuard(
         }
     }
 
+    private fun sourceAt(
+        position: WalkPosition,
+        request: JobRequest,
+    ): FsPath? = if (request.kind == JobKind.Extract) request.roots.first() else position.sourceIn(request)
+
     private val JobRequest.copiesTo: FsPath?
-        get() = destination.takeIf { kind == JobKind.Copy || kind == JobKind.Move }
+        get() = destination.takeIf { kind.writesCopies || kind == JobKind.Move }
 
     private suspend fun targetAsRecorded(
         cursor: JobCursor,
@@ -139,7 +145,12 @@ internal class VolumeGuard(
         cursor: JobCursor,
         source: Entry?,
         landed: Entry?,
-    ): Boolean = source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
+    ): Boolean =
+        if (request.kind == JobKind.Extract) {
+            source?.kind == Entry.Kind.File
+        } else {
+            source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
+        }
 
     private fun moveDeletedSource(
         request: JobRequest,

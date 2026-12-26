@@ -12,6 +12,7 @@ import io.github.ctorres345.hemisphere.core.model.EnqueueResult
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobId
+import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlinx.coroutines.async
@@ -26,6 +27,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 /** Undo of a finished or running job (HEM-52): each kind gives the earlier tree back, and nothing is overwritten. */
 @RunWith(RobolectricTestRunner::class)
@@ -173,6 +177,17 @@ class UndoTest {
             kit.file(games.child("c.bin"), "the old one")
             assertUndoRestores(copy(games, kit.sd.child("c.bin")), ConflictChoice.Replace)
             // The copy is not deleted for good: it took the replaced file's place in Trash.
+            assertEquals(1, kit.trashed())
+        }
+
+    @Test
+    fun `undo of an extraction with Replace puts the replaced file back`() =
+        runBlocking {
+            seed()
+            kit.memory.putFile(games.child("new.zip"), zipOf("c.bin", "from the zip"))
+            kit.file(games.child("new").child("c.bin"), "the old one")
+            val extract = JobRequest(JobKind.Extract, listOf(games.child("new.zip")), games, newName = "new")
+            assertUndoRestores(extract, ConflictChoice.Replace)
             assertEquals(1, kit.trashed())
         }
 
@@ -378,6 +393,18 @@ class UndoTest {
     }
 
     private suspend fun UndoTestKit.modified(path: FsPath) = (memory.stat(path) as FsResult.Ok).value.modified
+
+    private fun zipOf(
+        name: String,
+        text: String,
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(text.toByteArray())
+        }
+        return out.toByteArray()
+    }
 
     private companion object {
         /** Enough for the undo to ask for the cancel while the read is held. */

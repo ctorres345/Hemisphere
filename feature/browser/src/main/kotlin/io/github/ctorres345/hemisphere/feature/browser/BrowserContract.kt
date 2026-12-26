@@ -13,6 +13,8 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialog
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractNotice
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.open.FileOpening
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
@@ -113,6 +115,11 @@ data class BrowserMessage(
         data class Delete(
             val notice: DeleteNotice,
         ) : Kind
+
+        /** What Extract did. */
+        data class Extract(
+            val notice: ExtractNotice,
+        ) : Kind
     }
 }
 
@@ -206,10 +213,14 @@ sealed interface BrowserResult {
         val layout: PaneLayout,
     ) : BrowserResult
 
-    /** The volumes changed. A pane on a volume no longer in [places] goes to the [home] folder. */
+    /**
+     * The volumes changed. A pane on a volume no longer in [places] goes to the [home] folder, but not before
+     * the list is [settled]: at start a card that is still being checked is missing from it.
+     */
     data class PlacesChanged(
         val places: List<Place>,
         val home: FsPath,
+        val settled: Boolean = true,
     ) : BrowserResult
 
     /** A volume was mounted, unmounted or granted. */
@@ -230,6 +241,11 @@ sealed interface BrowserResult {
     /** Delete, its danger dialog or Undo did something. */
     data class Delete(
         val result: DeleteResult,
+    ) : BrowserResult
+
+    /** Extract did something. */
+    data class Extract(
+        val result: ExtractResult,
     ) : BrowserResult
 
     /** A tapped file is to open in another app, or did. */

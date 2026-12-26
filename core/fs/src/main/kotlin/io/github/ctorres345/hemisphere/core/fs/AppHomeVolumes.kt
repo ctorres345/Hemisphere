@@ -21,7 +21,7 @@ import java.nio.file.StandardCopyOption
 /** The volume of the app's own `home` folder: readable without any storage permission. */
 val AppHomeVolume = VolumeId("app-home")
 
-/** The device's internal storage (the shared storage root), readable once [StorageAccess] is granted (HEM-39). */
+/** The device's internal storage (the shared storage root), readable once [StorageAccess] is granted. */
 val PrimaryVolume = VolumeId("primary")
 
 /**

@@ -495,7 +495,7 @@ class VolumeRepositoryTest {
             store.saveGrant(sd, TreeGrant(tree("1234-ABCD:")))
             val volume = repo.observeVolumes().first().single { it.id == sd }
             assertEquals(Volume.Access.Ready, volume.access)
-            assertEquals(Capabilities(move = true), volume.capabilities)
+            assertEquals(Capabilities(move = true, randomAccess = true), volume.capabilities)
             assertEquals(VolumeLimits.FAT32, volume.limits)
             val provider = (repo.providerFor(sd) as FsResult.Ok).value
             assertEquals("Games", (provider.createDirectory(FsPath.root(sd).child("Games")) as FsResult.Ok).value.name)
@@ -549,7 +549,7 @@ class VolumeRepositoryTest {
                     "Notes",
                     Volume.Kind.GrantedFolder,
                     VolumeLimits.EXFAT,
-                    Capabilities(move = true),
+                    Capabilities(move = true, randomAccess = true),
                     pickedFolder = FsPath.root(id, caseInsensitive = true),
                 ),
                 volume,
@@ -703,7 +703,7 @@ class VolumeRepositoryTest {
 
             val readOnly = repo.observeVolumes().first().single { it.id == sd }
             assertEquals(Volume.Access.ReadOnly, readOnly.access)
-            assertEquals(Capabilities.NONE, readOnly.capabilities)
+            assertEquals(Capabilities(randomAccess = true), readOnly.capabilities)
             val byPath = (repo.providerFor(sd) as FsResult.Ok).value
             assertEquals("song.mp3", (byPath.stat(music.child("song.mp3")) as FsResult.Ok).value.name)
             assertEquals(FsResult.Err(FsError.ReadOnly), byPath.createDirectory(music.child("Games")))
@@ -712,7 +712,7 @@ class VolumeRepositoryTest {
             store.saveGrant(sd, TreeGrant(tree("1234-ABCD:")))
             val granted = repo.observeVolumes().first().single { it.id == sd }
             assertEquals(Volume.Access.Ready, granted.access)
-            assertEquals(Capabilities(move = true), granted.capabilities)
+            assertEquals(Capabilities(move = true, randomAccess = true), granted.capabilities)
             val writable = (repo.providerFor(sd) as FsResult.Ok).value
             assertEquals("Games", (writable.createDirectory(music.child("Games")) as FsResult.Ok).value.name)
             assertEquals("song.mp3", (writable.stat(music.child("song.mp3")) as FsResult.Ok).value.name)

@@ -34,7 +34,7 @@ class ObserveLimitedBrowsingUseCase
     ) {
         operator fun invoke(): Flow<LimitedBrowsing> =
             combine(
-                volumes.observeVolumes(),
+                volumes.observeSettledVolumes(),
                 choice.browsesWithoutAccess,
             ) { list, goesOn ->
                 val readable = list.filter { it.kind != Volume.Kind.Internal && it.access.browsable }

@@ -3,7 +3,7 @@
     android:height="16dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "queue" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "queue" icon. -->
     <path
         android:pathData="M8,20V4M4,8l4,-4l4,4M16,4v16M12,16l4,4l4,-4"
         android:strokeWidth="1.75"

@@ -114,6 +114,9 @@
     </plurals>
     <string name="queue_delete_trash">Deleting from Trash</string>
     <string name="queue_delete_trash_done">Deleted from Trash</string>
+    <!-- %1$s is the archive's name, as "games.zip". -->
+    <string name="queue_extract">Extracting %1$s</string>
+    <string name="queue_extract_done">Extracted %1$s</string>
     <string name="queue_rename">Renaming %1$s</string>
     <string name="queue_rename_done">Renamed %1$s</string>
     <string name="queue_create">Creating folder %1$s</string>
@@ -155,6 +158,14 @@
     <string name="queue_error_read_only">This storage is read-only.</string>
     <string name="queue_error_volume_unavailable">The storage isn\'t available. Is it still connected?</string>
     <string name="queue_error_file_too_large">A file is too large for this storage.</string>
+    <string name="queue_error_damaged">The archive is damaged or not complete.</string>
+    <string name="queue_error_password_needed">The archive needs a password.</string>
+    <!-- Also when the rest of the archive was extracted. -->
+    <string name="queue_error_unsafe">The archive has unsafe contents or too many files. They were not extracted.</string>
+    <string name="queue_error_too_much_memory">The archive needs more memory than this device can give.</string>
+    <!-- The archive may be on a card: a copy of it has to go to internal storage first. -->
+    <string name="queue_error_internal_storage_full">Internal storage is too full to unpack this archive.</string>
+    <string name="queue_error_unsupported">This archive can\'t be opened here.</string>
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
     <string name="queue_waiting_answer">Waiting for answer</string>
@@ -183,6 +194,8 @@
     <string name="conflict_restore_to">Restoring to %1$s</string>
     <string name="conflict_rename">Renaming</string>
     <string name="conflict_rename_in">Renaming in %1$s</string>
+    <string name="conflict_extract">Extracting</string>
+    <string name="conflict_extract_to">Extracting to %1$s</string>
     <!-- The two cards: what is there now, and what comes in. -->
     <string name="conflict_existing">Already there</string>
     <string name="conflict_existing_in">Already in %1$s</string>

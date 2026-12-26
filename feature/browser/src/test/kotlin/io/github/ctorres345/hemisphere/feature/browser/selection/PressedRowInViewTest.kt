@@ -29,7 +29,6 @@ import org.robolectric.annotation.Config
 
 /** The bar of a new selection takes room from the list, and must not hide the row that was pressed. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class PressedRowInViewTest : BrowserViewModelFixture() {
     @get:Rule

@@ -38,7 +38,6 @@ import org.robolectric.annotation.Config
 
 /** The sort menu on screen: what it marks, what a choice sends, and where the list goes after one. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 class SortMenuTest {
     @get:Rule

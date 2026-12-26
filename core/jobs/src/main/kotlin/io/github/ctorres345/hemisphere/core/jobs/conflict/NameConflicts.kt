@@ -214,7 +214,7 @@ internal class NameConflicts(
 
     private suspend fun namesIn(folder: FsPath): MutableMap<EntryKey, String>? {
         if (folder !in names) {
-            // HEM-48: the walk is depth first, so only the folders above this one are used again.
+            // The walk is depth first, so only the folders above this one are used again.
             names.keys.retainAll { it.segments == folder.segments.take(it.segments.size) }
             names[folder] =
                 target.entries(folder)?.associateTo(mutableMapOf()) { limits.nameKey(folder, it.name) to it.name }

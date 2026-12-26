@@ -23,6 +23,9 @@ enum class JobKind(
 
     /** Deletes Trash items for good; [Delete] never touches the Trash folder. */
     DeleteFromTrash(isShort = false),
+
+    /** Writes what an archive, its one root, holds into a new folder of the destination: [JobRequest.newName]. */
+    Extract(isShort = false),
     Rename(isShort = true),
     CreateFolder(isShort = true),
     CreateFile(isShort = true),
@@ -40,6 +43,9 @@ enum class JobKind(
     /** Whether a job of this kind can be undone while it still runs. Of a copy only what it replaced comes back. */
     val isUndoable: Boolean
         get() = this == Move || this == Trash || this == Rename || this == CreateFolder || this == CreateFile
+
+    /** Whether it only adds files to its destination, so that what it replaced is all there is to undo. */
+    val writesCopies: Boolean get() = this == Copy || this == Extract
 
     /** Whether everything it does is a delete that nothing can undo. */
     val isPermanentDelete: Boolean get() = this == Delete || this == DeleteFromTrash
@@ -83,7 +89,8 @@ data class JobProgress(
 /**
  * What a job asks for. [roots] are the entries the job reads or changes; [destination] is the
  * folder it writes into, if any. [options] is the job's own saved text (for a reverse job, what it
- * undoes). [newName] is a rename's new name, which the queue claims next to each root.
+ * undoes). [newName] is a rename's new name, which the queue claims next to each root, or the
+ * folder an [JobKind.Extract] makes in its destination.
  */
 data class JobRequest(
     val kind: JobKind,
@@ -95,6 +102,10 @@ data class JobRequest(
     init {
         require(roots.isNotEmpty()) { "A job needs at least one root" }
     }
+
+    /** The names of the entries the job makes right in its [destination]. */
+    val createdNames: List<String>
+        get() = if (kind == JobKind.Extract) listOfNotNull(newName) else roots.mapNotNull { it.name }
 }
 
 /**

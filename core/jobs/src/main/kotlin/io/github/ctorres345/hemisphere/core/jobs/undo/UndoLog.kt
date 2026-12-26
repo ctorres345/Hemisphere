@@ -150,12 +150,12 @@ internal class UndoLog(
         val undone =
             when {
                 request.kind.isUndoable -> dao.changes(id.value) + dao.replacedToTrash(id.value)
-                request.kind == JobKind.Copy -> dao.replacedToTrash(id.value)
+                request.kind.writesCopies -> dao.replacedToTrash(id.value)
                 else -> 0
             }
         return when (request.kind.takeIf { undone > 0 }) {
             null -> null
-            JobKind.Trash, JobKind.Move, JobKind.Copy -> JobRequest(JobKind.Undo, claims(id, request))
+            JobKind.Trash, JobKind.Move, JobKind.Copy, JobKind.Extract -> JobRequest(JobKind.Undo, claims(id, request))
             else -> short(id, request.kind)
         }
     }
@@ -168,7 +168,7 @@ internal class UndoLog(
         id: JobId,
         request: JobRequest,
     ): List<FsPath> {
-        val old = if (request.kind == JobKind.Copy) emptyList() else request.roots.map { it.byName() }
+        val old = if (request.kind.writesCopies) emptyList() else request.roots.map { it.byName() }
         return if (request.roots.size > MAX_CLAIMS) {
             (old.map { it.parent() } + listOfNotNull(request.destination?.byName())).distinct()
         } else {
@@ -196,7 +196,7 @@ internal class UndoLog(
         request: JobRequest,
     ): List<FsPath> {
         val destination = request.destination?.byName() ?: return emptyList()
-        val named = request.roots.mapNotNull { root -> root.name?.let(destination::child) }
+        val named = request.createdNames.map(destination::child)
         val sources = request.roots.mapTo(mutableSetOf()) { it.encode() }
         val landed = named.toMutableSet()
         var after = 0L

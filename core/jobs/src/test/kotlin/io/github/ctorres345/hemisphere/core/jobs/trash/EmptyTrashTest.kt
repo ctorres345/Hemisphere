@@ -10,8 +10,10 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,5 +184,15 @@ class EmptyTrashTest {
 
             kit.volumes.mount(volume, kit.provider)
             assertEquals(listOf(kit.root.child("a.txt")), items().map { it.origin })
+        }
+
+    @Test
+    fun `at start the items wait for a card that is slow to answer`() =
+        runBlocking<Unit> {
+            val cardsKnown = kit.volumes.startWithoutCards()
+
+            assertNull(withTimeoutOrNull(200) { items() })
+            cardsKnown.complete(Unit)
+            assertEquals(emptyList<Any>(), items())
         }
 }

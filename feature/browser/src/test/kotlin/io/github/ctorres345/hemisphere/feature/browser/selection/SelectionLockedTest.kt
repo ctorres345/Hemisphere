@@ -40,7 +40,6 @@ import org.robolectric.annotation.Config
 
 /** A folder Android keeps private opens, but is never selected; trying to says why (design-system §13). */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class SelectionLockedTest : BrowserViewModelFixture() {
     @get:Rule

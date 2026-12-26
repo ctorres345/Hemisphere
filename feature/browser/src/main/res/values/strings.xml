@@ -76,6 +76,8 @@
     <string name="action_move">Move</string>
     <string name="action_delete">Delete</string>
     <string name="action_rename">Rename</string>
+    <!-- Takes the files out of an archive, into a folder of its name. -->
+    <string name="action_extract">Extract</string>
     <string name="action_more">More</string>
     <string name="action_delete_forever">Delete forever</string>
     <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->
@@ -148,6 +150,8 @@
     <string name="clipboard_copy_into_itself">A folder can\'t be copied into itself.</string>
     <string name="clipboard_move_into_itself">A folder can\'t be moved into itself.</string>
     <string name="clipboard_already_there">The items are already in that folder.</string>
+    <!-- %1$s is the new folder, named after the archive. -->
+    <string name="extract_started">Extracting to %1$s</string>
     <!-- The message after a delete, with an Undo button. -->
     <plurals name="delete_trashed">
         <item quantity="one">%1$d item moved to Trash</item>

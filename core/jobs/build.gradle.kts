@@ -26,6 +26,7 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     implementation(project(":core:fs"))
     implementation(project(":core:data"))
+    implementation(project(":core:archive"))
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

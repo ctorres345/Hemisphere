@@ -31,7 +31,6 @@ class EmptyTrashUseCase
         }
     }
 
-/** What [EmptyTrashUseCase] did. */
 sealed interface EmptyTrashResult {
     /** One job per volume. On the volumes [inUse] a job uses Trash ("In use by a job"), so theirs stays. */
     data class Queued(

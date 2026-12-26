@@ -212,6 +212,8 @@ class JobNotifications
 
                     JobKind.Restore -> R.string.job_restore
 
+                    JobKind.Extract -> R.string.job_extract
+
                     JobKind.Undo -> R.string.job_undo
 
                     JobKind.Rename,

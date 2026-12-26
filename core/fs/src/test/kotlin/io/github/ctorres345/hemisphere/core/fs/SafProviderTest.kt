@@ -39,7 +39,7 @@ class SafProviderTest : FileSystemProviderContract() {
 
     @Test
     fun `capabilities are move only`() {
-        assertEquals(Capabilities(move = true), provider.capabilities)
+        assertEquals(Capabilities(move = true, randomAccess = true), provider.capabilities)
     }
 
     @Test
@@ -180,12 +180,21 @@ class SafProviderTest : FileSystemProviderContract() {
         }
 
     @Test
+    fun `a document served as a stream has no random access`() =
+        runTest {
+            val file = write(root.child("a"), "x")
+            store.canSeek = false
+
+            assertError(FsError.Unsupported, provider.openRandomAccess(file))
+        }
+
+    @Test
     fun `a provider not known to move documents has no move`() =
         runTest {
             val plain = SafProvider(volume, store, SafRoot(store.rootId), VolumeLimits.EXFAT, Dispatchers.Unconfined)
             write(root.child("a"), "x")
 
-            assertEquals(Capabilities(), plain.capabilities)
+            assertEquals(Capabilities(randomAccess = true), plain.capabilities)
             assertError(FsError.Unsupported, plain.move(root.child("a"), root.child("b")))
         }
 

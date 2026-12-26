@@ -1,0 +1,73 @@
+package io.github.ctorres345.hemisphere.core.archive
+
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import java.io.Closeable
+import java.io.InputStream
+import java.time.Instant
+
+/**
+ * One kind of archive, such as zip (ADR 0004). It trusts nothing and checks nothing about paths or sizes: [Archives]
+ * does that for every format. It fails with `IOException`; an `FsErrorException` names a known reason.
+ */
+internal fun interface ArchiveFormat {
+    /**
+     * Reads the list of what [source] holds. [name] is for a file the archive has no name for. The caller closes
+     * [source] when this fails, else the reader does.
+     */
+    fun open(
+        source: SeekableSource,
+        name: String,
+    ): ArchiveReader
+}
+
+/** An open archive. [entries] are as the archive has them, in its order. */
+internal interface ArchiveReader : Closeable {
+    val entries: List<ArchiveEntry>
+
+    /**
+     * The bytes of the file [entry]. Files are asked for in the caller's order, not in the archive's, and one at a
+     * time. [isWantedLater] tells which ones may still be asked for: a format that packs files together can keep
+     * those when it comes by them ([RunReader]).
+     */
+    fun read(
+        entry: ArchiveEntry,
+        isWantedLater: (ArchiveEntry) -> Boolean,
+    ): InputStream
+}
+
+/**
+ * One entry of an archive's list. [path] is the text the archive has, with `/` between names. [packedSize] is how
+ * much of the archive it takes, or `null` when the format cannot tell for one file. [crc] is the CRC-32 of its
+ * bytes, or `null` when the archive has none. [isLocked] when a password is needed to read it.
+ */
+@Suppress("LongParameterList") // What the formats know of an entry; most leave some out.
+internal class ArchiveEntry(
+    val path: String,
+    val kind: Kind,
+    val size: Long = 0,
+    val packedSize: Long? = null,
+    val modified: Instant? = null,
+    val crc: Long? = null,
+    val isLocked: Boolean = false,
+) {
+    /** [Special] is a link or a device: never extracted, as a link can lead out of the folder. */
+    enum class Kind { File, Folder, Special }
+}
+
+/** What [unixMode], a file's Unix mode or 0 when it has none, says it is; without one, [isFolder] does. */
+internal fun kindOf(
+    unixMode: Int,
+    isFolder: Boolean,
+): ArchiveEntry.Kind {
+    val type = unixMode and UNIX_TYPE
+    return when {
+        type != 0 && type != UNIX_FOLDER && type != UNIX_FILE -> ArchiveEntry.Kind.Special
+        type == UNIX_FOLDER || isFolder -> ArchiveEntry.Kind.Folder
+        else -> ArchiveEntry.Kind.File
+    }
+}
+
+/** The `S_IFMT` bits of a Unix mode; none are set in an archive made on Windows. */
+private const val UNIX_TYPE = 0xF000
+private const val UNIX_FOLDER = 0x4000
+private const val UNIX_FILE = 0x8000

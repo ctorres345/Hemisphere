@@ -20,7 +20,6 @@ import org.robolectric.annotation.Config
 
 /** The message about a choice that was not saved, over the life of the activity (HEM-118). */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class SaveErrorMessageTest {
     @get:Rule

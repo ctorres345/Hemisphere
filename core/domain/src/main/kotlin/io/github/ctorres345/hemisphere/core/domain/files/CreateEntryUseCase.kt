@@ -67,7 +67,6 @@ class CreateEntryUseCase
         }
     }
 
-/** What [CreateEntryUseCase] did. */
 sealed interface CreateEntryResult {
     data class Queued(
         val id: JobId,

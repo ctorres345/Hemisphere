@@ -52,7 +52,6 @@ import io.github.ctorres345.hemisphere.feature.browser.findActivity
 private val runtimePermissions =
     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
-/** The access screen bound to its ViewModel. */
 @Composable
 fun AccessRoute(
     viewModel: AccessViewModel,

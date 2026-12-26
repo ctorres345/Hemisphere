@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
@@ -36,6 +37,8 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
 import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractActions
+import io.github.ctorres345.hemisphere.feature.browser.extract.extractionFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
@@ -86,6 +89,7 @@ class BrowserViewModel
         moveEntries: MoveEntriesUseCase,
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
+        extractArchive: ExtractArchiveUseCase,
         observeFolder: ObserveFolderUseCase,
         observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
@@ -142,6 +146,9 @@ class BrowserViewModel
                 emit = { emit(BrowserResult.Delete(it)) },
             )
 
+        private val extractions =
+            ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
+
         private val freeSpaceRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -150,7 +157,7 @@ class BrowserViewModel
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(listings::list)
             observePlaces(freeSpaceRefreshes)
-                .onEach { applyPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
+                .onEach { applyPlaces(BrowserResult.PlacesChanged(it.places, getHomeFolder(), it.settled)) }
                 .launchIn(viewModelScope)
             observeSettings()
                 .onEach {
@@ -283,8 +290,6 @@ class BrowserViewModel
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
-            val chosen = tab.clipboardFor(intent)
-            val delete = tab.deleteRequestFor(pane, intent)
             val file = tab.fileToOpen(pane, intent)
             val choice = tab.choiceFor(intent)
             when {
@@ -301,13 +306,7 @@ class BrowserViewModel
                     nameDialogs.open(naming)
                 }
 
-                chosen != null -> {
-                    clipboard.start(pane, chosen)
-                }
-
-                delete != null -> {
-                    deletes.start(delete)
-                }
+                startsJob(pane, tab, intent) -> {}
 
                 file != null -> {
                     emit(BrowserResult.OpenFile(OpenFileResult.Asked(file, hasActiveJobs())))
@@ -328,6 +327,21 @@ class BrowserViewModel
                 // Back at the root is left to the system.
                 else -> {}
             }
+        }
+
+        /** Starts the copy, move, delete or extraction [intent] asks for, and says whether it asked for one. */
+        private fun startsJob(
+            pane: PaneId,
+            tab: TabState,
+            intent: PaneIntent,
+        ): Boolean {
+            val chosen = tab.clipboardFor(intent)
+            val delete = tab.deleteRequestFor(pane, intent)
+            val extraction = tab.extractionFor(pane, intent)
+            chosen?.let { clipboard.start(pane, it) }
+            delete?.let(deletes::start)
+            extraction?.let(extractions::start)
+            return chosen != null || delete != null || extraction != null
         }
 
         /** What [intent] saves about how folders are shown; null when it saves nothing. The listings follow it. */

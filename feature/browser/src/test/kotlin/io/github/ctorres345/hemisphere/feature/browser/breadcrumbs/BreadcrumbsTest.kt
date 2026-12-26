@@ -63,7 +63,6 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 // Real text widths: the default mode draws letters so narrow that no path is long.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w411dp-h914dp-port-hdpi")
 class BreadcrumbsTest : BrowserViewModelFixture() {
     @get:Rule

@@ -280,7 +280,7 @@ internal class FileCopy(
                         placing.saveTempAndPauseForVolume(item, saved)
                     }
                     item.takeBack(temp.bytesInSavedProgress + pump.length - offset)
-                    placing.discard(path, error)
+                    placing.giveUp(path, e, error)
                 }
             }
         return failed ?: withContext(NonCancellable) { placing.finish(item, source, saved, pump.length, temp) }

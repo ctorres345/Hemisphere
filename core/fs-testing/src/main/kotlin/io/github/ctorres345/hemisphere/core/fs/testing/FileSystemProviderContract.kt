@@ -27,6 +27,7 @@ import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -230,6 +231,33 @@ abstract class FileSystemProviderContract {
             val path = write(root.child("a.txt"), "hello")
 
             assertError(FsError.Unsupported, provider.openRead(path, offset = 2))
+        }
+
+    @Test
+    fun openRandomAccessReadsFromAnyPlace() =
+        runTest {
+            assumeTrue(caps.randomAccess)
+            val path = write(root.child("a.txt"), "hello")
+
+            provider.openRandomAccess(path).value().use { source ->
+                val end = ByteBuffer.allocate(2)
+                source.position(3).read(end)
+                val start = ByteBuffer.allocate(2)
+                source.position(0).read(start)
+
+                assertEquals(5L, source.size())
+                assertEquals("lo", end.array().decodeToString())
+                assertEquals("he", start.array().decodeToString())
+            }
+        }
+
+    @Test
+    fun openRandomAccessNeedsAFile() =
+        runTest {
+            assumeTrue(caps.randomAccess)
+
+            assertError(FsError.Unsupported, provider.openRandomAccess(makeFolder("d")))
+            assertError(FsError.NotFound, provider.openRandomAccess(root.child("missing")))
         }
 
     @Test

@@ -48,7 +48,6 @@ class RenameEntryUseCase
             }
     }
 
-/** What [RenameEntryUseCase] did. */
 sealed interface RenameEntryResult {
     data class Queued(
         val id: JobId,

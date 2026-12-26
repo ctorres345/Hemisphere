@@ -30,6 +30,7 @@ object InternalEntries {
         limits: VolumeLimits,
     ): FsError? = limits.check(name) ?: FsError.InvalidName.takeIf { isReserved(name) }
 
-    private fun isReserved(name: String): Boolean =
+    /** Whether [name] is one of the app's own, in any case. */
+    fun isReserved(name: String): Boolean =
         name.equals(TRASH_FOLDER, ignoreCase = true) || tempPrefixes.any { name.startsWith(it, ignoreCase = true) }
 }

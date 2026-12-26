@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.isExtractable
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
@@ -9,7 +10,13 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last. The
  * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press.
  */
-enum class SelectionAction { Copy, Move, Rename, Delete, DeleteForever }
+enum class SelectionAction { Copy, Move, Rename, Extract, Delete, DeleteForever }
+
+/** What a row's menu offers for this entry: Extract only for an archive. */
+internal val Entry.rowActions: List<SelectionAction>
+    get() = if (isExtractable) SelectionAction.entries else ACTIONS_WITHOUT_EXTRACT
+
+private val ACTIONS_WITHOUT_EXTRACT = SelectionAction.entries - SelectionAction.Extract
 
 internal val SelectionAction.deletes: Boolean
     get() = this == SelectionAction.Delete || this == SelectionAction.DeleteForever
@@ -37,16 +44,23 @@ sealed interface SelectionResult {
 
 /**
  * What the selection header and action bar show: "[count] selected", plus [fileBytes] when every
- * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item.
+ * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item, and Extract
+ * ([canExtract]) one archive.
  */
 data class SelectionSummary(
     val count: Int,
     val fileBytes: Long?,
+    val canExtract: Boolean = false,
 ) {
     val canRename: Boolean get() = count == 1
 
     /** Whether [action] can run on this selection. */
-    fun allows(action: SelectionAction): Boolean = count > 0 && (action != SelectionAction.Rename || canRename)
+    fun allows(action: SelectionAction): Boolean =
+        when (action) {
+            SelectionAction.Rename -> canRename
+            SelectionAction.Extract -> canExtract
+            else -> count > 0
+        }
 }
 
 /** The key that [entry], a row of the open folder, is selected by. */
@@ -63,7 +77,11 @@ fun TabState.selectionSummary(): SelectionSummary {
     val selected = listing.entries.filter { keyOf(it) in selection }
     // While a refresh has not read every selected row yet, a sum would leave some out.
     val allRead = selecting && selected.size == selection.size
-    return SelectionSummary(count = selection.size, fileBytes = if (allRead) selected.fileBytes() else null)
+    return SelectionSummary(
+        count = selection.size,
+        fileBytes = if (allRead) selected.fileBytes() else null,
+        canExtract = allRead && selected.singleOrNull()?.isExtractable == true,
+    )
 }
 
 /** The size of these entries when all are files of known size, else null: folder sizes are not counted. */

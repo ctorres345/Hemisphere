@@ -36,7 +36,6 @@ class CopyEntriesUseCase
             }
     }
 
-/** What [CopyEntriesUseCase] did. */
 sealed interface CopyEntriesResult {
     data class Queued(
         val id: JobId,

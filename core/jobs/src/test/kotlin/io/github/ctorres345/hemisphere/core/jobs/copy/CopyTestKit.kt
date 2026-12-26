@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs.copy
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
@@ -26,16 +27,20 @@ import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -145,12 +150,28 @@ internal class CopyTestKit(
  * [beforeRename] runs once before the next rename; [growOnStat] makes one path's `stat` lie;
  * [beforeStat] runs before every `stat`, and [beforeMove] once before the next `move`;
  * [errorAfterMove] is what the next `move` returns although it moved the entry; with
- * [claimsFreeSpace] the volume reports endless space, so only a write finds out it is full.
+ * [claimsFreeSpace] the volume reports endless space, so only a write finds out it is full; [writeModes] lists how
+ * each file was opened to write; [randomAccessError] is what `openRandomAccess` answers instead of opening, and
+ * [afterRandomAccess] runs once after it opened a file. While [isPulled], every `stat` and every read of such a file
+ * fails, as on a card that was just pulled.
  */
 internal class TestProvider(
     private val inner: InMemoryProvider,
 ) : FileSystemProvider by inner {
     val readOffsets = mutableListOf<Long>()
+
+    val writeModes: MutableList<WriteMode> = CopyOnWriteArrayList()
+
+    @Volatile var randomAccessError: FsError? = null
+
+    @Volatile var afterRandomAccess: (() -> Unit)? = null
+
+    private val sourcesOpen = AtomicInteger()
+
+    /** How many files `openRandomAccess` opened that are not closed. */
+    val openSources: Int get() = sourcesOpen.get()
+
+    @Volatile var isPulled = false
 
     @Volatile var dropWrites = 0
 
@@ -228,7 +249,7 @@ internal class TestProvider(
 
     override suspend fun stat(path: FsPath): FsResult<Entry> {
         beforeStat?.invoke(path)
-        val found = inner.stat(path)
+        val found = if (isPulled) FsResult.Err(FsError.Io("pulled")) else inner.stat(path)
         val entry = (found as? FsResult.Ok)?.value ?: return found
         return if (path == growOnStat) FsResult.Ok(entry.copy(size = entry.size?.plus(1))) else found
     }
@@ -256,8 +277,9 @@ internal class TestProvider(
         path: FsPath,
         mode: WriteMode,
         sizeHint: Long?,
-    ): FsResult<Sink> =
-        when (val opened = inner.openWrite(path, mode, sizeHint.takeUnless { claimsFreeSpace })) {
+    ): FsResult<Sink> {
+        writeModes += mode
+        return when (val opened = inner.openWrite(path, mode, sizeHint.takeUnless { claimsFreeSpace })) {
             is FsResult.Err -> {
                 opened
             }
@@ -271,6 +293,26 @@ internal class TestProvider(
                 }
             }
         }
+    }
+
+    override suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> =
+        randomAccessError?.let { FsResult.Err(it) }
+            ?: inner.openRandomAccess(path).andThen {
+                afterRandomAccess?.also { afterRandomAccess = null }?.invoke()
+                sourcesOpen.incrementAndGet()
+                FsResult.Ok(PullableSource(it))
+            }
+
+    private inner class PullableSource(
+        private val source: SeekableSource,
+    ) : SeekableSource by source {
+        override fun read(into: ByteBuffer): Int = if (isPulled) throw IOException("pulled") else source.read(into)
+
+        override fun close() {
+            if (source.isOpen) sourcesOpen.decrementAndGet()
+            source.close()
+        }
+    }
 
     private inner class WatchedSource(
         source: Source,

@@ -134,8 +134,8 @@ private fun LeaveSelection(
 
 /**
  * The active pane's selection row in Dual (prototype `.psel`): Leave selection, the count, Copy →
- * and Move → to the other pane, Delete, and an overflow with Select all, Rename and Delete forever. A narrow pane
- * (a 640dp handheld) shows Copy and Move as icons, so the count keeps its room.
+ * and Move → to the other pane, Delete, and an overflow with Select all, Rename, Extract and Delete forever. A narrow
+ * pane (a 640dp handheld) shows Copy and Move as icons, so the count keeps its room.
  */
 @Composable
 internal fun PaneSelectionHeader(
@@ -176,6 +176,9 @@ internal fun PaneSelectionHeader(
 
 /** The header's own buttons; the rest sit in its overflow. */
 private val HEADER_ACTIONS = listOf(SelectionAction.Copy, SelectionAction.Move, SelectionAction.Delete)
+
+private val OVERFLOW_ACTIONS =
+    listOf(SelectionAction.Rename, SelectionAction.Extract, SelectionAction.DeleteForever)
 
 /** Digits of equal width, so the count does not shift as it changes (prototype `tabular-nums`). */
 private val TABULAR = TextStyle(fontFeatureSettings = "tnum")
@@ -273,7 +276,7 @@ private fun HeaderOverflow(
             expanded = open,
             onDismiss = { open = false },
             onSelectAll = { onIntent(PaneIntent.SelectAll) },
-            actions = listOf(SelectionAction.Rename, SelectionAction.DeleteForever).filter(summary::allows),
+            actions = OVERFLOW_ACTIONS.filter(summary::allows),
             onAction = { onIntent(PaneIntent.Act(it, from)) },
         )
     }
