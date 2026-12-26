@@ -45,6 +45,8 @@ internal interface ArchiveReader : Closeable {
  * much of the archive it takes, or `null` when the format cannot tell for one file. [crc] is the CRC-32 of its
  * bytes, or `null` when the archive has none. [isLocked] when a password is needed to read it. [isPacked] unless its
  * bytes are in the archive as they are, or only locked: known for locked files alone.
+ *
+ * An archive can claim any date. One that no file has, too far off to count in milliseconds even, is left out.
  */
 @Suppress("LongParameterList") // What the formats know of an entry; most leave some out.
 internal class ArchiveEntry(
@@ -52,14 +54,19 @@ internal class ArchiveEntry(
     val kind: Kind,
     val size: Long = 0,
     val packedSize: Long? = null,
-    val modified: Instant? = null,
+    modified: Instant? = null,
     val crc: Long? = null,
     val isLocked: Boolean = false,
     val isPacked: Boolean = true,
 ) {
+    val modified: Instant? = modified?.takeIf { it in POSSIBLE_DATES }
+
     /** [Special] is a link or a device: never extracted, as a link can lead out of the folder. */
     enum class Kind { File, Folder, Special }
 }
+
+/** The years 1 to 9999. */
+private val POSSIBLE_DATES = Instant.parse("0001-01-01T00:00:00Z")..Instant.parse("9999-12-31T23:59:59Z")
 
 /** What [unixMode], a file's Unix mode or 0 when it has none, says it is; without one, [isFolder] does. */
 internal fun kindOf(
