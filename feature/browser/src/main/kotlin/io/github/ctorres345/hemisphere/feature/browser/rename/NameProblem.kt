@@ -1,10 +1,12 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /** Why a name cannot be used, or why the last try was refused. */
 sealed interface NameProblem {
@@ -58,14 +60,16 @@ private fun VolumeLimits.problemWith(name: String): NameProblem? {
 
 private fun BrowserUiState.isUsedByAnotherRow(dialog: NameDialog): Boolean {
     val wanted = dialog.folder.nameKey(dialog.name)
-    return panes
-        .getValue(dialog.pane)
-        .tab.listing.entries
-        .any {
-            val renamed = it.name == dialog.entry?.name && it.ref == dialog.entry.ref
-            !renamed && it.name.length == dialog.name.length && dialog.folder.nameKey(it.name) == wanted
-        }
+    val tab = panes.getValue(dialog.pane).tab
+    return tab.entriesOf(dialog.folder).any {
+        val renamed = it.name == dialog.entry?.name && it.ref == dialog.entry.ref
+        !renamed && it.name.length == dialog.name.length && dialog.folder.nameKey(it.name) == wanted
+    }
 }
+
+/** What is known of [dir]: all it holds when it is the open folder, else what the search found in it. */
+private fun TabState.entriesOf(dir: FsPath): List<Entry> =
+    if (dir == folder) listing.entries else rows.filter { it.folder == dir }.map { it.entry }
 
 private fun FsPath.nameKey(name: String): EntryKey = EntryKey.of(volume, listOf(name), caseInsensitive)
 

@@ -10,15 +10,26 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+/** Does something for the open folder of a pane for as long as the pane shows it. */
+internal fun interface FolderFollower {
+    /** Follows [folder], open in [pane], until cancelled. [resumed] tells each time the screen shows again. */
+    suspend fun follow(
+        pane: PaneId,
+        folder: FsPath,
+        resumed: Flow<Unit>,
+    )
+}
+
 /**
- * Reads the open folder of each pane on screen, has [counts] count the folders in it, and keeps both up to
- * date while the screen shows.
+ * Reads the open folder of each pane on screen, has [followers] do their work for it, and keeps all of it up to date
+ * while the screen shows.
  *
  * [STOP_GRACE] after the screen stops, every folder stops being watched, so a camera or a download that
  * writes into one costs no battery with nobody looking. The next start reads each shown folder once,
@@ -28,7 +39,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class PaneListings(
     private val scope: CoroutineScope,
     private val observeFolder: ObserveFolderUseCase,
-    private val counts: PaneCounts,
+    private val followers: List<FolderFollower>,
     private val getFolderLock: GetFolderLockUseCase,
     private val state: () -> BrowserUiState,
     private val emit: (PaneId, PaneResult) -> Unit,
@@ -111,7 +122,7 @@ internal class PaneListings(
         if (!quiet) emit(pane, PaneResult.ListingStarted(folder, lock))
         if (lock.locked) return
         coroutineScope {
-            launch { counts.count(pane, folder, resumes) }
+            followers.forEach { launch { it.follow(pane, folder, resumes) } }
             readFolder(pane, folder, quiet)
         }
     }

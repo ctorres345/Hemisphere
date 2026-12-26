@@ -14,7 +14,7 @@ internal class PaneCounts(
     private val observeFolderCounts: ObserveFolderCountsUseCase,
     private val state: () -> BrowserUiState,
     private val emit: (PaneId, PaneResult) -> Unit,
-) {
+) : FolderFollower {
     private val shown = PaneId.entries.associateWith { MutableStateFlow(Shown()) }
 
     /** The folder rows on screen in [pane] changed. One Android keeps private is not counted. */
@@ -30,8 +30,8 @@ internal class PaneCounts(
         shown.getValue(pane).value = Shown(intent.from, folders)
     }
 
-    /** Counts what [pane] shows of [folder], and again as it changes or on [resumed], until cancelled. */
-    suspend fun count(
+    /** Counts what [pane] shows of [folder], and again as it changes or on [resumed]. */
+    override suspend fun follow(
         pane: PaneId,
         folder: FsPath,
         resumed: Flow<Unit>,

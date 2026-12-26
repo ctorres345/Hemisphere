@@ -45,6 +45,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModel
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -208,7 +209,7 @@ class DeleteScreenTest : BrowserViewModelFixture() {
     @Test
     fun `the dialog leaves the size out when a file's is not known`() {
         val entries = listOf(Entry("a.txt", Entry.Kind.File), file("b.txt", size = 500))
-        val dialog = DeleteDialog(Deletion(PaneId.Left, home, entries))
+        val dialog = DeleteDialog(Deletion(PaneId.Left, home, entries.locatedIn(home)))
         compose.setContent { BasicText(dialog.text()) }
 
         compose.onNodeWithText("2 items will be deleted forever. This can't be undone.").assertIsDisplayed()

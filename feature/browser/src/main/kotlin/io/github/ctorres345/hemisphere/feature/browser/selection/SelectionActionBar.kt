@@ -74,7 +74,7 @@ internal fun SelectionActionBar(
             ) {
                 val first = if (showsShare) FIRST_ACTIONS + SelectionAction.Share else FIRST_ACTIONS
                 first.forEach { action -> BarAction(action, summary.allows(action), from, onIntent) }
-                val more = if (showsShare) MORE_ACTIONS else listOf(SelectionAction.Share) + MORE_ACTIONS
+                val more = if (showsShare) MORE_ACTIONS - SelectionAction.Share else MORE_ACTIONS
                 BarMore(more.filter(summary::allows), from, onIntent)
                 BarAction(SelectionAction.Delete, summary.allows(SelectionAction.Delete), from, onIntent)
             }
@@ -83,7 +83,13 @@ internal fun SelectionActionBar(
 }
 
 private val FIRST_ACTIONS = listOf(SelectionAction.Copy, SelectionAction.Move, SelectionAction.Rename)
-private val MORE_ACTIONS = listOf(SelectionAction.Extract, SelectionAction.DeleteForever)
+private val MORE_ACTIONS =
+    listOf(
+        SelectionAction.ShowInFolder,
+        SelectionAction.Share,
+        SelectionAction.Extract,
+        SelectionAction.DeleteForever,
+    )
 private const val BUTTONS_WITH_SHARE = 6
 
 @Composable

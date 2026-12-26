@@ -28,7 +28,7 @@ internal fun Modifier.holdFocusWithoutRows(
 ): Modifier {
     val empty = dual && tab.hasNoRows
     val noRows = empty || tab.isLoading
-    val failed = tab.isDoneWithoutRows && tab.listing.error != null
+    val failed = tab.isDoneWithoutRows && tab.error != null
     var holding by remember { mutableStateOf(noRows) }
     var hadRetry by remember { mutableStateOf(failed) }
     LaunchedEffect(noRows, failed) {

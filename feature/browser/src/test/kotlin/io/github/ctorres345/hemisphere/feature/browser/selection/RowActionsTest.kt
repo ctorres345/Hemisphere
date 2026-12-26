@@ -30,9 +30,11 @@ class RowActionsTest {
                 "a.xz",
             )
 
-        names.forEach { assertTrue(it, SelectionAction.Extract in Entry(it, Entry.Kind.File).rowActions) }
-        assertFalse(SelectionAction.Extract in Entry("a.iso", Entry.Kind.File).rowActions)
-        assertFalse(SelectionAction.Extract in Entry("b.zip", Entry.Kind.Folder).rowActions)
+        for (name in names) {
+            assertTrue(name, SelectionAction.Extract in Entry(name, Entry.Kind.File).rowActions(found = false))
+        }
+        assertFalse(SelectionAction.Extract in Entry("a.iso", Entry.Kind.File).rowActions(found = false))
+        assertFalse(SelectionAction.Extract in Entry("b.zip", Entry.Kind.Folder).rowActions(found = false))
     }
 
     @Test
@@ -45,6 +47,6 @@ class RowActionsTest {
                 SelectionAction.Extract,
             )
 
-        assertEquals(SelectionAction.entries - forFiles, Entry("Music", Entry.Kind.Folder).rowActions)
+        assertEquals(SelectionAction.entries - forFiles, Entry("Music", Entry.Kind.Folder).rowActions(found = true))
     }
 }

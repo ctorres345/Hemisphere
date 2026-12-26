@@ -86,8 +86,8 @@ private fun SingleBottomBar(
         val onPaste = { onIntent(BrowserIntent.Clipboard(ClipboardIntent.Paste(into = folder))) }
         ClipboardTray(
             clipboard = clipboard,
-            fromName = state.nameOf(clipboard.from),
-            onPaste = onPaste.takeUnless { tab.lock.locked },
+            fromName = clipboard.from?.let(state::nameOf),
+            onPaste = onPaste.takeUnless { tab.lock.locked || tab.search != null },
             onClear = { onIntent(BrowserIntent.Clipboard(ClipboardIntent.Clear)) },
         )
     }

@@ -5,8 +5,9 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 
 /**
- * The open rename, new folder or new file dialog. It names [entry], a row of [folder] in [pane], or a new entry
- * there, of the kind [creates], when [entry] is null. [refusal] is why the last try was refused; it goes away
+ * The open rename, new folder or new file dialog in [pane]. It names [entry] of [folder], or a new entry
+ * there, of the kind [creates], when [entry] is null. The pane has [openFolder] open, which is another one than
+ * [folder] for a search result. [refusal] is why the last try was refused; it goes away
  * as the user types.
  */
 data class NameDialog(
@@ -17,6 +18,7 @@ data class NameDialog(
     val submitting: Boolean = false,
     val refusal: NameProblem? = null,
     val creates: Entry.Kind = Entry.Kind.Folder,
+    val openFolder: FsPath = folder,
 )
 
 /** What the user can do in the dialog. Wrapped in `BrowserIntent.Naming`. */

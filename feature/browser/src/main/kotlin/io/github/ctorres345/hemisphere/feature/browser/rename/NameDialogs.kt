@@ -109,7 +109,7 @@ internal fun TabState.nameDialogFor(
     when (intent) {
         is PaneIntent.Act -> {
             val target = if (intent.action == SelectionAction.Rename) actionTarget(intent) else null
-            target?.entries?.singleOrNull()?.let { NameDialog(pane, folder, it) }
+            target?.items?.singleOrNull()?.let { NameDialog(pane, it.folder, it.entry, openFolder = folder) }
         }
 
         is PaneIntent.NewEntry -> {

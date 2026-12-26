@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -18,8 +19,8 @@ class RowCursorTest {
         rowsAbove: Int = 0,
         complete: Boolean = true,
     ) {
-        val entries = keys.map { Entry(it, Entry.Kind.File) }
-        cursor.show(ShownRows(folder, entries, keys.asList(), rowsAbove, complete), list, focusGoesElsewhere = false)
+        val rows = keys.map { Entry(it, Entry.Kind.File) }.locatedIn(folder)
+        cursor.show(ShownRows(folder, rows, keys.asList(), rowsAbove, complete), list, focusGoesElsewhere = false)
     }
 
     private fun focus(key: String) {

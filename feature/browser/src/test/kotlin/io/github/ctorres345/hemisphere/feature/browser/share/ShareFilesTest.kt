@@ -184,8 +184,8 @@ class ShareFilesTest : BrowserViewModelFixture() {
     @Test
     fun `a folder cannot be shared`() {
         show()
-        assertTrue(SelectionAction.Share in row("a.jpg").rowActions)
-        assertFalse(SelectionAction.Share in row("Music").rowActions)
+        assertTrue(SelectionAction.Share in row("a.jpg").rowActions(found = false))
+        assertFalse(SelectionAction.Share in row("Music").rowActions(found = false))
 
         select("a.jpg", "Music")
         shareButton.assertIsNotEnabled()

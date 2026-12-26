@@ -28,16 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -66,6 +60,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.FilledButton
 import io.github.ctorres345.hemisphere.feature.browser.OutlineButton
 import io.github.ctorres345.hemisphere.feature.browser.R
+import io.github.ctorres345.hemisphere.feature.browser.leavesWithUpAndDown
 
 /** Shows the rename, new folder or new file dialog while one is open. */
 @Composable
@@ -164,7 +159,6 @@ private fun NameField(
         TextFieldValue(dialog.name, TextRange(0, stemLength(dialog.name, dialog.entry?.kind ?: dialog.creates)))
     var value by rememberSaveable(stateSaver = saverOr(initial)) { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) {
         withFrameNanos {}
         focus.requestFocus()
@@ -189,17 +183,8 @@ private fun NameField(
             modifier
                 .fillMaxWidth()
                 .focusRequester(focus)
-                // A text field keeps Up and Down for its cursor, which would trap a gamepad in it.
-                .onPreviewKeyEvent { event ->
-                    val direction =
-                        when (event.key) {
-                            Key.DirectionDown -> FocusDirection.Down
-                            Key.DirectionUp -> FocusDirection.Up
-                            else -> null
-                        }
-                    if (direction != null && event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
-                    direction != null
-                }.focusRing(placement = FocusRingPlacement.Outside)
+                .leavesWithUpAndDown()
+                .focusRing(placement = FocusRingPlacement.Outside)
                 .semantics { contentDescription = label },
     )
 }

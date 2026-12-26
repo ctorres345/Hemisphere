@@ -3,13 +3,11 @@ package io.github.ctorres345.hemisphere.core.domain.files
 import io.github.ctorres345.hemisphere.core.data.settings.SettingsRepository
 import io.github.ctorres345.hemisphere.core.fs.DefaultDispatcher
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
-import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobState
-import io.github.ctorres345.hemisphere.core.model.isHiddenName
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,7 +101,7 @@ class ObserveFolderCountsUseCase
         ): Int? {
             val provider = (volumes.providerFor(dir.volume) as? FsResult.Ok)?.value
             val names = (provider?.childNames(dir) as? FsResult.Ok)?.value
-            return names?.count { !InternalEntries.isInternal(it) && (showsHidden || !isHiddenName(it)) }
+            return names?.count { isShownName(it, showsHidden) }
         }
     }
 
@@ -134,8 +132,9 @@ private class Folders {
             }
 
             is Event.JobsFinished -> {
-                counted.values.removeAll { dir -> event.jobs.any { it.changesCountOf(dir) } }
-                read == null || event.jobs.none { it.changesCountOf(read) }
+                val changed = ChangedFolders(event.jobs)
+                counted.values.removeAll { it in changed }
+                read == null || read !in changed
             }
 
             Event.Resumed -> {

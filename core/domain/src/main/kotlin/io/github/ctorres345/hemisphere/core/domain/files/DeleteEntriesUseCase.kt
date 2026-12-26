@@ -10,11 +10,12 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.VolumeId
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
- * Deletes entries of one folder (architecture §6.2). They go to their volume's Trash. On a volume without Trash
+ * Deletes entries (architecture §6.2). They go to their volume's Trash. When one is on a volume without Trash
  * nothing is queued: the answer is [DeleteEntriesResult.NeedsConfirmation], and the caller asks the user.
  *
  * With `confirmed` they are deleted for good, on any volume. Pass it only when the user said yes to that.
@@ -30,15 +31,28 @@ class DeleteEntriesUseCase
             entries: List<FsPath>,
             confirmed: Boolean = false,
         ): DeleteEntriesResult {
-            val first = entries.firstOrNull() ?: return DeleteEntriesResult.NothingSelected
-            volumes.awaitVolume(first.volume)
-            val volume = volumes.observeVolumes().first().firstOrNull { it.id == first.volume }
-            val refused = volume.whyNotChangeable()
+            if (entries.isEmpty()) return DeleteEntriesResult.NothingSelected
+            val ids = entries.mapTo(LinkedHashSet()) { it.volume }
+            ids.forEach { volumes.awaitVolume(it) }
+            val mounted = volumes.observeVolumes().first()
+            val touched = ids.associateWith { id -> mounted.firstOrNull { it.id == id } }
+            val refused = touched.values.firstNotNullOfOrNull { it.whyNotChangeable() }
             return when {
                 refused != null -> DeleteEntriesResult.Failed(refused)
                 confirmed -> enqueue(JobKind.Delete, entries)
-                trash.hasTrash(first.volume) -> enqueue(JobKind.Trash, entries)
-                else -> DeleteEntriesResult.NeedsConfirmation(volume.noTrashReason())
+                else -> trashOrAsk(entries, touched)
+            }
+        }
+
+        private suspend fun trashOrAsk(
+            entries: List<FsPath>,
+            touched: Map<VolumeId, Volume?>,
+        ): DeleteEntriesResult {
+            val noTrash = touched.keys.firstOrNull { !trash.hasTrash(it) }
+            return when {
+                noTrash == null -> enqueue(JobKind.Trash, entries)
+                touched.size > 1 -> DeleteEntriesResult.NeedsConfirmation(NoTrashReason.SomeStorage)
+                else -> DeleteEntriesResult.NeedsConfirmation(touched[noTrash].noTrashReason())
             }
         }
 
@@ -92,4 +106,7 @@ enum class NoTrashReason {
 
     /** The storage cannot move entries, or refused the Trash folder. */
     Storage,
+
+    /** The entries are on several storages, and at least one of those has none. */
+    SomeStorage,
 }

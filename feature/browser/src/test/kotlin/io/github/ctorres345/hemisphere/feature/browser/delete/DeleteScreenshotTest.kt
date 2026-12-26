@@ -38,6 +38,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.ShellState
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -215,7 +216,7 @@ class DeleteScreenshotTest(
                     ),
             )
 
-        private val WHAT = Deletion(PaneId.Left, ROMS.folder, listOf(ZIP, GBA))
+        private val WHAT = Deletion(PaneId.Left, ROMS.folder, listOf(ZIP, GBA).locatedIn(ROMS.folder))
         private val TRASHED = BrowserMessage(1, BrowserMessage.Kind.Delete(DeleteNotice.Trashed(count = 3, JobId(1))))
     }
 }

@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.rename
 
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.isHiddenName
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
@@ -27,7 +28,7 @@ internal fun reduceNaming(
 /** This state without a dialog whose pane left its folder, such as one on a card that was pulled. */
 internal fun BrowserUiState.withoutStaleNaming(): BrowserUiState {
     val dialog = naming ?: return this
-    return if (isIn(dialog.pane, dialog.folder)) this else copy(naming = null)
+    return if (isIn(dialog.pane, dialog.openFolder)) this else copy(naming = null)
 }
 
 private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserUiState {
@@ -39,10 +40,11 @@ private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserU
 private fun BrowserUiState.withQueued(dialog: NameDialog): BrowserUiState {
     val pane = panes.getValue(dialog.pane)
     val hides = pane.tab.listing.showsHidden == false && isHiddenName(dialog.name)
-    val tab = pane.tab.withoutRenamed(dialog).copy(reveal = dialog.name.takeUnless { hides })
+    val shows = !hides && pane.tab.search == null
+    val tab = pane.tab.withoutRenamed(dialog).copy(reveal = dialog.name.takeIf { shows })
     val next = copy(naming = null, panes = panes + (dialog.pane to pane.withTab(tab)))
     return if (hides) next.withMessage(BrowserMessage.Kind.NameIsHidden) else next
 }
 
 private fun TabState.withoutRenamed(dialog: NameDialog): TabState =
-    dialog.entry?.let { withoutSelected(listOf(it)) } ?: this
+    dialog.entry?.let { withoutSelected(listOf(LocatedEntry(dialog.folder, it))) } ?: this

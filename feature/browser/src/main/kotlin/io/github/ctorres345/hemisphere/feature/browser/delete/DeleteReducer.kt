@@ -21,20 +21,14 @@ internal fun reduceDelete(
 
         is DeleteResult.Trashed -> {
             state
-                .withoutSelected(
-                    result.what.pane,
-                    result.what.folder,
-                    result.what.entries,
-                ).withNotice(DeleteNotice.Trashed(result.what.entries.size, result.job))
+                .withoutSelected(result.what.pane, result.what.items)
+                .withNotice(DeleteNotice.Trashed(result.what.entries.size, result.job))
         }
 
         is DeleteResult.DeletedForever -> {
             state
-                .withoutSelected(
-                    result.what.pane,
-                    result.what.folder,
-                    result.what.entries,
-                ).withNotice(DeleteNotice.DeletedForever(result.what.entries.size))
+                .withoutSelected(result.what.pane, result.what.items)
+                .withNotice(DeleteNotice.DeletedForever(result.what.entries.size))
         }
 
         is DeleteResult.Refused -> {

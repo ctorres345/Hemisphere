@@ -18,6 +18,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserIntent
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModel
 import io.github.ctorres345.hemisphere.feature.browser.BrowserViewModelFixture
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
@@ -86,7 +87,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
 
             viewModel.act(SelectionAction.Copy)
 
-            assertEquals(Clipboard(ClipboardAction.Copy, home, listOf(a, b)), viewModel.tray)
+            assertEquals(Clipboard(ClipboardAction.Copy, listOf(a, b).locatedIn(home)), viewModel.tray)
             assertEquals(1_500L, viewModel.tray?.fileBytes)
             assertTrue(viewModel.tab.selection.isEmpty())
             assertEquals(ClipboardNotice.Filled(2), viewModel.notice)
@@ -95,7 +96,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
 
     @Test
     fun `a folder on the tray has no size`() {
-        assertNull(Clipboard(ClipboardAction.Copy, home, listOf(a, roms)).fileBytes)
+        assertNull(Clipboard(ClipboardAction.Copy, listOf(a, roms).locatedIn(home)).fileBytes)
     }
 
     @Test
@@ -107,7 +108,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
             viewModel.open("ROMs")
             viewModel.open("GBA")
             viewModel.send(PaneIntent.Back)
-            assertEquals(2, viewModel.tray?.entries?.size)
+            assertEquals(2, viewModel.tray?.items?.size)
 
             viewModel.paste()
 
@@ -166,7 +167,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
             viewModel.paste(into = home)
 
             assertTrue(jobs.enqueued.isEmpty())
-            assertEquals(1, viewModel.tray?.entries?.size)
+            assertEquals(1, viewModel.tray?.items?.size)
         }
 
     @Test
@@ -213,7 +214,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
 
             val reason = ClipboardRefusal.Unreadable(FsError.VolumeUnavailable)
             assertEquals(refused(ClipboardAction.Copy, reason), viewModel.notice)
-            assertEquals(1, viewModel.tray?.entries?.size)
+            assertEquals(1, viewModel.tray?.items?.size)
             assertTrue(jobs.enqueued.isEmpty())
         }
 
@@ -252,7 +253,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
             check.release()
 
             assertEquals(1, jobs.enqueued.size)
-            assertEquals(listOf(b), viewModel.tray?.entries)
+            assertEquals(listOf(b).locatedIn(home), viewModel.tray?.items)
         }
 
     @Test
@@ -284,7 +285,7 @@ class ClipboardReducerTest : BrowserViewModelFixture() {
             viewModel.act(SelectionAction.Copy, entry = a)
 
             assertEquals(1, jobs.enqueued.size)
-            assertEquals(Clipboard(ClipboardAction.Copy, home, listOf(a)), waiting)
+            assertEquals(Clipboard(ClipboardAction.Copy, listOf(a).locatedIn(home)), waiting)
             assertEquals(waiting, viewModel.tray)
         }
 

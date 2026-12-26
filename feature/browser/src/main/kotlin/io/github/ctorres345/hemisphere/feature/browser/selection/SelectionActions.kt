@@ -14,6 +14,7 @@ internal fun SelectionAction.label(): Int =
     when (this) {
         SelectionAction.OpenWith -> R.string.action_open_with
         SelectionAction.OpenAs -> R.string.action_open_as
+        SelectionAction.ShowInFolder -> R.string.action_show_in_folder
         SelectionAction.Copy -> R.string.action_copy
         SelectionAction.Move -> R.string.action_move
         SelectionAction.Delete -> R.string.action_delete
@@ -28,6 +29,7 @@ internal fun SelectionAction.icon(): Int =
     when (this) {
         SelectionAction.OpenWith -> R.drawable.ic_open_with
         SelectionAction.OpenAs -> R.drawable.ic_open_as
+        SelectionAction.ShowInFolder -> R.drawable.ic_show_in_folder
         SelectionAction.Copy -> R.drawable.ic_copy
         SelectionAction.Move -> R.drawable.ic_move
         SelectionAction.Delete, SelectionAction.DeleteForever -> R.drawable.ic_delete

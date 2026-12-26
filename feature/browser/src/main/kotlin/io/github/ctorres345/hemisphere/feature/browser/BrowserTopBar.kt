@@ -22,13 +22,16 @@ import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.rename.PaneMenuButton
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchButton
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchFieldState
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchTopBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionSummary
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionTopBar
 import io.github.ctorres345.hemisphere.feature.browser.sort.SortButton
 
 /**
- * The bar on top in Single: the selection, else the folder's name, with the button for the Places drawer.
- * Dual has none: there each pane's header names its folder, and the rail has the layout switch.
+ * The bar on top in Single: the selection, else the search, else the folder's name, with the button for the Places
+ * drawer. Dual has none: there each pane's header names its folder, and the rail has the layout switch.
  */
 @Composable
 internal fun ScreenTopBar(
@@ -42,7 +45,14 @@ internal fun ScreenTopBar(
     val tab = state.panes[state.shell.activePane]?.tab
     val name = tab?.folder?.let(state::nameOf)
     if (singleSelection != null) {
-        SelectionTopBar(singleSelection, name, onPaneIntent)
+        val everywhere = tab?.search?.everywhere == true
+        SelectionTopBar(
+            summary = singleSelection,
+            folderName = if (everywhere) stringResource(R.string.search_all_storage) else name,
+            onIntent = onPaneIntent,
+        )
+    } else if (tab?.search != null) {
+        SearchTopBar(SearchFieldState(tab, name, placesUi.panes.getValue(state.shell.activePane)), onPaneIntent)
     } else {
         val onOpenPlaces = {
             placesUi.drawerOpen = true
@@ -52,7 +62,10 @@ internal fun ScreenTopBar(
             name = name,
             places = { OpenPlacesButton(onOpenPlaces, Modifier.focusRequester(placesUi.button)) },
             actions = {
-                if (tab != null) SortButton(tab, onPaneIntent)
+                if (tab != null) {
+                    SearchButton(tab, onPaneIntent)
+                    SortButton(tab, onPaneIntent)
+                }
                 SwitchToDualButton(onClick = { onIntent(BrowserIntent.ToggleLayout) })
                 if (tab != null) PaneMenuButton(tab, onPaneIntent)
             },

@@ -23,9 +23,9 @@ internal fun ReportFoldersShown(
     onIntent: (PaneIntent) -> Unit,
 ) {
     val currentOnIntent by rememberUpdatedState(onIntent)
-    LaunchedEffect(tab.folder, tab.listing.entries, tab.listing.errorRowCount, listState) {
+    LaunchedEffect(tab.folder, tab.listing.entries, tab.errorRowCount, listState) {
         val entries = tab.listing.entries
-        val errorRows = tab.listing.errorRowCount
+        val errorRows = tab.errorRowCount
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index - errorRows } }
             .distinctUntilChanged()
             .collectLatest { rows ->

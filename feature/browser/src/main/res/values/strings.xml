@@ -94,6 +94,8 @@
     <string name="action_extract">Extract</string>
     <string name="action_share">Share</string>
     <string name="action_more">More</string>
+    <!-- Opens the folder that a search result is in, at that result. -->
+    <string name="action_show_in_folder">Show in folder</string>
     <string name="action_delete_forever">Delete forever</string>
     <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->
     <string name="breadcrumb_path">Path: %1$s</string>
@@ -195,6 +197,7 @@
         <item quantity="other">%1$d items (%2$s, not counting folders) will be deleted forever. This can\'t be undone.</item>
     </plurals>
     <string name="delete_no_trash">This storage has no Trash.</string>
+    <string name="delete_no_trash_some">Not all of these can go to Trash.</string>
     <string name="delete_no_trash_folder">A folder you picked yourself has no Trash.</string>
     <!-- "This storage has no Trash. 2 items (1.2 GB) will be deleted forever. This can't be undone." -->
     <string name="delete_text_no_trash">%1$s %2$s</string>
@@ -205,4 +208,27 @@
     <string name="sort_type">Type</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
+    <string name="search_open">Search this folder</string>
+    <string name="search_close">Close search</string>
+    <string name="search_clear">Clear</string>
+    <!-- In the empty search field, and read by TalkBack as its name. The parameter is a folder name. -->
+    <string name="search_in_folder">Search in %1$s</string>
+    <string name="search_in_all">Search all storage</string>
+    <!-- The chip that widens a search from the open folder to every storage. -->
+    <string name="search_all_storage">All storage</string>
+    <string name="search_hint">Type part of a name</string>
+    <string name="search_hint_folder">It looks in this folder and all the folders in it.</string>
+    <string name="search_running">Searching…</string>
+    <plurals name="search_found">
+        <item quantity="one">%1$,d found</item>
+        <item quantity="other">%1$,d found</item>
+    </plurals>
+    <!-- When the search stopped at the most results that are shown. The parameter is that number. -->
+    <string name="search_limited">Showing the first %1$,d. Type more of the name.</string>
+    <string name="search_nothing">Nothing found</string>
+    <!-- Names search_all_storage. -->
+    <string name="search_nothing_widen">Turn on “All storage” to look everywhere.</string>
+    <!-- Between the folders in the path under a search result: "SD card › ROMs › GBA". -->
+    <string name="search_path_separator" translatable="false">\u0020›\u0020</string>
+    <string name="search_results_removed">That storage was removed. Its results are gone.</string>
 </resources>

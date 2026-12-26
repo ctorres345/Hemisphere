@@ -32,6 +32,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserScreen
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.ShellState
+import io.github.ctorres345.hemisphere.feature.browser.locatedIn
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -83,7 +84,7 @@ class ClipboardScreenshotTest(
 
     private fun single(tab: TabState) =
         BrowserUiState(
-            shell = ShellState(clipboard = Clipboard(ClipboardAction.Copy, ROMS.folder, listOf(ZIP, GBA))),
+            shell = ShellState(clipboard = Clipboard(ClipboardAction.Copy, listOf(ZIP, GBA).locatedIn(ROMS.folder))),
             panes = mapOf(PaneId.Left to PaneState(listOf(tab))),
         )
 

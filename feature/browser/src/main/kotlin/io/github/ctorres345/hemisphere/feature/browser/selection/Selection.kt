@@ -2,29 +2,32 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.isExtractable
 import io.github.ctorres345.hemisphere.feature.browser.open.hasUnknownType
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
- * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last. The
+ * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last.
+ * [ShowInFolder] is for a search result only: it opens the folder that has it. The
  * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith] and
  * [OpenAs] are in a row's menu only.
  */
-enum class SelectionAction { OpenWith, OpenAs, Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
+enum class SelectionAction { OpenWith, OpenAs, ShowInFolder, Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
 
-/** What a row's menu offers for this entry. A folder has none of the actions for files. */
-internal val Entry.rowActions: List<SelectionAction>
-    get() =
-        SelectionAction.entries.filter { action ->
-            when (action) {
-                SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
-                SelectionAction.OpenAs -> hasUnknownType
-                SelectionAction.Extract -> isExtractable
-                else -> true
-            }
+/** What a row's menu offers for this entry, [found] by a search or not. A folder has none of the actions for files. */
+internal fun Entry.rowActions(found: Boolean): List<SelectionAction> =
+    SelectionAction.entries.filter { action ->
+        when (action) {
+            SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
+            SelectionAction.OpenAs -> hasUnknownType
+            SelectionAction.ShowInFolder -> found
+            SelectionAction.Extract -> isExtractable
+            else -> true
         }
+    }
 
 internal val SelectionAction.deletes: Boolean
     get() = this == SelectionAction.Delete || this == SelectionAction.DeleteForever
@@ -53,13 +56,15 @@ sealed interface SelectionResult {
 /**
  * What the selection header and action bar show: "[count] selected", plus [fileBytes] when every
  * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item, Share
- * ([canShare]) only files, and Extract ([canExtract]) one archive.
+ * ([canShare]) only files, Extract ([canExtract]) one archive, and Show in folder one search result, [found] among
+ * others.
  */
 data class SelectionSummary(
     val count: Int,
     val fileBytes: Long?,
     val canShare: Boolean = false,
     val canExtract: Boolean = false,
+    val found: Boolean = false,
 ) {
     val canRename: Boolean get() = count == 1
 
@@ -69,6 +74,7 @@ data class SelectionSummary(
             SelectionAction.OpenWith, SelectionAction.OpenAs -> false
             SelectionAction.Rename -> canRename
             SelectionAction.Share -> canShare
+            SelectionAction.ShowInFolder -> found && count == 1
             SelectionAction.Extract -> canExtract
             else -> count > 0
         }
@@ -77,15 +83,28 @@ data class SelectionSummary(
 /** The key that [entry], a row of the open folder, is selected by. */
 fun TabState.keyOf(entry: Entry): EntryKey = folder.child(entry.name, entry.ref).key
 
-/** Whether Android keeps [entry], a row of the open folder, private: it opens, but is never selected. */
-fun TabState.isLocked(entry: Entry): Boolean = entry.kind == Entry.Kind.Folder && lock.isChildLocked(entry.name)
+/** The row that shows [entry] of the folder [from], or null when it does not show any more. */
+internal fun TabState.rowOf(
+    entry: Entry,
+    from: FsPath,
+): LocatedEntry? {
+    val row = LocatedEntry(from, entry)
+    val shows = if (search == null) from == folder else row.path.key.let { key -> rows.any { it.path.key == key } }
+    return row.takeIf { shows }
+}
+
+/**
+ * Whether Android keeps [entry], a row shown, private: it opens, but is never selected. A search finds nothing private.
+ */
+fun TabState.isLocked(entry: Entry): Boolean =
+    search == null && entry.kind == Entry.Kind.Folder && lock.isChildLocked(entry.name)
 
 /** True while any row is selected: taps toggle rows and Back clears the selection. */
 val TabState.selecting: Boolean get() = selection.isNotEmpty()
 
 /** The header and action bar for this tab's selection. */
 fun TabState.selectionSummary(): SelectionSummary {
-    val selected = listing.entries.filter { keyOf(it) in selection }
+    val selected = rows.filter { it.path.key in selection }.map { it.entry }
     // While a refresh has not read every selected row yet, a sum would leave some out.
     val allRead = selecting && selected.size == selection.size
     return SelectionSummary(
@@ -93,6 +112,7 @@ fun TabState.selectionSummary(): SelectionSummary {
         fileBytes = if (allRead) selected.fileBytes() else null,
         canShare = allRead && selected.all { it.kind == Entry.Kind.File },
         canExtract = allRead && selected.singleOrNull()?.isExtractable == true,
+        found = search != null,
     )
 }
 
@@ -114,16 +134,16 @@ val TabState.handlesBack: Boolean get() = selecting || canGoBack
  */
 fun TabState.selectionResultFor(intent: PaneIntent): SelectionResult? =
     when {
-        intent is PaneIntent.LongPress && intent.from == folder -> {
-            SelectionResult.LongPressed(keyOf(intent.entry))
+        intent is PaneIntent.LongPress -> {
+            rowOf(intent.entry, intent.from)?.let { SelectionResult.LongPressed(it.path.key) }
         }
 
-        intent is PaneIntent.Mark && intent.from == folder -> {
-            SelectionResult.Toggled(keyOf(intent.entry))
+        intent is PaneIntent.Mark -> {
+            rowOf(intent.entry, intent.from)?.let { SelectionResult.Toggled(it.path.key) }
         }
 
         intent is PaneIntent.OpenEntry && selecting -> {
-            if (intent.from == folder) SelectionResult.Toggled(keyOf(intent.entry)) else null
+            rowOf(intent.entry, intent.from)?.let { SelectionResult.Toggled(it.path.key) }
         }
 
         intent is PaneIntent.SelectAll -> {

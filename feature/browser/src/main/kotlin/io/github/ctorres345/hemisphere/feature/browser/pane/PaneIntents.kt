@@ -8,15 +8,17 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchIntent
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchResult
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionResult
 
 /** What the user can do in one pane. Wrapped in `BrowserIntent.Pane` (architecture §6.1). */
 sealed interface PaneIntent {
     /**
-     * A tap on [entry], a row of [from]'s listing. While selecting it toggles the row; otherwise a
-     * folder opens here and a file opens in another app. Dropped unless [from] is still the open
-     * folder. [leaving] is where the user was in the folder they leave, restored when they come back.
+     * A tap on the row of [entry], which is in [from]: the open folder, or any folder for a search result. While
+     * selecting it toggles the row; otherwise a folder opens here and a file opens in another app. Dropped unless
+     * that row still shows. [leaving] is where the user was in the rows they leave, restored when they come back.
      */
     data class OpenEntry(
         val entry: Entry,
@@ -34,13 +36,13 @@ sealed interface PaneIntent {
         val leaving: ScrollAnchor?,
     ) : PaneIntent
 
-    /** A long-press on [entry], a row of [from]'s listing: starts the selection, or selects a range. */
+    /** A long-press on the row of [entry], which is in [from]: starts the selection, or selects a range. */
     data class LongPress(
         val entry: Entry,
         val from: FsPath,
     ) : PaneIntent
 
-    /** Ⓨ on [entry], a row of [from]'s listing: it joins or leaves the selection, which it can start. */
+    /** Ⓨ on the row of [entry], which is in [from]: it joins or leaves the selection, which it can start. */
     data class Mark(
         val entry: Entry,
         val from: FsPath,
@@ -51,13 +53,15 @@ sealed interface PaneIntent {
     data object ClearSelection : PaneIntent
 
     /**
-     * [action] on the selection, from the action bar, or on [entry] alone, from its row's menu, both
-     * shown in [from]. Dropped unless [from] is still the open folder (`actionTarget`).
+     * [action] on the selection, from the action bar, where [from] is the open folder, or on [entry] alone, from the
+     * menu of its row, where [from] is its folder. Dropped unless that still shows (`actionTarget`). [leaving] is as in
+     * [OpenEntry], for an action that opens a folder.
      */
     data class Act(
         val action: SelectionAction,
         val from: FsPath,
         val entry: Entry? = null,
+        val leaving: ScrollAnchor? = null,
     ) : PaneIntent
 
     /** Open [entry], a file of [from], as [type], in an app the user picks. Dropped unless [from] is still open. */
@@ -88,6 +92,11 @@ sealed interface PaneIntent {
         val show: Boolean,
     ) : PaneIntent
 
+    /** What the user did in this pane's search, or to open it. */
+    data class Search(
+        val intent: SearchIntent,
+    ) : PaneIntent
+
     /** The list showed the row [name] that `TabState.reveal` asked for. */
     data class Revealed(
         val name: String,
@@ -99,7 +108,10 @@ sealed interface PaneIntent {
         val from: FsPath,
     ) : PaneIntent
 
-    /** Clear the selection if there is one, else go back to the previous folder in this pane's history. */
+    /**
+     * Clear the selection if there is one, else close the search if there is one, else go back to the previous folder
+     * in this pane's history.
+     */
     data object Back : PaneIntent
 
     /** List the open folder again after an error. */
@@ -108,13 +120,16 @@ sealed interface PaneIntent {
 
 /** What can change one pane. Wrapped in `BrowserResult.Pane` and reduced by [reducePane]. */
 sealed interface PaneResult {
-    /** [folder] was opened from the open folder, where the user was at [leaving]. */
+    /**
+     * [folder] was opened from the rows shown, where the user was at [leaving], to go to its row [reveal] if any.
+     */
     data class Opened(
         val folder: FsPath,
         val leaving: ScrollAnchor?,
+        val reveal: String? = null,
     ) : PaneResult
 
-    /** The top folder was left for the one below it. */
+    /** The search was closed or, without one, the top folder was left for the one below it. */
     data object WentBack : PaneResult
 
     /**
@@ -137,12 +152,19 @@ sealed interface PaneResult {
         val result: SelectionResult,
     ) : PaneResult
 
+    /** The open folder's search opened or changed. */
+    data class Search(
+        val result: SearchResult,
+    ) : PaneResult
+
     /** The row [name] was shown, so the list is free again. */
     data class Revealed(
         val name: String,
     ) : PaneResult
 
-    /** [child], a folder in [folder], holds [items]; null when that is not known. Dropped if [folder] is not open. */
+    /**
+     * [child], a folder in [folder], holds [items]; null when that is not known. Dropped if [folder] is not open.
+     */
     data class Counted(
         val folder: FsPath,
         val child: EntryKey,

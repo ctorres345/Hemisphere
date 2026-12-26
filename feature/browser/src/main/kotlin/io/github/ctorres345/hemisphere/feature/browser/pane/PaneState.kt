@@ -1,9 +1,13 @@
 package io.github.ctorres345.hemisphere.feature.browser.pane
 
 import io.github.ctorres345.hemisphere.core.domain.files.FolderLock
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.LocatedEntry
+import io.github.ctorres345.hemisphere.feature.browser.search.SearchState
 
 /** The two panes. Single shows [Left] only; Dual shows both. */
 enum class PaneId { Left, Right }
@@ -34,7 +38,11 @@ data class PaneState(
  *
  * [counts] holds how many items the folders among the rows hold, for those counted so far.
  *
- * [reveal] is the name of a row the user just made or renamed: the list goes to it once it is listed.
+ * [reveal] is the name of a row the user just made or renamed, or asked to see in its folder: the list goes to it
+ * once it is listed.
+ *
+ * [searches] holds the search the user made in a folder of [backStack], by its place there: one that opened a result
+ * is still there when the user comes back. The open folder's own is [search], and [rows] are then its results.
  */
 data class TabState(
     val backStack: List<FsPath>,
@@ -45,6 +53,7 @@ data class TabState(
     val lock: FolderLock = FolderLock.NONE,
     val reveal: String? = null,
     val counts: Map<EntryKey, Int> = emptyMap(),
+    val searches: Map<Int, SearchState> = emptyMap(),
 ) {
     init {
         require(backStack.isNotEmpty()) { "a tab always has a folder open" }
@@ -52,17 +61,29 @@ data class TabState(
 
     val folder: FsPath get() = backStack.last()
 
-    /** Where to put the list back when the open folder shows again, or null to start at the top. */
-    val anchor: ScrollAnchor? get() = anchors[folder.key]
+    /** The search in the open folder, whose results show in place of the folder's rows; null when there is none. */
+    val search: SearchState? get() = searches[backStack.lastIndex]
 
-    /** The open folder is read and lists nothing: it is empty, or Android keeps it private. */
-    val hasNoRows: Boolean get() = isDoneWithoutRows && listing.error == null
+    /** The rows shown: what the open folder holds, or what the search found. */
+    val rows: List<LocatedEntry> get() = search?.results ?: FolderRows(folder, listing.entries)
 
-    /** As [hasNoRows], or reading it failed before the first row. */
-    val isDoneWithoutRows: Boolean get() = listing.complete && listing.entries.isEmpty()
+    /** Whether no more rows come: the folder is read, or the search ended. */
+    val isComplete: Boolean get() = search?.running?.not() ?: listing.complete
 
-    /** The open folder has nothing to show yet. */
-    val isLoading: Boolean get() = !listing.complete && listing.entries.isEmpty() && !lock.locked
+    /** Why the folder shown could not be read to its end. A search skips what it cannot read. */
+    val error: FsError? get() = if (search == null) listing.error else null
+
+    /** Where to put the list back when these rows show again, or null to start at the top. */
+    val anchor: ScrollAnchor? get() = search.let { if (it == null) anchors[folder.key] else it.anchor }
+
+    /** There is nothing to show: the folder is empty or private, or nothing was found or asked for. */
+    val hasNoRows: Boolean get() = isDoneWithoutRows && error == null
+
+    /** As [hasNoRows], or reading the folder failed before the first row. */
+    val isDoneWithoutRows: Boolean get() = isComplete && rows.isEmpty()
+
+    /** There is nothing to show yet. */
+    val isLoading: Boolean get() = !isComplete && rows.isEmpty() && !lock.locked
 
     /** How many items the open folder holds; null while that is not known, as with a private or half-read one. */
     val itemCount: Int? get() =
@@ -70,10 +91,37 @@ data class TabState(
             listing.complete && listing.error == null && !lock.locked
         }
 
-    val canGoBack: Boolean get() = backStack.size > 1
+    /** Whether Back stays in this tab: it closes the search, else goes to the folder before. */
+    val canGoBack: Boolean get() = search != null || backStack.size > 1
+
+    /** This tab with [search] in its open folder, or without one. */
+    fun withSearch(search: SearchState?): TabState =
+        copy(
+            searches =
+                if (search == null) {
+                    searches - backStack.lastIndex
+                } else {
+                    searches + (backStack.lastIndex to search)
+                },
+        )
 
     companion object {
         /** A folder being read for the first time: no rows yet. */
         val LOADING = Listing(entries = emptyList(), complete = false)
     }
+}
+
+/** The [entries] of [folder] as rows. Each is made when asked for: a folder can hold ten thousands of them. */
+private class FolderRows(
+    private val folder: FsPath,
+    private val entries: List<Entry>,
+) : AbstractList<LocatedEntry>() {
+    override val size: Int get() = entries.size
+
+    override fun get(index: Int) = LocatedEntry(folder, entries[index])
+
+    override fun equals(other: Any?): Boolean =
+        if (other is FolderRows) folder == other.folder && entries == other.entries else super.equals(other)
+
+    override fun hashCode(): Int = super.hashCode()
 }

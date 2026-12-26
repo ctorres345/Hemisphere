@@ -78,8 +78,14 @@ data class BrowserUiState(
         get() = if (shell.layout == PaneLayout.Dual) PaneId.entries else listOf(shell.activePane)
 
     /** [folder]'s name, or its volume's label at the root; null while the volume is not known. */
-    fun nameOf(folder: FsPath): String? = folder.name ?: volumes.firstOrNull { it.id == folder.volume }?.label
+    fun nameOf(folder: FsPath): String? = volumes.nameOf(folder)
 }
+
+/** The volume that [folder] is on, unless it is not mounted or not known yet. */
+internal fun List<Volume>.of(folder: FsPath): Volume? = firstOrNull { it.id == folder.volume }
+
+/** The name of [folder], its volume's at a root; null when that is not known. */
+internal fun List<Volume>.nameOf(folder: FsPath): String? = folder.name ?: of(folder)?.label
 
 /**
  * Screen-wide state: which pane is active and the layout shown. [clipboard] is what the tray holds in Single;
@@ -102,6 +108,9 @@ data class BrowserMessage(
 
         /** The volume a pane on screen showed was removed, so the pane went to the home folder. */
         data object VolumeRemoved : Kind
+
+        /** The volume that some search results on screen were on was removed, so they went. */
+        data object ResultsRemoved : Kind
 
         /** The user copied a folder's path. */
         data object PathCopied : Kind

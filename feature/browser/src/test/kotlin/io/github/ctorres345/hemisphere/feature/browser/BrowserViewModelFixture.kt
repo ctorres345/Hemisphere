@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
@@ -77,6 +78,13 @@ abstract class BrowserViewModelFixture(
         ObserveFolderUseCase(volumes, folderViews, jobs, settings, main.dispatcher),
         ObserveFolderCountsUseCase(volumes, jobs, settings, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
+        SearchFilesUseCase(
+            volumes,
+            GetFolderLockUseCase(LockedFolders(sdkInt), volumes),
+            jobs,
+            settings,
+            main.dispatcher,
+        ),
         SetLayoutPinUseCase(settings),
         RequestVolumeGrantUseCase(grants),
         SetFolderSortUseCase(folderViews),

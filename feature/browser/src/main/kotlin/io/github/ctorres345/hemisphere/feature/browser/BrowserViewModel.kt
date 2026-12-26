@@ -17,6 +17,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
@@ -24,7 +25,6 @@ import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCa
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetShowHiddenFilesUseCase
 import io.github.ctorres345.hemisphere.core.model.Entry
-import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
@@ -42,7 +42,6 @@ import io.github.ctorres345.hemisphere.feature.browser.extract.extractionFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
-import io.github.ctorres345.hemisphere.feature.browser.open.fileToOpen
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneCounts
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
@@ -53,9 +52,12 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
+import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearches
+import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
+import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.selection.rowOf
 import io.github.ctorres345.hemisphere.feature.browser.selection.selectionResultFor
 import io.github.ctorres345.hemisphere.feature.browser.share.ShareResult
-import io.github.ctorres345.hemisphere.feature.browser.share.filesToShare
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.launchIn
@@ -95,6 +97,7 @@ class BrowserViewModel
         observeFolder: ObserveFolderUseCase,
         observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
+        searchFiles: SearchFilesUseCase,
         private val setLayoutPin: SetLayoutPinUseCase,
         private val requestVolumeGrant: RequestVolumeGrantUseCase,
         private val setFolderSort: SetFolderSortUseCase,
@@ -109,11 +112,15 @@ class BrowserViewModel
             PaneCounts(observeFolderCounts, state = { state.value }) { pane, result ->
                 emit(BrowserResult.Pane(pane, result))
             }
+        private val searches =
+            PaneSearches(searchFiles, tab = { state.value.panes[it]?.tab }) { pane, result ->
+                emit(BrowserResult.Pane(pane, PaneResult.Search(result)))
+            }
         private val listings =
             PaneListings(
                 scope = viewModelScope,
                 observeFolder = observeFolder,
-                counts = counts,
+                followers = listOf(counts, searches),
                 getFolderLock = getFolderLock,
                 state = { state.value },
                 emit = { pane, result -> emit(BrowserResult.Pane(pane, result)) },
@@ -175,10 +182,7 @@ class BrowserViewModel
         override fun onIntent(intent: BrowserIntent) {
             when (intent) {
                 is BrowserIntent.Pane -> {
-                    when (val inPane = intent.intent) {
-                        is PaneIntent.FoldersShown -> counts.onFoldersShown(intent.pane, inPane)
-                        else -> onPaneIntent(intent.pane, inPane)
-                    }
+                    onPaneIntent(intent.pane, intent.intent)
                 }
 
                 is BrowserIntent.WindowChanged -> {
@@ -256,14 +260,21 @@ class BrowserViewModel
             sentHome.forEach(listings::list)
         }
 
-        /** Opens a place's root in the active pane. Does nothing for a volume removed since, or already open there. */
+        /**
+         * Opens a place's root in the active pane. Does nothing for a volume removed since. Where it is open already,
+         * a search there makes way for its rows.
+         */
         private fun openPlace(intent: BrowserIntent.OpenPlace) {
             val current = state.value
             val place = current.places.firstOrNull { it.volume.id == intent.volume }
             if (place == null || !place.volume.access.browsable) return
             val root = place.volume.root()
             val pane = current.shell.activePane
-            if (current.panes[pane]?.tab?.folder == root) return
+            val tab = current.panes[pane]?.tab
+            if (tab?.folder == root) {
+                if (tab.search != null) searches.close(pane)
+                return
+            }
             emit(BrowserResult.Pane(pane, PaneResult.Opened(root, intent.leaving)))
             listings.list(pane)
         }
@@ -292,16 +303,40 @@ class BrowserViewModel
             pane: PaneId,
             intent: PaneIntent,
         ) {
-            val tab = state.value.panes[pane]?.tab ?: return
+            when (intent) {
+                is PaneIntent.FoldersShown -> {
+                    counts.onFoldersShown(pane, intent)
+                }
+
+                is PaneIntent.Search -> {
+                    searches.onIntent(pane, intent.intent)
+                }
+
+                else -> {
+                    state.value.panes[pane]
+                        ?.tab
+                        ?.let { onTabIntent(pane, it, intent) }
+                }
+            }
+        }
+
+        private fun onTabIntent(
+            pane: PaneId,
+            tab: TabState,
+            intent: PaneIntent,
+        ) {
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
-            val file = tab.fileToOpen(pane, intent)
-            val shared = tab.filesToShare(pane, intent)
+            val handedOver = tab.handedOverBy(pane, intent, hasActiveJobs)
             val choice = tab.choiceFor(intent)
             when {
                 selection != null -> {
                     emit(BrowserResult.Pane(pane, PaneResult.Selection(selection)))
+                }
+
+                moved == PaneResult.WentBack && tab.search != null -> {
+                    searches.close(pane)
                 }
 
                 moved != null -> {
@@ -315,12 +350,8 @@ class BrowserViewModel
 
                 startsJob(pane, tab, intent) -> {}
 
-                file != null -> {
-                    emit(BrowserResult.OpenFile(OpenFileResult.Asked(file, hasActiveJobs())))
-                }
-
-                shared != null -> {
-                    emit(BrowserResult.Share(ShareResult.Asked(shared)))
+                handedOver != null -> {
+                    emit(handedOver)
                 }
 
                 choice != null -> {
@@ -355,7 +386,9 @@ class BrowserViewModel
             return chosen != null || delete != null || extraction != null
         }
 
-        /** What [intent] saves about how folders are shown; null when it saves nothing. The listings follow it. */
+        /**
+         * What [intent] saves about how folders are shown; null when it saves nothing. The listings follow it.
+         */
         private fun TabState.choiceFor(intent: PaneIntent): (suspend () -> Unit)? =
             when {
                 intent is PaneIntent.Sort && intent.from == folder -> {
@@ -383,13 +416,24 @@ class BrowserViewModel
         }
 
         private companion object {
-            /** The change that opens another folder in this tab for [intent]; null when it opens none. */
+            /**
+             * The change that shows other rows in this tab for [intent]; null when it shows none. A second tap that
+             * lands before the list recomposes still holds a row of the old folder, which [rowOf] drops: else it would
+             * open <new folder>/<old name>.
+             */
             private fun TabState.movedBy(intent: PaneIntent): PaneResult? =
                 when (intent) {
                     is PaneIntent.OpenEntry -> {
-                        PaneResult
-                            .Opened(folder.child(intent.entry.name, intent.entry.ref), intent.leaving)
-                            .takeIf { opensFolder(intent) }
+                        rowOf(intent.entry, intent.from)
+                            ?.takeIf { it.entry.kind == Entry.Kind.Folder }
+                            ?.let { PaneResult.Opened(it.path, intent.leaving) }
+                    }
+
+                    is PaneIntent.Act -> {
+                        val target = if (intent.action == SelectionAction.ShowInFolder) actionTarget(intent) else null
+                        target?.items?.singleOrNull()?.let {
+                            PaneResult.Opened(it.folder, intent.leaving, reveal = it.entry.name)
+                        }
                     }
 
                     is PaneIntent.OpenCrumb -> {
@@ -404,14 +448,6 @@ class BrowserViewModel
                         null
                     }
                 }
-
-            /**
-             * True for a folder row of the open folder's listing. A second tap that lands before the list recomposes
-             * still holds the old folder's entry, and would open <new folder>/<old name>. Comparing the
-             * folder, not the entry, also holds when a child has the same name and metadata (a/a).
-             */
-            private fun TabState.opensFolder(intent: PaneIntent.OpenEntry): Boolean =
-                intent.entry.kind == Entry.Kind.Folder && intent.from == folder
 
             /** The saved shell and panes when Android restored them, else both panes on the home folder. */
             private fun initialState(

@@ -49,7 +49,7 @@ class ExtractArchiveUseCaseTest {
         val job =
             JobState(JobId(1), JobKind.Extract, JobStatus.Done, roots = listOf(archive), destination = folder)
 
-        assertTrue(job.changesCountOf(folder.child("My game").child("sub")))
-        assertFalse(job.changesCountOf(folder.child("Other")))
+        assertTrue(folder.child("My game").child("sub") in ChangedFolders(listOf(job)))
+        assertFalse(folder.child("Other") in ChangedFolders(listOf(job)))
     }
 }
