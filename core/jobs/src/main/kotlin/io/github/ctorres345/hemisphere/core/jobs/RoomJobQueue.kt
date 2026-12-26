@@ -76,14 +76,13 @@ internal class RoomJobQueue(
 ) : JobQueue,
     FileClaims {
     private val undoLog = UndoLog(database)
+    private val claims = PathClaims()
     private val failures = FailureLog(database.failures())
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
 
-    /** What [claim] holds now, as requests, so that one rule compares them. */
-    private val claimed = mutableListOf<JobRequest>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
     private val guard = VolumeGuard(cards.volumes)
     private val pausingForMissingVolume = mutableSetOf<JobId>()
@@ -113,13 +112,32 @@ internal class RoomJobQueue(
         return withContext(NonCancellable) { saveAndList(request, onSaved) }
     }
 
+    override suspend fun <T : Any> withClaim(
+        paths: List<FsPath>,
+        block: suspend () -> T,
+    ): T? =
+        claims.hold(
+            paths,
+            claim = { locked { !overlapsJob { PathOverlap.clashes(paths, it) } && claims.take(paths) } },
+            block = block,
+        )
+
+    override suspend fun <T : Any> claim(
+        path: FsPath,
+        block: suspend () -> T,
+    ): T? = withClaim(listOf(path), block)
+
+    private suspend fun overlapsJob(clashes: (JobRequest) -> Boolean): Boolean =
+        dao.unfinished(FINISHED).any { row -> row.savedRequest()?.let(clashes) == true }
+
     private suspend fun saveAndList(
         request: JobRequest,
         onSaved: suspend () -> Unit,
     ): EnqueueResult {
         val saved =
             database.withTransaction {
-                if (isInUse(request)) null else dao.insert(request.toEntity()).also { onSaved() }
+                val busy = claims.overlap(request) || overlapsJob { PathOverlap.clashes(request, it) }
+                if (busy) null else dao.insert(request.toEntity()).also { onSaved() }
             }
         return if (saved == null) {
             EnqueueResult.InUse
@@ -130,26 +148,6 @@ internal class RoomJobQueue(
             states.update { it + request.queuedState(id) }
             schedule()
             EnqueueResult.Accepted(id)
-        }
-    }
-
-    /** Whether an unfinished job, or a claim, has a path that [request] needs. Under [lock]. */
-    private suspend fun isInUse(request: JobRequest): Boolean =
-        (dao.unfinished(FINISHED).mapNotNull { it.savedRequest() } + claimed)
-            .any { PathOverlap.clashes(request, it) }
-
-    override suspend fun <T : Any> claim(
-        path: FsPath,
-        block: suspend () -> T,
-    ): T? {
-        val sameAsRename = JobRequest(JobKind.Rename, listOf(path))
-        val isFree =
-            locked { !isInUse(sameAsRename) && claimed.add(sameAsRename) }
-        if (!isFree) return null
-        return try {
-            block()
-        } finally {
-            withContext(NonCancellable) { lock.withLock { claimed -= sameAsRename } }
         }
     }
 

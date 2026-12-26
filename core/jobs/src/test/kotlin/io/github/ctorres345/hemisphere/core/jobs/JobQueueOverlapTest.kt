@@ -7,10 +7,13 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /** Enqueue refuses a job whose paths overlap an unfinished job's, in both directions (HEM-43). */
 @RunWith(RobolectricTestRunner::class)
@@ -167,5 +170,33 @@ class JobQueueOverlapTest {
                     .size,
             )
             assertEquals(1, queue.observe().value.size)
+        }
+
+    @Test
+    fun aClaimIsRefusedWhereAJobWorksAndGivenElsewhere() =
+        runBlocking<Unit> {
+            val queue = kit.queue()
+            queue.enqueue(copy(path("int", "a.iso"), to = path("sd", "ROMs"))).id()
+            listOf(path("sd", "ROMs", "a.iso"), path("sd", "ROMs"), path("int", "a.iso")).forEach {
+                assertNull("$it", queue.withClaim(listOf(path("sd", "free"), it)) { error("must not run") })
+            }
+            assertEquals("ran", queue.withClaim(listOf(path("sd", "ROMs", "b.iso"))) { "ran" })
+        }
+
+    @Test
+    fun aJobIsRefusedWhileAClaimHoldsItsPathAndTakenAfter() =
+        runBlocking<Unit> {
+            val queue = kit.queue()
+            val file = path("sd", "ROMs", "a.iso")
+            queue.withClaim(listOf(file)) {
+                assertEquals(EnqueueResult.InUse, queue.enqueue(delete(path("sd", "ROMs"))))
+                assertEquals(EnqueueResult.InUse, queue.enqueue(copy(path("int", "a.iso"), to = path("sd", "ROMs"))))
+                assertNull(queue.withClaim(listOf(path("sd", "ROMs"))) { })
+                queue.enqueue(delete(path("sd", "ROMs", "b.iso"))).id()
+            }
+            assertThrows(IOException::class.java) {
+                runBlocking { queue.withClaim(listOf(file)) { throw IOException() } }
+            }
+            queue.enqueue(delete(file)).id()
         }
 }

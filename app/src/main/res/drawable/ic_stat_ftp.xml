@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Wi-Fi waves over a dot: drawn in white, since the system tints it. -->
+    <path
+        android:pathData="M3,9.5c5,-5 13,-5 18,0M6.5,13.5c3,-3 8,-3 11,0M10,17.25c1.1,-1.1 2.9,-1.1 4,0M12,20v0.01"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

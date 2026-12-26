@@ -18,16 +18,37 @@ internal object PathOverlap {
     private class Claim(
         val path: FsPath,
         val shared: Boolean,
-    )
+    ) {
+        fun isInTheWayOf(other: Claim): Boolean =
+            when {
+                shared && other.shared -> false
+                shared -> covers(other.path, path)
+                other.shared -> covers(path, other.path)
+                else -> covers(path, other.path) || covers(other.path, path)
+            }
+    }
 
     fun clashes(
         new: JobRequest,
         existing: JobRequest,
-    ): Boolean {
-        val mine = claims(new)
-        val theirs = claims(existing)
-        return mine.any { a -> theirs.any { b -> clash(a, b) } }
-    }
+    ): Boolean = clash(claims(new), claims(existing))
+
+    /** The same for a job and [paths] that are claimed exclusively without one ([JobQueue.withClaim]). */
+    fun clashes(
+        paths: List<FsPath>,
+        job: JobRequest,
+    ): Boolean = clash(paths.map { Claim(it, shared = false) }, claims(job))
+
+    /** The same for the paths of two [JobQueue.withClaim] calls. */
+    fun clashes(
+        paths: List<FsPath>,
+        others: List<FsPath>,
+    ): Boolean = paths.any { a -> others.any { b -> covers(a, b) || covers(b, a) } }
+
+    private fun clash(
+        mine: List<Claim>,
+        theirs: List<Claim>,
+    ): Boolean = mine.any { a -> theirs.any(a::isInTheWayOf) }
 
     private fun claims(request: JobRequest): List<Claim> {
         val renamed =
@@ -44,17 +65,6 @@ internal object PathOverlap {
         val created = request.createdNames.map { Claim(destination.child(it), shared = false) }
         return roots + created + Claim(destination, shared = true)
     }
-
-    private fun clash(
-        a: Claim,
-        b: Claim,
-    ): Boolean =
-        when {
-            a.shared && b.shared -> false
-            a.shared -> covers(b.path, a.path)
-            b.shared -> covers(a.path, b.path)
-            else -> covers(a.path, b.path) || covers(b.path, a.path)
-        }
 
     /** Whether [outer] is [inner] or an ancestor of it: by name-based key, or by equal id-based keys. */
     private fun covers(

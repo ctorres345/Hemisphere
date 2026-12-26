@@ -35,4 +35,18 @@
     <string name="job_resume">Resume</string>
     <string name="job_cancel">Cancel</string>
     <string name="job_answer">Answer</string>
+    <!-- The FTP server, which shares one folder with a computer on the same Wi-Fi. -->
+    <string name="ftp_channel">Sharing over Wi-Fi</string>
+    <string name="ftp_on">Sharing over Wi-Fi</string>
+    <string name="ftp_starting">Starting</string>
+    <plurals name="ftp_clients">
+        <item quantity="one">%1$d connected</item>
+        <item quantity="other">%1$d connected</item>
+    </plurals>
+    <string name="ftp_stop">Stop</string>
+    <string name="ftp_stopped">Sharing over Wi-Fi stopped</string>
+    <string name="ftp_stopped_network">The network changed or was lost. Start sharing again in Hemisphere.</string>
+    <string name="ftp_stopped_idle">Nobody was connected for 15 minutes.</string>
+    <string name="ftp_stopped_system">Android stopped it. Start sharing again in Hemisphere.</string>
+    <string name="ftp_stopped_failed">Something went wrong. Start sharing again in Hemisphere.</string>
 </resources>

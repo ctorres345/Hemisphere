@@ -12,7 +12,7 @@ JDK 17 (Gradle downloads it when missing; `gradle/gradle-daemon-jvm.properties`)
 - Build: `./gradlew assembleDebug`
 - Everything CI and the review gate run: `./gradlew check` (unit tests, Konsist layer rules,
   Android Lint with slack/compose-lints, ktlint, detekt with type resolution, the module-graph
-  check, the no-`INTERNET` manifest check, the shipped-license check (`docs/agents/licenses.md`) and build-logic's own tests)
+  check, the manifest permission check, the shipped-license check (`docs/agents/licenses.md`) and build-logic's own tests)
 - Format: `./gradlew ktlintFormat`
 
 The review gate runs `[check]` from `.nousfx/project.toml`. Build conventions live in

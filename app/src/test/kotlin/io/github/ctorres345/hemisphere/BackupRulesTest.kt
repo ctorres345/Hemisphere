@@ -101,7 +101,8 @@ class BackupRulesTest {
         assertEquals(setOf("text-drafts", "text-saves"), names("PrivateFiles\\(context, \"([^\"]+)\"\\)").toSet())
         assertEquals(1, sources.count { "context.noBackupFilesDir.resolve(folder)" in it })
         // `access` holds what the user chose about this install's access, so a reinstall asks again.
-        assertEquals(setOf("settings", "access"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
+        // `ftp` holds a path, and a password whose key stays on the device.
+        assertEquals(setOf("settings", "access", "ftp"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
         assertEquals(
             settings("cloud-backup").path,
             app.preferencesDataStoreFile("settings").relativeTo(app.filesDir).path,
