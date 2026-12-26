@@ -24,6 +24,14 @@ _Avoid_: layout, display mode
 The list of volumes and shortcuts, shown as a drawer on a phone and a rail in Dual.
 _Avoid_: sidebar, locations
 
+**Bookmark**:
+A folder the user keeps in Places, under a name of its own.
+_Avoid_: favorite, pin, shortcut
+
+**Common folder**:
+A folder Android makes on internal storage for one kind of file, such as Download. Places lists those that exist.
+_Avoid_: default folder, system folder
+
 ## Storage
 
 **Volume**:

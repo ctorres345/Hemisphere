@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.reduceBookmarks
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
@@ -55,6 +56,10 @@ private fun reduceResult(
 
         is BrowserResult.Delete -> {
             reduceDelete(state, result.result)
+        }
+
+        is BrowserResult.Bookmark -> {
+            reduceBookmarks(state, result.result)
         }
 
         is BrowserResult.Extract -> {
@@ -132,10 +137,12 @@ private fun BrowserUiState.losesResults(
  */
 private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): BrowserUiState {
     val readable = result.places.filter { it.volume.access.browsable }.mapTo(HashSet()) { it.volume.id }
-    if (!result.settled || result.home.volume !in readable) return copy(places = result.places)
+    val listed = copy(places = result.places, placesSettled = result.settled)
+    if (!result.settled || result.home.volume !in readable) return listed
     val kept = PaneResult.VolumesChanged(readable, result.home)
     val next =
-        copy(places = result.places, panes = panes.mapValues { (_, pane) -> reducePane(pane, kept) })
+        listed
+            .copy(panes = panes.mapValues { (_, pane) -> reducePane(pane, kept) })
             .withoutDialogsOff(readable)
     val moved =
         shownPanes.any {

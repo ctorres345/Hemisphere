@@ -285,15 +285,16 @@ Touch targets never go below 48dp in touch mode.
 PHONE (Single)                         HANDHELD (Dual)
 ┌──────────────────────┐               ┌──┬───────────────┬───────────────┐
 │ ☰  Internal  ⌕  ⋮    │               │▣ │ [Int][ROMs]+  │ [SD]+         │
-│ / › Download › ROMs  │               │★ │ / › Download  │ / › ROMs › GBA│
-│ ─ file rows ───────  │               │⟲ │ ─ rows ─────  │ ─ rows ─────  │
+│ / › Download › ROMs  │               │⟲ │ / › Download  │ / › ROMs › GBA│
+│ ─ file rows ───────  │               │★ │ ─ rows ─────  │ ─ rows ─────  │
 │                  (+) │               │⚙ │               │               │
 └──────────────────────┘               └──┴───────────────┴───────────────┘
 ```
 
 | Piece | Behavior |
 |---|---|
-| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page |
+| Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page. Under the storage come the bookmarks (star icon) and the common folders that exist (Download, Documents, Pictures, DCIM, Movies, Music; one with a bookmark shows only as that). The rail has Trash before them, so it stays in view. The row of the folder open in the active pane is tinted, else that of its storage |
+| Bookmarks | "Add to bookmarks" is in a folder's menu and in the More menu, except at the root of a storage. A bookmark's row ends in a ⋮ button for Rename and Remove bookmark; a long-press or Ⓧ opens that menu too. One whose card is out is dimmed (`text.tertiary`) and says "Card not in"; choosing it says so in a message. One the app has no access to is dimmed and asks for the grant. One whose folder is gone opens on "This folder no longer exists." with Retry and Remove bookmark |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
 | Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
 | Tabs | Per pane, compact chips, up to 8; L2/R2 to switch |
@@ -426,8 +427,8 @@ the saved field and direction. Folders always come first. Type goes by extension
 folder and shows the top of the list. A locked folder has no sort button.
 
 **More menu** (HEM-61): a `more` icon button, last in the app bar in Single and after the sort button in each
-pane's header in Dual. It lists New folder, New file and Show hidden files (HEM-140); the prototype's other items come with
-their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
+pane's header in Dual. It lists New folder, New file, Add to bookmarks (HEM-143,
+not at the root of a storage) and Show hidden files (HEM-140); the prototype's other items come with their tickets. Show hidden files has a check at its end while it is on; it is off at first, and counts for every
 folder and both panes. A locked folder has no More button.
 
 **Hidden files** (HEM-140): while they are not shown, a folder that holds nothing else says "This folder has only

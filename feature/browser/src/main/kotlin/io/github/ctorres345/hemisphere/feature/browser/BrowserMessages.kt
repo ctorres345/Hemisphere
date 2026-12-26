@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.ctorres345.hemisphere.core.designsystem.showOnce
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.text
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.text
 import io.github.ctorres345.hemisphere.feature.browser.delete.action
 import io.github.ctorres345.hemisphere.feature.browser.delete.text
@@ -35,6 +36,7 @@ internal fun ShowMessage(
             is BrowserMessage.Kind.NotShared -> shown.kind.problem.text()
             is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
             is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
+            is BrowserMessage.Kind.Bookmark -> shown.kind.notice.text()
             is BrowserMessage.Kind.Extract -> shown.kind.notice.text()
             is BrowserMessage.Kind.Receive -> shown.kind.notice.text()
         }

@@ -5,10 +5,15 @@
     <string name="browser_switch_to_single">Switch to Single</string>
     <string name="places_title">Places</string>
     <string name="places_storage">Storage</string>
+    <string name="places_bookmarks">Bookmarks</string>
+    <!-- Over the folders Android makes, such as Download and Pictures. -->
+    <string name="places_folders">Folders</string>
     <string name="places_trash">Trash</string>
     <string name="places_settings">Settings</string>
     <string name="places_free">%1$s free</string>
     <string name="places_grant">Grant access to %1$s</string>
+    <!-- Read aloud for a dimmed row of the rail while it shows no names: its name, then why. "ROMs, Card not in" -->
+    <string name="places_dimmed">%1$s, %2$s</string>
     <string name="places_close">Close Places</string>
     <!-- Read by TalkBack as what a tap on the collapsed rail does. -->
     <string name="places_expand">Show names</string>
@@ -111,6 +116,18 @@
     <string name="new_file">New file</string>
     <!-- The name filled in for a new file. -->
     <string name="new_file_name">New file.txt</string>
+    <string name="bookmark_add">Add to bookmarks</string>
+    <string name="bookmark_remove">Remove bookmark</string>
+    <string name="bookmark_rename">Rename bookmark</string>
+    <!-- The button at the end of a bookmark in Places. %1$s is its name. -->
+    <string name="bookmark_menu">Actions for %1$s</string>
+    <!-- At the end of a bookmark in Places, when its card or drive is not in the device. -->
+    <string name="bookmark_card_out">Card not in</string>
+    <string name="bookmark_no_access">No access</string>
+    <string name="bookmark_added">“%1$s” is in Places now, under Bookmarks.</string>
+    <string name="bookmark_added_before">“%1$s” is in your bookmarks already.</string>
+    <string name="bookmark_not_saved">The bookmark couldn\'t be saved. The device may be full.</string>
+    <string name="bookmark_card_out_message">“%1$s” is on a card or drive that isn\'t in. Put it in to open the bookmark.</string>
     <string name="pane_show_hidden">Show hidden files</string>
     <!-- After a rename to, or a new entry with, a name that starts with a dot. It names pane_show_hidden. -->
     <string name="name_hidden_message">Names that start with a dot are hidden. Turn on “Show hidden files” to see them.</string>

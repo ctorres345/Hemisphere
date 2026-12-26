@@ -126,7 +126,7 @@ class PlacesScreenTest {
         val result =
             when (intent) {
                 is BrowserIntent.Activate -> BrowserResult.Activated(intent.pane)
-                is BrowserIntent.OpenPlace -> opened(state.shell.activePane, rootOf(intent.volume), intent.leaving)
+                is BrowserIntent.OpenPlace -> opened(state.shell.activePane, intent.folder, intent.leaving)
                 is BrowserIntent.Pane -> resultOf(intent)
                 else -> null
             }
@@ -213,7 +213,7 @@ class PlacesScreenTest {
     private val inPlaces =
         hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Places"))
 
-    private fun opened() = intents.filterIsInstance<BrowserIntent.OpenPlace>().map { it.volume }
+    private fun opened() = intents.filterIsInstance<BrowserIntent.OpenPlace>().map { it.folder.volume }
 
     @Test
     fun `the drawer opens a place and closes`() {

@@ -4,7 +4,10 @@ import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
-import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkIntent
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkNotice
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkResult
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarksState
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.Clipboard
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardIntent
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardNotice
@@ -37,11 +40,14 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
 
 /**
  * Everything the Browser screen shows (architecture §6.1): the shell and both panes. Single shows the
- * active pane only; Dual shows both, side by side. [places] is empty until the volumes are first read.
+ * active pane only; Dual shows both, side by side. [places] is empty until the volumes are first read, and may lack a
+ * card that is slow to answer until [placesSettled].
  *
  * [volumes] are the mounted volumes: the breadcrumbs name a folder's volume from them.
  *
  * [naming] is the open rename, new folder or new file dialog, if any.
+ *
+ * [bookmarks] are the folders Places lists under the volumes.
  *
  * [deleting] is the open question before a delete for good, if any.
  *
@@ -60,7 +66,9 @@ data class BrowserUiState(
     val shell: ShellState = ShellState(),
     val panes: Map<PaneId, PaneState> = emptyMap(),
     val places: List<Place> = emptyList(),
+    val placesSettled: Boolean = false,
     val volumes: List<Volume> = emptyList(),
+    val bookmarks: BookmarksState = BookmarksState(),
     val naming: NameDialog? = null,
     val deleting: DeleteDialog? = null,
     val opening: FileOpening? = null,
@@ -145,6 +153,11 @@ data class BrowserMessage(
             val notice: DeleteNotice,
         ) : Kind
 
+        /** What a bookmark did. */
+        data class Bookmark(
+            val notice: BookmarkNotice,
+        ) : Kind
+
         /** What Extract did. */
         data class Extract(
             val notice: ExtractNotice,
@@ -188,12 +201,17 @@ sealed interface BrowserIntent {
     data object Resumed : BrowserIntent
 
     /**
-     * The user picked [volume] in Places: open its root in the active pane. [leaving] is where the user
-     * was in the folder that pane leaves.
+     * The user picked [folder] in Places, the root of a volume or a folder on one: open it in the active pane.
+     * [leaving] is where the user was in the folder that pane leaves.
      */
     data class OpenPlace(
-        val volume: VolumeId,
+        val folder: FsPath,
         val leaving: ScrollAnchor?,
+    ) : BrowserIntent
+
+    /** What the user did with a bookmark in Places. */
+    data class Bookmark(
+        val intent: BookmarkIntent,
     ) : BrowserIntent
 
     /** The user picked "Grant access" for [volume], a card, USB drive or picked folder, in Places. */
@@ -286,6 +304,11 @@ sealed interface BrowserResult {
     /** Delete, its danger dialog or Undo did something. */
     data class Delete(
         val result: DeleteResult,
+    ) : BrowserResult
+
+    /** The bookmarks or the common folders changed, or the dialog that names a bookmark. */
+    data class Bookmark(
+        val result: BookmarkResult,
     ) : BrowserResult
 
     /** Extract did something. */

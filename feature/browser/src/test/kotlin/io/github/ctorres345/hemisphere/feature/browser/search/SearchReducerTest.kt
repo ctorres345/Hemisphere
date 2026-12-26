@@ -262,7 +262,7 @@ class SearchReducerTest : BrowserViewModelFixture() {
         test {
             val viewModel = searching()
 
-            viewModel.onIntent(BrowserIntent.OpenPlace(home.volume, leaving = null))
+            viewModel.onIntent(BrowserIntent.OpenPlace(home, leaving = null))
 
             assertNull(viewModel.tab.search)
             assertEquals(listOf("Music", "ROMs", "song list.txt"), viewModel.names)

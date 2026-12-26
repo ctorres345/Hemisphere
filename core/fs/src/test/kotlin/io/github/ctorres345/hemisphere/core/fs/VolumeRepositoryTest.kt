@@ -658,11 +658,21 @@ class VolumeRepositoryTest {
             store.saveGrant(VolumeId(uri), TreeGrant(uri))
             assertTrue(repo.providerFor(VolumeId(uri)) is FsResult.Ok)
 
+            suspend fun away() =
+                repo
+                    .observeVolumes()
+                    .first()
+                    .single { it.id == VolumeId(uri) }
+                    .away
+            assertFalse(away())
+
             source.volumes.value = emptyList()
+            assertFalse(away()) // it can still be read
             saf.gone += uri
             testScheduler.advanceTimeBy(5_000)
 
             assertEquals(FsResult.Err(FsError.VolumeUnavailable), repo.providerFor(VolumeId(uri)))
+            assertTrue(away())
         }
 
     @Test

@@ -2,8 +2,9 @@ package io.github.ctorres345.hemisphere.feature.browser.places
 
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,18 +34,26 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
-import io.github.ctorres345.hemisphere.core.domain.files.Place
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
-import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.feature.browser.R
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkIntent
+import io.github.ctorres345.hemisphere.feature.browser.selection.opensMenu
 
 /** What the user chose in Places. */
 internal sealed interface PlaceChoice {
-    /** False when the user comes back to Places after it, as from the system's grant screen. */
-    val leavesPlaces: Boolean get() = this !is Grant
+    /** False when the user comes back to Places after it, as from the system's grant screen or a dialog. */
+    val leavesPlaces: Boolean get() = this !is Grant && this !is Change
 
+    /** The root of a volume, or a folder on it. */
     data class Open(
-        val volume: VolumeId,
+        val folder: FsPath,
+    ) : PlaceChoice
+
+    /** A change to a bookmark, from its menu. */
+    data class Change(
+        val intent: BookmarkIntent,
     ) : PlaceChoice
 
     /** "Grant access" on [volume]. */
@@ -71,17 +80,16 @@ internal data class PlaceRowStyle(
 )
 
 /**
- * The rows of each volume in [places]: one that opens it, and "Grant access" for a volume that needs a
+ * The rows of each volume [shown]: one that opens it, and "Grant access" for a volume that needs a
  * grant to be read, or to be changed (Android 8 to 10, where it shows under the volume's own row).
  */
 @Composable
 internal fun VolumeRows(
-    places: List<Place>,
-    current: VolumeId?,
+    shown: PlacesShown,
     style: PlaceRowStyle,
     onChoice: (PlaceChoice) -> Unit,
 ) {
-    places.forEach { place ->
+    shown.volumes.forEach { place ->
         key(place.volume.id) {
             val volume = place.volume
             if (volume.access.browsable) {
@@ -90,10 +98,10 @@ internal fun VolumeRows(
                         icon = volume.kind.icon(),
                         label = volume.label,
                         meta = place.freeBytes?.let { freeText(it) },
-                        shownInActivePane = volume.id == current,
+                        shownInActivePane = volume.id == shown.openVolume,
                     ),
                     style,
-                    onClick = { onChoice(PlaceChoice.Open(volume.id)) },
+                    onClick = { onChoice(PlaceChoice.Open(volume.root())) },
                 )
             }
             if (volume.access != Volume.Access.Ready) {
@@ -148,23 +156,32 @@ internal fun SettingsRow(
     })
 }
 
-/** [actsWhenNarrow] is for a row whose tap does its action even on a rail that shows no names. */
-private data class PlaceItem(
+/**
+ * [actsWhenNarrow] is for a row whose tap does its action even on a rail that shows no names. A [dimmed] one cannot
+ * open now; [meta] says why.
+ */
+internal data class PlaceItem(
     @DrawableRes val icon: Int,
     val label: String,
     val meta: String? = null,
     val shownInActivePane: Boolean = false,
     val actsWhenNarrow: Boolean = false,
+    val dimmed: Boolean = false,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** [onMenu] opens the menu of a row that has one, for a long-press, a mouse's second button or the Menu key. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun PlaceRow(
+internal fun PlaceRow(
     item: PlaceItem,
     style: PlaceRowStyle,
+    onMenu: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = HemisphereTheme.colors
+    // A narrow row has no name to say what the menu is for.
+    val menu = onMenu.takeIf { style.expanded }
+    val textColor = if (item.dimmed) colors.textTertiary else colors.textPrimary
     val expandsFirst = !style.expanded && !item.actsWhenNarrow
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
         Row(
@@ -174,9 +191,12 @@ private fun PlaceRow(
                     .focusRing(fill = true)
                     .clip(HemisphereShapes.row)
                     .then(if (item.shownInActivePane) Modifier.background(colors.accent.tint) else Modifier)
-                    .clickable(
+                    .then(if (menu == null) Modifier else Modifier.opensMenu(menu))
+                    .combinedClickable(
                         onClickLabel = if (expandsFirst) stringResource(R.string.places_expand) else null,
                         role = Role.Button,
+                        onLongClick = menu,
+                        onLongClickLabel = menu?.let { stringResource(R.string.action_more) },
                         onClick = if (expandsFirst) style.onExpand else onClick,
                     ).semantics(mergeDescendants = true) { if (item.shownInActivePane) selected = true }
                     .heightIn(min = style.height)
@@ -186,15 +206,15 @@ private fun PlaceRow(
         ) {
             Icon(
                 painter = painterResource(item.icon),
-                contentDescription = if (style.expanded) null else item.label,
-                tint = if (item.shownInActivePane && !style.expanded) colors.textPrimary else colors.textSecondary,
+                contentDescription = if (style.expanded) null else item.narrowLabel(),
+                tint = item.iconColor(style),
                 modifier = Modifier.size(style.icon),
             )
             if (style.expanded) {
                 Text(
                     text = item.label,
                     style = HemisphereTheme.typography.body,
-                    color = colors.textPrimary,
+                    color = textColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -211,6 +231,19 @@ private fun PlaceRow(
         }
     }
 }
+
+/** What a rail that shows no names says for this row: why it is dimmed too. */
+@Composable
+private fun PlaceItem.narrowLabel(): String =
+    if (dimmed && meta != null) stringResource(R.string.places_dimmed, label, meta) else label
+
+@Composable
+private fun PlaceItem.iconColor(style: PlaceRowStyle) =
+    when {
+        dimmed -> HemisphereTheme.colors.textTertiary
+        shownInActivePane && !style.expanded -> HemisphereTheme.colors.textPrimary
+        else -> HemisphereTheme.colors.textSecondary
+    }
 
 @DrawableRes
 private fun Volume.Kind.icon(): Int =

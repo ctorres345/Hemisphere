@@ -72,8 +72,41 @@ internal fun NameDialogHost(
     val listing = state.panes[dialog.pane]?.tab?.listing
     val problem = remember(dialog, listing, state.volumes) { state.nameProblem() }
     val onNameIntent: (NameIntent) -> Unit = remember(onIntent) { { onIntent(BrowserIntent.Naming(it)) } }
+    val form =
+        NameForm(
+            title = dialog.titleRes(),
+            confirm = if (dialog.entry != null) R.string.action_rename else R.string.name_create,
+            name = dialog.name,
+            selected = stemLength(dialog.name, dialog.entry?.kind ?: dialog.creates),
+            problem = problem,
+            refusal = dialog.refusal,
+            readOnly = dialog.submitting,
+        )
+    key(dialog.pane, dialog.folder, dialog.entry) { NameFormDialog(form, onNameIntent) }
+}
+
+/**
+ * What a dialog that asks for one name shows. It opens with the first [selected] characters of [name] selected. A
+ * [problem] keeps it from being confirmed; a [refusal] of the last try does not.
+ */
+internal data class NameForm(
+    @StringRes val title: Int,
+    @StringRes val confirm: Int,
+    val name: String,
+    val selected: Int,
+    val problem: NameProblem?,
+    val refusal: NameProblem? = null,
+    val readOnly: Boolean = false,
+)
+
+/** Asks for one name. The caller gives it a key, as what is typed is kept here for as long as it shows. */
+@Composable
+internal fun NameFormDialog(
+    form: NameForm,
+    onIntent: (NameIntent) -> Unit,
+) {
     Dialog(
-        onDismissRequest = { onNameIntent(NameIntent.Dismiss) },
+        onDismissRequest = { onIntent(NameIntent.Dismiss) },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
@@ -87,19 +120,17 @@ internal fun NameDialogHost(
                     .fillMaxWidth()
                     .reportsInput(),
         ) {
-            key(dialog.pane, dialog.folder, dialog.entry) { NameDialogContent(dialog, problem, onNameIntent) }
+            NameFormContent(form, onIntent)
         }
     }
 }
 
 @Composable
-private fun NameDialogContent(
-    dialog: NameDialog,
-    problem: NameProblem?,
+private fun NameFormContent(
+    form: NameForm,
     onIntent: (NameIntent) -> Unit,
 ) {
-    val renames = dialog.entry != null
-    val title = stringResource(dialog.titleRes())
+    val title = stringResource(form.title)
     Column(
         modifier =
             Modifier
@@ -109,10 +140,10 @@ private fun NameDialogContent(
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
         Text(title, style = HemisphereTheme.typography.title, modifier = Modifier.semantics { heading() })
-        val shown = problem ?: dialog.refusal
+        val shown = form.problem ?: form.refusal
         val confirm = remember { FocusRequester() }
-        val confirmUnlessOff = if (problem == null) confirm else FocusRequester.Default
-        NameField(dialog, shown != null, onIntent, Modifier.focusProperties { down = confirmUnlessOff })
+        val confirmUnlessOff = if (form.problem == null) confirm else FocusRequester.Default
+        NameField(form, shown != null, onIntent, Modifier.focusProperties { down = confirmUnlessOff })
         ProblemLine(shown)
         Row(
             modifier = Modifier.align(Alignment.End),
@@ -120,10 +151,10 @@ private fun NameDialogContent(
         ) {
             OutlineButton(stringResource(R.string.name_cancel), { onIntent(NameIntent.Dismiss) })
             FilledButton(
-                text = stringResource(if (renames) R.string.action_rename else R.string.name_create),
+                text = stringResource(form.confirm),
                 onClick = { onIntent(NameIntent.Confirm) },
                 modifier = Modifier.focusRequester(confirm),
-                enabled = problem == null,
+                enabled = form.problem == null,
             )
         }
     }
@@ -150,13 +181,12 @@ private fun ProblemLine(problem: NameProblem?) {
 /** The text is kept here and reported to the ViewModel: the keyboard needs each change back at once. */
 @Composable
 private fun NameField(
-    dialog: NameDialog,
+    form: NameForm,
     isError: Boolean,
     onIntent: (NameIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val initial =
-        TextFieldValue(dialog.name, TextRange(0, stemLength(dialog.name, dialog.entry?.kind ?: dialog.creates)))
+    val initial = TextFieldValue(form.name, TextRange(0, form.selected))
     var value by rememberSaveable(stateSaver = saverOr(initial)) { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -172,7 +202,7 @@ private fun NameField(
             value = typed
             if (changed) onIntent(NameIntent.Edit(typed.text))
         },
-        readOnly = dialog.submitting,
+        readOnly = form.readOnly,
         isError = isError,
         singleLine = true,
         textStyle = HemisphereTheme.typography.body,

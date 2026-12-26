@@ -44,7 +44,7 @@ class RemovedVolumeFallbackTest : BrowserViewModelFixture() {
         return viewModel().apply {
             onIntent(BrowserIntent.WindowChanged(handheld))
             onIntent(BrowserIntent.Activate(PaneId.Right))
-            onIntent(BrowserIntent.OpenPlace(card.id, leaving = null))
+            onIntent(BrowserIntent.OpenPlace(card.root(), leaving = null))
         }
     }
 

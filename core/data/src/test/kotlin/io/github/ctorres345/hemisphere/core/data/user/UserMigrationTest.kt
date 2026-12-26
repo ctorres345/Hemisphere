@@ -1,10 +1,12 @@
 package io.github.ctorres345.hemisphere.core.data.user
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,27 +30,43 @@ class UserMigrationTest {
         )
 
     @Test
-    fun `version 1 opens from the exported schema`() {
-        val db = helper.createDatabase("user-migration-test", 1)
-        db.execSQL(
-            "INSERT INTO folder_view (entry_key, path_lookup, sort_field, descending) " +
-                "VALUES ('k', 'p', 'Size', 1)",
-        )
-        db.query("SELECT sort_field FROM folder_view").use {
-            it.moveToFirst()
-            assertEquals("Size", it.getString(0))
+    fun `version 1 becomes version 2 with its folder views kept, and takes bookmarks`() {
+        helper.createDatabase(NAME, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO folder_view (entry_key, path_lookup, sort_field, descending) " +
+                    "VALUES ('k', 'p', 'Size', 1)",
+            )
         }
-        db.close()
 
-        // The committed schema opens under the compiled entities.
+        helper.runMigrationsAndValidate(NAME, 2, true).use { db ->
+            db.query("SELECT sort_field, descending FROM folder_view").use {
+                it.moveToFirst()
+                assertEquals("Size" to 1, it.getString(0) to it.getInt(1))
+                assertEquals(1, it.count)
+            }
+            db.execSQL("INSERT INTO bookmark (path_key, path, name) VALUES ('k', 'p', 'ROMs')")
+            assertThrows(SQLiteConstraintException::class.java) {
+                db.execSQL("INSERT INTO bookmark (path_key, path, name) VALUES ('k', 'p', 'Again')")
+            }
+        }
+    }
+
+    @Test
+    fun `a version 1 file opens in the app as it is built`() {
+        helper.createDatabase(NAME, 1).close()
+
         val room =
             Room
                 .databaseBuilder(
                     InstrumentationRegistry.getInstrumentation().targetContext,
                     UserDatabase::class.java,
-                    "user-migration-test",
+                    NAME,
                 ).build()
-        room.openHelper.writableDatabase
+        assertEquals(2, room.openHelper.writableDatabase.version)
         room.close()
+    }
+
+    private companion object {
+        const val NAME = "user-migration-test"
     }
 }

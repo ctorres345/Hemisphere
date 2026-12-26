@@ -46,6 +46,8 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Browse** internal storage, SD cards and USB drives. Sort by name, size, date
   or type, and show or hide hidden files.
 - **Search** by name in a folder and everything in it, or on all storage.
+- **Bookmark folders.** Your bookmarks and common folders such as Download and Pictures are in Places, one
+  step away.
 - **Single and Dual layouts.** One pane on a narrow screen, two side by side on a wide one. You can
   also fix the layout yourself, separately for portrait and landscape.
 - **Copy, move, rename, delete, and create folders and files.** In Dual, send files straight to the other pane.
@@ -60,7 +62,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
-Still being built for the first release: creating zip files, bookmarks, tabs, grid view, video
+Still being built for the first release: creating zip files, tabs, grid view, video
 previews and file details.
 
 ## Gamepad controls

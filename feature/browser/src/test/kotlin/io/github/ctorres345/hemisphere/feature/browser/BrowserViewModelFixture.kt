@@ -2,7 +2,12 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
+import io.github.ctorres345.hemisphere.core.data.user.BookmarkRepository
 import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.AddBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.ObserveBookmarksUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.RemoveBookmarkUseCase
+import io.github.ctorres345.hemisphere.core.domain.bookmarks.RenameBookmarkUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
@@ -11,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ObserveCommonFoldersUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderCountsUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
@@ -32,6 +38,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Orientation
+import io.github.ctorres345.hemisphere.core.testing.FakeBookmarkRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeGrantRequests
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
@@ -59,6 +66,8 @@ abstract class BrowserViewModelFixture(
     protected val jobs = FakeJobQueue()
     protected val sent = FakeReceivedFiles()
     protected open val folderViews: FolderViewRepository = FakeFolderViewRepository()
+
+    protected open val bookmarks: BookmarkRepository = FakeBookmarkRepository()
 
     /** A 1080p handheld in landscape: Auto shows Dual. */
     protected val handheld = BrowserWindow(Dp(960f), Orientation.Landscape)
@@ -91,6 +100,11 @@ abstract class BrowserViewModelFixture(
             settings,
             main.dispatcher,
         ),
+        ObserveBookmarksUseCase(bookmarks, volumes),
+        ObserveCommonFoldersUseCase(ObserveVolumesUseCase(volumes), volumes),
+        AddBookmarkUseCase(bookmarks, ObserveBookmarksUseCase(bookmarks, volumes)),
+        RenameBookmarkUseCase(bookmarks),
+        RemoveBookmarkUseCase(bookmarks),
         SetLayoutPinUseCase(settings),
         RequestVolumeGrantUseCase(grants),
         SetFolderSortUseCase(folderViews),

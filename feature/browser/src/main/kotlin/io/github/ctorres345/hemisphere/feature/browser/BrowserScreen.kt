@@ -26,6 +26,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -46,6 +48,7 @@ import io.github.ctorres345.hemisphere.core.model.Orientation
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
+import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.BrowserGamepad
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
@@ -57,9 +60,11 @@ import io.github.ctorres345.hemisphere.feature.browser.places.FocusWhenListed
 import io.github.ctorres345.hemisphere.feature.browser.places.PlaceChoice
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesDrawer
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesRail
+import io.github.ctorres345.hemisphere.feature.browser.places.PlacesShown
 import io.github.ctorres345.hemisphere.feature.browser.places.PlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.places.RailActions
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberOnChoice
+import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesShown
 import io.github.ctorres345.hemisphere.feature.browser.places.rememberPlacesUi
 import io.github.ctorres345.hemisphere.feature.browser.receive.BackCancelsReceive
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveFiles
@@ -136,7 +141,7 @@ fun BrowserScreen(
         listsCovered = placesUi.drawerOpen || placesUi.railTapped,
         onIntent = onIntent,
     )
-    val volume = tab?.folder?.volume
+    val places = rememberPlacesShown(state)
     Box(modifier.fillMaxSize().returnFocus(dual || !placesUi.drawerOpen, activePane::takeBackFocus)) {
         Scaffold(
             // safeDrawing, not Material's systemBars default, keeps text clear of a side camera cutout.
@@ -153,25 +158,33 @@ fun BrowserScreen(
             },
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-                RailAndPanes(state, placesUi, onChoice, messageHeight, onIntent)
+                RailAndPanes(state, RailLook(placesUi, places, messageHeight), onChoice, onIntent)
             }
         }
-        if (!dual) PlacesDrawer(placesUi, state.places, volume, onChoice)
+        if (!dual) PlacesDrawer(placesUi, places, onChoice)
         NameDialogHost(state, onIntent)
+        BookmarkDialogHost(state.bookmarks.renaming, onIntent)
         DeleteDialogHost(state.deleting, onIntent)
     }
 }
 
-/** The panes, beside the Places rail in Dual. On a gamepad they end above a message [messageHeight] pixels high. */
+/** What the rail and the panes are drawn from beside the state. The message is [messageHeight] pixels high. */
+private class RailLook(
+    val ui: PlacesUi,
+    val places: PlacesShown,
+    val messageHeight: Int,
+)
+
+/** The panes, beside the Places rail in Dual. On a gamepad they end above the message. */
 @Composable
 private fun RailAndPanes(
     state: BrowserUiState,
-    placesUi: PlacesUi,
+    look: RailLook,
     onChoice: (PlaceChoice) -> Unit,
-    messageHeight: Int,
     onIntent: (BrowserIntent) -> Unit,
 ) {
     val dual = state.shell.layout == PaneLayout.Dual
+    val placesUi = look.ui
     val activePane = placesUi.panes.getValue(state.shell.activePane)
     if (dual) {
         val actions =
@@ -184,19 +197,14 @@ private fun RailAndPanes(
             }
         PlacesRail(
             ui = placesUi,
-            places = state.places,
-            current =
-                state.panes[state.shell.activePane]
-                    ?.tab
-                    ?.folder
-                    ?.volume,
+            shown = look.places,
             actions = actions,
             modifier = Modifier.zIndex(1f),
         )
     }
     val besideRail = if (dual) Modifier.padding(start = HemisphereSizes.rail) else Modifier
     // A row behind the message would hide the focus, and the D-pad finds Undo only below the row.
-    val covered = if (LocalInputMode.current.showsFocus) messageHeight else 0
+    val covered = if (LocalInputMode.current.showsFocus) look.messageHeight else 0
     val aboveMessage = Modifier.padding(bottom = with(LocalDensity.current) { covered.toDp() })
     Panes(state, onIntent, placesUi.panes, besideRail.then(aboveMessage))
 }
@@ -219,13 +227,20 @@ private fun ReportWindow(onIntent: (BrowserIntent) -> Unit) {
     }
 }
 
+/** What a tab is drawn from beside its state: the [volumes], and whether its folder is [bookmarked]. */
+internal data class TabLook(
+    val volumes: List<Volume> = emptyList(),
+    val bookmarked: Boolean = false,
+)
+
+/** A bookmarked folder that is gone offers to remove its bookmark. */
 @Composable
 internal fun TabContent(
     tab: TabState,
     onIntent: (PaneIntent) -> Unit,
     modifier: Modifier = Modifier,
     position: ListPosition = remember { ListPosition() },
-    volumes: List<Volume> = emptyList(),
+    look: TabLook = TabLook(),
 ) {
     val listing = tab.listing
     val error = tab.error
@@ -249,7 +264,15 @@ internal fun TabContent(
         }
 
         tab.rows.isEmpty() && error != null -> {
-            Centered(modifier) { ErrorMessage(error, onRetry = { onIntent(PaneIntent.Retry) }) }
+            val onRemove =
+                {
+                    onIntent(
+                        PaneIntent.RemoveBookmark,
+                    )
+                }.takeIf { look.bookmarked && error == FsError.NotFound }
+            Centered(modifier) {
+                ErrorMessage(error, onRetry = { onIntent(PaneIntent.Retry) }, onRemoveBookmark = onRemove)
+            }
         }
 
         tab.rows.isEmpty() -> {
@@ -267,7 +290,7 @@ internal fun TabContent(
         else -> {
             // A new list state for each visit to a folder or a search, so a scroll anchor is restored once per visit.
             key(tab.folder.key, search != null) {
-                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position, volumes = volumes)
+                EntryList(tab, onIntent = onIntent, modifier = modifier, position = position, volumes = look.volumes)
             }
         }
     }
@@ -278,7 +301,9 @@ internal fun ErrorMessage(
     error: FsError,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onRemoveBookmark: (() -> Unit)? = null,
 ) {
+    val retry = remember { FocusRequester() }
     Column(
         modifier = modifier.padding(HemisphereSpacing.l),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -291,7 +316,17 @@ internal fun ErrorMessage(
             textAlign = TextAlign.Center,
         )
         if (error.canRetry()) {
-            OutlineButton(stringResource(R.string.browser_retry), onRetry)
+            OutlineButton(stringResource(R.string.browser_retry), onRetry, Modifier.focusRequester(retry))
+        }
+        if (onRemoveBookmark != null) {
+            OutlineButton(
+                text = stringResource(R.string.bookmark_remove),
+                onClick = {
+                    // This button goes with the bookmark, and must not take the focus with it.
+                    retry.requestFocus()
+                    onRemoveBookmark()
+                },
+            )
         }
     }
 }

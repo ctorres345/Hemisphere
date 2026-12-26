@@ -87,6 +87,14 @@ sealed interface PaneIntent {
         val suggestion: String,
     ) : PaneIntent
 
+    /** Bookmark [folder]. Dropped unless it is still the open one. */
+    data class AddBookmark(
+        val folder: FsPath,
+    ) : PaneIntent
+
+    /** Remove the bookmark of the open folder, which is not there any more. */
+    data object RemoveBookmark : PaneIntent
+
     /** Show hidden files from now on, or not, in every folder. */
     data class ShowHidden(
         val show: Boolean,
