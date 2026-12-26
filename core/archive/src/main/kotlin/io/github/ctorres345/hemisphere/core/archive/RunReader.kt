@@ -1,8 +1,10 @@
 package io.github.ctorres345.hemisphere.core.archive
 
+import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.writeAll
+import io.github.ctorres345.hemisphere.core.model.FsError
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.IOException
@@ -30,6 +32,7 @@ internal class RunReader(
     override val entries: List<ArchiveEntry>,
     private val files: FileRuns,
     scratch: ScratchSpace,
+    maxAgain: Long = MAX_AGAIN,
 ) : ArchiveReader {
     private class Place(
         val run: Int,
@@ -41,10 +44,13 @@ internal class RunReader(
             .flatMapIndexed { run, files -> files.mapIndexed { index, file -> file to Place(run, index) } }
             .toMap()
 
+    private val size = entries.fold(0L) { sum, file -> sum plusUpToMax file.size }
+
     /** The files may be going to the same storage, so what those still to come need is left free. */
-    private val kept = KeptFiles(scratch, leaveFree = entries.fold(0L) { sum, file -> sum plusUpToMax file.size })
+    private val kept = KeptFiles(scratch, leaveFree = size)
     private val toCome = entries.toHashSet()
     private var last: ArchiveEntry? = null
+    private var againLeft = maxOf(maxAgain, size.coerceAtMost(Long.MAX_VALUE / AGAIN_TIMES) * AGAIN_TIMES)
     private var run = 0
     private var next = 0
 
@@ -69,6 +75,7 @@ internal class RunReader(
     ): InputStream {
         if (place.run != run && next > 0) finishRun(isWantedLater)
         if (place.run != run || place.index < next) {
+            if (place.index > 0) unpackAgain(files.runs[place.run].subList(0, place.index))
             run = place.run
             next = 0
         }
@@ -78,6 +85,15 @@ internal class RunReader(
         }
         next++
         return files.open(entry)
+    }
+
+    /**
+     * Counts [passed], which are unpacked only to get behind them. Files in the opposite order would take hours that
+     * way, which only happens when there is no room to keep them.
+     */
+    private fun unpackAgain(passed: List<ArchiveEntry>) {
+        passed.forEach { againLeft -= it.size plusUpToMax COST_PER_FILE }
+        if (againLeft < 0) throw FsErrorException(FsError.InternalStorageFull)
     }
 
     /** Keeps what is still wanted of the run that is left, or coming back to it would unpack it all again. */
@@ -98,6 +114,12 @@ internal class RunReader(
     ): Boolean = file in kept || kept.keep(file, isWantedLater) { files.open(file) }
 
     override fun close() = kept.use { files.close() }
+
+    private companion object {
+        const val MAX_AGAIN = 1024L * 1024 * 1024
+        const val AGAIN_TIMES = 4
+        const val COST_PER_FILE = 512L
+    }
 }
 
 /** Unpacked files in one file of [scratch], which leaves [leaveFree] bytes of it free. */

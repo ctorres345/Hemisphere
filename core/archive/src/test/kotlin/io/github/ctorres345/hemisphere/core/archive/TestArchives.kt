@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
+import org.apache.commons.compress.archivers.sevenz.SevenZMethodConfiguration
 import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
@@ -58,6 +59,7 @@ private fun ZipArchiveOutputStream.putZip(item: Item) =
 /** Every file is a run of its own: this library cannot make a solid 7z. */
 internal fun sevenZipOf(
     items: List<Item>,
+    methodsOf: (Item) -> List<SevenZMethodConfiguration>? = { null },
     setUp: SevenZOutputFile.() -> Unit = {},
 ): ByteArray {
     val channel = SeekableInMemoryByteChannel()
@@ -65,7 +67,7 @@ internal fun sevenZipOf(
         out.setUp()
         items.forEach { item ->
             val bytes = item.target?.toByteArray() ?: item.bytes
-            out.putArchiveEntry(sevenZipEntryOf(item))
+            out.putArchiveEntry(sevenZipEntryOf(item).apply { methodsOf(item)?.let(::setContentMethods) })
             if (bytes.isNotEmpty()) out.write(bytes)
             out.closeArchiveEntry()
         }

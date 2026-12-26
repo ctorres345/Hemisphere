@@ -45,6 +45,17 @@ internal fun rarFile(
     return rarBlock(start + times + numbersOf(packing, 1, name.size.toLong()) + name + extra) + stored
 }
 
+/** One part, without any bytes, of the empty file at [path]. */
+internal fun rarPart(
+    path: String,
+    isLater: Boolean,
+    goesOn: Boolean,
+): ByteArray {
+    val name = path.toByteArray()
+    val parts = (if (isLater) 0x08L else 0) or (if (goesOn) 0x10L else 0)
+    return rarBlock(numbersOf(2, parts or 0x02, 0, 0, 0, 0, 0, 1, name.size.toLong()) + name)
+}
+
 /** Says that a file is a link to [target]. */
 internal fun rarLink(target: String): ByteArray {
     val name = target.toByteArray()

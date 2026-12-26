@@ -102,8 +102,58 @@ class TarFormatTest {
         "%06o".format(sum).toByteArray().copyInto(folder, SUM_AT)
         val tar = folder.repeated(5_000)
 
-        assertEquals(FsResult.Err(FsError.Unsafe), TarFormat(archives.scratch, heap = 16L * MIB).opens(tar))
-        assertTrue(TarFormat(archives.scratch, heap = 32L * MIB).opens(tar) is FsResult.Ok)
+        assertEquals(FsResult.Err(FsError.Unsafe), TarFormat(archives.scratch, heap = 4L * MIB).opens(tar))
+        assertTrue(TarFormat(archives.scratch, heap = 16L * MIB).opens(tar) is FsResult.Ok)
+    }
+
+    /** The header that holds for all files behind it. */
+    private fun globalHeader(records: String): ByteArray {
+        val header = ByteArray(512)
+        TarArchiveEntry("g", TarConstants.LF_PAX_GLOBAL_EXTENDED_HEADER)
+            .apply { size = records.length.toLong() }
+            .writeEntryHeader(header)
+        return header + records.toByteArray().copyOf((records.length + 511) / 512 * 512)
+    }
+
+    @Test
+    fun `a tar of git, which starts with a comment for all files, opens`() {
+        val tar = globalHeader("52 comment=${"0".repeat(40)}\n") + tarOf(listOf(Item("n")))
+
+        assertEquals(listOf("n"), archives.opened(ArchiveType.Tar, tar).paths())
+    }
+
+    @Test
+    fun `a header for all files that gives each a very long name is refused`() {
+        val file = tarOf(listOf(Item("n"))).copyOf(512)
+        val record = " path=/${"a".repeat(7000)}\n"
+        val many = globalHeader("${record.length + 4}$record") + file.repeated(20_000)
+
+        assertEquals(FsResult.Err(FsError.Unsafe), TarFormat(archives.scratch, heap = 256L * MIB).opens(many))
+    }
+
+    @Test
+    fun `headers for all files that give more and more are refused`() {
+        val file = tarOf(listOf(Item("n"))).copyOf(512)
+        val many =
+            (0 until 2000).map { part ->
+                globalHeader(
+                    (0 until 40).joinToString("") { "11 %05d=x\n".format(part * 40 + it) },
+                ) +
+                    file
+            }
+        val all = ByteArrayOutputStream().also { out -> many.forEach(out::write) }.toByteArray()
+
+        assertEquals(FsResult.Err(FsError.Unsafe), TarFormat(archives.scratch, heap = 256L * MIB).opens(all))
+    }
+
+    @Test
+    fun `100,000 files fit on a device with 256 MB for the app`() {
+        // A tenth of both. The long name takes a header of its own and a block, and so does an exact date.
+        for ((name, size) in listOf("n" to 512, "n".repeat(120) to 3 * 512)) {
+            val many = tarOf(listOf(Item(name))).copyOf(size).repeated(10_000)
+
+            assertTrue(name, TarFormat(archives.scratch, heap = 256L * MIB / 10).opens(many) is FsResult.Ok)
+        }
     }
 
     @Test
@@ -184,8 +234,8 @@ class TarFormatTest {
         }
 
         for (isPacked in listOf(false, true)) {
-            assertEquals(FsResult.Err(FsError.Unsafe), open(heap = 16L * MIB, isPacked))
-            assertTrue(open(heap = 32L * MIB, isPacked) is FsResult.Ok)
+            assertEquals(FsResult.Err(FsError.Unsafe), open(heap = 4L * MIB, isPacked))
+            assertTrue(open(heap = 16L * MIB, isPacked) is FsResult.Ok)
         }
     }
 

@@ -77,6 +77,9 @@ internal class RarList(
     /** The file that goes on in the next volume, as far as it is known. */
     private var open: RarItem? = null
 
+    /** Where the bytes of [open] are. One list for all: a small archive can have a file in 100,000 parts. */
+    private var parts = mutableListOf<LongRange>()
+
     fun read(): List<RarItem> {
         var start: Long? = 0L
         var number = 0L
@@ -139,7 +142,9 @@ internal class RarList(
     private fun add(block: RarBlock.File) {
         val before = open
         if (block.startsBefore != (before != null)) damaged("A part of a file is missing")
-        val item = before?.with(block) ?: RarItem(block.entry, block.packing, listOf(block.packed))
+        if (before == null) parts = mutableListOf()
+        parts += block.packed
+        val item = before?.with(block) ?: RarItem(block.entry, block.packing, parts)
         open = item.takeIf { block.goesOn }
         if (!block.goesOn) items += item
     }
@@ -159,7 +164,7 @@ internal class RarList(
                 crc = last.entry.crc,
                 isLocked = entry.isLocked,
             )
-        return RarItem(whole, last.packing, packed + listOf(last.packed))
+        return RarItem(whole, last.packing, packed)
     }
 
     private fun bytesAt(

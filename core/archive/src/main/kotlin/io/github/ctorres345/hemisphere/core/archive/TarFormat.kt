@@ -111,6 +111,33 @@ private class JumpingStream(
     }
 }
 
+/**
+ * What headers for all files behind them ("global") hold is kept, and Commons Compress goes through it again for every
+ * file. Programs write one short comment there, so an archive with more is refused.
+ */
+private class LimitedTar(
+    bytes: InputStream,
+) : TarArchiveInputStream(bytes, TarConstants.DEFAULT_BLKSIZE, TarConstants.DEFAULT_RCDSIZE, null, LENIENT) {
+    private var forAllLeft = MAX_FOR_ALL
+
+    override fun read(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int = super.read(bytes, offset, length).also { if (it > 0 && currentEntry?.isGlobalPaxHeader == true) add(it) }
+
+    private fun add(read: Int) {
+        forAllLeft -= read
+        if (forAllLeft < 0) throw FsErrorException(FsError.Unsafe)
+    }
+
+    private companion object {
+        /** A strange owner or date is no reason to refuse a file. */
+        const val LENIENT = true
+        const val MAX_FOR_ALL = 8 * 1024
+    }
+}
+
 private class ForwardTar(
     private val bytes: InputStream,
     heap: Long,
@@ -123,8 +150,7 @@ private class ForwardTar(
 
     /** What fills up the last block of the file before. It is read along with a header, but takes no memory. */
     private var padding = 0L
-    private val tar =
-        TarArchiveInputStream(this, TarConstants.DEFAULT_BLKSIZE, TarConstants.DEFAULT_RCDSIZE, null, LENIENT)
+    private val tar = LimitedTar(this)
 
     /** How many entries [next] gave. */
     var passed = 0
@@ -134,9 +160,14 @@ private class ForwardTar(
         if (passed > 0) passContent()
         isInHeader = true
         headersLeft += padding
+        val headerStart = headersLeft - padding
         headerLeft = maxHeader + padding
         return nextOf(tar)?.also {
             isInHeader = false
+            headersLeft += (headerStart - headersLeft - TarConstants.DEFAULT_RCDSIZE).coerceIn(0, NAME_BLOCKS)
+            // One header can give a long name to all files behind it, and each gets a copy.
+            headersLeft -= it.name.length
+            if (headersLeft < 0) throw FsErrorException(FsError.Unsafe)
             passed++
             // The library passes over none behind a folder, whatever size it gives itself.
             padding = if (it.isDirectory) 0 else -it.size and (TarConstants.DEFAULT_RCDSIZE - 1L)
@@ -203,14 +234,15 @@ private class ForwardTar(
         /** A third of the memory may go to all headers, and as much to the one that is read. */
         const val HEAP_SHARE = 3
 
-        /** The shortest header has 512 bytes and its entry takes about three times that: 55,000 files for 256 MB. */
-        const val HEAP_PER_HEADER_BYTE = 3
+        /** The shortest header has 512 bytes, and what is kept of it takes no more: 160,000 files for 256 MB. */
+        const val HEAP_PER_HEADER_BYTE = 1
+
+        /** A long name or an exact date takes two more blocks, which are mostly empty: they are not counted. */
+        const val NAME_BLOCKS = 2L * TarConstants.DEFAULT_RCDSIZE
 
         /** A header can also list the holes of its file, each in as little as 4 bytes. Commons Compress takes 300. */
         const val HEAP_PER_HOLE_LIST_BYTE = 75
 
-        /** A strange owner or date is no reason to refuse a file. */
-        const val LENIENT = true
         const val LOST_IN_HOLES = "Corrupted TAR archive, sparse entry is invalid"
     }
 }

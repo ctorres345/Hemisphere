@@ -1,9 +1,12 @@
 package io.github.ctorres345.hemisphere.core.archive
 
+import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
+import io.github.ctorres345.hemisphere.core.model.FsError
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.InputStream
@@ -108,6 +111,28 @@ class RunReaderTest {
 
         assertEquals(listOf("0a", "0b", "1a", "1b"), runs.opened)
         assertEquals(2L * SIZE, scratch.files.single().written)
+    }
+
+    @Test
+    fun `without room, files in the opposite order are given up before it takes hours`() {
+        val runs = Runs(50)
+        val none = MemoryScratchSpace(room = 0)
+        val last = RunReader(runs.runs.flatten(), runs, none, maxAgain = 0)
+
+        val failure =
+            assertThrows(FsErrorException::class.java) {
+                last.readInOrder(
+                    runs,
+                    *runs.runs
+                        .single()
+                        .map { it.path }
+                        .reversed()
+                        .toTypedArray(),
+                )
+            }
+
+        assertEquals(FsError.InternalStorageFull, failure.error)
+        assertTrue("${runs.opened.size}", runs.opened.size in 4..10)
     }
 
     @Test
