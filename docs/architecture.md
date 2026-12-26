@@ -344,7 +344,8 @@ interface ScratchSpace {
 - **Files packed as one** (a solid 7z, a packed tar): the walk asks for files by name, and such an archive can only
   be unpacked from the start of a run. `RunReader` in `core:archive` goes through a run once and keeps in a scratch file
   what it comes by that the walk will still ask for. It leaves as much of internal storage free as the whole archive
-  unpacks to, since the files may be going there. Without room it unpacks the run again: slower, but right.
+  unpacks to, since the files may be going there. Without room it unpacks the run again: slower, but right. When that
+  would come to several times the archive, it stops and says that internal storage is too full.
 - **Rar** has two halves in `core:archive`. `RarList` reads what the archive holds, in Kotlin. libarchive, which is
   native code, only unpacks: `RarInput` writes it a new, plain rar around the packed bytes of the files it is asked
   for. So a crafted name, link or date never reaches native code, and neither does a set of parts, which libarchive

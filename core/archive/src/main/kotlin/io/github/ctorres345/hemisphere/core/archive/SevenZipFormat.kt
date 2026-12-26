@@ -20,15 +20,18 @@ import java.io.InputStream
 internal class SevenZipFormat(
     private val scratch: ScratchSpace,
     private val heap: Long = Runtime.getRuntime().maxMemory(),
+    private val maxDictionaries: Long = MAX_DICTIONARIES,
 ) : ArchiveFormat {
     override fun open(
         source: SeekableSource,
         name: String,
     ): ArchiveReader {
         val buffered = BufferedSource(source)
+        val listLimit = heap / LIST_HEAP_SHARE
+        if (sevenZipListSize(buffered, listLimit) > listLimit) throw FsErrorException(FsError.TooMuchMemory)
         // One limit covers both the list and the unpacking, and the list may have far less: try it on its own first.
         open(buffered, (heap / LIST_HEAP_SHARE / KIB).toInt())
-        val runs = SevenZipRuns(open(buffered, unpackingLimitKiB(heap)), source, name)
+        val runs = SevenZipRuns(open(buffered, unpackingLimitKiB(heap)), source, name, maxDictionaries)
         return RunReader(runs.entries, runs, scratch)
     }
 
@@ -46,6 +49,7 @@ internal class SevenZipFormat(
         }
 
     private companion object {
+        /** For the list as it is, and as much for what is made of it. */
         const val LIST_HEAP_SHARE = 8
     }
 }
@@ -55,10 +59,12 @@ private class SevenZipRuns(
     private val archive: SevenZFile,
     private val source: SeekableSource,
     private val name: String,
+    maxDictionaries: Long,
 ) : FileRuns {
     private val packed = LinkedHashMap<ArchiveEntry, SevenZArchiveEntry>()
     private val failures = HashMap<ArchiveEntry, FsErrorException>()
     override val runs = mutableListOf<MutableList<ArchiveEntry>>()
+    private val dictionaries: DictionaryBudget
     val entries: List<ArchiveEntry>
 
     init {
@@ -66,6 +72,10 @@ private class SevenZipRuns(
         val sums = files.map { file -> file.crcValue.takeIf { file.hasCrc } }
         // CheckedStream compares them. Commons Compress would fail for a good file behind a bad one of the same run.
         files.forEach { it.hasCrc = false }
+        val size = files.fold(0L) { sum, file -> sum plusUpToMax file.size }
+        if (growsTooMuch(size, source.size())) throw FsErrorException(FsError.Unsafe)
+        dictionaries =
+            DictionaryBudget(maxOf(maxDictionaries, size.coerceAtMost(Long.MAX_VALUE / PER_BYTE) * PER_BYTE))
         // What the run before starts with: its files share it, and only they.
         var start: SevenZMethodConfiguration? = null
         var failure: FsErrorException? = null
@@ -105,11 +115,11 @@ private class SevenZipRuns(
      */
     private fun stepTo(file: SevenZArchiveEntry): FsErrorException? =
         try {
-            readingArchive { named { check(archive.nextEntry === file) } }
+            readingArchive { named { dictionaries.within { check(archive.nextEntry === file) } } }
             null
         } catch (e: FsErrorException) {
             // Anything else is the storage's failure, not this run's.
-            if (e.error in ABOUT_A_RUN) e else throw e
+            if (e.error in ABOUT_A_RUN && !dictionaries.isSpent) e else throw e
         }
 
     private fun entryOf(
@@ -132,13 +142,16 @@ private class SevenZipRuns(
 
     override fun open(file: ArchiveEntry): InputStream {
         failures[file]?.let { throw FsErrorException(it.error) }
-        return named { archive.getInputStream(packed.getValue(file)) }
+        return named { dictionaries.within { archive.getInputStream(packed.getValue(file)) } }
     }
 
     override fun close() = source.close()
 
     private companion object {
         val LOCK = SevenZMethod.AES256SHA256
+
+        /** 7-Zip gives a run a dictionary up to twice as long as the run, and each is opened twice. */
+        const val PER_BYTE = 8
         val ABOUT_A_RUN = setOf(FsError.Damaged, FsError.PasswordNeeded, FsError.TooMuchMemory, FsError.Unsupported)
 
         /** Set by 7-Zip on Unix: the upper half is then the file's mode. */

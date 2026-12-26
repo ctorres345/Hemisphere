@@ -67,6 +67,16 @@ class RarFormatTest {
         }
     }
 
+    /** It takes well under a second. When every part copied the list of those before, it took far longer than this. */
+    @Test(timeout = 10_000)
+    fun `a file in very many parts does not take long to list`() {
+        val first = rarPart("a", isLater = false, goesOn = true)
+        val last = rarPart("a", isLater = true, goesOn = false)
+        val between = rarPart("a", isLater = true, goesOn = true).repeated(200_000)
+
+        assertEquals(listOf("a"), opened(rarWith(first + between + last)).paths())
+    }
+
     private val sets =
         listOf(
             List(3) { "rar4-set.part0${it + 1}.rar" },

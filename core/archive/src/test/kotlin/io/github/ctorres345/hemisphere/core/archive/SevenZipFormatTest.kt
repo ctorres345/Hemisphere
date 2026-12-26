@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.archive
 
 import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryChannel
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Capabilities
@@ -126,6 +127,54 @@ class SevenZipFormatTest {
 
         assertEquals(FsResult.Err(FsError.TooMuchMemory), archives.openSevenZip(many, heap = 4L * MIB))
         assertTrue(archives.openSevenZip(many, HEAP) is FsResult.Ok)
+    }
+
+    @Test
+    fun `a packed list that says it unpacks to more than fits is refused before it is unpacked`() {
+        // In "solid.7z" the list has 406 bytes, written as 0x81 0x96. Now it says 64 MiB.
+        val large = resource("solid.7z").withHeaderBytes(byteArrayOf(0x0C), 0, byteArrayOf(-0x10, 0, 0, 0, 4))
+
+        assertEquals(406L, sevenZipListSize(MemoryChannel(resource("solid.7z")), limit = HEAP))
+        assertEquals(FsResult.Err(FsError.TooMuchMemory), archives.openSevenZip(large, HEAP))
+    }
+
+    private fun runsOf(methodsOf: (Int) -> List<SevenZMethodConfiguration>) =
+        sevenZipOf(List(10) { Item("$it", textOf("$it")) }, { methodsOf(it.path.toInt()) })
+
+    private fun lzma2(dictionary: Int) = SevenZMethodConfiguration(SevenZMethod.LZMA2, dictionary)
+
+    private fun openWithin(
+        maxDictionaries: Long,
+        bytes: ByteArray,
+    ) = CheckedArchives { SevenZipFormat(archives.scratch, HEAP, maxDictionaries) }
+        .open(ArchiveType.SevenZip, MemoryChannel(bytes), "many")
+
+    @Test
+    fun `many runs that each take another large dictionary are refused`() {
+        val many = runsOf { listOf(lzma2(if (it % 2 == 0) MIB else 2 * MIB)) }
+
+        assertEquals(FsResult.Err(FsError.TooMuchMemory), openWithin(14L * MIB, many))
+        assertTrue(openWithin(16L * MIB, many) is FsResult.Ok)
+    }
+
+    @Test
+    fun `many runs with dictionaries of one size share the memory and open`() {
+        assertTrue(openWithin(2L * MIB, runsOf { listOf(lzma2(MIB)) }) is FsResult.Ok)
+    }
+
+    @Test
+    fun `many runs that take a large dictionary and then cannot be unpacked are refused`() {
+        val filter = byteArrayOf(3, 3, 1, 3)
+        val unknown = byteArrayOf(3, 3, 1, 0x7F)
+        val many =
+            (1..10).fold(
+                runsOf { listOf(lzma2(MIB), SevenZMethodConfiguration(SevenZMethod.BCJ_X86_FILTER)) },
+            ) { bytes, _ ->
+                bytes.withHeaderBytes(filter, -filter.size, unknown)
+            }
+
+        assertEquals(FsResult.Err(FsError.TooMuchMemory), openWithin(5L * MIB, many))
+        assertEquals(FsResult.Err(FsError.Unsupported), openWithin(11L * MIB, many))
     }
 
     @Test

@@ -19,3 +19,8 @@ to give them in any order (architecture §3 "Files packed as one").
 Rar is unpacked by native code, [libarchive](src/main/cpp/README.md). The unit tests run it too, built with the
 computer's own C compiler (`cc`). `RarOnDeviceTest` runs the build for phones, and is not part of `./gradlew check` or
 CI. Run it on an emulator before a change to `src/main/cpp`: `./gradlew :core:archive:connectedDebugAndroidTest`.
+
+What an archive says about itself is a claim, and a small file can ask for a lot. Each format refuses that before it
+takes the memory or the time: `sevenZipListSize` for the list of a 7z, `DictionaryBudget` for 7z and xz, the headers of a tar,
+`PackedInput` for what comes before the first unpacked byte, and `RunReader` for data that would be unpacked again and
+again. The limits have room for what 7-Zip, GNU tar and gzip make.

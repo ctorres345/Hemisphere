@@ -5,7 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.model.FsError
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
+import org.tukaani.xz.XZInputStream
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.nio.channels.Channels
@@ -13,20 +13,60 @@ import java.time.Instant
 
 /** The ways to pack one stream of bytes (ADR 0004). A file may hold several packed parts, one behind the other. */
 internal enum class Compression(
-    private val open: (InputStream) -> InputStream,
+    private val open: (InputStream, DictionaryBudget) -> InputStream,
 ) {
-    Gzip({ GzipCompressorInputStream(it, true) }),
-    Bzip2({ BZip2CompressorInputStream(it, true) }),
-    Xz({ XZCompressorInputStream(it, true, unpackingLimitKiB(Runtime.getRuntime().maxMemory())) }),
+    Gzip({ packed, _ -> GzipCompressorInputStream(packed, true) }),
+    Bzip2({ packed, _ -> BZip2CompressorInputStream(packed, true) }),
+    Xz({ packed, dictionaries ->
+        XZInputStream(packed, unpackingLimitKiB(Runtime.getRuntime().maxMemory()), true, dictionaries)
+    }),
     ;
 
     /** All that is packed in [source], from its start. Closing it leaves [source] open. */
-    fun unpack(source: SeekableSource): UnpackedStream {
+    fun unpack(
+        source: SeekableSource,
+        maxDictionaries: Long = MAX_DICTIONARIES,
+    ): UnpackedStream {
         val size = source.size()
         source.position(0)
-        val packed = Channels.newInputStream(BufferedSource(source))
-        val unpacked = open(packed.leftOpen())
-        return UnpackedStream(unpacked, size, modified = (unpacked as? GzipCompressorInputStream)?.modified())
+        val packed = PackedInput(Channels.newInputStream(BufferedSource(source)))
+        val unpacked = open(packed, DictionaryBudget(maxDictionaries))
+        return UnpackedStream(unpacked, packed, size, modified = (unpacked as? GzipCompressorInputStream)?.modified())
+    }
+}
+
+/**
+ * What an unpacker reads. It fails with `Unsafe` once much was read without any unpacked byte: gzip's header can hold
+ * a name without end, which Commons Compress would collect in memory. Closing it leaves [packed] open.
+ */
+internal class PackedInput(
+    packed: InputStream,
+) : FilterInputStream(packed) {
+    private var sinceBytes = 0L
+
+    /** To be called for every unpacked byte or more. */
+    fun gaveBytes() {
+        sinceBytes = 0
+    }
+
+    override fun read(): Int = super.read().also { if (it >= 0) add(1) }
+
+    override fun read(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int = super.read(bytes, offset, length).also { if (it > 0) add(it) }
+
+    private fun add(read: Int) {
+        sinceBytes += read
+        if (sinceBytes > MAX_WITHOUT_BYTES) throw FsErrorException(FsError.Unsafe)
+    }
+
+    override fun close() = Unit
+
+    private companion object {
+        /** More than twice the largest block of bzip2, which comes out only once all of it was read. */
+        const val MAX_WITHOUT_BYTES = 2L * 1024 * 1024
     }
 }
 
@@ -49,6 +89,7 @@ internal const val KIB = 1024L
  */
 internal class UnpackedStream(
     private val unpacked: InputStream,
+    private val packed: PackedInput,
     private val archiveSize: Long,
     val modified: Instant?,
 ) : InputStream() {
@@ -65,6 +106,7 @@ internal class UnpackedStream(
 
     private fun add(read: Int) {
         count += read
+        packed.gaveBytes()
         if (growsTooMuch(count, archiveSize)) throw FsErrorException(FsError.Unsafe)
     }
 
