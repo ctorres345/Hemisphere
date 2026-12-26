@@ -155,6 +155,14 @@ class SelectionReducerTest {
     }
 
     @Test
+    fun `extract is offered for every kind of archive there is a reader for`() {
+        val names = listOf("a.7z", "a.tar", "a.tar.gz", "a.tgz", "a.tar.bz2", "a.tar.xz", "a.gz", "a.bz2", "a.xz")
+
+        names.forEach { assertEquals(it, SelectionAction.entries, Entry(it, Entry.Kind.File).rowActions) }
+        assertFalse(SelectionAction.Extract in Entry("a.rar", Entry.Kind.File).rowActions)
+    }
+
+    @Test
     fun `a listing change drops selected rows that are gone`() {
         val selected = tab().longPress(a).longPress(c)
         val pane = PaneState(listOf(selected))

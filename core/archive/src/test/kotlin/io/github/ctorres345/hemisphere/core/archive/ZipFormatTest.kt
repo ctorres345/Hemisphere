@@ -1,7 +1,5 @@
 package io.github.ctorres345.hemisphere.core.archive
 
-import io.github.ctorres345.hemisphere.core.fs.FsErrorException
-import io.github.ctorres345.hemisphere.core.fs.testing.MemoryChannel
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -10,7 +8,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream
 import org.apache.commons.compress.archivers.zip.ZipArchiveOutputStream.UnicodeExtraFieldPolicy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.zip.CRC32
@@ -19,13 +16,9 @@ import java.util.zip.ZipEntry
 class ZipFormatTest {
     private val text = "some text ".repeat(100).toByteArray()
 
-    private fun open(zip: ByteArray): FsResult<Archive> = allArchives().open(ArchiveType.Zip, MemoryChannel(zip))
+    private fun open(zip: ByteArray): FsResult<Archive> = TestArchives().open(ArchiveType.Zip, zip)
 
     private fun opened(zip: ByteArray): Archive = (open(zip) as FsResult.Ok).value
-
-    private fun Archive.bytes(vararg path: String) = checkNotNull(read(path.toList())).use { it.readBytes() }
-
-    private fun Archive.errorOf(vararg path: String) = assertThrows(FsErrorException::class.java) { bytes(*path) }.error
 
     private fun names(build: ZipArchiveOutputStream.() -> Unit) =
         opened(zipOf(build)).list(emptyList())?.map { it.name }
@@ -174,19 +167,6 @@ class ZipFormatTest {
             for (value in listOf(0, 0x7F, 0xFF)) {
                 val broken = zip.copyOf().also { it[at] = value.toByte() }
                 (open(broken) as? FsResult.Ok)?.value?.readAll()
-            }
-        }
-    }
-
-    /** Reads every file at the top. A file that fails the way callers expect is fine; any other failure is not. */
-    private fun Archive.readAll() {
-        list(emptyList()).orEmpty().filter { it.kind == Entry.Kind.File }.forEach {
-            try {
-                bytes(it.name)
-            } catch (
-                @Suppress("SwallowedException") e: FsErrorException, // the one failure a caller expects
-            ) {
-                return@forEach
             }
         }
     }

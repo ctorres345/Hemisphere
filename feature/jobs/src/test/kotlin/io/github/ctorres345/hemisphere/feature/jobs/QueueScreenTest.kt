@@ -118,7 +118,9 @@ class QueueScreenTest {
                 FsError.Damaged to "The archive is damaged or not complete.",
                 FsError.PasswordNeeded to "The archive needs a password.",
                 FsError.Unsafe to "The archive has unsafe contents or too many files. They were not extracted.",
-                FsError.Unsupported to "Hemisphere can't handle this kind of file.",
+                FsError.TooMuchMemory to "The archive needs more memory than this device can give.",
+                FsError.InternalStorageFull to "Internal storage is too full to unpack this archive.",
+                FsError.Unsupported to "This archive can't be opened here.",
             )
         val jobs =
             reasons.keys.mapIndexed { index, error ->

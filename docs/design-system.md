@@ -466,7 +466,8 @@ snackbar says "3 items moved to Trash" with Undo. Delete forever is under More (
 item) and opens the danger dialog. Where there is no Trash, Delete opens that dialog too, and it first says why:
 "This storage has no Trash."
 
-**Extract** (HEM-130): between Rename and Delete in the row's menu of a zip file; when one zip is selected it is
+**Extract** (HEM-130): between Rename and Delete in the row's menu of an archive (zip, 7z, tar, `tar.gz` and
+its like, gz, bz2, xz); when one archive is selected it is
 under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the
 archive, beside it, and a snackbar says so. The progress chip and the conflict sheet are a copy's.
 

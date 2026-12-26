@@ -31,17 +31,20 @@ class ArchivesTest {
         read: (ArchiveEntry) -> InputStream = { error("not read") },
     ): FsResult<Archive> {
         val format =
-            ArchiveFormat {
+            ArchiveFormat { source, _ ->
                 object : ArchiveReader {
                     override val entries = entries
 
-                    override fun read(entry: ArchiveEntry) = read(entry)
+                    override fun read(
+                        entry: ArchiveEntry,
+                        isWantedLater: (ArchiveEntry) -> Boolean,
+                    ) = read(entry)
 
-                    override fun close() = it.close()
+                    override fun close() = source.close()
                 }
             }
         latestSource = MemoryChannel(ByteArray(ARCHIVE_SIZE))
-        return CheckedArchives { format }.open(ArchiveType.Zip, latestSource, refuses)
+        return CheckedArchives { format }.open(ArchiveType.Zip, latestSource, "x", refuses)
     }
 
     private fun opened(vararg entries: ArchiveEntry): Archive = (open(entries.toList()) as FsResult.Ok).value
@@ -197,13 +200,32 @@ class ArchivesTest {
     }
 
     @Test
+    fun `an archive that needs all memory or endless headers fails like any other`() {
+        val failures = mapOf(OutOfMemoryError() to FsError.TooMuchMemory, StackOverflowError() to FsError.Damaged)
+        for ((failure, error) in failures) {
+            latestSource = MemoryChannel(ByteArray(1))
+            val opened =
+                CheckedArchives {
+                    ArchiveFormat {
+                        _,
+                        _,
+                        ->
+                        throw failure
+                    }
+                }.open(ArchiveType.Zip, latestSource, "x")
+            assertEquals(FsResult.Err(error), opened)
+            assertFalse(latestSource.isOpen)
+        }
+    }
+
+    @Test
     fun `a storage failure is not called damage`() {
         val broken =
             object : SeekableSource by latestSource {
                 override fun read(into: ByteBuffer): Int = throw java.nio.file.AccessDeniedException("x")
             }
-        val format = ArchiveFormat { it.read(ByteBuffer.allocate(1)).let { error("read") } }
-        val opened = CheckedArchives { format }.open(ArchiveType.Zip, broken)
+        val format = ArchiveFormat { source, _ -> source.read(ByteBuffer.allocate(1)).let { error("read") } }
+        val opened = CheckedArchives { format }.open(ArchiveType.Zip, broken, "x")
 
         assertEquals(FsResult.Err(FsError.AccessDenied), opened)
         assertFalse(latestSource.isOpen)

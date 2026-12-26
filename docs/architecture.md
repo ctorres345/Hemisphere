@@ -18,13 +18,13 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date | Search |
 | Places drawer (phone) and rail (Dual) | Bookmarks |
-| Breadcrumbs | Archives other than zip, creating archives, looking inside one |
+| Breadcrumbs | Rar archives, creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
-| Extract zip files into a folder beside them | |
+| Extract zip, 7z, tar and gz, bz2 and xz files into a folder beside them | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
 | Light, Dark, AMOLED and the 8 accents | |
@@ -149,7 +149,7 @@ interface FileSystemProvider {
     suspend fun childNames(dir: FsPath): FsResult<List<String>>   // names only, to count a folder's items; reads through list() by default
     suspend fun stat(path: FsPath): FsResult<Entry>
     suspend fun openRead(path: FsPath, offset: Long = 0): FsResult<Source>  // offset > 0 only if capabilities.resume
-    suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource>    // planned with archives, not built yet. Only if capabilities.randomAccess; else use RandomAccessOpener
+    suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource>    // only if capabilities.randomAccess; use RandomAccessOpener
     suspend fun openWrite(path: FsPath, mode: WriteMode, sizeHint: Long? = null): FsResult<Sink> // WriteMode.Append only if capabilities.resume
     suspend fun createDirectory(path: FsPath): FsResult<Entry>
     suspend fun rename(path: FsPath, newName: String): FsResult<Entry>
@@ -167,13 +167,10 @@ interface ShareUriProvider {
     suspend fun shareableUri(path: FsPath): FsResult<Uri>  // FileProvider or SAF URI, for Intents only
 }
 
-// In core:fs: private scratch space on internal storage, for work that must seek. Planned with archives, not built yet.
+// In core:fs: private room on internal storage, for work that must seek or that keeps bytes for later.
 interface ScratchSpace {
-    suspend fun create(sizeHint: Long?): FsResult<ScratchFile>  // NoSpace if internal storage cannot fit it
-}
-interface ScratchFile : AutoCloseable {   // close() deletes the file
-    fun channel(): SeekableByteChannel    // java.nio.channels: read, write and seek
-    fun source(): Source                  // read it back from the start, to copy it out
+    fun free(): Long
+    fun create(): SeekableByteChannel   // java.nio.channels: read, write and seek; gone once closed
 }
 ```
 
@@ -330,25 +327,27 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   key column (the serialized `EntryKey`) and look rows up by the key, so a new string version or
   a refreshed `ref` never hides an old row. No other code builds or parses either form.
 - **Random access** (reading archives, the image viewer) uses `openRandomAccess`. `SeekableSource`
-  wraps a read-only `SeekableByteChannel`, which Commons Compress `ZipFile` and `SevenZFile` accept. Callers
-  go through `RandomAccessOpener` in `core:fs`: it calls `openRandomAccess` when the provider has
-  the `randomAccess` capability, and otherwise copies the file into a `ScratchFile` first, with
-  progress, cancellation and a `NoSpace` error like any copy. Closing that `SeekableSource`
-  deletes the scratch file. Callers never see `File`. `RandomAccessOpener` and `ScratchSpace` are not built yet:
-  until then, an archive a provider cannot seek in fails with `Unsupported`.
-- **Seekable writes** (planned with archives, not built yet: 7z creation, rest of v1): `SevenZOutputFile` needs a
-  `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a `ScratchFile`, writes
-  the archive through its `channel()`, then copies `source()` to the destination through
+  is a read-only `SeekableByteChannel`, which Commons Compress accepts. Callers go through
+  `RandomAccessOpener` in `core:fs`: where the provider answers `Unsupported` (also for one file, such as a SAF
+  document behind a pipe) it copies the file into a scratch file first. The copy can be stopped, and one that does not
+  fit is `InternalStorageFull`, as the user may be looking at a card with plenty of room. Closing the
+  `SeekableSource` removes the copy. Callers never see `File`.
+- **Scratch files** live in a `scratch/` folder under `noBackupFilesDir`, not the cache folder, because Android may
+  purge the cache while the job runs. Each loses its name as soon as it is open, so the system frees it when it is
+  closed or the app dies, and nothing is left to clean up. They never appear as a volume. Only data-layer modules
+  (`core:fs`, `core:archive`) use `ScratchSpace`.
+- **Files packed as one** (a solid 7z, a packed tar): the walk asks for files by name, and such an archive can only
+  be unpacked from the start of a run. `RunReader` in `core:archive` goes through a run once and keeps in a scratch file
+  what it comes by that the walk will still ask for. It leaves as much of internal storage free as the whole archive
+  unpacks to, since the files may be going there. Without room it unpacks the run again: slower, but right.
+- **Seekable writes** (planned, not built yet: 7z creation, rest of v1): `SevenZOutputFile` needs a
+  `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a scratch file, writes
+  the archive to it, then copies it to the destination through
   `openWrite`, with the usual temp name, conflicts and progress. Both stages are one job, and
-  the job owns the `ScratchFile`: it closes it when it ends, fails or is cancelled. A scratch
-  file cannot be resumed, so after process death that job becomes `Failed` (not `Paused`), says
-  so, and its scratch file is deleted at app start with every other one.
-  Scratch files live in a `scratch/` folder under `noBackupFilesDir`, not the cache folder,
-  because Android may purge the cache while the job runs. They never appear as a volume.
-  `ScratchSpace` reserves the size hint with `StorageManager.allocateBytes` (it frees the app's
-  cache if it must) and returns `NoSpace` when that fails. Limit: the archive is built on
-  internal storage, so creating a 7z for an SD card needs that much free internal space too.
-  Only data-layer modules (`core:fs`, `core:archive`) use `ScratchSpace`.
+  the job owns the scratch file: it closes it when it ends, fails or is cancelled. A scratch
+  file cannot be resumed, so after process death that job becomes `Failed` (not `Paused`) and says
+  so. Limit: the archive is built on internal storage, so creating a 7z for an SD card needs that much free
+  internal space too.
 - **Capabilities** decide behavior, not the provider type. Example: a move inside one volume
   uses `move` only when the provider has it. Trash is not a provider capability: `core:jobs`
   decides per volume whether it has Trash (section 5).
@@ -544,7 +543,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   folder exists they merge into it. `core:archive` makes the list safe first. A path that leaves the folder, a link,
   or a name the app keeps for itself is left out and shown as a failure of that file. An archive that claims
   more data than it can hold, or has too many entries, is refused whole (`Unsafe`), and so is one with a password
-  (`PasswordNeeded`). While a file is read, it may not give more bytes than its list says and its checksum must match.
+  (`PasswordNeeded`) or one that takes more memory to unpack than the app may use (`TooMuchMemory`). A packed tar and
+  a single packed file have no list, so they are unpacked once before the first file is written, which shows as
+  "Counting files". While a file is read, it may not give more bytes than its list says and its checksum must match.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field

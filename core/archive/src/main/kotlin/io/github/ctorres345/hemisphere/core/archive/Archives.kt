@@ -15,11 +15,16 @@ interface Archives {
      * Reads the list of what [source], an archive of type [type], holds, and checks it. `Unsafe` for a zip bomb,
      * `Damaged` for a list that cannot be read, `PasswordNeeded` when a file in it is locked: half of what an
      * archive holds helps nobody. [refuses] names the caller does not want written, at any depth.
-     * The archive owns [source] from here: it is closed with it, or at once when this fails.
+     * [name] is given to a file the archive has no name for, such as the one in a `.gz`.
+     *
+     * The archive owns [source] from here: it is closed with it, or at once when this fails. A packed tar and a
+     * single packed file have no list, so all of it is unpacked once to find out. [source] can end that, and any
+     * later reading, by throwing a `CancellationException`, which comes out as it is.
      */
     fun open(
         type: ArchiveType,
         source: SeekableSource,
+        name: String,
         refuses: (String) -> Boolean = { false },
     ): FsResult<Archive>
 }
@@ -43,8 +48,15 @@ interface Archive : Closeable {
      * The bytes of the file at [path], or `null` when it is no file. The stream fails with an `FsErrorException`:
      * `Unsupported` for a way to pack that is not known, or `Damaged` when the bytes are not those the list
      * promised, and never gives more than it promised.
+     *
+     * Some archives can only be unpacked from the start. [isWantedLater] tells for the path of a file whether it may
+     * still be read after this one: when such an archive comes by it on the way, it is kept on internal storage if
+     * there is room, so that the archive is not unpacked again for every file.
      */
-    fun read(path: List<String>): InputStream?
+    fun read(
+        path: List<String>,
+        isWantedLater: (List<String>) -> Boolean = { true },
+    ): InputStream?
 }
 
 internal class CheckedArchives(
@@ -53,25 +65,28 @@ internal class CheckedArchives(
     override fun open(
         type: ArchiveType,
         source: SeekableSource,
+        name: String,
         refuses: (String) -> Boolean,
     ): FsResult<Archive> {
-        val opened =
-            try {
-                FsResult.Ok(readingArchive { checked(formatOf(type), MarkedSource(source), refuses) })
-            } catch (e: FsErrorException) {
-                FsResult.Err(e.error)
-            }
-        if (opened is FsResult.Err) runCatching { source.close() }
-        return opened
+        var opened: Archive? = null
+        return try {
+            opened = readingArchive { checked(formatOf(type), MarkedSource(source), name, refuses) }
+            FsResult.Ok(opened)
+        } catch (e: FsErrorException) {
+            FsResult.Err(e.error)
+        } finally {
+            if (opened == null) runCatching { source.close() }
+        }
     }
 
     private fun checked(
         format: ArchiveFormat,
         source: SeekableSource,
+        name: String,
         refuses: (String) -> Boolean,
     ): Archive {
         val size = source.size()
-        val reader = format.open(source)
+        val reader = format.open(source, name)
         if (reader.entries.any { it.isLocked }) throw FsErrorException(FsError.PasswordNeeded)
         if (looksLikeABomb(reader.entries, size)) throw FsErrorException(FsError.Unsafe)
         return OpenArchive(reader, ArchiveTree.of(reader.entries, refuses))
@@ -88,8 +103,13 @@ private class OpenArchive(
 
     override fun entry(path: List<String>): Entry? = tree.at(path)?.entry(path.lastOrNull().orEmpty())
 
-    override fun read(path: List<String>): InputStream? =
-        tree.at(path)?.file?.let { file -> CheckedStream(file) { reader.read(file) } }
+    override fun read(
+        path: List<String>,
+        isWantedLater: (List<String>) -> Boolean,
+    ): InputStream? =
+        tree.at(path)?.file?.let { file ->
+            CheckedStream(file) { reader.read(file) { other -> tree.pathOf(other)?.let(isWantedLater) == true } }
+        }
 
     override fun close() = reader.close()
 }

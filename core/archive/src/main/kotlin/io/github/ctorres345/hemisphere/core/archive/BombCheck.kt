@@ -16,10 +16,17 @@ internal fun looksLikeABomb(
         packed = packed plusUpToMax (entry.packedSize ?: 0)
         unpacked = unpacked plusUpToMax entry.size
     }
-    return packed > archiveSize || (unpacked > ALWAYS_FINE && unpacked / archiveSize.coerceAtLeast(1) > MAX_RATIO)
+    return packed > archiveSize || growsTooMuch(unpacked, archiveSize)
 }
 
-private infix fun Long.plusUpToMax(more: Long): Long = if (this > Long.MAX_VALUE - more) Long.MAX_VALUE else this + more
+/** Whether [unpacked] bytes are more than an archive of [archiveSize] bytes can really hold. */
+internal fun growsTooMuch(
+    unpacked: Long,
+    archiveSize: Long,
+): Boolean = unpacked > ALWAYS_FINE && unpacked / archiveSize.coerceAtLeast(1) > MAX_RATIO
+
+internal infix fun Long.plusUpToMax(more: Long): Long =
+    if (this > Long.MAX_VALUE - more) Long.MAX_VALUE else this + more
 
 /** Real files rarely pass 100, but a disk image that is mostly empty can. The most zip's usual way gives is 1032. */
 private const val MAX_RATIO = 500L

@@ -38,7 +38,8 @@ internal fun Project.configureLicenses() {
         library.requireLicense.set(true)
         license.strictMode.set(StrictMode.FAIL)
         license.allowedLicenses.add("Apache-2.0")
-        // A BSD text names its copyright holder, so each library under it needs its own.
+        // These texts name their copyright holder, so each library under them needs its own.
+        license.allowedLicensesMap.put("0BSD", listOf("org.tukaani:xz"))
         license.allowedLicensesMap.put("BSD-3-Clause", listOf("androidx.datastore:datastore-preferences-external-protobuf"))
     }
     val listLibraries =

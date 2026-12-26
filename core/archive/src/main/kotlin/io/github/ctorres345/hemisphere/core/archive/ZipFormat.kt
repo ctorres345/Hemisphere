@@ -8,7 +8,6 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile
 import org.apache.commons.compress.archivers.zip.ZipMethod
 import java.io.InputStream
-import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.time.Instant
@@ -16,7 +15,10 @@ import java.util.zip.CRC32
 
 /** Zip, through Apache Commons Compress. It reads the list at the archive's end, which is the one that counts. */
 internal object ZipFormat : ArchiveFormat {
-    override fun open(source: SeekableSource): ArchiveReader {
+    override fun open(
+        source: SeekableSource,
+        name: String,
+    ): ArchiveReader {
         val limited = ListBudget(BufferedSource(source), maxListBytes(Runtime.getRuntime().maxMemory()))
         val zip =
             ZipFile
@@ -49,7 +51,10 @@ private class ZipReader(
 
     override val entries = byEntry.keys.toList()
 
-    override fun read(entry: ArchiveEntry): InputStream {
+    override fun read(
+        entry: ArchiveEntry,
+        isWantedLater: (ArchiveEntry) -> Boolean,
+    ): InputStream {
         val zipped = byEntry.getValue(entry)
         if (ZipMethod.getMethodByCode(zipped.method) !in METHODS) throw FsErrorException(FsError.Unsupported)
         return zip.getInputStream(zipped) ?: throw FsErrorException(FsError.Damaged)
@@ -64,15 +69,9 @@ private class ZipReader(
 
 private fun entryOf(zipped: ZipArchiveEntry): ArchiveEntry {
     if (zipped.size < 0 || zipped.compressedSize < 0) throw FsErrorException(FsError.Damaged)
-    val type = zipped.unixMode and UNIX_TYPE
     return ArchiveEntry(
         path = nameOf(zipped),
-        kind =
-            when {
-                type != 0 && type != UNIX_FOLDER && type != UNIX_FILE -> ArchiveEntry.Kind.Special
-                type == UNIX_FOLDER || zipped.isDirectory -> ArchiveEntry.Kind.Folder
-                else -> ArchiveEntry.Kind.File
-            },
+        kind = kindOf(zipped.unixMode, zipped.isDirectory),
         size = zipped.size,
         packedSize = zipped.compressedSize,
         modified = zipped.time.takeIf { it != NO_TIME }?.let(Instant::ofEpochMilli),
@@ -122,28 +121,3 @@ private val DOS_LETTERS: Charset =
     if (Charset.isSupported("IBM437")) Charset.forName("IBM437") else Charsets.ISO_8859_1
 
 private const val NO_TIME = -1L
-
-/** The `S_IFMT` bits of a Unix mode; none are set in a zip made on Windows. */
-private const val UNIX_TYPE = 0xF000
-private const val UNIX_FOLDER = 0x4000
-private const val UNIX_FILE = 0x8000
-
-/**
- * Refuses an archive once reading its list took more than [budget] bytes. Commons Compress keeps the whole list in
- * memory and has no limit of its own, so a zip made to have millions of entries would crash the app.
- */
-private class ListBudget(
-    private val source: SeekableSource,
-    private var budget: Long,
-) : SeekableSource by source {
-    var isListRead = false
-
-    override fun read(into: ByteBuffer): Int {
-        val read = source.read(into)
-        if (!isListRead) {
-            budget -= read
-            if (budget < 0) throw FsErrorException(FsError.Unsafe)
-        }
-        return read
-    }
-}

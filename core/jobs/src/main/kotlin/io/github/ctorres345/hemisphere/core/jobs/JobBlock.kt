@@ -36,6 +36,8 @@ private val KNOWN_FAILURES =
         FsError.Damaged,
         FsError.PasswordNeeded,
         FsError.Unsafe,
+        FsError.TooMuchMemory,
+        FsError.InternalStorageFull,
         FsError.Unsupported,
     )
 

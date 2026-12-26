@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.jobs.copy.OtherTempException
+import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -49,7 +50,10 @@ internal class ArchiveProvider(
         path: FsPath,
         offset: Long,
     ): FsResult<Source> {
-        val file = archive.read(inside(path)) ?: return FsResult.Err(FsError.NotFound)
+        val at = inside(path)
+        // The walk only goes forward, so what comes before this file is done or was left out.
+        val position = WalkPosition(0, at)
+        val file = archive.read(at) { WalkPosition(0, it) > position } ?: return FsResult.Err(FsError.NotFound)
         return if (offset == 0L) {
             FsResult.Ok(file)
         } else {

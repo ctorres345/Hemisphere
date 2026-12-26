@@ -29,6 +29,13 @@ object FsModule {
         @ApplicationContext context: Context,
     ): StorageAccess = AndroidStorageAccess(context)
 
+    /** Not in the cache folder, which Android may empty while a job runs. */
+    @Provides
+    @Singleton
+    fun scratchSpace(
+        @ApplicationContext context: Context,
+    ): ScratchSpace = LocalScratchSpace(context.noBackupFilesDir.resolve("scratch"))
+
     @Provides
     @Singleton
     fun lockedFolders(): LockedFolders = LockedFolders(Build.VERSION.SDK_INT)

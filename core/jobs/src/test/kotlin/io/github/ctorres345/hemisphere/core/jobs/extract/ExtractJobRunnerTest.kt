@@ -1,7 +1,9 @@
 package io.github.ctorres345.hemisphere.core.jobs.extract
 
 import io.github.ctorres345.hemisphere.core.archive.allArchives
+import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
 import io.github.ctorres345.hemisphere.core.jobs.CardState
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobCursor
@@ -45,11 +47,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.OutputStream
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 
-/** Extracting a zip into a folder beside it, on the walk of a copy (HEM-130). */
+/** Extracting an archive into a folder beside it, on the walk of a copy (HEM-130). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ExtractJobRunnerTest {
@@ -57,12 +61,14 @@ class ExtractJobRunnerTest {
     private val archive = root.child("game.zip")
     private val folder = root.child("game")
     private val request = JobRequest(JobKind.Extract, listOf(archive), root, newName = "game")
+    private var scratch = MemoryScratchSpace()
     private var sizes = CopySizes(CopyTestKit.CHUNK, CopyTestKit.CHECKPOINT)
     private val runner by lazy {
         ExtractJobRunner(
             kit.volumes,
             kit.jobs.oldFiles(kit.volumes),
-            allArchives(),
+            allArchives(scratch),
+            RandomAccessOpener(scratch),
             Dispatchers.IO,
             sizes,
         )
@@ -148,16 +154,114 @@ class ExtractJobRunnerTest {
         }
 
     @Test
-    fun `an archive its storage cannot seek in fails with a message and writes nothing`() =
+    fun `an archive its storage cannot seek in is copied first and the copy is gone afterwards`() =
         runBlocking<Unit> {
             putZip("a" to bytes(5))
             kit.provider.randomAccessError = FsError.Unsupported
 
             val job = extract()
 
+            assertEquals(JobStatus.Done to 0, job.status to job.itemsFailed)
+            assertArrayEquals(bytes(5), kit.memory.bytesOf(folder.child("a")))
+            assertFalse(scratch.files.single().isOpen)
+        }
+
+    @Test
+    fun `a copy that does not fit says that internal storage is full and writes nothing`() =
+        runBlocking<Unit> {
+            scratch = MemoryScratchSpace(room = 10)
+            putZip("a" to bytes(5))
+            kit.provider.randomAccessError = FsError.Unsupported
+
+            val job = extract()
+
             assertEquals(JobStatus.Failed, job.status)
-            assertEquals(FsError.Unsupported, job.failure)
+            assertEquals(FsError.InternalStorageFull, job.failure)
             assertEquals(listOf("game.zip"), kit.names(root))
+        }
+
+    private val tar = root.child("game.tar.gz")
+
+    /** A `tar.gz` with files in an order that is not that of their names. */
+    private fun putTar(vararg files: Pair<String, ByteArray>) {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { packed ->
+            files.forEach { (path, bytes) -> packed.writeTarFile(path, bytes) }
+            packed.write(ByteArray(2 * TAR_BLOCK))
+        }
+        kit.memory.putFile(tar, out.toByteArray())
+    }
+
+    private fun OutputStream.writeTarFile(
+        path: String,
+        bytes: ByteArray,
+    ) {
+        val header = ByteArray(TAR_BLOCK)
+
+        fun put(
+            text: String,
+            at: Int,
+        ) = text.toByteArray().copyInto(header, at)
+        put(path, 0)
+        put("%011o".format(bytes.size), 124)
+        put("%011o".format(TIME / 1000), 136)
+        put("0", 156)
+        put(" ".repeat(8), 148)
+        put("%06o\u0000 ".format(header.sumOf { it.toInt() }), 148)
+        write(header)
+        write(bytes.copyOf((bytes.size + TAR_BLOCK - 1) / TAR_BLOCK * TAR_BLOCK))
+    }
+
+    @Test
+    fun `a packed tar comes out whole and keeps only what comes too early`() =
+        runBlocking<Unit> {
+            putTar("c" to bytes(90, seed = 3), "a" to bytes(70, seed = 1), "b" to bytes(80, seed = 2))
+
+            val job = awaitEnd(queue.enqueue(request.copy(roots = listOf(tar))).id())
+
+            assertEquals(JobStatus.Done to 0, job.status to job.itemsFailed)
+            assertArrayEquals(bytes(70, seed = 1), kit.memory.bytesOf(folder.child("a")))
+            assertArrayEquals(bytes(80, seed = 2), kit.memory.bytesOf(folder.child("b")))
+            assertArrayEquals(bytes(90, seed = 3), kit.memory.bytesOf(folder.child("c")))
+            assertEquals(TIME, kit.entry(folder.child("c"))?.modified?.toEpochMilli())
+            assertEquals(90, scratch.files.single().written)
+            assertFalse(scratch.files.single().isOpen)
+        }
+
+    @Test
+    fun `a packed tar paused in the middle of a file goes on there and keeps nothing it is done with`() =
+        runBlocking<Unit> {
+            putTar("a" to bytes(100), "b" to bytes(200, seed = 2), "c" to bytes(50, seed = 3))
+            var flushes = 0
+            kit.provider.beforeFlush = {
+                // In "b": "a" has a dozen flushes.
+                if (++flushes == 20) runBlocking { queue.pause(queue.onlyJob().id) }
+            }
+            val id = queue.enqueue(request.copy(roots = listOf(tar))).id()
+            queue.awaitStatus(id, JobStatus.Paused)
+            kit.provider.writeModes.clear()
+
+            queue.resume(id)
+
+            val job = awaitEnd(id)
+            assertEquals(JobStatus.Done to 0, job.status to job.itemsFailed)
+            assertEquals(WriteMode.Append, kit.provider.writeModes.first())
+            assertArrayEquals(bytes(200, seed = 2), kit.memory.bytesOf(folder.child("b")))
+            assertEquals(listOf("a", "b", "c"), kit.names(folder))
+            assertEquals(0, scratch.files.size)
+        }
+
+    @Test
+    fun `a cancel ends the unpacking that finds what a packed tar holds`() =
+        runBlocking<Unit> {
+            putTar("a" to Random(1).nextBytes(BIG))
+            kit.provider.afterRandomAccess = { runBlocking { queue.cancel(queue.onlyJob().id) } }
+
+            val id = queue.enqueue(request.copy(roots = listOf(tar))).id()
+
+            queue.awaitStatus(id, JobStatus.Cancelled)
+            kit.jobs.waitFor { kit.provider.openSources == 0 }
+            assertNull(kit.entry(folder))
         }
 
     @Test
@@ -414,5 +518,7 @@ class ExtractJobRunnerTest {
 
         /** More than is read ahead at once. */
         const val BIG = 200_000
+
+        const val TAR_BLOCK = 512
     }
 }

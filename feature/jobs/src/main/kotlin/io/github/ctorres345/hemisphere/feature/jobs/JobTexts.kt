@@ -6,31 +6,12 @@ import android.text.format.Formatter
 import androidx.annotation.StringRes
 import io.github.ctorres345.hemisphere.core.domain.jobs.JobNeed
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
-import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
-
-/** Why a job failed, in words; null is an error with no words of its own. */
-@StringRes
-internal fun FsError?.messageRes(): Int =
-    when (this) {
-        FsError.NotFound -> R.string.queue_error_not_found
-        FsError.AccessDenied -> R.string.queue_error_access_denied
-        FsError.NoSpace -> R.string.queue_error_no_space
-        FsError.AlreadyExists -> R.string.queue_error_already_exists
-        FsError.ReadOnly -> R.string.queue_error_read_only
-        FsError.VolumeUnavailable -> R.string.queue_error_volume_unavailable
-        FsError.FileTooLarge -> R.string.queue_error_file_too_large
-        FsError.Damaged -> R.string.queue_error_damaged
-        FsError.PasswordNeeded -> R.string.queue_error_password_needed
-        FsError.Unsafe -> R.string.queue_error_unsafe
-        FsError.Unsupported -> R.string.queue_error_unsupported
-        else -> R.string.queue_error_generic
-    }
 
 /** What TalkBack says when the job starts, ends or needs the user. */
 internal fun ObservedJob.announcement(context: Context): String {

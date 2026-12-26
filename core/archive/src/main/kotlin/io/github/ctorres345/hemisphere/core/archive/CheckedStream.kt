@@ -57,8 +57,7 @@ internal class CheckedStream(
     override fun close() {
         if (source.isInitialized()) source.value.close()
     }
-
-    private companion object {
-        const val BYTE_MASK = 0xFF
-    }
 }
+
+/** Turns a byte into what `InputStream.read()` gives for it. */
+internal const val BYTE_MASK = 0xFF
