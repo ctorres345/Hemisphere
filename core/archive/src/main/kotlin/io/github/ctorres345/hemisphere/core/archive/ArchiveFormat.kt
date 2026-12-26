@@ -10,8 +10,14 @@ import java.time.Instant
  * does that for every format. It fails with `IOException`; an `FsErrorException` names a known reason.
  */
 internal fun interface ArchiveFormat {
-    /** Reads the list of what [source] holds. The caller closes [source] when this fails, else the reader does. */
-    fun open(source: SeekableSource): ArchiveReader
+    /**
+     * Reads the list of what [source] holds. [name] is for a file the archive has no name for. The caller closes
+     * [source] when this fails, else the reader does.
+     */
+    fun open(
+        source: SeekableSource,
+        name: String,
+    ): ArchiveReader
 }
 
 /** An open archive. [entries] are as the archive has them, in its order. */
@@ -19,10 +25,14 @@ internal interface ArchiveReader : Closeable {
     val entries: List<ArchiveEntry>
 
     /**
-     * The bytes of the file [entry]. Files are asked for by name order, not in the archive's order, and one at a
-     * time. In a format that packs files together (a solid 7z or RAR) that means unpacking the same data again.
+     * The bytes of the file [entry]. Files are asked for in the caller's order, not in the archive's, and one at a
+     * time. [isWantedLater] tells which ones may still be asked for: a format that packs files together can keep
+     * those when it comes by them ([RunReader]).
      */
-    fun read(entry: ArchiveEntry): InputStream
+    fun read(
+        entry: ArchiveEntry,
+        isWantedLater: (ArchiveEntry) -> Boolean,
+    ): InputStream
 }
 
 /**
@@ -43,3 +53,21 @@ internal class ArchiveEntry(
     /** [Special] is a link or a device: never extracted, as a link can lead out of the folder. */
     enum class Kind { File, Folder, Special }
 }
+
+/** What [unixMode], a file's Unix mode or 0 when it has none, says it is; without one, [isFolder] does. */
+internal fun kindOf(
+    unixMode: Int,
+    isFolder: Boolean,
+): ArchiveEntry.Kind {
+    val type = unixMode and UNIX_TYPE
+    return when {
+        type != 0 && type != UNIX_FOLDER && type != UNIX_FILE -> ArchiveEntry.Kind.Special
+        type == UNIX_FOLDER || isFolder -> ArchiveEntry.Kind.Folder
+        else -> ArchiveEntry.Kind.File
+    }
+}
+
+/** The `S_IFMT` bits of a Unix mode; none are set in an archive made on Windows. */
+private const val UNIX_TYPE = 0xF000
+private const val UNIX_FOLDER = 0x4000
+private const val UNIX_FILE = 0x8000

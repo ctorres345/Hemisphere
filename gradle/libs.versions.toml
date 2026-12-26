@@ -33,6 +33,8 @@ aboutlibraries-plugin = "15.3.0"
 aboutlibraries-core = "13.2.1"
 # Apache-2.0. Reads zip files (ADR 0004). It brings commons-codec, commons-io and commons-lang3, also Apache-2.0.
 commons-compress = "1.28.0"
+# Commons Compress reads 7z and xz with it, but leaves it to the app to bring.
+xz = "1.13"
 # Apache-2.0. volumes.db and later user.db / state.db (architecture §8).
 room = "2.8.5"
 
@@ -81,6 +83,7 @@ androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref =
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutlibraries-core" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+xz = { module = "org.tukaani:xz", version.ref = "xz" }
 kotlinx-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "kotlinx-serialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }

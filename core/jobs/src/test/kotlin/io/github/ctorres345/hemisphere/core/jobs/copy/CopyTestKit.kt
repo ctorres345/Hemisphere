@@ -40,6 +40,7 @@ import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -164,6 +165,11 @@ internal class TestProvider(
     @Volatile var randomAccessError: FsError? = null
 
     @Volatile var afterRandomAccess: (() -> Unit)? = null
+
+    private val sourcesOpen = AtomicInteger()
+
+    /** How many files `openRandomAccess` opened that are not closed. */
+    val openSources: Int get() = sourcesOpen.get()
 
     @Volatile var isPulled = false
 
@@ -293,6 +299,7 @@ internal class TestProvider(
         randomAccessError?.let { FsResult.Err(it) }
             ?: inner.openRandomAccess(path).andThen {
                 afterRandomAccess?.also { afterRandomAccess = null }?.invoke()
+                sourcesOpen.incrementAndGet()
                 FsResult.Ok(PullableSource(it))
             }
 
@@ -300,6 +307,11 @@ internal class TestProvider(
         private val source: SeekableSource,
     ) : SeekableSource by source {
         override fun read(into: ByteBuffer): Int = if (isPulled) throw IOException("pulled") else source.read(into)
+
+        override fun close() {
+            if (source.isOpen) sourcesOpen.decrementAndGet()
+            source.close()
+        }
     }
 
     private inner class WatchedSource(

@@ -3,6 +3,8 @@ package io.github.ctorres345.hemisphere.core.jobs.extract
 import io.github.ctorres345.hemisphere.core.archive.Archive
 import io.github.ctorres345.hemisphere.core.archive.Archives
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
+import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobContext
@@ -29,8 +31,12 @@ import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
 import javax.inject.Inject
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Extracts an archive, the request's one root, into the folder [JobRequest.newName] of its destination
@@ -42,6 +48,7 @@ internal class ExtractJobRunner(
     private val volumes: VolumeRepository,
     private val oldFiles: OldFiles,
     private val archives: Archives,
+    private val files: RandomAccessOpener,
     private val ioDispatcher: CoroutineDispatcher,
     sizes: CopySizes,
 ) : JobRunner {
@@ -52,8 +59,16 @@ internal class ExtractJobRunner(
         volumes: VolumeRepository,
         oldFiles: OldFiles,
         archives: Archives,
+        files: RandomAccessOpener,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ) : this(volumes, oldFiles, archives, ioDispatcher, CopySizes(CopyTuning.CHUNK_SIZE, CopyTuning.CHECKPOINT_BYTES))
+    ) : this(
+        volumes,
+        oldFiles,
+        archives,
+        files,
+        ioDispatcher,
+        CopySizes(CopyTuning.CHUNK_SIZE, CopyTuning.CHECKPOINT_BYTES),
+    )
 
     override suspend fun run(job: JobContext) {
         val root = job.request.roots.single()
@@ -83,13 +98,24 @@ internal class ExtractJobRunner(
         }
     }
 
+    /**
+     * Opening can take minutes: a packed tar is unpacked once for its list, and storage that cannot seek has the
+     * archive copied first. A stop ends that at the next read ([StoppableSource]). Otherwise an opened archive always
+     * reaches the caller, who closes it.
+     */
     private suspend fun open(root: FsPath): FsResult<Archive> {
-        val type = ArchiveType.of(root.name.orEmpty()) ?: return FsResult.Err(FsError.Unsupported)
+        val fileName = root.name.orEmpty()
+        val type = ArchiveType.of(fileName) ?: return FsResult.Err(FsError.Unsupported)
+        val context = currentCoroutineContext()
         return volumes.awaitProvider(root.volume).andThen { provider ->
-            // A stop waits for the list to be read, so an opened archive always reaches the caller, who closes it.
             withContext(NonCancellable + ioDispatcher) {
-                provider.openRandomAccess(root).andThen {
-                    archives.open(type, it, refuses = InternalEntries::isReserved)
+                files.open(provider, root, ensureActive = context::ensureActive).andThen {
+                    archives.open(
+                        type,
+                        StoppableSource(it, context),
+                        name = ArchiveType.folderName(fileName).orEmpty(),
+                        refuses = InternalEntries::isReserved,
+                    )
                 }
             }
         }
@@ -135,5 +161,24 @@ private class TempWatch(
     ) {
         cursor.tempPath?.let { temp = it }
         job.checkpoint(cursor, progress, records)
+    }
+}
+
+/**
+ * [source], whose reads end with a `CancellationException` once the job in [context] is stopped. One read of an
+ * extracted file can go through much of the archive, which no check between the reads would end.
+ */
+private class StoppableSource(
+    private val source: SeekableSource,
+    private val context: CoroutineContext,
+) : SeekableSource by source {
+    override fun read(into: ByteBuffer): Int {
+        context.ensureActive()
+        return source.read(into)
+    }
+
+    override fun size(): Long {
+        context.ensureActive()
+        return source.size()
     }
 }

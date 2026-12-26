@@ -1,8 +1,10 @@
 package io.github.ctorres345.hemisphere.core.jobs.undo
 
 import io.github.ctorres345.hemisphere.core.archive.allArchives
+import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
@@ -45,6 +47,7 @@ internal class UndoTestKit(
     caseInsensitive: Boolean = false,
     idAddressed: Boolean = false,
 ) {
+    private val scratch = MemoryScratchSpace()
     val memory = InMemoryProvider(clock = { NOW }, caseInsensitive = caseInsensitive, idAddressed = idAddressed)
     val provider = TestProvider(memory)
     val internal: FsPath = FsPath.root(VolumeId("internal"), caseInsensitive, idAddressed)
@@ -71,7 +74,14 @@ internal class UndoTestKit(
                 JobKind.Move to MoveJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Extract to
-                    ExtractJobRunner(volumes, oldFiles, allArchives(), Dispatchers.IO, CopySizes(CHUNK, CHECKPOINT)),
+                    ExtractJobRunner(
+                        volumes,
+                        oldFiles,
+                        allArchives(scratch),
+                        RandomAccessOpener(scratch),
+                        Dispatchers.IO,
+                        CopySizes(CHUNK, CHECKPOINT),
+                    ),
                 JobKind.Rename to RenameJobRunner(volumes, jobs.locks, jobs.database),
                 JobKind.CreateFolder to CreateFolderJobRunner(volumes),
                 JobKind.Restore to RestoreJobRunner(volumes, jobs.locks, support, oldFiles, jobs.database),

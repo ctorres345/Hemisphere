@@ -31,6 +31,9 @@ internal class ArchiveTree private constructor(
             )
     }
 
+    /** Where [entry] is in the tree; `null` when it was left out, or another file took its place. */
+    fun pathOf(entry: ArchiveEntry): List<String>? = namesIn(entry.path).takeIf { at(it)?.file === entry }
+
     fun at(path: List<String>): Node? = path.fold(root as Node?) { node, name -> node?.children?.get(name) }
 
     private class Builder(
@@ -42,7 +45,7 @@ internal class ArchiveTree private constructor(
 
         /** Puts [entry] in the tree, or answers `false`. */
         fun add(entry: ArchiveEntry): Boolean {
-            val names = entry.path.split('/').filterNot { it.isEmpty() || it == "." }
+            val names = namesIn(entry.path)
             val isFolder = entry.kind == ArchiveEntry.Kind.Folder
             return when {
                 entry.kind == ArchiveEntry.Kind.Special || names.size > MAX_DEPTH -> false
@@ -86,6 +89,8 @@ internal class ArchiveTree private constructor(
         fun maxNodes(heap: Long): Long = minOf(heap / HEAP_PER_NODE, MAX_NODES)
 
         private const val HEAP_PER_NODE = 2048L
+
+        private fun namesIn(path: String): List<String> = path.split('/').filterNot { it.isEmpty() || it == "." }
 
         /** Sorts [entries] into folders. [refuses] names a file or folder must not have. */
         fun of(

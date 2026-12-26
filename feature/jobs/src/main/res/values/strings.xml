@@ -160,7 +160,10 @@
     <string name="queue_error_password_needed">The archive needs a password.</string>
     <!-- Also when the rest of the archive was extracted. -->
     <string name="queue_error_unsafe">The archive has unsafe contents or too many files. They were not extracted.</string>
-    <string name="queue_error_unsupported">Hemisphere can\'t handle this kind of file.</string>
+    <string name="queue_error_too_much_memory">The archive needs more memory than this device can give.</string>
+    <!-- The archive may be on a card: a copy of it has to go to internal storage first. -->
+    <string name="queue_error_internal_storage_full">Internal storage is too full to unpack this archive.</string>
+    <string name="queue_error_unsupported">This archive can\'t be opened here.</string>
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
     <string name="queue_waiting_answer">Waiting for answer</string>

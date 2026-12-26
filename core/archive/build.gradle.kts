@@ -7,6 +7,7 @@ dependencies {
     api(project(":core:model"))
     implementation(project(":core:fs"))
     implementation(libs.commons.compress)
+    implementation(libs.xz)
 
     testImplementation(project(":core:fs-testing"))
 }
