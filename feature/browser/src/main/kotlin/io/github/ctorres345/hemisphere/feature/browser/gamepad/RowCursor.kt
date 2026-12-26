@@ -13,6 +13,7 @@ import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.feature.browser.anchor
 import io.github.ctorres345.hemisphere.feature.browser.awaitRowsLaidOut
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
+import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.showRow
 import io.github.ctorres345.hemisphere.feature.browser.showsWhole
 
@@ -32,6 +33,9 @@ internal class ShownRows(
 
     /** Which of the [rows] has [key], or null when none has. */
     fun indexOf(key: String?): Int? = indexes[key]
+
+    /** The row to start on: [key] if it is still here, else the first. */
+    fun startingAt(key: String?): String? = key?.takeIf { it in indexes } ?: keys.firstOrNull()
 
     /** The row to go to from [gone], which was among [before]: the next one still here, else the one before it. */
     fun nextTo(
@@ -106,21 +110,23 @@ internal class RowCursor {
     /**
      * The list now shows [shown]. When the focused row is not among them any more (it was deleted or moved, say),
      * the row that took its place gets the focus, unless [focusGoesElsewhere]. In a folder just opened the focus
-     * stays on the first row while the rest is read, until the user moves it.
+     * stays on the first row while the rest is read, until the user moves it. Where the user was there before, at the
+     * row [start], the focus goes back to that.
      */
     fun show(
         shown: ShownRows,
         state: LazyListState,
+        start: String? = null,
         focusGoesElsewhere: Boolean,
     ) {
         val before = rows
         list = state
         rows = shown
         val current = target ?: focused?.key
-        val first = shown.keys.firstOrNull()
         val opened = before == null && shown.folder == opening
         val toFirst = opened || (current != null && current == firstSoFar)
-        firstSoFar = first.takeIf { toFirst && !shown.complete }
+        val first = if (toFirst) shown.startingAt(start) else null
+        firstSoFar = first.takeUnless { shown.complete }
         when {
             toFirst -> if (first != null && first != current) returnTo(first)
             before == null -> opening = null
@@ -138,12 +144,19 @@ internal class RowCursor {
      */
     var lostPlace: LostPlace? = null
 
-    /** The list of [state] left the screen. */
-    fun hide(state: LazyListState) {
+    /** Whether the list has yet to go back to where the user was: it is not where they are until then. */
+    var restoring = false
+
+    /** The list of [state] left the screen: the rows of the tab with the id [tab], 0 for the first. */
+    fun hide(
+        state: LazyListState,
+        tab: Int = 0,
+    ) {
         if (list !== state) return
-        lostPlace = rows?.takeUnless { it.found }?.let { LostPlace(it.folder, state.anchor(focusedRow = last)) }
+        lostPlace = rows?.takeUnless { it.found }?.let { LostPlace(tab, it.folder, state.anchor(focusedRow = last)) }
         list = null
         rows = null
+        restoring = false
         forget()
     }
 
@@ -234,8 +247,12 @@ internal fun FollowTarget(
     }
 }
 
-/** Where the user was in the list of [folder]. */
+/** Where the user was in the list of [folder] in the tab [tab]. */
 internal class LostPlace(
-    val folder: FsPath,
+    private val tab: Int,
+    private val folder: FsPath,
     val anchor: ScrollAnchor,
-)
+) {
+    /** Whether [shown] still shows that folder's own rows. */
+    fun isIn(shown: TabState): Boolean = shown.id == tab && shown.folder == folder && shown.search == null
+}

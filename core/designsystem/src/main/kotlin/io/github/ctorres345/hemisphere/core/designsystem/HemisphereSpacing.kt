@@ -107,6 +107,15 @@ object HemisphereSizes {
     /** A choice chip in a Settings section (prototype `.segs .chip`). */
     val settingChip: Dp = ThemeTokens.sizeSettingChip
 
+    /** A pane's tab row with a gamepad; in touch mode it is a full row high (prototype `.tabs`). */
+    val tabBar: Dp = ThemeTokens.sizeTabBar
+
+    /** A tab, and the buttons to close one and open one (prototype `.tabs .chip`). */
+    val tabChip: Dp = ThemeTokens.sizeTabChip
+
+    /** The longest a folder's name gets on its tab before its middle is cut. */
+    val tabNameMaxWidth: Dp = ThemeTokens.sizeTabNameMaxWidth
+
     /** The touch target of an accent swatch (prototype `.sw`). */
     val swatch: Dp = ThemeTokens.sizeSwatch
 

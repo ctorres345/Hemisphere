@@ -84,6 +84,8 @@
     <string name="selection_select">Select</string>
     <!-- Opens a file in an app the user picks each time. -->
     <string name="action_open_with">Open with</string>
+    <!-- A folder, in another tab of its pane. -->
+    <string name="action_open_new_tab">Open in new tab</string>
     <!-- For a file Android does not know: leads to a menu of the kinds below. -->
     <string name="action_open_as">Open as</string>
     <string name="open_as_text">Text</string>
@@ -116,6 +118,14 @@
     <string name="new_file">New file</string>
     <!-- The name filled in for a new file. -->
     <string name="new_file_name">New file.txt</string>
+    <string name="tab_new">New tab</string>
+    <string name="tab_close">Close tab</string>
+    <!-- Read out for the button on the tab of a folder: its name. -->
+    <string name="tab_close_named">Close tab %1$s</string>
+    <!-- Read out for a tab: its folder, its place and how many there are. -->
+    <string name="tab_label">%1$s, tab %2$d of %3$d</string>
+    <!-- 8 is the most tabs a pane holds. -->
+    <string name="tab_too_many">8 tabs are open here, which is the most. Close one to open another.</string>
     <string name="bookmark_add">Add to bookmarks</string>
     <string name="bookmark_remove">Remove bookmark</string>
     <string name="bookmark_rename">Rename bookmark</string>

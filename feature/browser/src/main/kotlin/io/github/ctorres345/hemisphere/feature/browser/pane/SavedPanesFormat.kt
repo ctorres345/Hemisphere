@@ -10,20 +10,24 @@ import io.github.ctorres345.hemisphere.core.model.encode
 // The bundle form of `SavedPanes`. Writing goes through a [SavedSink], so the size count and the
 // bundle never disagree about what is saved.
 
-internal fun SavedSink.writePanes(panes: Map<PaneId, PaneState>) =
-    panes.forEach { (id, pane) ->
-        putInt("${id.name}.$ACTIVE_TAB", pane.activeTab)
-        putInt("${id.name}.$TAB_COUNT", pane.tabs.size)
-        pane.tabs.forEachIndexed { index, tab -> putTab("${id.name}.$index", tab) }
-    }
+/** Writes [panes], each tab through [putTab] with the start of its keys. */
+internal fun SavedSink.writePanes(
+    panes: Map<PaneId, PaneState>,
+    putTab: (String, TabState) -> Unit = ::putTab,
+) = panes.forEach { (id, pane) ->
+    putInt("${id.name}.$ACTIVE_TAB", pane.activeTab)
+    putInt("${id.name}.$TAB_COUNT", pane.tabs.size)
+    pane.tabs.forEachIndexed { index, tab -> putTab("${id.name}.$index", tab) }
+}
 
-private fun SavedSink.putTab(
+internal fun SavedSink.putTab(
     prefix: String,
     tab: TabState,
 ) {
     val stack = tab.backStack
     // Per level above the base: the level itself when it is a step down, else null (a jump).
     val steps = stack.zipWithNext { below, level -> level.takeIf { it.isStepFrom(below) } }
+    putInt("$prefix.$TAB_ID", tab.id)
     putString("$prefix.$BASE", stack.first().encode())
     putStrings("$prefix.$NAMES", steps.mapIndexed { i, step -> step?.name ?: stack[i + 1].encode() })
     putStrings("$prefix.$REFS", steps.map { step -> step?.ref.encodeRef() })
@@ -65,7 +69,7 @@ private fun Bundle.getTab(prefix: String): TabState? {
                         )
                 }
             }.toMap()
-    return TabState(backStack = backStack, anchors = anchors.keptFor(backStack))
+    return TabState(backStack = backStack, anchors = anchors.keptFor(backStack), id = getInt("$prefix.$TAB_ID"))
 }
 
 /** Null when the stack is missing, or any level no longer decodes or rebuilds. */
@@ -108,13 +112,14 @@ private fun FsPath.isStepFrom(below: FsPath): Boolean =
 
 private fun ProviderRef?.encodeRef(): String = this?.let { REF_MARK + it.value }.orEmpty()
 
-private fun String.isValidName(): Boolean = isNotEmpty() && '/' !in this
-
 private fun <T> FsResult<T>.okOrNull(): T? = (this as? FsResult.Ok<T>)?.value
+
+private fun String.isValidName(): Boolean = isNotEmpty() && '/' !in this
 
 private const val REF_MARK = "~"
 private const val ACTIVE_TAB = "activeTab"
 private const val TAB_COUNT = "tabCount"
+private const val TAB_ID = "id"
 private const val BASE = "base"
 private const val NAMES = "names"
 private const val REFS = "refs"

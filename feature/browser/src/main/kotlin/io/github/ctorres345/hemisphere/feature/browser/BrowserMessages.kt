@@ -25,21 +25,7 @@ internal fun ShowMessage(
     onIntent: (BrowserIntent) -> Unit,
 ) {
     val shown = message ?: return
-    val text =
-        when (shown.kind) {
-            BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
-            BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
-            BrowserMessage.Kind.ResultsRemoved -> stringResource(R.string.search_results_removed)
-            BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
-            BrowserMessage.Kind.NameIsHidden -> stringResource(R.string.name_hidden_message)
-            is BrowserMessage.Kind.NotOpened -> shown.kind.problem.text()
-            is BrowserMessage.Kind.NotShared -> shown.kind.problem.text()
-            is BrowserMessage.Kind.Clipboard -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Delete -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Bookmark -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Extract -> shown.kind.notice.text()
-            is BrowserMessage.Kind.Receive -> shown.kind.notice.text()
-        }
+    val text = shown.kind.text()
     val currentOnIntent by rememberUpdatedState(onIntent)
     val action = (shown.kind as? BrowserMessage.Kind.Delete)?.notice?.action { currentOnIntent(it) }
     val context = LocalContext.current
@@ -49,3 +35,21 @@ internal fun ShowMessage(
         }
     }
 }
+
+@Composable
+private fun BrowserMessage.Kind.text(): String =
+    when (this) {
+        BrowserMessage.Kind.FolderIsPrivate -> stringResource(R.string.browser_locked_message)
+        BrowserMessage.Kind.VolumeRemoved -> stringResource(R.string.places_volume_removed)
+        BrowserMessage.Kind.ResultsRemoved -> stringResource(R.string.search_results_removed)
+        BrowserMessage.Kind.PathCopied -> stringResource(R.string.breadcrumb_path_copied)
+        BrowserMessage.Kind.TooManyTabs -> stringResource(R.string.tab_too_many)
+        BrowserMessage.Kind.NameIsHidden -> stringResource(R.string.name_hidden_message)
+        is BrowserMessage.Kind.NotOpened -> problem.text()
+        is BrowserMessage.Kind.NotShared -> problem.text()
+        is BrowserMessage.Kind.Clipboard -> notice.text()
+        is BrowserMessage.Kind.Delete -> notice.text()
+        is BrowserMessage.Kind.Bookmark -> notice.text()
+        is BrowserMessage.Kind.Extract -> notice.text()
+        is BrowserMessage.Kind.Receive -> notice.text()
+    }

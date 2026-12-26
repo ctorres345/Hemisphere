@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
 
 /**
  * What [action] does on this screen, or null when the Browser has nothing for it (design-system §3). [row] is
@@ -15,7 +16,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
  * left: L1 and R1 are physical sides.
  *
  * Ⓐ, Ⓑ and the directions are never handled here: they reach the focused control and system Back as keys. Start
- * belongs to the job queue, and L2 and R2 to tabs, which the MVP does not have.
+ * belongs to the job queue.
  */
 internal fun BrowserUiState.commandFor(
     action: GamepadAction,
@@ -28,15 +29,20 @@ internal fun BrowserUiState.commandFor(
         }
 
         GamepadAction.Mark -> {
-            row?.let { onRow(PaneIntent.Mark(it.entry, from = it.folder)) }
+            row?.let { inPane(PaneIntent.Mark(it.entry, from = it.folder)) }
         }
 
         GamepadAction.MarkRange -> {
-            row?.let { onRow(PaneIntent.LongPress(it.entry, from = it.folder)) }
+            row?.let { inPane(PaneIntent.LongPress(it.entry, from = it.folder)) }
         }
 
         GamepadAction.PrevPane, GamepadAction.NextPane -> {
             activate(if ((action == GamepadAction.PrevPane) == ltr) PaneId.Left else PaneId.Right)
+        }
+
+        GamepadAction.PrevTab, GamepadAction.NextTab -> {
+            val step = TabIntent.Step(forward = action == GamepadAction.NextTab)
+            inPane(PaneIntent.Tab(step)).takeIf { panes.getValue(shell.activePane).hasTabRow }
         }
 
         GamepadAction.PageUp, GamepadAction.PageDown -> {
@@ -57,12 +63,13 @@ private val BrowserUiState.openTab get() = panes.getValue(shell.activePane).tab
 /** A folder Android keeps private has no menu: marking it only says why (design-system §13). */
 private fun BrowserUiState.menuFor(row: LocatedEntry): GamepadCommand =
     if (openTab.isLocked(row.entry)) {
-        onRow(PaneIntent.Mark(row.entry, from = row.folder))
+        inPane(PaneIntent.Mark(row.entry, from = row.folder))
     } else {
         GamepadCommand.OpenRowMenu
     }
 
-private fun BrowserUiState.onRow(intent: PaneIntent) = GamepadCommand.Send(BrowserIntent.Pane(shell.activePane, intent))
+private fun BrowserUiState.inPane(intent: PaneIntent) =
+    GamepadCommand.Send(BrowserIntent.Pane(shell.activePane, intent))
 
 private fun BrowserUiState.activate(pane: PaneId): GamepadCommand? =
     if (shell.layout == PaneLayout.Dual) GamepadCommand.Send(BrowserIntent.Activate(pane)) else null

@@ -20,6 +20,7 @@ import io.github.ctorres345.hemisphere.feature.browser.search.showsResultsOn
 import io.github.ctorres345.hemisphere.feature.browser.selection.meetsLocked
 import io.github.ctorres345.hemisphere.feature.browser.share.reduceShare
 import io.github.ctorres345.hemisphere.feature.browser.share.withoutStaleSharing
+import io.github.ctorres345.hemisphere.feature.browser.tabs.TabResult
 
 /** The only place [BrowserUiState] changes. Pure: no I/O, no coroutines, no clock. */
 fun reduce(
@@ -117,6 +118,10 @@ private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState 
             next.withMessage(BrowserMessage.Kind.ResultsRemoved)
         }
 
+        change is PaneResult.Tab && change.result is TabResult.Opened && pane.isFull -> {
+            next.withMessage(BrowserMessage.Kind.TooManyTabs)
+        }
+
         else -> {
             next
         }
@@ -131,7 +136,7 @@ private fun BrowserUiState.losesResults(
 /**
  * The new places, with every folder on a volume that can no longer be read out of the panes' history. A folder granted
  * by hand stays listed after its card is pulled, asking for a grant, so being listed is not enough. A pane that showed
- * one moves home, and only a pane on screen says so: Single's hidden pane moves quietly. A search that loses results
+ * one moves home, and only a tab on screen says so: a hidden tab or pane moves quietly. A search that loses results
  * says so too. When home itself cannot be read there is nowhere to go, so the panes stay and show their error. They
  * stay too while the list is not settled: a restored pane's card may only be slow to answer.
  */
