@@ -189,7 +189,8 @@ internal class RarList(
 /** The reason is for whoever debugs this: the user is only told that the archive is damaged or not complete. */
 internal fun damaged(why: String): Nothing = throw IOException(why)
 
-internal fun passwordNeeded(): Nothing = throw FsErrorException(FsError.PasswordNeeded)
+/** Neither libarchive nor any other free library unlocks one. */
+internal fun lockedRar(): Nothing = throw FsErrorException(FsError.PasswordNotSupported)
 
 /** [bytes] to read from the start on; past their end that throws, which [readingArchive] takes for damage. */
 internal fun headerOf(bytes: ByteArray): ByteBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

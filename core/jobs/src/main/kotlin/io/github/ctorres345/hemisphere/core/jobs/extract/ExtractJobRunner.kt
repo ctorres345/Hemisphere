@@ -33,8 +33,9 @@ import javax.inject.Inject
 /**
  * Extracts an archive, the request's one root, into the folder [JobRequest.newName] of its destination
  * (architecture §4 "Extract"). It is a copy whose source is the archive ([ArchiveProvider]), so temp files,
- * conflicts, the space check, pause and Undo are the copy's. An archive that cannot be opened, needs a password or
- * is a zip bomb fails the job before anything is written. The entries in `Archive.leftOut` are recorded as failed.
+ * conflicts, the space check, pause and Undo are the copy's. An archive that cannot be opened or is a zip bomb fails
+ * the job before anything is written, and one that needs a password pauses it. The entries in `Archive.leftOut` are
+ * recorded as failed.
  */
 internal class ExtractJobRunner(
     private val volumes: VolumeRepository,
@@ -67,6 +68,7 @@ internal class ExtractJobRunner(
         // An archive called ".Trash-hemisphere.zip" would be merged into the Trash.
         InternalEntries.checkName(name, volumes.limitsFor(destination.volume).orFail())?.fail()
         val opened = volumes.awaitProvider(root.volume).andThen { archives.open(it, root, InternalEntries::isReserved) }
+        opened.pauseForPassword()
         if (opened is FsResult.Err) JobVolumes(volumes, job.request).pauseIfGone(opened.error)
         val archive = opened.orFail()
         try {

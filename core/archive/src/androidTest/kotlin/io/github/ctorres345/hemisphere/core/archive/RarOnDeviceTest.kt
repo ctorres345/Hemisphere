@@ -59,8 +59,8 @@ class RarOnDeviceTest {
 
     @Test
     fun whatCannotBeReadSaysWhy() {
-        assertEquals(FsResult.Err(FsError.PasswordNeeded), open("rar4-locked.rar"))
-        assertEquals(FsResult.Err(FsError.PasswordNeeded), open("rar5-locked-names.rar"))
+        assertEquals(FsResult.Err(FsError.PasswordNotSupported), open("rar4-locked.rar"))
+        assertEquals(FsResult.Err(FsError.PasswordNotSupported), open("rar5-locked-names.rar"))
         assertEquals(FsResult.Err(FsError.Unsupported), open("rar4-solid.rar"))
         assertEquals(FsResult.Err(FsError.Damaged), open("rar5-set.part01.rar", "rar5-set.part02.rar"))
     }

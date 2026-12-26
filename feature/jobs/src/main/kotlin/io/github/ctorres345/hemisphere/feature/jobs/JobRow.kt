@@ -1,26 +1,19 @@
 package io.github.ctorres345.hemisphere.feature.jobs
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,9 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
@@ -99,21 +90,26 @@ internal fun ActiveJobRow(
         )
         JobDetails(job)
         WhatTheJobNeeds(job)
-        if (job.offersConfirm) {
-            SheetButton(
-                text = stringResource(R.string.queue_confirm_card),
-                onClick = { onIntent(QueueIntent.ConfirmCard(id)) },
-                modifier = goOnButton.align(Alignment.End),
-            )
-        }
-        if (job.offersAnswer) {
-            SheetButton(
-                text = stringResource(R.string.queue_answer),
-                onClick = { onIntent(QueueIntent.ShowQuestion(id)) },
-                modifier = goOnButton.align(Alignment.End),
-            )
-        }
+        AnswerButton(job, onIntent, goOnButton.align(Alignment.End))
     }
+}
+
+/** The button for what the job asks: whether the card is the same, a password, or what to do with a conflict. */
+@Composable
+private fun AnswerButton(
+    job: ObservedJob,
+    onIntent: (QueueIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val id = job.state.id
+    val (text, intent) =
+        when {
+            job.offersConfirm -> R.string.queue_confirm_card to QueueIntent.ConfirmCard(id)
+            job.needsPassword -> R.string.queue_enter_password to QueueIntent.EnterPassword(id)
+            job.offersAnswer -> R.string.queue_answer to QueueIntent.ShowQuestion(id)
+            else -> return
+        }
+    SheetButton(text = stringResource(text), onClick = { onIntent(intent) }, modifier = modifier)
 }
 
 private val ObservedJob.offersPause: Boolean
@@ -123,14 +119,17 @@ private val ObservedJob.offersConfirm: Boolean
     get() = need == JobNeed.CardConfirmation
 
 private val ObservedJob.offersResume: Boolean
-    get() = state.status == JobStatus.Paused && !offersConfirm
+    get() = state.status == JobStatus.Paused && !offersConfirm && !needsPassword
+
+internal val ObservedJob.needsPassword: Boolean
+    get() = need == JobNeed.Password
 
 private val ObservedJob.offersAnswer: Boolean
     get() = question() != null
 
 /** Whether the job's row has a button other than Cancel, for focus to start on. */
 internal val ObservedJob.offersMoreThanCancel: Boolean
-    get() = offersPause || offersResume || offersConfirm || offersAnswer
+    get() = offersPause || offersResume || offersConfirm || offersAnswer || needsPassword
 
 /** A job that ended: how it ended, then its size and folders. It takes focus, so a gamepad can scroll to it. */
 @Composable
@@ -191,7 +190,7 @@ private fun WhatTheJobNeeds(job: ObservedJob) {
         when (job.need) {
             JobNeed.Card -> R.string.queue_needs_card_hint
             JobNeed.CardConfirmation -> R.string.queue_confirm_card_hint
-            JobNeed.Space, null -> null
+            JobNeed.Space, JobNeed.Password, null -> null
         }
     IconStateLabel(Tone.Warning, job.needText ?: return)
     if (hint != null) MetaText(stringResource(hint))
@@ -254,44 +253,5 @@ private fun JobButton(
         colors = IconButtonDefaults.iconButtonColors(contentColor = HemisphereTheme.colors.textSecondary),
     ) {
         Icon(painterResource(icon), contentDescription = label)
-    }
-}
-
-internal enum class ButtonLook { Plain, Primary, Danger }
-
-/** An outlined text button (prototype `.btn`), or a filled one for the choice to prefer (`.btn.primary`). */
-@Composable
-internal fun SheetButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    look: ButtonLook = ButtonLook.Plain,
-) {
-    val colors = HemisphereTheme.colors
-    val content =
-        when (look) {
-            ButtonLook.Plain -> colors.textPrimary
-            ButtonLook.Primary -> colors.accent.onFill
-            ButtonLook.Danger -> colors.danger
-        }
-    val border = if (look == ButtonLook.Primary) colors.accent.fill else colors.borderStrong
-    // Material would reserve 48dp around the 40dp button and the ring would float; touch reaches 48dp anyway.
-    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        OutlinedButton(
-            onClick = onClick,
-            shape = HemisphereShapes.row,
-            border = BorderStroke(HemisphereSizes.border, border),
-            colors =
-                if (look == ButtonLook.Primary) {
-                    ButtonDefaults.outlinedButtonColors(containerColor = colors.accent.fill, contentColor = content)
-                } else {
-                    ButtonDefaults.outlinedButtonColors(contentColor = content)
-                },
-            contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-            modifier =
-                modifier
-                    .focusRing(placement = FocusRingPlacement.Outside)
-                    .heightIn(min = HemisphereSizes.button),
-        ) { Text(text) }
     }
 }

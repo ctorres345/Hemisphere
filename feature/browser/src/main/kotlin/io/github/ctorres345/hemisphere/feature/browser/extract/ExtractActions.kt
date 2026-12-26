@@ -30,6 +30,7 @@ internal class ExtractActions(
             when (extractArchive(what.path, what.folder)) {
                 is ExtractArchiveResult.Queued -> ExtractResult.Queued(what)
                 ExtractArchiveResult.InUse -> ExtractResult.Refused(ExtractRefusal.InUse)
+                ExtractArchiveResult.Locked -> ExtractResult.Locked(what)
                 ExtractArchiveResult.NotAnArchive -> null
             }
         } catch (ignored: SQLException) {

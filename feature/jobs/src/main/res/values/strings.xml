@@ -185,6 +185,8 @@
     <string name="queue_error_file_too_large">A file is too large for this storage.</string>
     <string name="queue_error_damaged">The archive is damaged or not complete.</string>
     <string name="queue_error_password_needed">The archive needs a password.</string>
+    <!-- A rar with a password. -->
+    <string name="queue_error_password_not_supported">The archive is locked with a password. Hemisphere can\'t open locked rar files.</string>
     <!-- Also when the rest of the archive was extracted. -->
     <string name="queue_error_unsafe">The archive has unsafe contents or too many files. They were not extracted.</string>
     <string name="queue_error_too_much_memory">The archive needs more memory than this device can give.</string>
@@ -202,6 +204,8 @@
     <string name="queue_needs_card_hint">Put the card back, then resume.</string>
     <string name="queue_confirm_card_hint">Is the card that is in now the one this operation was using?</string>
     <string name="queue_confirm_card">Same card, resume</string>
+    <string name="queue_needs_password">Needs the password of the archive</string>
+    <string name="queue_enter_password">Enter password</string>
     <string name="queue_needs_space">Not enough space</string>
     <!-- Read by TalkBack: "Copying 3 items to ROMs: Failed". -->
     <string name="queue_announcement">%1$s: %2$s</string>

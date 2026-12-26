@@ -50,6 +50,10 @@ class JobBlockTest {
 
         assertEquals(FsError.Unsupported, failed.copy(kind = JobKind.Extract).failure)
         assertNull(failed.copy(kind = JobKind.Trash).failure)
+        assertEquals(
+            FsError.PasswordNotSupported,
+            failed.copy(error = describe(FsError.PasswordNotSupported)).failure,
+        )
     }
 
     private fun blocks(job: JobState) = job.needsCard to job.needsSpace

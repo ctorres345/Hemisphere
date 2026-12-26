@@ -119,5 +119,8 @@ enum class ArchiveType(
     }
 }
 
+/** Whether an archive of this type can be opened with a password. No free library opens a rar that has one. */
+val ArchiveType.opensWithPassword: Boolean get() = this == ArchiveType.Zip || this == ArchiveType.SevenZip
+
 /** Whether this is a file that can be extracted, by its name. */
 val Entry.isExtractable: Boolean get() = kind == Entry.Kind.File && ArchiveType.of(name) != null

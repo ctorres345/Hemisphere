@@ -122,9 +122,9 @@ class RarFormatTest {
     }
 
     @Test
-    fun `a rar with a password says so, also when it hides its names`() {
+    fun `a rar with a password cannot be opened, also when it hides its names`() {
         for (name in listOf("rar4-locked", "rar4-locked-names", "rar5-locked", "rar5-locked-names")) {
-            assertEquals(name, FsResult.Err(FsError.PasswordNeeded), open(resource("$name.rar")))
+            assertEquals(name, FsResult.Err(FsError.PasswordNotSupported), open(resource("$name.rar")))
             assertFalse(archives.source.isOpen)
         }
     }
@@ -205,7 +205,9 @@ class RarFormatTest {
             name: String,
             largestSize: Long,
         ) = runCatching {
-            RarFormat(MemoryScratchSpace(room = 0)) { largestSize }.open(MemoryChannel(resource(name)), "").close()
+            RarFormat(
+                MemoryScratchSpace(room = 0),
+            ) { largestSize }.open(MemoryChannel(resource(name)), "", null).close()
         }.exceptionOrNull()
 
         assertNull(openWith("rar5.rar", largest))

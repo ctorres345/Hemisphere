@@ -6,6 +6,7 @@ Archives that Commons Compress can read but not make, made with 7-Zip 23.01 and 
 | `solid.7z` | `7z a -snl -ms=on solid.7z b a zero link empty`: 7 text files in one run, an empty file, a link, an empty folder |
 | `solid-open-list.7z` | `7z a -ms=on -mhc=off solid-open-list.7z a`: 4 text files in one run, and a list that is not packed |
 | `locked.7z`, `locked-names.7z` | `7z a -psecret locked.7z a`, the second one with `-mhe=on` |
+| `locked.zip`, `locked-streamed.zip` | Info-ZIP 3.0, `zip -P secret locked.zip a.txt`, the second one written to a pipe (`zip -P secret - a.txt`) |
 | `ppmd.7z` | `7z a -m0=PPMd ppmd.7z a`: a method Commons Compress does not know |
 | `half-unknown.7z` | `ppmd.7z`, then `7z a -m0=LZMA2 half-unknown.7z b` |
 | `bcj2.7z` | A program packed with `-m0=BCJ2`, which has four streams |

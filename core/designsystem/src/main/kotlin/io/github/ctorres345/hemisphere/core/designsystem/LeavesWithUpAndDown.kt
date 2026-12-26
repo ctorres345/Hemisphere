@@ -1,4 +1,4 @@
-package io.github.ctorres345.hemisphere.feature.browser
+package io.github.ctorres345.hemisphere.core.designsystem
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 
 /** A text field keeps Up and Down for its cursor, which would trap a gamepad in it: with this they move the focus. */
 @Composable
-internal fun Modifier.leavesWithUpAndDown(): Modifier {
+fun Modifier.leavesWithUpAndDown(): Modifier {
     val focusManager = LocalFocusManager.current
     return onPreviewKeyEvent { event ->
         val direction =

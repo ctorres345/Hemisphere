@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.archive
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsError
 import org.apache.commons.compress.PasswordRequiredException
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
@@ -25,13 +26,16 @@ internal class SevenZipFormat(
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         val buffered = BufferedSource(source)
         val listLimit = heap / LIST_HEAP_SHARE
         if (sevenZipListSize(buffered, listLimit) > listLimit) throw FsErrorException(FsError.TooMuchMemory)
         // One limit covers both the list and the unpacking, and the list may have far less: try it on its own first.
-        open(buffered, (heap / LIST_HEAP_SHARE / KIB).toInt())
-        val runs = SevenZipRuns(open(buffered, unpackingLimitKiB(heap)), source, name, maxDictionaries)
+        val listLimitKiB = (listLimit / KIB).toInt()
+        if (password != null) checkSevenZipKeys(buffered) { open(it, listLimitKiB, password) }
+        open(buffered, listLimitKiB, password)
+        val runs = SevenZipRuns(open(buffered, unpackingLimitKiB(heap), password), source, name, maxDictionaries)
         return RunReader(runs.entries, runs, scratch)
     }
 
@@ -39,12 +43,14 @@ internal class SevenZipFormat(
     private fun open(
         source: SeekableSource,
         limitKiB: Int,
+        password: ArchivePassword?,
     ): SevenZFile =
         named {
             SevenZFile
                 .builder()
                 .setSeekableByteChannel(source.apply { position(0) })
                 .setMaxMemoryLimitKiB(limitKiB)
+                .apply { if (password != null) setPassword(password.text) }
                 .get()
         }
 
@@ -98,7 +104,7 @@ private class SevenZipRuns(
                 failure = failed
             }
             val isLocked = failure?.error == FsError.PasswordNeeded || methods.any { it.method == LOCK }
-            val entry = entryOf(file, sum, isLocked)
+            val entry = entryOf(file, sum, isLocked, isPacked = methods.any { it.method in PACKERS })
             packed[entry] = file
             runs.last() += entry
             failure?.let { failures[entry] = it }
@@ -126,6 +132,7 @@ private class SevenZipRuns(
         file: SevenZArchiveEntry,
         sum: Long?,
         isLocked: Boolean,
+        isPacked: Boolean = true,
     ): ArchiveEntry {
         val attributes = if (file.hasWindowsAttributes) file.windowsAttributes else 0
         val unixMode = if (attributes and HAS_UNIX_MODE != 0) attributes ushr UNIX_MODE_AT else 0
@@ -137,6 +144,7 @@ private class SevenZipRuns(
             modified = if (file.hasLastModifiedDate) file.lastModifiedTime?.toInstant() else null,
             crc = sum,
             isLocked = isLocked,
+            isPacked = isPacked,
         )
     }
 
@@ -149,6 +157,16 @@ private class SevenZipRuns(
 
     private companion object {
         val LOCK = SevenZMethod.AES256SHA256
+
+        /** The others are filters, which take any bytes. */
+        val PACKERS =
+            setOf(
+                SevenZMethod.LZMA,
+                SevenZMethod.LZMA2,
+                SevenZMethod.BZIP2,
+                SevenZMethod.DEFLATE,
+                SevenZMethod.DEFLATE64,
+            )
 
         /** 7-Zip gives a run a dictionary up to twice as long as the run, and each is opened twice. */
         const val PER_BYTE = 8

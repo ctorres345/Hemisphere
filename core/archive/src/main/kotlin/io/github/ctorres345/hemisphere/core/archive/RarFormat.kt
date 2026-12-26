@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.archive
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsError
 import java.io.IOException
 import java.io.InputStream
@@ -20,12 +21,13 @@ internal class RarFormat(
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         val limited = ListBudget(BufferedSource(source, HEADERS), maxListBytes(Runtime.getRuntime().maxMemory()))
         val items = RarList(limited, source.size()).read()
         val isUnsupported = items.any { it.hasBytes && (it.packing.isUnsupported || it.isTooLarge) }
-        // Of a locked one, `Archives` says that it needs a password.
-        if (isUnsupported && items.none { it.entry.isLocked }) throw FsErrorException(FsError.Unsupported)
+        if (items.any { it.entry.isLocked }) lockedRar()
+        if (isUnsupported) throw FsErrorException(FsError.Unsupported)
         return RunReader(items.map { it.entry }, RarRuns(items, source), scratch)
     }
 

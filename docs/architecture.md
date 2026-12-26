@@ -379,6 +379,15 @@ interface ScratchSpace {
   The archive is open only while it is read, as Android ends an app that holds a file open on a card that is pulled.
   Its checked list is kept until the file's size or date changes. When the file is gone the listing is `NotFound`, and
   the pane goes home. A packed tar has no list, so opening one reads it whole. An archive in an archive is a plain file.
+- **Passwords** (HEM-135): a zip or 7z with a locked file is `PasswordNeeded` as a whole until `VolumeRepository.unlock`
+  took the right password for it. `ArchivePasswords` then remembers it, by the archive's path, and `ArchiveOpener` uses it
+  for whatever reads that archive: a pane, a job, or a file handed to another app. It is in memory only: never in
+  `state.db`, in saved state or in a log (`ArchivePassword.toString` does not tell it). So after the app was closed it
+  is asked for again. The formats let some wrong passwords pass, so the start of a locked file, in a zip the
+  smallest one, is read and its checksum compared. Bytes that are not packed only show it at their end, so `unlock` then
+  reads all of the smallest such file. A locked archive that is damaged looks the same as a wrong password, and the message says both.
+  When another archive takes the place of the one that was unlocked, its password is forgotten. A locked rar is
+  `PasswordNotSupported`.
 - **A file in an archive for another app** is unpacked into `opened/` in the cache folder first (`OpenedCopies` in
   `core:fs`), and the other app gets a link to that copy. All copies are deleted at the next app start.
 - **Disc images** (`IsoFormat`) are read in Kotlin: ISO 9660 with the names of Rock Ridge, else Joliet, else its own.
@@ -592,8 +601,9 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   replaced files are the copy's own. The files go into a folder named like the archive, beside it; if that
   folder exists they merge into it. `core:archive` makes the list safe first. A path that leaves the folder, a link,
   or a name the app keeps for itself is left out and shown as a failure of that file. An archive that claims
-  more data than it can hold, or has too many entries, is refused whole (`Unsafe`), and so is one with a password
-  (`PasswordNeeded`) or one that takes more memory to unpack than the app may use (`TooMuchMemory`). A packed tar and
+  more data than it can hold, or has too many entries, is refused whole (`Unsafe`), and so is one that takes more memory
+  to unpack than the app may use (`TooMuchMemory`). A locked one is not queued before its password is known; when the app
+  was closed meanwhile, the job pauses until it is given (`JobNeed.Password`), and so does a copy out of one. A packed tar and
   a single packed file have no list, so they are unpacked once before the first file is written, which shows as
   "Counting files". While a file is read, it may not give more bytes than its list says and its checksum must match.
   Any part of a rar in parts will do: when it is `Damaged` by itself, the job finds the others in the same folder by

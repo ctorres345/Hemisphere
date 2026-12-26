@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.single
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import net.lingala.zip4j.model.enums.CompressionMethod
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +31,7 @@ class ArchiveVolumesTest {
     private val file = real.homeFolder().child("game.zip")
     private val inside = file.insideArchive()
     private val scratch = MemoryScratchSpace()
+    private val passwords = ArchivePasswords()
     private val opened = mutableListOf<SeekableSource>()
     private val archives =
         object : Archives {
@@ -36,11 +39,15 @@ class ArchiveVolumesTest {
                 type: ArchiveType,
                 source: SeekableSource,
                 name: String,
+                password: ArchivePassword?,
                 refuses: (String) -> Boolean,
-            ) = allArchives(scratch).open(type, source.also(opened::add), name, refuses)
+            ) = allArchives(scratch).open(type, source.also(opened::add), name, password, refuses)
         }
     private val volumes =
-        ArchiveVolumes(real, ArchiveOpener(archives, RandomAccessOpener(scratch), Dispatchers.IO)) { it == "mine" }
+        ArchiveVolumes(real, ArchiveOpener(archives, RandomAccessOpener(scratch), passwords, Dispatchers.IO)) {
+            it ==
+                "mine"
+        }
 
     private fun put(vararg items: Item) = memory.putFile(file, archiveOf(ArchiveType.Zip, items.toList()))
 
@@ -136,7 +143,7 @@ class ArchiveVolumesTest {
     fun `an archive whose reader is stopped as it opens is closed`() =
         runBlocking {
             put(Item("a"))
-            val opener = ArchiveOpener(archives, RandomAccessOpener(scratch), Dispatchers.IO)
+            val opener = ArchiveOpener(archives, RandomAccessOpener(scratch), passwords, Dispatchers.IO)
 
             // The names are looked at when all is read, so nothing stops the opening itself any more.
             launch(Dispatchers.Default) {
@@ -146,4 +153,49 @@ class ArchiveVolumesTest {
 
             assertFalse(opened.single().isOpen)
         }
+
+    @Test
+    fun `a locked archive opens once its password is known, and one that takes its place needs its own`() =
+        runBlocking {
+            val opener = ArchiveOpener(archives, RandomAccessOpener(scratch), passwords, Dispatchers.IO)
+            val files = listOf(Triple("a", byteArrayOf(1), ZipLock.Aes))
+            memory.putFile(file, lockedZipOf(files))
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), listed(inside))
+
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), opener.unlock(memory, file, ArchivePassword("wrong")))
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), listed(inside))
+            assertEquals(FsResult.Ok(Unit), opener.unlock(memory, file, ArchivePassword(PASSWORD)))
+            assertEquals(FsResult.Ok(listOf("a")), listed(inside))
+            assertArrayEquals(byteArrayOf(1), readOf("a"))
+            assertTrue(opened.none { it.isOpen })
+
+            memory.putFile(file, lockedZipOf(files + files.map { it.copy(first = "b") }, password = "other"))
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), listed(inside))
+            memory.putFile(file, byteArrayOf(1, 2, 3))
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), opener.unlock(memory, file, ArchivePassword(PASSWORD)))
+            memory.delete(file)
+            assertEquals(FsResult.Err(FsError.NotFound), opener.unlock(memory, file, ArchivePassword(PASSWORD)))
+        }
+
+    @Test
+    fun `a wrong password is found out also behind the start of files that are only locked`() =
+        runBlocking {
+            val opener = ArchiveOpener(archives, RandomAccessOpener(scratch), passwords, Dispatchers.IO)
+            val films = real.homeFolder().child("films.7z")
+            val film = ByteArray(3 * 1024 * 1024) { it.toByte() }
+            memory.putFile(films, lockedSevenZipOf(film))
+
+            assertEquals(FsResult.Err(FsError.PasswordNeeded), opener.unlock(memory, films, ArchivePassword("wrong")))
+            assertEquals(FsResult.Ok(Unit), opener.unlock(memory, films, ArchivePassword(PASSWORD)))
+
+            // One in 256 gets past the check byte of an old zip, so many are tried.
+            memory.putFile(file, lockedZipOf(listOf(Triple("film", film, ZipLock.Old)), CompressionMethod.STORE))
+            val wrong = (0 until 1500).map { opener.unlock(memory, file, ArchivePassword("wrong $it")) }
+            assertEquals(setOf(FsResult.Err(FsError.PasswordNeeded)), wrong.toSet())
+            assertEquals(FsResult.Ok(Unit), opener.unlock(memory, file, ArchivePassword(PASSWORD)))
+            assertTrue(opened.none { it.isOpen })
+        }
+
+    private suspend fun readOf(name: String) =
+        (provider(inside).openRead(inside.child(name)) as FsResult.Ok).value.use { it.readBytes() }
 }

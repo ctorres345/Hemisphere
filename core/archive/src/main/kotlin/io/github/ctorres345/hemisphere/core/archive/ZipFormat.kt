@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.archive
 
 import io.github.ctorres345.hemisphere.core.fs.FsErrorException
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsError
 import org.apache.commons.compress.archivers.zip.UnicodePathExtraField
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
@@ -11,11 +12,15 @@ import java.io.InputStream
 import java.time.Instant
 import java.util.zip.CRC32
 
-/** Zip, through Apache Commons Compress. It reads the list at the archive's end, which is the one that counts. */
+/**
+ * Zip, through Apache Commons Compress. It reads the list at the archive's end, which is the one that counts. Files
+ * locked with a password are read with zip4j ([unlocked]).
+ */
 internal object ZipFormat : ArchiveFormat {
     override fun open(
         source: SeekableSource,
         name: String,
+        password: ArchivePassword?,
     ): ArchiveReader {
         val limited = ListBudget(BufferedSource(source), maxListBytes(Runtime.getRuntime().maxMemory()))
         val zip =
@@ -26,23 +31,28 @@ internal object ZipFormat : ArchiveFormat {
                 .setIgnoreLocalFileHeader(true)
                 .get()
         limited.isListRead = true
-        return ZipReader(zip)
+        return ZipReader(zip, source, password)
     }
 }
 
 private class ZipReader(
     private val zip: ZipFile,
+    private val source: SeekableSource,
+    private val password: ArchivePassword?,
 ) : ArchiveReader {
     private val byEntry: Map<ArchiveEntry, ZipArchiveEntry> =
         zip.entries.asSequence().associateByTo(LinkedHashMap(), ::entryOf)
 
     override val entries = byEntry.keys.toList()
 
+    override val quickestLocked = entries.filter { it.isLocked && it.size > 0 }.minByOrNull { it.size }
+
     override fun read(
         entry: ArchiveEntry,
         isWantedLater: (ArchiveEntry) -> Boolean,
     ): InputStream {
         val zipped = byEntry.getValue(entry)
+        if (entry.isLocked) return unlocked(zipped, source, password ?: throw FsErrorException(FsError.PasswordNeeded))
         if (ZipMethod.getMethodByCode(zipped.method) !in METHODS) throw FsErrorException(FsError.Unsupported)
         return zip.getInputStream(zipped) ?: throw FsErrorException(FsError.Damaged)
     }
@@ -62,8 +72,11 @@ private fun entryOf(zipped: ZipArchiveEntry): ArchiveEntry {
         size = zipped.size,
         packedSize = zipped.compressedSize,
         modified = zipped.time.takeIf { it != NO_TIME }?.let(Instant::ofEpochMilli),
-        crc = zipped.crc.takeIf { it >= 0 },
+        // AES has a checksum of its own, which zip4j compares; this one can then be left empty.
+        crc = zipped.crc.takeIf { it >= 0 && zipped.method != ZipMethod.AES_ENCRYPTED.code },
         isLocked = zipped.generalPurposeBit.usesEncryption(),
+        // AES counts as packed: the start of such a file tells a wrong password.
+        isPacked = zipped.method != ZipMethod.STORED.code,
     )
 }
 

@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.fs.testing
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.update
  * the home folder; [mount] and [unmount] add and remove volumes, and [observeVolumes] emits on each. What an archive
  * holds is what its volume's provider holds at `insideArchive()`, for as long as the archive's file is there.
  */
+@Suppress("TooManyFunctions") // Those of the interface, and what a test does to it.
 class FakeVolumeRepository(
     provider: FileSystemProvider = InMemoryProvider(),
     private val home: FsPath = FsPath.root(TEST_VOLUME),
@@ -53,13 +55,37 @@ class FakeVolumeRepository(
 
     override fun homeFolder(): FsPath = home
 
+    /** The archives that are locked, each with its password. [unlock] takes one out. */
+    val locked = HashMap<FsPath, String>()
+
+    private var passwordRead = CompletableDeferred(Unit)
+
+    /** As with a large archive: [unlock] gives no answer until this completes. */
+    fun startSlowUnlock(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { passwordRead = it }
+
+    override suspend fun unlock(
+        archive: FsPath,
+        password: ArchivePassword,
+    ): FsResult<Unit> =
+        mountedAs(archive.volume).andThen { storage -> storage.stat(archive) }.andThen {
+            passwordRead.await()
+            if (locked[archive] in listOf(null, password.text)) {
+                locked -= archive
+                FsResult.Ok(Unit)
+            } else {
+                FsResult.Err(FsError.PasswordNeeded)
+            }
+        }
+
     private val archives = HashMap<VolumeId, FakeArchiveProvider>()
 
     override fun providerFor(volume: VolumeId): FsResult<FileSystemProvider> {
         val archive = volume.archive ?: return mountedAs(volume)
         return mountedAs(archive.volume).andThen { storage ->
             val known = archives[volume]?.takeIf { it.storage === storage }
-            FsResult.Ok(known ?: FakeArchiveProvider(storage, archive).also { archives[volume] = it })
+            FsResult.Ok(
+                known ?: FakeArchiveProvider(storage, archive) { archive in locked }.also { archives[volume] = it },
+            )
         }
     }
 

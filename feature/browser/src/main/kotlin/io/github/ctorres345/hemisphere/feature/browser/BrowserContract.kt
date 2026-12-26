@@ -29,6 +29,9 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordIntent
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordResult
+import io.github.ctorres345.hemisphere.feature.browser.password.PasswordState
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveIntent
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveNotice
 import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveResult
@@ -53,6 +56,8 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
  *
  * [deleting] is the open question before a delete for good, if any.
  *
+ * [passwords] holds the open question for the password of an archive, if any.
+ *
  * [opening] is the tapped file the screen is to open in another app, cleared by [BrowserIntent.FileOpened].
  * [lastOpeningId] only grows, like [lastMessageId].
  *
@@ -73,6 +78,7 @@ data class BrowserUiState(
     val bookmarks: BookmarksState = BookmarksState(),
     val naming: NameDialog? = null,
     val deleting: DeleteDialog? = null,
+    val passwords: PasswordState = PasswordState(),
     val opening: FileOpening? = null,
     val lastOpeningId: Int = 0,
     val sharing: Sharing? = null,
@@ -257,6 +263,11 @@ sealed interface BrowserIntent {
         val intent: DeleteIntent,
     ) : BrowserIntent
 
+    /** What the user did in the password dialog. */
+    data class Password(
+        val intent: PasswordIntent,
+    ) : BrowserIntent
+
     /** The screen started another app for the opening [id], or [problem] says why not. */
     data class FileOpened(
         val id: Int,
@@ -334,6 +345,11 @@ sealed interface BrowserResult {
     /** Extract did something. */
     data class Extract(
         val result: ExtractResult,
+    ) : BrowserResult
+
+    /** The password of an archive was asked for, tried or left. */
+    data class Password(
+        val result: PasswordResult,
     ) : BrowserResult
 
     /** A tapped file is to open in another app, or did. */

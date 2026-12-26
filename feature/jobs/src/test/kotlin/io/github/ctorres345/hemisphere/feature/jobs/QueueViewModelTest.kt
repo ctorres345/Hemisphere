@@ -9,8 +9,13 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.domain.jobs.PauseJobUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResolveConflictUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.ResumeJobUseCase
+import io.github.ctorres345.hemisphere.core.domain.jobs.UnlockJobUseCase
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
@@ -39,6 +44,8 @@ class QueueViewModelTest {
     val main = MainDispatcherRule()
 
     private val queue = FakeJobQueue()
+    private val storage = InMemoryProvider()
+    private val volumes = FakeVolumeRepository(storage)
 
     @Test
     fun `pause, resume, cancel and clear change the job and the list`() =
@@ -225,9 +232,81 @@ class QueueViewModelTest {
             ClearFinishedUseCase(queue),
             ResolveConflictUseCase(queue),
             MarkFailuresSeenUseCase(queue),
+            UnlockJobUseCase(volumes, queue),
         )
 
     private companion object {
         const val LONGER_THAN_ONE_SAMPLE = 600L
+    }
+
+    @Test
+    fun `a job that waits for a password goes on with the right one only`() =
+        runTest(main.dispatcher) {
+            val (id, viewModel) = lockedJob()
+            viewModel.onIntent(QueueIntent.EnterPassword(id))
+            assertEquals(
+                "a.zip",
+                viewModel.state.value.password
+                    ?.archive,
+            )
+
+            viewModel.onIntent(QueueIntent.Unlock(ArchivePassword("wrong")))
+            assertEquals(
+                FsError.PasswordNeeded,
+                viewModel.state.value.password
+                    ?.refusal,
+            )
+            assertEquals(listOf(JobStatus.Paused), viewModel.activeStatuses())
+
+            viewModel.onIntent(QueueIntent.Unlock(ArchivePassword("secret")))
+            assertNull(viewModel.state.value.password)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertEquals(listOf(JobStatus.Queued), viewModel.activeStatuses())
+            assertFalse("secret" in viewModel.state.value.toString())
+        }
+
+    @Test
+    fun `the password dialog goes with its job, and can be left`() =
+        runTest(main.dispatcher) {
+            val (id, viewModel) = lockedJob()
+            viewModel.onIntent(QueueIntent.EnterPassword(id))
+            viewModel.onIntent(QueueIntent.LeavePassword)
+            assertNull(viewModel.state.value.password)
+            assertEquals(listOf(JobStatus.Paused), viewModel.activeStatuses())
+
+            viewModel.onIntent(QueueIntent.EnterPassword(id))
+            queue.cancel(id)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            assertNull(viewModel.state.value.password)
+        }
+
+    @Test
+    fun `the answer for a job that went meanwhile does not show for the next one`() =
+        runTest(main.dispatcher) {
+            val (first, _) = lockedJob()
+            val (second, viewModel) = lockedJob("b.zip")
+            val answer = volumes.startSlowUnlock()
+            viewModel.onIntent(QueueIntent.EnterPassword(first))
+            viewModel.onIntent(QueueIntent.Unlock(ArchivePassword("wrong")))
+            queue.cancel(first)
+            delay(LONGER_THAN_ONE_SAMPLE)
+            viewModel.onIntent(QueueIntent.EnterPassword(second))
+            val asked = viewModel.state.value.password
+            assertEquals("b.zip", asked?.archive)
+
+            answer.complete(Unit)
+            delay(LONGER_THAN_ONE_SAMPLE)
+
+            assertEquals(asked, viewModel.state.value.password)
+        }
+
+    private suspend fun lockedJob(name: String = "a.zip"): Pair<JobId, QueueViewModel> {
+        val archive = volumes.homeFolder().child(name)
+        storage.putFile(archive, ByteArray(1))
+        volumes.locked[archive] = "secret"
+        queue.enqueue(JobRequest(JobKind.Extract, listOf(archive), volumes.homeFolder(), newName = "a"))
+        val job = queue.observe().value.last()
+        queue.setState(job.copy(status = JobStatus.Paused, error = "PasswordNeeded"))
+        return (job.id to viewModel()).also { delay(LONGER_THAN_ONE_SAMPLE) }
     }
 }

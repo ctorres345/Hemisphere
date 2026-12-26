@@ -18,11 +18,16 @@ failures `readingArchive` names.
 A format whose files are packed as one describes them as `FileRuns` and reads them through `RunReader`, which finds a way
 to give them in any order (architecture §3 "Files packed as one").
 
+Files locked with a password: those of a zip are read with zip4j (`LockedZipFile.kt`), a 7z by Commons Compress, a rar not at
+all. `ArchivePasswords` holds the passwords that were right, in memory only (architecture §3 "Passwords"). Whether one
+is right is checked in `Archives`, the same way for every format.
+
 Rar is unpacked by native code, [libarchive](src/main/cpp/README.md). The unit tests run it too, built with the
 computer's own C compiler (`cc`). `RarOnDeviceTest` runs the build for phones, and is not part of `./gradlew check` or
 CI. Run it on an emulator before a change to `src/main/cpp`: `./gradlew :core:archive:connectedDebugAndroidTest`.
 
 What an archive says about itself is a claim, and a small file can ask for a lot. Each format refuses that before it
-takes the memory or the time: `sevenZipListSize` for the list of a 7z, `DictionaryBudget` for 7z and xz, the headers of a tar,
-`PackedInput` for what comes before the first unpacked byte, and `RunReader` for data that would be unpacked again and
+takes the memory or the time: `sevenZipListSize` for the list of a 7z, `checkSevenZipKeys` for its passwords,
+`DictionaryBudget` for 7z and xz, the headers of a tar, `PackedInput` for what comes before the first unpacked byte,
+and `RunReader` for data that would be unpacked again and
 again. The limits have room for what 7-Zip, GNU tar and gzip make.

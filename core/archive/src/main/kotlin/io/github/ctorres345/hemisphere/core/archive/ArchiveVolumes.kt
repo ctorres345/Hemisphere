@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.archive
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -29,6 +30,14 @@ class ArchiveVolumes(
     override fun providerFor(volume: VolumeId): FsResult<FileSystemProvider> {
         val archive = volume.archive ?: return real.providerFor(volume)
         return real.providerFor(archive.volume).andThen { FsResult.Ok(browsed(volume, archive, it)) }
+    }
+
+    override suspend fun unlock(
+        archive: FsPath,
+        password: ArchivePassword,
+    ): FsResult<Unit> {
+        real.awaitVolume(archive.volume)
+        return real.providerFor(archive.volume).andThen { opener.unlock(it, archive, password) }
     }
 
     private fun browsed(

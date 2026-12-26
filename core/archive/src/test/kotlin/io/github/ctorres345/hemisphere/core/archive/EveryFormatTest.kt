@@ -111,11 +111,11 @@ class EveryFormatTest(
         val source = StopSource()
 
         source.readsLeft = 1
-        assertThrows(CancellationException::class.java) { archives.open(type, whole, source::watch) }
+        assertThrows(CancellationException::class.java) { archives.open(type, whole, watch = source::watch) }
         assertAllClosed()
 
         source.readsLeft = Int.MAX_VALUE
-        val archive = (archives.open(type, whole, source::watch) as FsResult.Ok).value
+        val archive = (archives.open(type, whole, watch = source::watch) as FsResult.Ok).value
         source.readsLeft = 1
         // The last one, so that what comes before it is passed over and kept.
         assertThrows(CancellationException::class.java) { archive.bytes("2") }

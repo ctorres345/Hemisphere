@@ -5,6 +5,7 @@ import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryChannel
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import org.apache.commons.compress.archivers.sevenz.SevenZArchiveEntry
@@ -139,10 +140,11 @@ internal class TestArchives(
     fun open(
         type: ArchiveType,
         bytes: ByteArray,
+        password: ArchivePassword? = null,
         watch: (SeekableSource) -> SeekableSource = { it },
     ): FsResult<Archive> {
         source = MemoryChannel(bytes)
-        return allArchives(scratch).open(type, watch(source), NAME)
+        return allArchives(scratch).open(type, watch(source), NAME, password)
     }
 
     fun opened(

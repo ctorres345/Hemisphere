@@ -4,6 +4,7 @@ import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryChannel
 import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
 import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -244,6 +245,36 @@ class SevenZipFormatTest {
 
         /** Where a 7z notes how far behind its start (of [START_SIZE] bytes) its header is. */
         const val START_AT = 12
-        const val START_SIZE = 32
+    }
+
+    @Test
+    fun `a locked 7z opens with its password only`() {
+        for (name in listOf("locked.7z", "locked-names.7z")) {
+            val zip = resource(name)
+            val archive = (archives.open(ArchiveType.SevenZip, zip, ArchivePassword(PASSWORD)) as FsResult.Ok).value
+            val wrong = archives.open(ArchiveType.SevenZip, zip, ArchivePassword("wrong"))
+
+            repeat(4) { assertArrayEquals(textOf("a$it"), archive.bytes("a", "$it.txt")) }
+            assertTrue("$name $wrong", wrong is FsResult.Err)
+        }
+        val wrong = archives.open(ArchiveType.SevenZip, resource("locked.7z"), ArchivePassword("wrong"))
+        assertEquals(FsResult.Err(FsError.PasswordNeeded), wrong)
+    }
+
+    @Test
+    fun `a lock that would take forever to try a password on is refused`() {
+        val lock = byteArrayOf(0x06, 0xF1.toByte(), 0x07, 0x01)
+        // Behind the number of settings: 2 to the power of 62 rounds, and the flags that were there.
+        val hiddenNames = resource("locked-names.7z").withHeaderBytes(lock, 1, byteArrayOf(0x7E))
+        val openList = lockedSevenZipOf(byteArrayOf(1)).withHeaderBytes(lock, 1, byteArrayOf(-2))
+        val password = ArchivePassword(PASSWORD)
+
+        for (endless in listOf(hiddenNames, openList, openList.withPackedList())) {
+            val opened = archives.open(ArchiveType.SevenZip, endless, password)
+            assertEquals(FsResult.Err(FsError.Unsupported), opened)
+        }
+        val packed = lockedSevenZipOf(byteArrayOf(1)).withPackedList()
+        val archive = (archives.open(ArchiveType.SevenZip, packed, password) as FsResult.Ok).value
+        assertArrayEquals(byteArrayOf(1), archive.bytes("film"))
     }
 }

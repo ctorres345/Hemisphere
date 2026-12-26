@@ -40,7 +40,7 @@ internal class Rar4Blocks(
         flags: Int,
         next: Long,
     ): RarBlock {
-        if (flags has MAIN_IS_LOCKED) passwordNeeded()
+        if (flags has MAIN_IS_LOCKED) lockedRar()
         hasEnd = flags has MAIN_IS_VOLUME
         // A volume only says whether it is the first one. Its end has the number.
         val isLater = flags has MAIN_IS_VOLUME && !(flags has MAIN_IS_FIRST)

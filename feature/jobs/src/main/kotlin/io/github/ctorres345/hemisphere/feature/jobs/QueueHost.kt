@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -31,9 +33,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.PasswordDialog
+import io.github.ctorres345.hemisphere.core.designsystem.PasswordQuestion
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.input.GamepadAction
 import io.github.ctorres345.hemisphere.core.input.OnGamepadAction
+import io.github.ctorres345.hemisphere.core.model.ArchivePassword
+import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.JobId
 
 /**
@@ -117,5 +123,27 @@ internal fun QueueFrame(
         ConflictSheet(question, state.changeFailed, onIntent)
     } else if (state.sheetOpen) {
         QueueSheet(state, onIntent)
+    }
+    state.password?.let { JobPasswordDialog(it, onIntent) }
+}
+
+@Composable
+private fun JobPasswordDialog(
+    asked: JobPassword,
+    onIntent: (QueueIntent) -> Unit,
+) {
+    val problem = asked.refusal?.takeIf { it != FsError.PasswordNeeded }
+    key(asked.job.id) {
+        PasswordDialog(
+            question =
+                PasswordQuestion(
+                    archive = asked.archive,
+                    isChecking = asked.isChecking,
+                    isWrong = asked.refusal == FsError.PasswordNeeded,
+                    problem = problem?.let { stringResource(it.messageRes()) },
+                ),
+            onSubmit = { onIntent(QueueIntent.Unlock(ArchivePassword(it))) },
+            onDismiss = { onIntent(QueueIntent.LeavePassword) },
+        )
     }
 }
