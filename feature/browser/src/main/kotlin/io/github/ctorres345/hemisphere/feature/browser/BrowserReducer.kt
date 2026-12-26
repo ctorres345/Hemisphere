@@ -83,6 +83,10 @@ private fun reduceResult(
             reduceShare(state, result.result)
         }
 
+        is BrowserResult.EditText -> {
+            state.copy(editing = result.file)
+        }
+
         is BrowserResult.Receive -> {
             reduceReceive(state, result.result)
         }

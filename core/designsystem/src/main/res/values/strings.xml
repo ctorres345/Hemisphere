@@ -5,6 +5,8 @@
     <string name="designsystem_hint_back">Back</string>
     <!-- Presses the focused control, where there is no file to open. -->
     <string name="designsystem_hint_choose">Choose</string>
+    <string name="designsystem_hint_keyboard">Keyboard</string>
+    <string name="designsystem_hint_buttons">Buttons</string>
     <!-- Clears the selection. -->
     <string name="designsystem_hint_clear">Clear</string>
     <!-- Switches to two panes side by side. -->

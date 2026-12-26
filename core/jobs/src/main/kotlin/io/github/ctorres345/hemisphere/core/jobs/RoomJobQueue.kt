@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
+import io.github.ctorres345.hemisphere.core.data.text.FileClaims
 import io.github.ctorres345.hemisphere.core.jobs.db.FINISHED
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
 import io.github.ctorres345.hemisphere.core.jobs.db.StateDatabase
@@ -14,6 +15,7 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobConflict
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
@@ -71,13 +73,17 @@ internal class RoomJobQueue(
     private val clock: () -> Long,
     private val cards: QueueCards,
     private val dao: JobsDao = database.jobs(),
-) : JobQueue {
+) : JobQueue,
+    FileClaims {
     private val undoLog = UndoLog(database)
     private val failures = FailureLog(database.failures())
     private val lock = Mutex()
     private val states = MutableStateFlow<List<JobState>>(emptyList())
     private val requests = mutableMapOf<JobId, JobRequest>()
     private val running = mutableMapOf<JobId, Job>()
+
+    /** What [claim] holds now, as requests, so that one rule compares them. */
+    private val claimed = mutableListOf<JobRequest>()
     private val stopAs = mutableMapOf<JobId, JobStatus>()
     private val guard = VolumeGuard(cards.volumes)
     private val pausingForMissingVolume = mutableSetOf<JobId>()
@@ -113,12 +119,7 @@ internal class RoomJobQueue(
     ): EnqueueResult {
         val saved =
             database.withTransaction {
-                val busy =
-                    dao.unfinished(FINISHED).any { row ->
-                        row.savedRequest()?.let { PathOverlap.clashes(request, it) } ==
-                            true
-                    }
-                if (busy) null else dao.insert(request.toEntity()).also { onSaved() }
+                if (isInUse(request)) null else dao.insert(request.toEntity()).also { onSaved() }
             }
         return if (saved == null) {
             EnqueueResult.InUse
@@ -129,6 +130,27 @@ internal class RoomJobQueue(
             states.update { it + request.queuedState(id) }
             schedule()
             EnqueueResult.Accepted(id)
+        }
+    }
+
+    /** Whether an unfinished job, or a claim, has a path that [request] needs. Under [lock]. */
+    private suspend fun isInUse(request: JobRequest): Boolean =
+        (dao.unfinished(FINISHED).mapNotNull { it.savedRequest() } + claimed)
+            .any { PathOverlap.clashes(request, it) }
+
+    override suspend fun <T : Any> claim(
+        path: FsPath,
+        block: suspend () -> T,
+    ): T? {
+        // Claims what a rename of it would: the entry itself, for this one alone.
+        val claim = JobRequest(JobKind.Rename, listOf(path))
+        val isFree =
+            locked { !isInUse(claim) && claimed.add(claim) }
+        if (!isFree) return null
+        return try {
+            block()
+        } finally {
+            withContext(NonCancellable) { lock.withLock { claimed -= claim } }
         }
     }
 

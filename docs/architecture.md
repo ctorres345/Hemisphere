@@ -19,13 +19,14 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | List and grid view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | |
 | Breadcrumbs, search by name | Creating 7z and tar archives |
-| Selection (touch and gamepad) | Image viewer, text editor |
+| Selection (touch and gamepad) | Image viewer |
 | Copy, move, rename, new folder, new file, details with checksums | Permissions and owners |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
 | Look inside zip, 7z, rar, tar, iso and gz, bz2 and xz files, or extract them into a folder beside them; pack files into a zip | |
 | Share files, open them in another app, save files that other apps send | |
+| Edit text files in a simple editor | Colored code, replace, choosing an encoding |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
 | Light, Dark, AMOLED and the 8 accents | |
@@ -44,6 +45,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
         ┌──────────────┬───────┴───────┬────────────────┬──────────────┐
         ▼              ▼               ▼                ▼              ▼
  feature:browser  feature:jobs  feature:settings  feature:trash  feature:crash     UI layer
+                               │                              feature:editor
         └──────────────┴───────┬───────┴────────────────┴──────────────┘           (screens, ViewModels)
                                │  (features also use core:designsystem, core:input, core:mvi,
                                ▼   core:platform; simplified, the table below is authoritative)
@@ -71,13 +73,14 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` and `FilePreviews` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data`, `core:archive` |
 | `core:archive` | Reading archive files (section 3): the formats, and the checks that keep a hostile archive from writing outside its folder or filling the storage | `core:model` (`api`), `core:fs`; `core:fs-testing` (tests only) |
-| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, the license list the build puts in the APK | `core:fs` |
+| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, reading and saving text files and the drafts of their unsaved text (section 3, "Text files"), the license list the build puts in the APK | `core:fs`; `core:fs-testing` (tests only) |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
 | `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
 | `feature:browser` | The Browser screen: shell (Single and Dual), panes, file list, selection, clipboard tray | `core:domain`, `core:designsystem`, `core:input`, `core:platform`, `core:mvi` |
 | `feature:jobs` | Progress chip, queue sheet, conflict sheet. `app` shows them above every screen (Browser, Trash, Settings), so a conflict can be answered from anywhere. | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:crash` | The report of the last crash, which `app` shows over every screen on the next start (ADR [0008](adr/0008-privacy.md)) | `core:domain`, `core:designsystem`, `core:mvi` |
+| `feature:editor` | The text editor: read, edit, undo, redo, find and save one text file | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:trash` | The Trash screen: list, restore, empty | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 
 Rules:
@@ -114,7 +117,7 @@ Rules:
   own code imports nothing from `android.*`.
 - `core:input` is UI infrastructure, not a screen: it may read the Face buttons setting from
   `core:data` directly.
-- New features (search, viewer, editor) arrive as new `feature:*` modules.
+- New features (such as a viewer) arrive as new `feature:*` modules.
 - `core:archive` reads archive formats (see ADR [0004](adr/0004-archive-libraries.md)) and knows nothing of
   jobs: `core:jobs` depends on it, because extracting is a job. A new format is added inside
   `core:archive` only; its [README](../core/archive/README.md) says how.
@@ -147,7 +150,7 @@ data class Entry(val name: String, val ref: ProviderRef?, val kind: Kind, val si
 data class Listing(val entries: List<Entry>, val complete: Boolean, val error: FsError?, val sort: FolderSort?)
 
 interface FileSystemProvider {
-    val capabilities: Capabilities  // idAddressed, move, randomAccess, resume, serverCopy, setTimes, watch, ...
+    val capabilities: Capabilities  // idAddressed, move, randomAccess, resume, replace, serverCopy, setTimes, watch, ...
     fun list(dir: FsPath): Flow<FsResult<List<Entry>>>             // raw batches; the flow ends when the folder is done
     suspend fun childNames(dir: FsPath): FsResult<List<String>>   // names only, to count a folder's items; reads through list() by default
     suspend fun stat(path: FsPath): FsResult<Entry>
@@ -158,6 +161,7 @@ interface FileSystemProvider {
     suspend fun rename(path: FsPath, newName: String): FsResult<Entry>
     suspend fun move(from: FsPath, to: FsPath): FsResult<Entry>     // same volume, only if capabilities.move
     suspend fun copy(from: FsPath, to: FsPath): FsResult<Entry>     // same volume, server side, only if capabilities.serverCopy
+    suspend fun replace(from: FsPath, to: FsPath): FsResult<Entry>  // takes the place of `to` in one step, same folder, only if capabilities.replace
     suspend fun setTimes(path: FsPath, modified: Instant): FsResult<Unit> // only if capabilities.setTimes
     suspend fun freeSpace(volume: VolumeId): FsResult<Long?>        // null when the backend cannot tell
     suspend fun delete(path: FsPath): FsResult<Unit>                // permanent
@@ -422,6 +426,33 @@ interface ScratchSpace {
 - **Streams**: `Source` and `Sink` are `java.io.InputStream` and `OutputStream`. `Sink.close()`
   returns only after the bytes are synced to storage, so a job may rename its temp file to the final
   name right after it.
+
+### Text files
+
+The text editor (HEM-152) reads a whole file and saves it whole, through `TextFileRepository` in `core:data`. It does not
+use the job queue: a save is short, and the user waits for its answer.
+
+- **Sizes**: up to 1 MB can be edited, up to 10 MB can be read, and more is refused. A text with a line of more than
+  20,000 characters can only be read, in parts, because Android lays out a line at a time.
+- **Encoding** (`TextCodec`): a byte order mark decides, then valid UTF-8, then UTF-16 without a mark when enough of it
+  is plain letters, else ISO-8859-1. Bytes that are no text are refused. The encoding, the mark and each line's ending are
+  kept, so a file saved with no change has the same bytes. A character the encoding cannot hold stops the save, and the
+  user can save as UTF-8.
+- **Saving** (`ProviderTextFiles`): the new text goes to a temporary file (`.hemisphere-part-*`) in the same folder, is
+  synced, checked, and takes the original's place with `replace` in one step. A provider without `replace` (SAF) first renames the
+  original out of the way, then renames the new file, then deletes the original. The save is written to a private journal
+  first (`text-saves`), so one cut short by a crash or a pulled card is settled when the volume is there again
+  (`TextSaveRecovery`): the file is under its name, whole, old or new.
+- **Changed meanwhile**: the size and SHA-256 of what was opened are compared with what is there right before the save.
+  When they differ nothing is written, and the user picks: replace, save a copy, or cancel.
+- **Jobs**: `core:data` asks `FileClaims`, which `core:jobs` implements. A file that an unfinished job uses, or that is in a
+  folder one uses, is not saved over. While a save runs, a job that needs the file is refused as it is
+  for one that another job uses.
+- **Unsaved text** is kept as a draft in a private file (`text-drafts`) a second after a change (five for a long text) and
+  when the app leaves the screen, never in saved state,
+  which is too small for it. It is deleted after a save or a discard, or after 30 days.
+- **The view** is Android's `EditText`, inside Compose: Compose's own text field lays out all of the text on each key,
+  which takes seconds with 1 MB.
 
 Known limit: Android 11+ blocks `Android/data` and `Android/obb` for every app, even with
 all-files access, at a real storage root: internal storage, an SD card or a USB drive (also when a
@@ -940,8 +971,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
                              right: [ /SD ] → [ /SD/ROMs ] → [ /SD/ROMs/GBA ]
 ```
 
-- Top-level screens (Browser, Settings, Licenses, Trash) are `NavKey`s on the app back stack in `app`. Licenses opens
-  from Settings; a license text is state of the Licenses screen, not a key.
+- Top-level screens (Browser, Settings, Licenses, Trash, the text editor) are `NavKey`s on the app back stack in `app`. Licenses opens
+  from Settings; a license text is state of the Licenses screen, not a key. The editor's key holds the file's path only.
 - Access is a gate, not history (HEM-39, ADR 0002): until storage access is granted the stack is
   only `[ Access ]`. Two choices open Browser without it, while there is something to read: a folder or
   card the user picked, and "Continue without access", which the screen offers when a card can be read
@@ -980,6 +1011,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Bookmarks | Room, `user.db` | One row per folder, by the `EntryKey` of its path without a ref. A bookmark of a card that is out stays. One made in a folder granted by hand is found on its storage once the app can read that (`locate`) |
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |
 | Report of the last crash | A text file in `core:data`, `crash-report.txt` | Written while the app crashes, so nothing that needs a coroutine. It holds no exception messages, which can name files. Deleted when the user closes it |
+| Unsaved text of the editor, and its saves under way | Files in the app's no-backup folder, `text-drafts` and `text-saves` | Can be anything the user wrote, up to 1 MB. Deleted after a save or a discard |
 | Previews of files | Pictures in the app's cache folder, `previews` | Android may empty it, and never backs it up |
 | Network credentials (v1.x) | Encrypted with an Android Keystore key, beside `state.db` | Never backed up |
 
@@ -1000,7 +1032,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot
     limit a rule to device-to-device (that flag needs Android 9), so there `user.db` is not
     backed up at all.
-  - `state.db`, `volumes.db`, the `access` DataStore file, the crash report and the encrypted credentials: never backed up.
+  - `state.db`, `volumes.db`, the `access` DataStore file, the crash report, the editor's drafts and the encrypted credentials: never backed up.
 
 ## 9. Dependency injection
 

@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.ctorres345.hemisphere.core.model.encode
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.BrowserExits
 import io.github.ctorres345.hemisphere.feature.browser.BrowserRoute
@@ -25,6 +26,9 @@ import io.github.ctorres345.hemisphere.feature.browser.access.AccessPages
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
 import io.github.ctorres345.hemisphere.feature.browser.receive.SentFiles
+import io.github.ctorres345.hemisphere.feature.editor.EditorRoute
+import io.github.ctorres345.hemisphere.feature.editor.EditorViewModel
+import io.github.ctorres345.hemisphere.feature.editor.EditorViewModelFactory
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
 import io.github.ctorres345.hemisphere.feature.settings.licenses.LicensesRoute
 import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
@@ -119,8 +123,16 @@ private fun Screens(
                             BrowserExits(
                                 onOpenTrash = { backStack.open(TrashKey) },
                                 onOpenSettings = { backStack.open(SettingsKey) },
+                                onEditText = { file -> backStack.open(EditorKey(file.encode())) },
                                 onGrantStorage = onGrantStorage,
                             ),
+                    )
+                }
+                entry<EditorKey> { key ->
+                    EditorRoute(
+                        viewModel =
+                            hiltViewModel<EditorViewModel, EditorViewModelFactory> { it.create(key.file) },
+                        onClose = { backStack.close(key) },
                     )
                 }
                 entry<SettingsKey> {

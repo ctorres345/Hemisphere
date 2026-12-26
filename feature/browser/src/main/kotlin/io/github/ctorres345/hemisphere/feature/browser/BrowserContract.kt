@@ -64,6 +64,8 @@ import io.github.ctorres345.hemisphere.feature.browser.share.Sharing
  * [sharing] is the files the screen is to open the share sheet for, cleared by [BrowserIntent.FilesShared].
  * [lastSharingId] only grows too.
  *
+ * [editing] is the file the screen is to open in the text editor, cleared by [BrowserIntent.EditorOpened].
+ *
  * [received] is what another app sent, until it is saved or the user cancels.
  *
  * [message] is the one-off message to show in the snackbar, cleared by [BrowserIntent.MessageShown].
@@ -83,6 +85,7 @@ data class BrowserUiState(
     val lastOpeningId: Int = 0,
     val sharing: Sharing? = null,
     val lastSharingId: Int = 0,
+    val editing: FsPath? = null,
     val received: Received? = null,
     val message: BrowserMessage? = null,
     val lastMessageId: Int = 0,
@@ -280,6 +283,9 @@ sealed interface BrowserIntent {
         val problem: ShareProblem?,
     ) : BrowserIntent
 
+    /** The text editor opened for `editing`. */
+    data object EditorOpened : BrowserIntent
+
     /** Files from another app: they arrived, or the user saved or dropped them. */
     data class Receive(
         val intent: ReceiveIntent,
@@ -355,6 +361,11 @@ sealed interface BrowserResult {
     /** A tapped file is to open in another app, or did. */
     data class OpenFile(
         val result: OpenFileResult,
+    ) : BrowserResult
+
+    /** [file] is to open in the text editor, or with null it did. */
+    data class EditText(
+        val file: FsPath?,
     ) : BrowserResult
 
     /** Files are to go to the share sheet, or did. */

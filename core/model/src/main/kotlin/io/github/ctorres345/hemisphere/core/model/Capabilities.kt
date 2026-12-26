@@ -9,6 +9,7 @@ data class Capabilities(
     val serverCopy: Boolean = false,
     val setTimes: Boolean = false,
     val watch: Boolean = false,
+    val replace: Boolean = false,
 ) {
     companion object {
         val NONE = Capabilities()

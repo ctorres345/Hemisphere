@@ -512,6 +512,18 @@ item) and opens the danger dialog. Where there is no Trash, Delete opens that di
 Android asks; Open with always asks. Open as is there only for a file of unknown type: a menu in the same place lists
 Text, Image, Video, Audio and Any file, then Android asks which app.
 
+**Edit text** (HEM-152): after Open as in a file's row menu, for text and for files of unknown type, and not inside an
+archive. A tap on the file still opens the default app. The editor is a screen of its own: an app bar with Back, the
+file's name, Find, Undo, Redo and Save, then a line with the encoding, the line endings, "Not saved" and why a file can
+only be read. The text is Android's monospace face at `meta` size. Find opens a bar with the count ("2 of 4"), Previous,
+Next and Close; the match has the `accent.tint` background.
+- Gamepad: the D-pad moves the cursor, and Up from the first line goes to the app bar. Ⓧ goes to Save from anywhere in the
+  text, Ⓐ opens the keyboard, and Ⓑ closes find, then the editor. A button that is off keeps its focus, so it is
+  never lost. The footer in the text reads `Ⓐ Keyboard  Ⓑ Back  Ⓧ Buttons`.
+- Keyboard: Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+F finds.
+- Questions use the choice dialog (`ChoiceDialog`): the button that changes nothing is first and has the focus, and one
+  that loses something is in `danger`. Leaving with unsaved text asks Keep editing, Discard or Save.
+
 **Look inside** (HEM-134): a tap on an archive opens it in the pane like a folder, with the same rows, header and
 breadcrumbs, in which the archive is one more step. An `.iso` still opens another app, as emulators need the whole file;
 Look inside is first in its menu. Inside an archive nothing can be changed: Paste here, Save here, New folder, New file
@@ -546,7 +558,7 @@ does one for more files than Android can take at once.
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger) · confirm dialog (plain: a side effect
-that can be put right, such as jobs that pause)
+that can be put right, such as jobs that pause) · choice dialog (more than one way to go on)
 
 **Snackbar** (`HemisphereSnackbarHost`): text in `surface.canvas` on `text.primary`, row radius, at least
 `size.snackbar` = 48dp high, across the screen's width and above the bottom bar. It shows for 4 seconds,

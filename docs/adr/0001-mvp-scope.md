@@ -17,4 +17,5 @@ The full in/out list is in `docs/architecture.md` section 1.
   so tabs can be added without changing callers.
 - Archives were out at first, so ADR 0004 was decided before anything was built.
 - Changed 2026-12-26: extracting zip (HEM-130), 7z and tar files (HEM-132) is in the MVP. The first release grows ticket by ticket;
+  tabs, search, bookmarks, the grid and the text editor (HEM-152) are in it too, and
   the list in `docs/architecture.md` section 1 is the current one.

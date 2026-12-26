@@ -105,6 +105,8 @@
     <string name="open_as_video">Video</string>
     <string name="open_as_audio">Audio</string>
     <string name="open_as_any">Any file</string>
+    <!-- Opens a file in the app's own text editor. -->
+    <string name="action_edit_text">Edit text</string>
     <string name="action_copy">Copy</string>
     <string name="action_move">Move</string>
     <string name="action_delete">Delete</string>

@@ -51,6 +51,7 @@ import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialogHost
 import io.github.ctorres345.hemisphere.feature.browser.details.DetailsSheetHost
+import io.github.ctorres345.hemisphere.feature.browser.edit.OpenEditor
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.BrowserGamepad
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.Panes
@@ -90,6 +91,7 @@ fun BrowserRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     OpenInOtherApp(state.opening, shareUris, viewModel::onIntent)
     OpenShareSheet(state.sharing, shareUris, viewModel::onIntent)
+    OpenEditor(state.editing, exits.onEditText, onOpened = { viewModel.onIntent(BrowserIntent.EditorOpened) })
     ReceiveFiles(state.received, sent, viewModel::onIntent)
     BrowserScreen(
         state = state,

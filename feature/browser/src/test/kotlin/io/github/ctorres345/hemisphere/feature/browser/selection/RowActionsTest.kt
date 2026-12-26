@@ -45,6 +45,7 @@ class RowActionsTest {
                 SelectionAction.LookInside,
                 SelectionAction.OpenWith,
                 SelectionAction.OpenAs,
+                SelectionAction.EditText,
                 SelectionAction.Share,
                 SelectionAction.Extract,
             )

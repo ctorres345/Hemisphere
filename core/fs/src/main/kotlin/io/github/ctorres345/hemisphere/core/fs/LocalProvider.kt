@@ -30,6 +30,7 @@ import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
@@ -91,7 +92,7 @@ internal class LocalProvider(
     }
 
     override val capabilities: Capabilities =
-        Capabilities(move = true, randomAccess = true, resume = true, setTimes = true, watch = true)
+        Capabilities(move = true, randomAccess = true, resume = true, setTimes = true, watch = true, replace = true)
 
     override suspend fun stat(path: FsPath): FsResult<Entry> =
         io {
@@ -256,6 +257,37 @@ internal class LocalProvider(
             else -> {
                 moveWithoutReplacing(source, target, attributes)
                 entryAt(target, name)
+            }
+        }
+
+    /** One `rename(2)`, which takes the place of the target in one step. */
+    override suspend fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> =
+        io {
+            resolve(from).andThen { source ->
+                resolve(to).andThen { target ->
+                    when {
+                        source.parent != target.parent -> {
+                            FsResult.Err(FsError.Unsupported)
+                        }
+
+                        !Files.exists(source, LinkOption.NOFOLLOW_LINKS) -> {
+                            notFound()
+                        }
+
+                        Files.isDirectory(source) || Files.isDirectory(target) -> {
+                            FsResult.Err(FsError.Unsupported)
+                        }
+
+                        else -> {
+                            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE)
+                            mediaScanner.scan(listOf(source.toString(), target.toString()))
+                            entryAt(target, to.name.orEmpty())
+                        }
+                    }
+                }
             }
         }
 

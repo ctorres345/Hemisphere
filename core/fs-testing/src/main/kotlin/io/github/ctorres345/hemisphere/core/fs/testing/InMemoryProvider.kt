@@ -53,6 +53,7 @@ class InMemoryProvider(
             serverCopy = true,
             setTimes = true,
             watch = true,
+            replace = true,
         )
 
     private val lock = Any()
@@ -273,6 +274,15 @@ class InMemoryProvider(
     ): FsResult<Entry> =
         run(FsCall.Move) {
             unsupportedUnless(capabilities.move && from.volume == to.volume) ?: tree(from.volume).move(from, to)
+        }
+
+    override suspend fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> =
+        run(FsCall.Replace) {
+            unsupportedUnless(capabilities.replace && from.parent() == to.parent())
+                ?: tree(from.volume).replace(from, to)
         }
 
     override suspend fun copy(
