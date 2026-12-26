@@ -57,7 +57,7 @@ internal fun OpenInOtherApp(
         lifecycle.withResumed {
             val problem =
                 when (uri) {
-                    is FsResult.Ok -> context.view(uri.value, current.file.mimeType)
+                    is FsResult.Ok -> context.view(uri.value, current.file.mimeType, current.file.choose)
                     is FsResult.Err -> OpenProblem.Failed(uri.error)
                 }
             if (problem == null) lastStart.mark()
@@ -82,21 +82,22 @@ private class LastStart {
 }
 
 /**
- * Offers the apps that open [mimeType] and lends the one picked read access to [uri], never write. Null
- * once started.
+ * Opens [uri] in the user's default app for [mimeType], or lets them pick one: Android asks when there is no
+ * default, and always with [choose]. The app gets read access to [uri], never write. Null once started.
  */
 internal fun Context.view(
     uri: Uri,
     mimeType: String,
+    choose: Boolean,
 ): OpenProblem? {
     val view =
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, mimeType)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // The chooser opens even with nothing to offer, so without a known app Android is asked directly.
-    val known = view.resolveActivity(packageManager) != null
+    val offers = choose && view.resolveActivity(packageManager) != null
     return try {
-        if (tryStart(if (known) Intent.createChooser(view, null) else view)) null else OpenProblem.NoApp
+        if (tryStart(if (offers) Intent.createChooser(view, null) else view)) null else OpenProblem.NoApp
     } catch (
         @Suppress("SwallowedException") e: SecurityException, // the grant on the file's folder is gone
     ) {

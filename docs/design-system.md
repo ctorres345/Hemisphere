@@ -476,6 +476,10 @@ snackbar says "3 items moved to Trash" with Undo. Delete forever is under More (
 item) and opens the danger dialog. Where there is no Trash, Delete opens that dialog too, and it first says why:
 "This storage has no Trash."
 
+**Open with, Open as** (HEM-139): first in a file's row menu, and only there. A tap opens the user's default app, or
+Android asks; Open with always asks. Open as is there only for a file of unknown type: a menu in the same place lists
+Text, Image, Video, Audio and Any file, then Android asks which app.
+
 **Extract** (HEM-130): between Rename and Delete in the row's menu of an archive (zip, 7z, tar, `tar.gz` and
 its like, gz, bz2, xz); when one archive is selected it is
 under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the

@@ -20,8 +20,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.rightClick
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -125,12 +127,28 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.waitForIdle()
     }
 
+    private fun openMenu(name: String) {
+        // Works in touch mode too, where the row takes no focus and so no key.
+        compose.onNodeWithText(name).performMouseInput { rightClick() }
+        compose.waitForIdle()
+    }
+
     private fun started(): Intent? = shadowOf(compose.activity).nextStartedActivity
 
-    private fun assertOffersViewer(type: String = "image/jpeg") {
+    /** Android's own list of apps, which it shows also when the user has a default for the type. */
+    private fun assertOffersApps(type: String) {
         val chooser = started()!!
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        val view = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertViews(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!, type)
+    }
+
+    /** Android starts the default app for the type, or asks when there is none. */
+    private fun assertOpens(type: String = "image/jpeg") = assertViews(started()!!, type)
+
+    private fun assertViews(
+        view: Intent,
+        type: String,
+    ) {
         assertEquals(Intent.ACTION_VIEW, view.action)
         assertEquals(uri, view.data)
         assertEquals(type, view.type)
@@ -140,14 +158,14 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
     }
 
     @Test
-    fun `a tap offers the apps that open the file, for reading only`() {
+    fun `a tap leaves the choice of app to Android, for reading only`() {
         installViewer()
         show()
 
         tap()
 
         assertEquals(listOf(home.child("photo.jpg")), asked)
-        assertOffersViewer()
+        assertOpens()
     }
 
     @Test
@@ -159,7 +177,66 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
         compose.waitForIdle()
 
-        assertOffersViewer()
+        assertOpens()
+    }
+
+    @Test
+    fun `a tap on a file of unknown type offers the apps, whatever the default`() {
+        provider.addFolder(home, file("game.gba"))
+        installViewer("*/*")
+        show()
+
+        compose.onNodeWithText("game.gba").performClick()
+        compose.waitForIdle()
+
+        assertOffersApps("*/*")
+    }
+
+    @Test
+    fun `Open with in a file's menu offers the apps, for reading only`() {
+        installViewer()
+        show()
+
+        openMenu("photo.jpg")
+        compose.onNodeWithText("Open as").assertDoesNotExist()
+        compose.onNodeWithText("Open with").performClick()
+        compose.waitForIdle()
+
+        assertOffersApps("image/jpeg")
+    }
+
+    @Test
+    fun `Open as asks for the type with a gamepad, then offers the apps for it`() {
+        provider.addFolder(home, file("README"))
+        installViewer()
+        show(InputMode.Gamepad)
+
+        openMenu("README")
+        compose.onNodeWithText("Open as").requestFocus()
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Open with").assertDoesNotExist()
+        assertNull(started())
+        compose.onNodeWithText("Image").requestFocus()
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Image").assertDoesNotExist()
+        assertOffersApps("image/*")
+    }
+
+    @Test
+    fun `with no app for the type picked in Open as the screen says so`() {
+        provider.addFolder(home, file("README"))
+        show()
+
+        openMenu("README")
+        compose.onNodeWithText("Open as").performClick()
+        compose.onNodeWithText("Video").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("No app can open this file").assertIsDisplayed()
+        assertNull(started())
     }
 
     @Test
@@ -169,11 +246,11 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
 
         tap()
         tap()
-        assertOffersViewer()
+        assertOpens()
 
         ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
         tap()
-        assertOffersViewer()
+        assertOpens()
     }
 
     @Test
@@ -197,7 +274,7 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.waitForIdle()
 
         assertEquals(listOf(home.child("game.apk")), asked)
-        assertOffersViewer(APK_TYPE)
+        assertOpens(APK_TYPE)
     }
 
     /** Shows a folder with an app file while a copy runs, and taps the file. */
@@ -223,7 +300,7 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
         compose.waitForIdle()
 
         compose.onNodeWithText("Continue").assertDoesNotExist()
-        assertOffersViewer(APK_TYPE)
+        assertOpens(APK_TYPE)
     }
 
     @Test
@@ -245,14 +322,14 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
     fun `with installs already allowed there is no warning`() {
         tapAppWhileCopying(installsAllowed = true)
 
-        assertOffersViewer(APK_TYPE)
+        assertOpens(APK_TYPE)
     }
 
     @Test
     fun `on newer Android versions there is no warning`() {
         tapAppWhileCopying()
 
-        assertOffersViewer(APK_TYPE)
+        assertOpens(APK_TYPE)
     }
 
     @Test
@@ -281,7 +358,7 @@ class OpenInOtherAppTest : BrowserViewModelFixture() {
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
-        assertOffersViewer()
+        assertOpens()
     }
 
     private companion object {

@@ -228,8 +228,11 @@ interface ScratchSpace {
   or by path when there is no grant or SAF sees another file there. The `FileProvider` shares internal
   storage and `/storage` only (`share_paths.xml` in `core:fs`), never the app's private folders, so the
   app's own `home` folder is refused. The `Intent` grants read access only. The Browser keeps the tapped
-  file in its state (`opening`) until the screen has started the chooser, and drops it if the pane leaves
-  the folder first. An APK goes to Android's installer the same way. That needs
+  file in its state (`opening`) until the screen has started the other app, and drops it if the pane leaves
+  the folder first. A tap starts `ACTION_VIEW` as it is, so Android opens the user's default app for the type, or asks
+  when there is none; the app keeps no list of defaults. Open with always shows Android's chooser. A file whose
+  type Android does not know goes as `*/*`, and a tap on it shows the chooser too: a default for `*/*` would take
+  every such file. Open as sends one as the type the user picks. An APK goes to Android's installer the same way. That needs
   `REQUEST_INSTALL_PACKAGES`: without it the installer closes without a message. The installer asks the
   user before it installs anything. The first APK leads the user to Android's "Install unknown
   apps" switch. Android 11 closes the app when that switch changes, also from never asked to off, which

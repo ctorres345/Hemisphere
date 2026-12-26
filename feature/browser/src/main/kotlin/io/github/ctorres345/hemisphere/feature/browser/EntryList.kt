@@ -71,6 +71,8 @@ import io.github.ctorres345.hemisphere.core.model.fileType
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.FollowTarget
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.RowCursor
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.ShownRows
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsMenu
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -172,6 +174,7 @@ private fun rememberRowCallbacks(
             },
             onLongPress = { index -> onIntent(PaneIntent.LongPress(entries[index], from = folder)) },
             onAction = { index, action -> onIntent(PaneIntent.Act(action, from = folder, entry = entries[index])) },
+            onOpenAs = { index, type -> onIntent(PaneIntent.OpenAs(entries[index], from = folder, type = type)) },
             onFocusChanged = { index, hasFocus, openMenu ->
                 cursor.onFocusChanged(keys[index], hasFocus, openMenu)
                 if (hasFocus && cursor.ranging && gamepad?.isRangeHeld == true) {
@@ -244,13 +247,14 @@ internal fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {
 }
 
 /**
- * What a row does on a tap, a long-press and a choice in its menu, by its index in the listing. A row that gets
+ * What a row does on a tap, a long-press and a choice in its menus, by its index in the listing. A row that gets
  * the focus also hands over how to open its menu.
  */
 internal class RowCallbacks(
     val onOpen: (Int) -> Unit = {},
     val onLongPress: (Int) -> Unit = {},
     val onAction: (Int, SelectionAction) -> Unit = { _, _ -> },
+    val onOpenAs: (Int, OpenAsType) -> Unit = { _, _ -> },
     val onFocusChanged: (index: Int, hasFocus: Boolean, openMenu: () -> Unit) -> Unit = { _, _, _ -> },
 )
 
@@ -301,6 +305,7 @@ private class RowHandlers(
     val onClick: () -> Unit,
     val onLongClick: () -> Unit,
     val onAction: (SelectionAction) -> Unit,
+    val onOpenAs: (OpenAsType) -> Unit,
     val onFocusChanged: (hasFocus: Boolean, openMenu: () -> Unit) -> Unit,
 )
 
@@ -309,6 +314,7 @@ private fun RowCallbacks.forRow(index: Int) =
         onClick = { onOpen(index) },
         onLongClick = { onLongPress(index) },
         onAction = { onAction(index, it) },
+        onOpenAs = { onOpenAs(index, it) },
         onFocusChanged = { hasFocus, openMenu -> onFocusChanged(index, hasFocus, openMenu) },
     )
 
@@ -326,6 +332,7 @@ private fun EntryRow(
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var openAsMenu by remember { mutableStateOf(false) }
     val onMenu = remember { { menu = true } }
     CompositionLocalProvider(LocalRippleConfiguration provides FocusFillRipple) {
         Box(
@@ -339,9 +346,10 @@ private fun EntryRow(
             SelectionMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
-                actions = entry.rowActions,
-                onAction = handlers.onAction,
+                actions = remember(entry) { entry.rowActions },
+                onAction = { if (it == SelectionAction.OpenAs) openAsMenu = true else handlers.onAction(it) },
             )
+            OpenAsMenu(expanded = openAsMenu, onDismiss = { openAsMenu = false }, onChoice = handlers.onOpenAs)
         }
     }
 }

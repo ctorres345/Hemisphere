@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.FolderSort
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionResult
 
@@ -57,6 +58,13 @@ sealed interface PaneIntent {
         val action: SelectionAction,
         val from: FsPath,
         val entry: Entry? = null,
+    ) : PaneIntent
+
+    /** Open [entry], a file of [from], as [type], in an app the user picks. Dropped unless [from] is still open. */
+    data class OpenAs(
+        val entry: Entry,
+        val from: FsPath,
+        val type: OpenAsType,
     ) : PaneIntent
 
     /** Sort [from] by [sort] from now on. Dropped unless [from] is still the open folder. */

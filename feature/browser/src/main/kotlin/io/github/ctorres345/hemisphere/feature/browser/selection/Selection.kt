@@ -3,26 +3,28 @@ package io.github.ctorres345.hemisphere.feature.browser.selection
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.isExtractable
+import io.github.ctorres345.hemisphere.feature.browser.open.hasUnknownType
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 
 /**
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last. The
- * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press.
+ * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith] and
+ * [OpenAs] are in a row's menu only.
  */
-enum class SelectionAction { Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
+enum class SelectionAction { OpenWith, OpenAs, Copy, Move, Rename, Share, Extract, Delete, DeleteForever }
 
-/** What a row's menu offers for this entry: Share only for a file, and Extract only for an archive. */
+/** What a row's menu offers for this entry. A folder has none of the actions for files. */
 internal val Entry.rowActions: List<SelectionAction>
     get() =
-        when {
-            isExtractable -> SelectionAction.entries
-            kind == Entry.Kind.File -> FILE_ACTIONS
-            else -> FOLDER_ACTIONS
+        SelectionAction.entries.filter { action ->
+            when (action) {
+                SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
+                SelectionAction.OpenAs -> hasUnknownType
+                SelectionAction.Extract -> isExtractable
+                else -> true
+            }
         }
-
-private val FILE_ACTIONS = SelectionAction.entries - SelectionAction.Extract
-private val FOLDER_ACTIONS = FILE_ACTIONS - SelectionAction.Share
 
 internal val SelectionAction.deletes: Boolean
     get() = this == SelectionAction.Delete || this == SelectionAction.DeleteForever
@@ -64,6 +66,7 @@ data class SelectionSummary(
     /** Whether [action] can run on this selection. */
     fun allows(action: SelectionAction): Boolean =
         when (action) {
+            SelectionAction.OpenWith, SelectionAction.OpenAs -> false
             SelectionAction.Rename -> canRename
             SelectionAction.Share -> canShare
             SelectionAction.Extract -> canExtract

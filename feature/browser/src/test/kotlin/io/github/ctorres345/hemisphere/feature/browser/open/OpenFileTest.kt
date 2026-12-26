@@ -17,10 +17,13 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.reduce
+import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
+import io.github.ctorres345.hemisphere.feature.browser.selection.rowActions
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +70,79 @@ class OpenFileTest : BrowserViewModelFixture() {
             viewModel.open("README")
             assertEquals("*/*", viewModel.opening?.file?.mimeType)
         }
+
+    @Test
+    fun `a file Android only knows as plain data is of unknown type`() {
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("bin", "application/octet-stream")
+
+        assertEquals("*/*", mimeTypeOf("game.bin"))
+        assertTrue(file("game.bin").hasUnknownType)
+    }
+
+    @Test
+    fun `a tap uses the default app, except for a file of unknown type`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+
+            viewModel.open("Photo.JPG")
+            assertEquals(false, viewModel.opening?.file?.choose)
+            viewModel.open("game.gba")
+            assertEquals(true, viewModel.opening?.file?.choose)
+        }
+
+    @Test
+    fun `Open with lets the user choose the app, also while selecting`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            viewModel.send(PaneIntent.LongPress(folder("Music"), from = home))
+            val before = viewModel.tab
+
+            viewModel.send(PaneIntent.Act(SelectionAction.OpenWith, from = home, entry = photo))
+
+            assertEquals(
+                FileToOpen(PaneId.Left, home, home.child("Photo.JPG"), "image/jpeg", choose = true),
+                viewModel.opening?.file,
+            )
+            assertEquals(before, viewModel.tab)
+        }
+
+    @Test
+    fun `Open as opens the file as the type picked`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            val types = listOf("text/plain", "image/*", "video/*", "audio/*", "*/*")
+
+            OpenAsType.entries.zip(types).forEach { (type, mimeType) ->
+                viewModel.send(PaneIntent.OpenAs(file("README"), from = home, type = type))
+                assertEquals(
+                    FileToOpen(PaneId.Left, home, home.child("README"), mimeType, choose = true),
+                    viewModel.opening?.file,
+                )
+            }
+        }
+
+    @Test
+    fun `Open with and Open as do nothing for a folder, or from a folder left behind`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            viewModel.send(PaneIntent.Act(SelectionAction.OpenWith, from = home, entry = folder("Music")))
+            assertNull(viewModel.opening)
+
+            viewModel.open("Music")
+            viewModel.send(PaneIntent.Act(SelectionAction.OpenWith, from = home, entry = photo))
+            viewModel.send(PaneIntent.OpenAs(photo, from = home, type = OpenAsType.Image))
+
+            assertNull(viewModel.opening)
+        }
+
+    @Test
+    fun `a row's menu has Open with for files and Open as for files of unknown type`() {
+        val open = listOf(SelectionAction.OpenWith, SelectionAction.OpenAs)
+
+        assertEquals(open, open.filter { it in file("README").rowActions })
+        assertEquals(listOf(SelectionAction.OpenWith), open.filter { it in photo.rowActions })
+        assertEquals(emptyList<SelectionAction>(), open.filter { it in folder("Music").rowActions })
+    }
 
     @Test
     fun `a tap on a folder still opens the folder`() =
