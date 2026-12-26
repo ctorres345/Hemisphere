@@ -114,7 +114,6 @@ class RenameScreenshotTest(
         mode: InputMode = InputMode.Touch,
     ) {
         val gamepad = mode == InputMode.Gamepad
-        // On a gamepad the menu is captured with the focus on "Show hidden files", which is on.
         val tab = ROMS.copy(listing = ROMS.listing.copy(showsHidden = gamepad))
         // For every window: in touch mode the dialog's buttons take no focus.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)

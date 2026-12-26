@@ -463,19 +463,18 @@ class UndoTest {
             val hidden = listOf(".cover", ".cover/a.png", ".nomedia")
 
             kit.run(copy(games, roms))
-            assertEquals(hidden, kit.inside(games.child("ROMs")))
+            assertEquals(hidden, kit.pathsUnder(games.child("ROMs")))
             kit.run(move(kit.internal, roms))
-            assertEquals(hidden, kit.inside(kit.internal.child("ROMs")))
-            assertEquals(emptyList<String>(), kit.inside(roms))
+            assertEquals(hidden, kit.pathsUnder(kit.internal.child("ROMs")))
+            assertEquals(emptyList<String>(), kit.pathsUnder(roms))
 
             val trashed = kit.run(trash(kit.internal.child("ROMs")))
-            assertEquals(emptyList<String>(), kit.inside(kit.internal.child("ROMs")))
+            assertEquals(emptyList<String>(), kit.pathsUnder(kit.internal.child("ROMs")))
             kit.undo(trashed)
-            assertEquals(hidden, kit.inside(kit.internal.child("ROMs")))
+            assertEquals(hidden, kit.pathsUnder(kit.internal.child("ROMs")))
         }
 
-    /** What [folder] holds at any depth, by path from it. */
-    private suspend fun UndoTestKit.inside(folder: FsPath): List<String> {
+    private suspend fun UndoTestKit.pathsUnder(folder: FsPath): List<String> {
         val start = "$folder".dropLast(1) + "/"
         return tree().keys.filter { it.startsWith(start) }.map { it.removePrefix(start).dropLast(1) }
     }

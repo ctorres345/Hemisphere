@@ -38,7 +38,6 @@ private fun BrowserUiState.withOpenedUnlessPrivate(dialog: NameDialog): BrowserU
 
 private fun BrowserUiState.withQueued(dialog: NameDialog): BrowserUiState {
     val pane = panes.getValue(dialog.pane)
-    // Its row will not show, so the list waits for nothing and the user is told why.
     val hides = pane.tab.listing.showsHidden == false && isHiddenName(dialog.name)
     val tab = pane.tab.withoutRenamed(dialog).copy(reveal = dialog.name.takeUnless { hides })
     val next = copy(naming = null, panes = panes + (dialog.pane to pane.withTab(tab)))

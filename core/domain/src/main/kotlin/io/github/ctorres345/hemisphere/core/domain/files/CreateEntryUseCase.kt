@@ -35,7 +35,7 @@ class CreateEntryUseCase
             return if (refused != null) CreateEntryResult.Failed(refused) else enqueue(entry, kind)
         }
 
-        /** Why [entry] cannot be made: the volume cannot be read, [name] is refused, or it is taken. */
+        /** Why [entry] cannot be made: its volume, or a name that is refused or taken. Null when it can. */
         private suspend fun refusal(
             entry: FsPath,
             name: String,

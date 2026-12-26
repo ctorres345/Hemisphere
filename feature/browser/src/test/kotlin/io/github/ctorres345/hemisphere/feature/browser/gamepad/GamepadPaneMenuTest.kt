@@ -35,12 +35,11 @@ class GamepadPaneMenuTest : GamepadScreenFixture() {
 
     private fun item(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
-    /** Goes down in the open menu to [text], [steps] items below the first, which has the focus, and chooses it. */
     private fun choose(
         text: String,
-        steps: Int,
+        stepsBelowFirst: Int,
     ) {
-        repeat(steps) { pressInPopup(Key.DirectionDown) }
+        repeat(stepsBelowFirst) { pressInPopup(Key.DirectionDown) }
         item(text).assertIsFocused()
         pressInPopup(Key.ButtonA)
     }
@@ -53,13 +52,13 @@ class GamepadPaneMenuTest : GamepadScreenFixture() {
 
         openMenu("More actions")
         item("Show hidden files").assertIsOff()
-        choose("Show hidden files", steps = 2)
+        choose("Show hidden files", stepsBelowFirst = 2)
         settle()
         row(".env").assertIsDisplayed()
 
         openMenu("More actions")
         item("Show hidden files").assertIsOn()
-        choose("Show hidden files", steps = 2)
+        choose("Show hidden files", stepsBelowFirst = 2)
         settle()
         compose.onNodeWithText(".env").assertDoesNotExist()
     }
@@ -94,7 +93,7 @@ class GamepadPaneMenuTest : GamepadScreenFixture() {
         show()
 
         openMenu("Sort")
-        choose("Type", steps = 3)
+        choose("Type", stepsBelowFirst = 3)
         settle()
 
         assertEquals(
@@ -113,7 +112,7 @@ class GamepadPaneMenuTest : GamepadScreenFixture() {
         show()
 
         openMenu("More actions")
-        choose("New file", steps = 1)
+        choose("New file", stepsBelowFirst = 1)
         settle()
         pressInPopup(Key.DirectionDown)
         item("Create").assertIsFocused()

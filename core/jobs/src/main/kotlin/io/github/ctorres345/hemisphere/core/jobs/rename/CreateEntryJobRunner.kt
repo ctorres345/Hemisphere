@@ -27,7 +27,8 @@ import javax.inject.Inject
 /**
  * Makes the folder, or the empty file, that is the request's one root (architecture §4 "New folder").
  * A short job: it runs at once. The name is checked against the volume's limits again, as a backstop to the use
- * case; a taken name fails the job with `AlreadyExists`. It writes one Undo step, the new entry.
+ * case; a taken name fails the job with `AlreadyExists`. It writes one Undo step, the new entry; a stop
+ * waits for that, so an entry that was made always has its step.
  */
 internal class CreateEntryJobRunner
     @Inject
@@ -41,7 +42,6 @@ internal class CreateEntryJobRunner
             val provider = volumes.awaitProvider(entry.volume).orFail()
             val refused = InternalEntries.checkName(name, volumes.limitsFor(entry.volume).orFail())
             refused?.fail()
-            // A stop waits for this, so an entry that was made always has its Undo step.
             withContext(NonCancellable) {
                 val isFile = job.request.kind == JobKind.CreateFile
                 val made = (if (isFile) provider.createFile(entry) else provider.createDirectory(entry)).orFail()

@@ -72,10 +72,12 @@ internal object NaturalOrder : Comparator<String> {
 
 private val byName: Comparator<Entry> = compareBy(NaturalOrder) { it.name }
 
-/** By extension, whatever its case. Folders, and files without an extension (`.nomedia` too), come first. */
+/**
+ * By extension, whatever its case. Folders, and files without an extension (`.nomedia` too), come first. It makes
+ * no strings, as a sort compares a folder of 50,000 files several hundred thousand times.
+ */
 private val byExtension: Comparator<Entry> =
     Comparator { a, b ->
-        // Compared in place: a sort calls this for every pair, and a folder can have 50,000 files.
         var i = stemLength(a.name, a.kind)
         var j = stemLength(b.name, b.kind)
         var c = 0
@@ -88,7 +90,7 @@ private val byExtension: Comparator<Entry> =
 /**
  * The order [sort] puts entries in: folders first, then [FolderSort.field] in its direction. Entries
  * without a size or date count as smallest: first when ascending, last when descending. Equal sizes, dates
- * or types fall back to the natural name order, A to Z.
+ * or types fall back to the natural name order, A to Z, which no two names share.
  */
 internal fun FolderSort.comparator(): Comparator<Entry> {
     val byField: Comparator<Entry> =
@@ -100,6 +102,5 @@ internal fun FolderSort.comparator(): Comparator<Entry> {
         }
     val ordered =
         compareBy<Entry> { it.kind != Entry.Kind.Folder }.then(if (descending) byField.reversed() else byField)
-    // Equal sizes, dates or types fall back to A-to-Z names; the name order is total, so it needs no fallback.
     return if (field == FolderSort.Field.Name) ordered else ordered.then(byName)
 }
