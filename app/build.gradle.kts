@@ -13,6 +13,7 @@ dependencies {
     implementation(project(":core:fs"))
     implementation(project(":core:jobs"))
     implementation(project(":core:data"))
+    implementation(project(":core:ftp"))
     implementation(project(":core:mvi"))
     implementation(project(":feature:browser"))
     implementation(project(":feature:crash"))
@@ -49,10 +50,12 @@ android {
     }
     // Robolectric reads the merged resources for LiveThemeTest.
     testOptions.unitTests.isIncludeAndroidResources = true
-    // The Apache Commons libraries' notices must ship; the build drops them by default (docs/agents/licenses.md).
+    // The Apache libraries' notices must ship; the build drops them by default (docs/agents/licenses.md).
     packaging.resources {
-        excludes -= "/META-INF/NOTICE.txt"
-        merges += "/META-INF/NOTICE.txt"
+        excludes -= setOf("/META-INF/NOTICE.txt", "/META-INF/NOTICE")
+        merges += setOf("/META-INF/NOTICE.txt", "/META-INF/NOTICE")
+        // Lists of what each FTP library was built with. The Licenses screen has what ships.
+        excludes += "/META-INF/DEPENDENCIES"
     }
 }
 

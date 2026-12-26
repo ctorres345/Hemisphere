@@ -90,7 +90,8 @@ anything a linter can check is left to the linter and listed only once here.
 
 | Rule | From | Checked by |
 | --- | --- | --- |
-| No `INTERNET` permission, analytics, crash service, Firebase or Play Services in v1. | ADR 0008, 0003 | Manifest check in CI, review |
+| No analytics, crash service, Firebase or Play Services. No permission that is not in the list of `ManifestRules` (`build-logic`). | ADR 0008, 0010, 0003 | Manifest check in CI, review |
+| The app connects to no other machine. Only `core:ftp` opens a socket, and only while the user has the FTP server on. | ADR 0010 | Review |
 | Every new library is GPLv3-compatible; its license is named in the PR. | ADR 0004 | The build fails on a license not on the allow-list; `checkLicenses` fails on a shipped library missing from the app's list ([licenses.md](agents/licenses.md)); review for compatibility |
 | Never log file names or paths at info level or higher in release builds. | ADR 0008 | Review |
 

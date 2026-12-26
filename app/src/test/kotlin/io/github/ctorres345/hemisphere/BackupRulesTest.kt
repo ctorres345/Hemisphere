@@ -98,7 +98,8 @@ class BackupRulesTest {
         // A crash report leaves the device only when the user shares it (ADR 0008).
         assertEquals(setOf("crash-report.txt"), names("FILE_NAME = \"([^\"]+\\.txt)\"").toSet())
         // `access` holds what the user chose about this install's access, so a reinstall asks again.
-        assertEquals(setOf("settings", "access"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
+        // `ftp` holds a path, and a password whose key stays on the device.
+        assertEquals(setOf("settings", "access", "ftp"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
         assertEquals(
             settings("cloud-backup").path,
             app.preferencesDataStoreFile("settings").relativeTo(app.filesDir).path,

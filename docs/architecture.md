@@ -39,7 +39,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 
 ```
                           ┌──────────┐
-                          │   app    │  Activity, DI root, nav host, job service
+                          │   app    │  Activity, DI root, nav host, services
                           └────┬─────┘
         ┌──────────────┬───────┴───────┬────────────────┬──────────────┐
         ▼              ▼               ▼                ▼              ▼
@@ -51,6 +51,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
                          │core:domain│                              Domain layer
                          └─────┬─────┘                              (use cases)
                ┌───────────────┼───────────────┐   (implementation, hidden from features)
+               │               │               │   core:ftp, not drawn: uses the three below
                ▼               ▼               ▼
            core:jobs ───► core:data ───► core:fs                    Data layer
                ├───────► core:archive ─────► core:fs
@@ -61,19 +62,20 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 
 | Module | Owns | Depends on |
 | --- | --- | --- |
-| `app` | `MainActivity`, Hilt root, top-level Navigation 3 host, the job service, the crash handler, manifest permissions | every module |
+| `app` | `MainActivity`, Hilt root, top-level Navigation 3 host, the job service and the FTP service, the crash handler, manifest permissions | every module |
 | `core:model` | Plain Kotlin value types shared by every layer: `VolumeId`, `FsPath`, `EntryKey`, `Entry`, `Listing`, `FsResult`, `FsError`, `Capabilities`, job states | nothing (a pure Kotlin/JVM module) |
 | `core:designsystem` | Tokens generated from `tokens/*.json`, `HemisphereTheme`, shared components, the focus ring, `InputMode` and `LocalInputMode`, button-hint glyphs | nothing in the app |
 | `core:input` | Last-input tracking (touch or gamepad), the gamepad map, Face buttons setting, key and axis handling, `OnGamepadAction` for screens. It sets the value of `LocalInputMode`. | `core:designsystem`, `core:data` |
 | `core:platform` | Small Android-side interfaces a screen needs directly: `ShareUriProvider` and `FilePreviews` (section 3) | `core:model` |
 | `core:mvi` | The shared strict-MVI base (section 6.1): `MviViewModel` and the `Reducer` type. No Compose. | nothing in the app |
-| `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
+| `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data`, `core:ftp` (`implementation`) |
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` and `FilePreviews` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
 | `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data`, `core:archive` |
 | `core:archive` | Reading archive files (section 3): the formats, and the checks that keep a hostile archive from writing outside its folder or filling the storage | `core:model` (`api`), `core:fs`; `core:fs-testing` (tests only) |
-| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, the license list the build puts in the APK | `core:fs` |
+| `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the crash report, the license list the build puts in the APK, the FTP server's settings and password | `core:fs` |
+| `core:ftp` | The FTP server (section 4a): when it is on, what of the shared folder a client sees and may change, and Apache FtpServer behind it | `core:model` (`api`), `core:fs`, `core:jobs`, `core:data`; `core:fs-testing` (tests only) |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
-| `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
+| `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data`, `core:ftp` |
 | `feature:browser` | The Browser screen: shell (Single and Dual), panes, file list, selection, clipboard tray | `core:domain`, `core:designsystem`, `core:input`, `core:platform`, `core:mvi` |
 | `feature:jobs` | Progress chip, queue sheet, conflict sheet. `app` shows them above every screen (Browser, Trash, Settings), so a conflict can be answered from anywhere. | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
 | `feature:settings` | Settings screens (theme, accent, layout pin, Face buttons, Trash retention) and the Licenses screen | `core:domain`, `core:designsystem`, `core:input`, `core:mvi` |
@@ -88,12 +90,12 @@ Rules:
   `app` (navigation keys) or through a `core:*` module.
 - `core:*` modules never depend on `feature:*`.
 - A `feature:*` module depends only on `core:domain`, `core:designsystem`, `core:input`, `core:mvi` and (for
-  sharing) `core:platform`, never on `core:fs`, `core:jobs` or `core:data`. `core:domain` takes
+  sharing) `core:platform`, never on `core:fs`, `core:jobs`, `core:data` or `core:ftp`. `core:domain` takes
   the data modules as `implementation` and exposes only `core:model` as `api`, so providers, the
   `JobQueue` and repositories are not reached through `core:domain`. A build file could still
   declare one directly, so `./gradlew check` runs a module-graph check task: it lists the allowed
   dependencies per module type and fails the build on any other edge, including Compose in
-  `core:domain`, `core:fs`, `core:jobs`, `core:data` or `core:archive`. It also fails when an edge these rules
+  `core:domain`, `core:fs`, `core:jobs`, `core:data`, `core:ftp` or `core:archive`. It also fails when an edge these rules
   require is missing: `core:model` as `api` from the data layer, `core:platform` and
   `core:domain`; the data layer as `implementation` from `core:domain`; and the data layer as
   `api` from `core:testing`, which also exposes `core:fs-testing` as `api`. The table lists what a module may use, so an edge it lists that a
@@ -101,15 +103,15 @@ Rules:
 - The convention plugins give every module's tests JUnit and `kotlinx-coroutines-test`, and every
   Android module's tests `core:testing` (`testImplementation`), so build files do not list them.
   `core:testing` and the modules it is built from (`core:model`, `core:fs`, `core:fs-testing`,
-  `core:jobs`, `core:data`, `core:archive`, `core:platform`) do not get `core:testing`; the module-graph check fails
-  if one does. `core:testing` declares `core:fs`, `core:fs-testing`, `core:jobs` and `core:data` as `api`, so test
+  `core:jobs`, `core:data`, `core:ftp`, `core:archive`, `core:platform`) do not get `core:testing`; the module-graph check fails
+  if one does. `core:testing` declares `core:fs`, `core:fs-testing`, `core:jobs`, `core:data` and `core:ftp` as `api`, so test
   code (and only test code) gets the fakes and the data interfaces needed to build real use cases over them.
 - `core:fs-testing` lets the data layer test against `InMemoryProvider` without `core:testing`:
-  `core:fs`, `core:jobs`, `core:data` and `core:archive` may declare it as `testImplementation` (and only that). It
+  `core:fs`, `core:jobs`, `core:data`, `core:ftp` and `core:archive` may declare it as `testImplementation` (and only that). It
   depends on `core:model` and `core:fs` and nothing else, so it never loops with them: `core:fs`'s
   tests use it on top of `core:fs`'s main code, where `LocalProvider` (internal) runs the contract
   suite.
-- `core:domain`, `core:fs`, `core:jobs`, `core:data`, `core:archive` and `core:mvi` have no Compose dependency. They are
+- `core:domain`, `core:fs`, `core:jobs`, `core:data`, `core:ftp`, `core:archive` and `core:mvi` have no Compose dependency. They are
   tested on the JVM. `core:domain` is an Android library module (its dependencies are), but its
   own code imports nothing from `android.*`.
 - `core:input` is UI infrastructure, not a screen: it may read the Face buttons setting from
@@ -695,6 +697,30 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
 - **By hand**: debug builds have `DebugJobReceiver`, which queues a copy from adb (the command is in
   its KDoc). Release builds do not contain it.
 
+## 4a. `core:ftp`: the FTP server
+
+Shares one folder with a computer on the same network. Why it is there, its limits and its safety rules are in
+ADR [0010](adr/0010-ftp-server.md).
+
+- **`FtpServer`** is what the rest of the app sees: `start()`, `stop()` and a `StateFlow` of `FtpServerState` (`Off` with a
+  reason, `Starting`, `On` with the address and who is connected). `DeviceFtpServer` runs each start in one coroutine, which
+  ends when the user stops it, the network changes or nobody is logged in for 15 minutes; all ports and files are
+  closed before the state is `Off`.
+- **`files`** knows no FTP. `SharedFolder` finds and lists what a client may see, through the volume's
+  `FileSystemProvider`. `FolderChanges` makes its changes, each one inside `JobQueue.withClaim`. `Uploads` writes a file under
+  a temp name (`.hemisphere-part-ftp-…`) and gives it its name when it is complete. The names in use are saved first
+  (`UploadJournal` in `core:data`), so a `MountTask` tidies up after a killed app.
+- **`engine`** knows Apache FtpServer and nothing else does. FtpServer runs a client's commands one after the other on
+  threads that wait, so `SessionWatch` looks at what comes in before they do, for an `ABOR` or a client that is gone.
+  `DataPorts` and `SocketData` replace FtpServer's data connection, whose text mode changes the bytes of a file.
+  `SocketListener` replaces its listener, which never stops once Android has destroyed its socket (Wi-Fi gone, seen on
+  Android 10).
+- **Claims.** `JobQueue.withClaim(paths) { … }` holds paths for work that is no job. `enqueue` answers `InUse` for a job that
+  overlaps one, and a claim is refused where an unfinished job works. It is not saved: a claim ends with its block.
+- **The service.** `FtpService` in `app` (type `specialUse`) runs while the state is not `Off`: `FtpServiceHost` starts it. If
+  Android refuses or ends it, the server stops and a notification says so.
+- To try it without its screen: `DebugFtpReceiver` starts it from adb in debug builds.
+
 ## 5. Trash
 
 Delete moves items into a hidden trash folder on the **same volume**, so trashing is a rename,
@@ -979,6 +1005,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | `VolumeStore`: SAF grants, ids of volumes without a UUID, later network connections | Room, `volumes.db` in `core:data` | Grants do not move between devices and hold paths; never backed up |
 | Report of the last crash | A text file in `core:data`, `crash-report.txt` | Written while the app crashes, so nothing that needs a coroutine. It holds no exception messages, which can name files. Deleted when the user closes it |
 | Previews of files | Pictures in the app's cache folder, `previews` | Android may empty it, and never backs it up |
+| FTP server: shared folder, "Allow changes", port, password, uploads that have not ended | Preferences DataStore, a file of its own (`ftp`) | Holds a path and a secret: never backed up. The password is encrypted with an Android Keystore key |
 | Network credentials (v1.x) | Encrypted with an Android Keystore key, beside `state.db` | Never backed up |
 
 - Features read settings and saved data only through use cases in `core:domain`, which call the
@@ -998,7 +1025,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
     backup, because it holds folder paths (ADR [0008](adr/0008-privacy.md)). Android 8.x cannot
     limit a rule to device-to-device (that flag needs Android 9), so there `user.db` is not
     backed up at all.
-  - `state.db`, `volumes.db`, the `access` DataStore file, the crash report and the encrypted credentials: never backed up.
+  - `state.db`, `volumes.db`, the `access` and `ftp` DataStore files, the crash report and the encrypted credentials: never backed up.
 
 ## 9. Dependency injection
 
@@ -1034,6 +1061,7 @@ can show it.
 | Storage permission | All-files access on Android 11+, legacy permission on 8 to 10 | [0002](adr/0002-storage-permission.md) |
 | Distribution | GitHub Releases and F-Droid for the MVP, Play later | [0003](adr/0003-distribution.md) |
 | Archive libraries | Commons Compress and libarchive, no unRAR | [0004](adr/0004-archive-libraries.md) |
-| Privacy | No telemetry, no crash service, no internet permission in v1 | [0008](adr/0008-privacy.md) |
+| Privacy | No telemetry, no crash service; the app sends no data anywhere by itself | [0008](adr/0008-privacy.md) |
+| FTP server | Apache FtpServer on the local network, off by default; the one use of `INTERNET` | [0010](adr/0010-ftp-server.md) |
 | UI and domain layers | Strict MVI per screen; ViewModels call use cases only | [0009](adr/0009-strict-mvi-and-domain-layer.md) |
 | Package ID | `io.github.ctorres345.hemisphere` | design-system.md, open items (updated in HEM-2) |

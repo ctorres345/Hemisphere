@@ -7,7 +7,7 @@ internal object ModuleGraphRules {
     private const val MODEL = ":core:model"
     private const val TESTING = ":core:testing"
     private const val FS_TESTING = ":core:fs-testing"
-    private val dataLayer = setOf(":core:fs", ":core:jobs", ":core:data")
+    private val dataLayer = setOf(":core:fs", ":core:jobs", ":core:data", ":core:ftp")
     private const val ARCHIVE = ":core:archive"
     private const val MVI = ":core:mvi"
     private val featureDeps = setOf(":core:domain", ":core:designsystem", ":core:input", ":core:platform", MVI)
@@ -27,6 +27,7 @@ internal object ModuleGraphRules {
             ARCHIVE to setOf(MODEL, ":core:fs", FS_TESTING),
             ":core:jobs" to setOf(MODEL, ":core:fs", ":core:data", ARCHIVE, FS_TESTING),
             ":core:data" to setOf(MODEL, ":core:fs", FS_TESTING),
+            ":core:ftp" to setOf(MODEL, ":core:fs", ":core:jobs", ":core:data", FS_TESTING),
             FS_TESTING to setOf(MODEL, ":core:fs"),
             TESTING to setOf(MODEL, FS_TESTING) + dataLayer,
             ":feature:browser" to featureDeps,

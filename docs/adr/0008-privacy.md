@@ -1,8 +1,11 @@
 ---
-status: accepted
+status: accepted, changed by [0010](0010-ftp-server.md) (the `INTERNET` permission)
 ---
 
 # No telemetry, no crash-reporting service, and no internet permission in v1
+
+> **Changed 2026-12-26 by [ADR 0010](0010-ftp-server.md).** The app now has the `INTERNET` permission, for the FTP server
+> alone, which is off until the user starts it. All else here stands: Hemisphere sends no data anywhere by itself.
 
 A file manager sees everything on the device, so users must be able to trust it without reading
 the code. v1 has no analytics, no crash service, and does not declare the `INTERNET` permission

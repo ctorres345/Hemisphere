@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.testing
 
 import io.github.ctorres345.hemisphere.core.jobs.JobQueue
+import io.github.ctorres345.hemisphere.core.jobs.PathClaims
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictId
 import io.github.ctorres345.hemisphere.core.model.EnqueueResult
@@ -63,6 +64,17 @@ class FakeJobQueue : JobQueue {
         enqueued += request
         states.update { it + request.queuedState(id) }
         return EnqueueResult.Accepted(id)
+    }
+
+    private val claims = PathClaims()
+
+    /** As the real queue does between claims. It looks at no jobs: set [refuseNext] for a path in use by one. */
+    override suspend fun <T : Any> withClaim(
+        paths: List<FsPath>,
+        block: suspend () -> T,
+    ): T? {
+        val refused = refuseNext.also { refuseNext = false }
+        return if (refused) null else claims.hold(paths, block = block)
     }
 
     /** Set it to hold [awaitSavedJobs] until it completes, as a queue that still reads its database. */

@@ -10,9 +10,9 @@ import java.io.FileNotFoundException
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Reads the merged manifest of the debug and release variants (the build merges them before this
- * runs; see `app/build.gradle.kts`) and checks the storage permissions of ADR 0002, the no-INTERNET
- * rule of ADR 0008, the backup rules, the job service and the `FileProvider`, including anything a library merges in.
+ * Reads the app's merged manifests, as Android gets them: the storage permissions of ADR 0002, that it asks for no
+ * permission but those we chose (ADR 0008 and 0010), the backup rules, the services and the `FileProvider`, including
+ * anything a library merges in.
  */
 class MergedManifestTest {
     private val android = "http://schemas.android.com/apk/res/android"
@@ -150,11 +150,41 @@ class MergedManifestTest {
         }
 
     @Test
-    fun `never requests INTERNET`() =
+    fun `requests these permissions and no others`() =
         forEachVariant { variant, manifest ->
-            assertFalse(
-                "$variant manifest requests INTERNET",
-                "android.permission.INTERNET" in manifest.permissions(),
+            // androidx.core adds this one, which only the app itself can hold.
+            val own = "${manifest.getAttribute("package")}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+            val files = listOf("MANAGE_EXTERNAL_STORAGE", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE")
+            val jobs =
+                listOf("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "POST_NOTIFICATIONS", "WAKE_LOCK")
+            // A new one here is a new promise to the user: change ADR 0010 and the README too.
+            val ftp =
+                listOf("INTERNET", "ACCESS_NETWORK_STATE", "ACCESS_LOCAL_NETWORK", "FOREGROUND_SERVICE_SPECIAL_USE")
+            assertEquals(
+                variant,
+                (files + jobs + ftp + "REQUEST_INSTALL_PACKAGES").map { "android.permission.$it" }.toSet() + own,
+                manifest.permissions().keys,
             )
+        }
+
+    @Test
+    fun `the FTP service is private, and of the type that Android does not end after 6 hours`() =
+        forEachVariant { variant, manifest ->
+            val service = manifest.components("service").getValue("FtpService")
+            assertEquals(variant, "specialUse", service.getAttributeNS(android, "foregroundServiceType"))
+            assertEquals(variant, "false", service.getAttributeNS(android, "exported"))
+            val property = service.getElementsByTagName("property").item(0) as Element
+            assertEquals(
+                "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
+                property.getAttributeNS(android, "name"),
+            )
+        }
+
+    @Test
+    fun `nothing starts by itself when the device starts`() =
+        forEachVariant { variant, manifest ->
+            val actions = manifest.getElementsByTagName("action")
+            val names = (0 until actions.length).map { (actions.item(it) as Element).getAttributeNS(android, "name") }
+            assertFalse(variant, names.any { "BOOT_COMPLETED" in it })
         }
 }
