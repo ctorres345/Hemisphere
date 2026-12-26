@@ -20,7 +20,7 @@ Store name: **Hemisphere Explorer**.
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="feature/browser/src/test/screenshots/Selection_many_phone_dark.png">
-  <img src="feature/browser/src/test/screenshots/Selection_many_phone_light.png" width="200" alt="Three files selected on a phone, with Copy, Move, Rename, More and Delete at the bottom">
+  <img src="feature/browser/src/test/screenshots/Selection_many_phone_light.png" width="200" alt="Three files selected on a phone, with Copy, Move, Rename, Share, More and Delete at the bottom">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="feature/trash/src/test/screenshots/Trash_list_phone_dark.png">
@@ -53,7 +53,7 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
   are removed for good. Where there is no Trash, the app asks before it deletes for good.
 - **Extract archives**: zip, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
   Archives with a password can't be opened yet.
-- **Open files in other apps**, and APKs in Android's installer.
+- **Open files in other apps**, and APKs in Android's installer. **Share** one or many files.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
 - **Private.** No ads, no tracking, and no internet permission.
 
