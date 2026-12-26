@@ -27,7 +27,6 @@ import org.robolectric.annotation.GraphicsMode
 /** Where the D-pad goes from the rows, and that the focus stays on its row when the folder changes. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class FocusOrderTest : GamepadScreenFixture() {
     @Test

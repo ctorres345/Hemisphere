@@ -42,7 +42,6 @@ class UndoLastUseCase internal constructor(
     }
 }
 
-/** What [UndoLastUseCase] did. */
 sealed interface UndoLastResult {
     /** The job [id] undoes it now. It fails, and says why, when an entry was changed since. */
     data class Queued(

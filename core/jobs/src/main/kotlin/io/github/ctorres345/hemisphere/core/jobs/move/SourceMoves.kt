@@ -18,7 +18,7 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
  * the destination volume's provider. A source file is deleted only after the walk saw its copy
  * renamed into place, a fresh `stat` of both shows two files of one size, and the copy's folder was
  * synced ([FileSystemProvider.syncFolder]): the copy's name must reach its volume before the source's
- * removal reaches the other, or a power cut in between leaves the file under no name the user sees (HEM-96).
+ * removal reaches the other, or a power cut in between leaves the file under no name the user sees.
  * The sync is best effort: a folder that cannot be synced does not keep the source.
  */
 internal class SourceMoves(

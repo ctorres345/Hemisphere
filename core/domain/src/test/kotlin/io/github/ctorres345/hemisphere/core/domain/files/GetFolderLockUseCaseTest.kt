@@ -6,12 +6,16 @@ import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class) // runCurrent
 class GetFolderLockUseCaseTest {
     private val volumes = FakeVolumeRepository()
     private val root = volumes.homeFolder()
@@ -46,6 +50,22 @@ class GetFolderLockUseCaseTest {
             assertFalse(lock(root.child("Games").child("Android").child("data")).locked)
             assertEquals(emptySet<String>(), lock(root.child("Games").child("Android")).lockedChildren)
             assertEquals(FolderLock.NONE, lock(root))
+        }
+
+    @Test
+    fun `at start the lock of a folder granted by hand waits until its volume is known`() =
+        runTest {
+            val granted = VolumeId("content://com.android.externalstorage.documents/tree/1234-ABCD%3AGames")
+            val cardsKnown = volumes.startWithoutCards()
+            val lock = GetFolderLockUseCase(LockedFolders(sdkInt = 30), volumes)
+            val data = FsPath.root(granted).child("Android").child("data")
+            val locked = async { lock(data).locked }
+            runCurrent()
+
+            volumes.mount(Volume(granted, "Games", Volume.Kind.GrantedFolder), InMemoryProvider())
+            cardsKnown.complete(Unit)
+
+            assertFalse(locked.await())
         }
 
     @Test

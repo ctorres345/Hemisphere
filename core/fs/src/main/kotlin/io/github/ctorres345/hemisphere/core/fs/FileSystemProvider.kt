@@ -151,7 +151,7 @@ interface FileSystemProvider {
     /**
      * Deletes the folder at [path] only while it holds nothing, never what is inside: `Ok(true)` when
      * it was deleted, `Ok(false)` when it was kept (it holds an entry, or it is not a folder). A move
-     * removes its emptied source folders with this (HEM-46). `NotFound` when it is already gone.
+     * removes its emptied source folders with this. `NotFound` when it is already gone.
      *
      * Only a backend with an atomic call implements it (Local: `rmdir`). The default is `Unsupported`:
      * a list followed by a delete would lose an entry that arrives in between, and SAF's
@@ -163,7 +163,7 @@ interface FileSystemProvider {
      * Has the names in folder [path] written to storage, so an entry just created in it, or renamed or moved
      * into it, is still there under that name after a power cut. A move across volumes calls it before it
      * deletes a source: without it the file system may write the source's removal to one volume before the
-     * copy's new name reaches the other (HEM-96). `Ok` too on a backend with no such call, which is the
+     * copy's new name reaches the other. `Ok` too on a backend with no such call, which is the
      * default: SAF has none, and Android mounts SD cards and USB drives so that names are written at once.
      */
     suspend fun syncFolder(path: FsPath): FsResult<Unit> = FsResult.Ok(Unit)

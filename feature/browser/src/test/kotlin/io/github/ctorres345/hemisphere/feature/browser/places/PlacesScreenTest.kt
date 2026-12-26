@@ -75,7 +75,6 @@ import org.robolectric.annotation.Config
 /** The drawer and the rail on screen: opening, closing, choosing, and the D-pad. */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
 class PlacesScreenTest {
     @get:Rule

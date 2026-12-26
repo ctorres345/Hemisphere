@@ -14,7 +14,6 @@ import org.robolectric.annotation.GraphicsMode
 /** The snackbar with a short message and one that wraps, in each theme. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class SnackbarScreenshotTest(
     private val style: ThemeStyle,

@@ -1,27 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A half sun above two lists, the two panes (docs/design-system.md, "Launcher icon"). Everything stays
-     inside the 66dp safe zone of the 108dp canvas, so no launcher mask cuts it. -->
+     inside the 66dp safe zone of the 108dp canvas, so no launcher mask cuts it. The lists are heavy enough to
+     balance the sun, so the drawing's weight is in the middle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- The sun. The gradient runs past it, to the bottom of the lists. -->
-    <path android:pathData="M24 52A30 30 0 0 1 84 52A1 1 0 0 1 83 53H25A1 1 0 0 1 24 52Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endColor="#FFEE4F45"
-                android:endX="54"
-                android:endY="84"
-                android:startColor="#FFFFDD6E"
-                android:startX="54"
-                android:startY="24"
-                android:type="linear" />
-        </aapt:attr>
-    </path>
-    <!-- The two lists, three rows each. -->
+    <!-- The sun: accent.orange.fill of the dark theme. -->
     <path
-        android:fillColor="#FF7FD6D0"
-        android:pathData="M27.8 57H48.4a3.3 3.3 0 0 1 0 6.6H27.8a3.3 3.3 0 0 1 0 -6.6ZM59.6 57H80.2a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6ZM31.8 67.2H48.4a3.3 3.3 0 0 1 0 6.6H31.8a3.3 3.3 0 0 1 0 -6.6ZM59.6 67.2H76.2a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6ZM41.3 77.4H48.4a3.3 3.3 0 0 1 0 6.6H41.3a3.3 3.3 0 0 1 0 -6.6ZM59.6 77.4H66.7a3.3 3.3 0 0 1 0 6.6H59.6a3.3 3.3 0 0 1 0 -6.6Z" />
+        android:fillColor="#FFEF8E5A"
+        android:pathData="M26.69 52.6A27.4 27.4 0 0 1 81.31 52.6Z" />
+    <!-- The two lists, three rows each: accent.blue.fill of the dark theme. -->
+    <path
+        android:fillColor="#FF80A9FE"
+        android:pathData="M29.8 56H47.9a3.8 3.8 0 0 1 0 7.6H29.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 56H78.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM31.8 65.6H47.9a3.8 3.8 0 0 1 0 7.6H31.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 65.6H76.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM40.8 75.2H47.9a3.8 3.8 0 0 1 0 7.6H40.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 75.2H67.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6Z" />
 </vector>

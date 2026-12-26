@@ -91,10 +91,11 @@ private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState 
  * folder granted by hand stays listed after its card is pulled, asking for a grant, so being listed is not
  * enough. A pane that showed one moves home, and only a pane on screen says so: Single's hidden pane moves
  * quietly. When home itself cannot be read there is nowhere to go, so the panes stay and show their error.
+ * They stay too while the list is not settled: a restored pane's card may only be slow to answer.
  */
 private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): BrowserUiState {
     val readable = result.places.filter { it.volume.access.browsable }.mapTo(HashSet()) { it.volume.id }
-    if (result.home.volume !in readable) return copy(places = result.places)
+    if (!result.settled || result.home.volume !in readable) return copy(places = result.places)
     val kept = PaneResult.VolumesChanged(readable, result.home)
     val next = copy(places = result.places, panes = panes.mapValues { (_, pane) -> reducePane(pane, kept) })
     val moved =

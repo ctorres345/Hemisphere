@@ -210,10 +210,14 @@ sealed interface BrowserResult {
         val layout: PaneLayout,
     ) : BrowserResult
 
-    /** The volumes changed. A pane on a volume no longer in [places] goes to the [home] folder. */
+    /**
+     * The volumes changed. A pane on a volume no longer in [places] goes to the [home] folder, but not before
+     * the list is [settled]: at start a card that is still being checked is missing from it.
+     */
     data class PlacesChanged(
         val places: List<Place>,
         val home: FsPath,
+        val settled: Boolean = true,
     ) : BrowserResult
 
     /** A volume was mounted, unmounted or granted. */

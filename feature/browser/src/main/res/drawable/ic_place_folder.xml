@@ -3,7 +3,7 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- The prototype's "folder" icon: a 1.75 stroke with round caps and joins. -->
+    <!-- The prototype's "folder" icon. -->
     <path
         android:pathData="M3,7.5a2,2 0,0 1,2 -2h4l2,2h8a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2z"
         android:strokeWidth="1.75"

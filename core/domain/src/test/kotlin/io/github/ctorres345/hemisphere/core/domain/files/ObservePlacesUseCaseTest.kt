@@ -32,7 +32,9 @@ class ObservePlacesUseCaseTest {
 
     private fun TestScope.collectEmissions(refresh: Flow<Unit> = emptyFlow()): List<List<Place>> {
         val seen = mutableListOf<List<Place>>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { observe(refresh).collect { seen += it } }
+        backgroundScope.launch(
+            UnconfinedTestDispatcher(testScheduler),
+        ) { observe(refresh).collect { seen += it.places } }
         return seen
     }
 
@@ -125,6 +127,24 @@ class ObservePlacesUseCaseTest {
             repository.unmount(card.id)
             runCurrent()
             assertEquals(listOf(FakeVolumeRepository.TEST_VOLUME), seen.last().ids())
+        }
+
+    @Test
+    fun `at start the volumes known so far are places, and the list is settled once the cards are known`() =
+        runTest {
+            val cardsKnown = repository.startWithoutCards()
+            val seen = mutableListOf<Pair<List<VolumeId>, Boolean>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                observe().collect { seen += it.places.ids() to it.settled }
+            }
+            val own = listOf(FakeVolumeRepository.TEST_VOLUME)
+
+            assertEquals(listOf(own to false), seen)
+            repository.mount(card, cardProvider)
+            cardsKnown.complete(Unit)
+            runCurrent()
+
+            assertEquals(own + card.id to true, seen.last())
         }
 
     @Test

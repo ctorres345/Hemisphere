@@ -33,7 +33,6 @@ enum class AccessLaunch {
 
 /** Everything the user can do on the access screen. */
 sealed interface AccessIntent {
-    /** The Grant button. */
     data object GrantClicked : AccessIntent
 
     /** The "Pick a folder instead" button. */

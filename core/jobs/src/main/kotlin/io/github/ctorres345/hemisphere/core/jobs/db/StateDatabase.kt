@@ -135,7 +135,7 @@ internal interface ConflictsDao {
 }
 
 /**
- * One entry in a volume's Trash folder (HEM-47), keyed by its id ([trashName]). A cache of the
+ * One entry in a volume's Trash folder, keyed by its id ([trashName]). A cache of the
  * volume's `info/` files, rebuilt by the mount scan; it outlives the job that trashed the entry.
  */
 @Entity(tableName = "trash_index", indices = [Index(value = ["volume_id", "trash_name"], unique = true)])

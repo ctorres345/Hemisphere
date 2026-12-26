@@ -23,8 +23,10 @@ class GetFolderLockUseCase
             if (!lockedFolders.mayLock(dir)) return FolderLock.NONE
             // A failed lookup leaves the root unknown, which locks: never list a real root by mistake.
             val root =
-                runCatching { volumes.observeVolumes().first() }
-                    .onFailure { if (it is CancellationException) throw it }
+                runCatching {
+                    volumes.awaitVolume(dir.volume)
+                    volumes.observeVolumes().first()
+                }.onFailure { if (it is CancellationException) throw it }
                     .getOrNull()
                     ?.firstOrNull { it.id == dir.volume }
             return FolderLock(
@@ -42,7 +44,6 @@ data class FolderLock(
     val locked: Boolean = false,
     val lockedChildren: Set<String> = emptySet(),
 ) {
-    /** True when the child folder called [name] is locked. */
     fun isChildLocked(name: String): Boolean = lockedChildren.isNotEmpty() && LockedFolders.fold(name) in lockedChildren
 
     companion object {

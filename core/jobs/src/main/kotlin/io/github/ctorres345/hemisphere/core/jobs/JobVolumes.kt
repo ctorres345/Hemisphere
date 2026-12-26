@@ -28,8 +28,9 @@ internal val JobRequest.volumes: Set<VolumeId>
 internal val Volume.isReachable: Boolean
     get() = kind.removable || access != Volume.Access.NeedsGrant
 
-/** Whether one of [ids] is not mounted now, by the volume list. */
+/** Whether one of [ids] is not mounted now, by the volume list. Waits for a card that is not known yet at start. */
 internal suspend fun VolumeRepository.anyMissing(ids: Set<VolumeId>): Boolean {
+    ids.forEach { awaitVolume(it) }
     val unreachable = observeVolumes().first().filterNot { it.isReachable }.map { it.id }
     return ids.any {
         it in unreachable || providerFor(it) == FsResult.Err(FsError.VolumeUnavailable)
@@ -37,13 +38,14 @@ internal suspend fun VolumeRepository.anyMissing(ids: Set<VolumeId>): Boolean {
 }
 
 /**
- * The volumes that went away with each new volume list, none for the first. Kept until the collector
+ * The volumes that went away with each new volume list, none for the first, which holds the cards mounted at
+ * start. Kept until the collector
  * gets to them, so a card that is back (or swapped) by then still counts as removed.
  */
 internal fun VolumeRepository.removals(): Flow<Set<VolumeId>> =
     flow {
         var before = emptySet<VolumeId>()
-        observeVolumes().collect { list ->
+        observeSettledVolumes().collect { list ->
             val here = list.filter { it.isReachable }.mapTo(mutableSetOf()) { it.id }
             emit(before - here)
             before = here

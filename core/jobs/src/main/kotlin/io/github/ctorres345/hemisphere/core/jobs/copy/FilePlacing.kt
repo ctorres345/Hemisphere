@@ -25,7 +25,6 @@ internal class CopyItem(
     val parent = walked.parent
     val position = walked.position
 
-    /** The file's final path. */
     val final = parent.child(place.name)
 
     /**

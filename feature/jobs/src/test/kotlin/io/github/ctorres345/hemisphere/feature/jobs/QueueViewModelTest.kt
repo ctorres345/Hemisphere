@@ -33,7 +33,6 @@ import org.robolectric.annotation.Config
 
 /** Real use cases over a fake queue: each intent reaches the queue and its result is shown. No mocks. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class QueueViewModelTest {
     @get:Rule

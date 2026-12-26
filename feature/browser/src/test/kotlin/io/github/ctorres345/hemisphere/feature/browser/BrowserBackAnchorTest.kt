@@ -24,7 +24,6 @@ import org.robolectric.annotation.Config
 
 /** Back after open lands on the row the user left: in the state, and on screen. */
 @RunWith(RobolectricTestRunner::class)
-// Robolectric needs Java 21 for API 35 and up; the build runs on JDK 17 (ADR 0003).
 @Config(sdk = [34])
 class BrowserBackAnchorTest : BrowserViewModelFixture() {
     @get:Rule

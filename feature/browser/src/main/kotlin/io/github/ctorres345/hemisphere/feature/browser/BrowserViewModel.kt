@@ -156,7 +156,7 @@ class BrowserViewModel
             savedState.setSavedStateProvider(SavedShell.KEY) { SavedShell.save(state.value.shell) }
             state.value.shownPanes.forEach(listings::list)
             observePlaces(freeSpaceRefreshes)
-                .onEach { applyPlaces(BrowserResult.PlacesChanged(it, getHomeFolder())) }
+                .onEach { applyPlaces(BrowserResult.PlacesChanged(it.places, getHomeFolder(), it.settled)) }
                 .launchIn(viewModelScope)
             observeSettings()
                 .onEach {

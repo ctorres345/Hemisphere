@@ -59,6 +59,7 @@ class TrashSupport
 
         /** `true` when [volume] is a whole volume that is not writable yet, or whose provider is not reachable yet. */
         internal suspend fun mayHoldTrashLater(volume: VolumeId): Boolean {
+            volumes.awaitVolume(volume)
             val described = volumes.observeVolumes().first().firstOrNull { it.id == volume }
             val waiting = described?.access != Volume.Access.Ready || volumes.providerFor(volume) !is FsResult.Ok
             return described != null && described.kind != Volume.Kind.GrantedFolder && described.capabilities.move &&
@@ -70,6 +71,7 @@ class TrashSupport
          * it or a folder of it is a link, since every path in it would be outside Trash.
          */
         internal suspend fun existingFor(volume: VolumeId): TrashFolder? {
+            volumes.awaitVolume(volume)
             val described = volumes.observeVolumes().first().firstOrNull { it.id == volume }
             val provider = (volumes.providerFor(volume) as? FsResult.Ok)?.value
             if (described == null || provider == null || !canHoldTrash(described, provider)) return null

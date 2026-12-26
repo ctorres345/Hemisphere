@@ -2,7 +2,7 @@
 
 Status: **accepted** (HEM-2, approved by Cesar on 2026-11-17).
 
-This is how the app is built. Read it before the scaffold and before every feature ticket.
+This is how the app is built. Read it before every feature ticket.
 The visual rules live in [`design-system.md`](design-system.md); the code rules that follow from
 this file live in [`code-guidelines.md`](code-guidelines.md). Decisions that are hard to undo have
 an ADR in [`adr/`](adr/). Domain words are in [`../GLOSSARY.md`](../GLOSSARY.md).
@@ -89,7 +89,7 @@ Rules:
   sharing) `core:platform`, never on `core:fs`, `core:jobs` or `core:data`. `core:domain` takes
   the data modules as `implementation` and exposes only `core:model` as `api`, so providers, the
   `JobQueue` and repositories are not reached through `core:domain`. A build file could still
-  declare one directly, so the scaffold adds a module-graph check task: it lists the allowed
+  declare one directly, so `./gradlew check` runs a module-graph check task: it lists the allowed
   dependencies per module type and fails the build on any other edge, including Compose in
   `core:domain`, `core:fs`, `core:jobs`, `core:data` or `core:archive`. It also fails when an edge these rules
   require is missing: `core:model` as `api` from the data layer, `core:platform` and
@@ -149,7 +149,7 @@ interface FileSystemProvider {
     suspend fun childNames(dir: FsPath): FsResult<List<String>>   // names only, to count a folder's items; reads through list() by default
     suspend fun stat(path: FsPath): FsResult<Entry>
     suspend fun openRead(path: FsPath, offset: Long = 0): FsResult<Source>  // offset > 0 only if capabilities.resume
-    suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource>    // only if capabilities.randomAccess; else use RandomAccessOpener
+    suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource>    // planned with archives, not built yet. Only if capabilities.randomAccess; else use RandomAccessOpener
     suspend fun openWrite(path: FsPath, mode: WriteMode, sizeHint: Long? = null): FsResult<Sink> // WriteMode.Append only if capabilities.resume
     suspend fun createDirectory(path: FsPath): FsResult<Entry>
     suspend fun rename(path: FsPath, newName: String): FsResult<Entry>
@@ -167,7 +167,7 @@ interface ShareUriProvider {
     suspend fun shareableUri(path: FsPath): FsResult<Uri>  // FileProvider or SAF URI, for Intents only
 }
 
-// In core:fs: private scratch space on internal storage, for work that must seek.
+// In core:fs: private scratch space on internal storage, for work that must seek. Planned with archives, not built yet.
 interface ScratchSpace {
     suspend fun create(sizeHint: Long?): FsResult<ScratchFile>  // NoSpace if internal storage cannot fit it
 }
@@ -240,7 +240,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   So on Android 11, while a job is active and the switch is off, the Browser warns before it opens an APK.
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
-  `VolumeRepository` lists volumes and emits when one is mounted or removed.
+  `VolumeRepository` lists volumes and emits when one is mounted or removed. At start it lists internal
+  storage at once and the cards once each has answered the read and write probe, which takes seconds on a
+  card still busy with the writes of a stopped copy. So code that takes a missing card for a removed one (a
+  pane going home, a job pausing) waits: `awaitVolume` for one volume, `observeSettledVolumes` for the list.
 - **`VolumeStore`**: an interface in `core:fs` for what must be saved about volumes (SAF grants,
   ids of volumes without a UUID, later network connections and their credentials).
   `core:data` implements it, so `core:fs` does not depend on `core:data`, and network providers
@@ -333,7 +336,7 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   progress, cancellation and a `NoSpace` error like any copy. Closing that `SeekableSource`
   deletes the scratch file. Callers never see `File`. `RandomAccessOpener` and `ScratchSpace` are not built yet:
   until then, an archive a provider cannot seek in fails with `Unsupported`.
-- **Seekable writes** (7z creation, rest of v1): `SevenZOutputFile` needs a
+- **Seekable writes** (planned with archives, not built yet: 7z creation, rest of v1): `SevenZOutputFile` needs a
   `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a `ScratchFile`, writes
   the archive through its `channel()`, then copies `source()` to the destination through
   `openWrite`, with the usual temp name, conflicts and progress. Both stages are one job, and
@@ -743,7 +746,7 @@ Each ViewModel has four types, in one package, named after it (`Browser*` for
 | --- | --- |
 | `BrowserUiState` | One immutable data class: everything the screen shows. |
 | `BrowserIntent` | A sealed interface: everything the user can do (`OpenEntry`, `Mark`, `Paste`…). |
-| `BrowserResult` | A sealed interface: everything that can change the state (`ListingLoaded`, `MarkToggled`, `JobFailed`…). |
+| `BrowserResult` | A sealed interface: everything that can change the state (`PlacesChanged`, `Pane`, `Clipboard`…). |
 | `reduce(state, result)` | A pure function that returns the new state. |
 
 - **One `BrowserViewModel`** for the whole Browser screen, in both Single and Dual. Paste, "copy
