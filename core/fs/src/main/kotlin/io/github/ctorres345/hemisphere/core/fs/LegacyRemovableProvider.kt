@@ -77,6 +77,11 @@ internal class LegacyRemovableProvider(
         to: FsPath,
     ): FsResult<Entry> = writable { saf -> agreed(saf, from) { saf.move(from, to) } }
 
+    override suspend fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> = writable { saf -> agreed(saf, from) { agreed(saf, to) { saf.replace(from, to) } } }
+
     override suspend fun copy(
         from: FsPath,
         to: FsPath,

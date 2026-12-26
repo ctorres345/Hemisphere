@@ -318,6 +318,25 @@ internal class MemoryTree(
             }
         }
 
+    /** Puts the file [from] in the place of [to], in the same folder, or under that name when it is free. */
+    fun replace(
+        from: FsPath,
+        to: FsPath,
+    ): FsResult<Entry> =
+        found(from).andThen { node ->
+            val old = resolve(to)
+            when {
+                node.isFolder || old?.isFolder == true -> {
+                    FsResult.Err(FsError.Unsupported)
+                }
+
+                else -> {
+                    if (old != null && old !== node) detach(old)
+                    rename(from, to.name.orEmpty())
+                }
+            }
+        }
+
     fun move(
         from: FsPath,
         to: FsPath,

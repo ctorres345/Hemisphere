@@ -15,6 +15,7 @@ import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import io.github.ctorres345.hemisphere.core.archive.ArchiveOpener
 import io.github.ctorres345.hemisphere.core.archive.ArchiveVolumes
+import io.github.ctorres345.hemisphere.core.data.text.FileClaims
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
 import io.github.ctorres345.hemisphere.core.fs.RealVolumes
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
@@ -78,6 +79,10 @@ abstract class JobRunnersModule {
     @Binds
     @IntoSet
     internal abstract fun leftoverTemps(task: LeftoverTemps): MountTask
+
+    @Binds
+    @IntoSet
+    internal abstract fun textSaveRecovery(task: TextSaveRecovery): MountTask
 
     @Binds
     @IntoMap
@@ -183,13 +188,13 @@ object JobsModule {
 
     @Provides
     @Singleton
-    internal fun jobQueue(
+    internal fun roomJobQueue(
         database: StateDatabase,
         runners: Map<JobKind, @JvmSuppressWildcards JobRunner>,
         volumes: VolumeRepository,
         leftovers: LeftoverTemps,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): JobQueue =
+    ): RoomJobQueue =
         RoomJobQueue(
             database = database,
             runners = runners,
@@ -197,4 +202,11 @@ object JobsModule {
             scope = CoroutineScope(SupervisorJob() + ioDispatcher),
             clock = SystemClock::elapsedRealtime,
         )
+
+    @Provides
+    internal fun jobQueue(queue: RoomJobQueue): JobQueue = queue
+
+    /** The queue knows which files its jobs use, so it also answers for the text editor. */
+    @Provides
+    internal fun fileClaims(queue: RoomJobQueue): FileClaims = queue
 }

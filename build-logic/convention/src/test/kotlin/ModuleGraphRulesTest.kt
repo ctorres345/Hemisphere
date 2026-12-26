@@ -154,6 +154,7 @@ class ModuleGraphRulesTest {
                 ":core:mvi",
                 ":feature:browser",
                 ":feature:crash",
+                ":feature:editor",
                 ":feature:jobs",
                 ":feature:settings",
                 ":feature:trash",

@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.core.model.isExtractable
+import io.github.ctorres345.hemisphere.feature.browser.edit.mayBeText
 import io.github.ctorres345.hemisphere.feature.browser.open.hasUnknownType
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -15,14 +16,15 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last.
  * [ShowInFolder] is for a search result only: it opens the folder that has it. [OpenInNewTab] is for a folder. The
  * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith],
- * [OpenInNewTab], [OpenAs] and [AddBookmark] are in a row's menu only, as is [LookInside], for the image of a disc:
- * a tap on one opens another app, and on any other archive looks inside.
+ * [OpenInNewTab], [OpenAs], [EditText] and [AddBookmark] are in a row's menu only, as is [LookInside], for the image
+ * of a disc: a tap on one opens another app, and on any other archive looks inside.
  */
 enum class SelectionAction {
     LookInside,
     OpenInNewTab,
     OpenWith,
     OpenAs,
+    EditText,
     ShowInFolder,
     Copy,
     Move,
@@ -74,6 +76,7 @@ internal fun Entry.rowActions(
             SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
             SelectionAction.OpenInNewTab, SelectionAction.AddBookmark -> kind == Entry.Kind.Folder
             SelectionAction.OpenAs -> hasUnknownType
+            SelectionAction.EditText -> mayBeText
             SelectionAction.ShowInFolder -> found
             SelectionAction.Extract -> isExtractable
             else -> true
@@ -126,7 +129,7 @@ data class SelectionSummary(
     private fun fits(action: SelectionAction): Boolean =
         when (action) {
             SelectionAction.LookInside, SelectionAction.OpenWith, SelectionAction.OpenAs, SelectionAction.OpenInNewTab,
-            SelectionAction.AddBookmark,
+            SelectionAction.AddBookmark, SelectionAction.EditText,
             -> false
 
             SelectionAction.Rename -> canRename

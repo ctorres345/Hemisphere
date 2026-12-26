@@ -12,6 +12,7 @@ enum class FsCall {
     CreateDirectory,
     Rename,
     Move,
+    Replace,
     Copy,
     SetTimes,
     FreeSpace,

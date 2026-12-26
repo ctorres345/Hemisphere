@@ -97,6 +97,9 @@ class BackupRulesTest {
         assertEquals(setOf("state.db", "user.db", "volumes.db"), names("FILE_NAME = \"([^\"]+\\.db)\"").toSet())
         // A crash report leaves the device only when the user shares it (ADR 0008).
         assertEquals(setOf("crash-report.txt"), names("FILE_NAME = \"([^\"]+\\.txt)\"").toSet())
+        // HEM-152: the user's own text must not reach a backup, so both folders are ones that Android leaves out.
+        assertEquals(setOf("text-drafts", "text-saves"), names("PrivateFiles\\(context, \"([^\"]+)\"\\)").toSet())
+        assertEquals(1, sources.count { "context.noBackupFilesDir.resolve(folder)" in it })
         // `access` holds what the user chose about this install's access, so a reinstall asks again.
         assertEquals(setOf("settings", "access"), names("preferencesDataStoreFile\\(\"([^\"]+)\"\\)").toSet())
         assertEquals(

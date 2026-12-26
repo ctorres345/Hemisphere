@@ -679,4 +679,38 @@ abstract class FileSystemProviderContract {
         const val WAIT_MS = 5_000L
         const val POLL_MS = 50L
     }
+
+    @Test
+    fun replacePutsAFileInThePlaceOfAnother() =
+        runTest {
+            val old = write(root.child("a.txt"), "old text")
+            val new = write(root.child("b.txt"), "new")
+
+            val replaced = provider.replace(new, old)
+
+            if (caps.replace) {
+                assertEquals("a.txt", replaced.value().name)
+                assertEquals("new", read(root.child("a.txt")))
+                assertEquals(listOf("a.txt"), names(root))
+            } else {
+                assertError(FsError.Unsupported, replaced)
+                assertEquals("old text", read(old))
+                assertEquals("new", read(new))
+            }
+        }
+
+    @Test
+    fun replaceRefusesFoldersAndAMissingFileAndChangesNothing() =
+        runTest {
+            assumeTrue(caps.replace)
+            val file = write(root.child("a.txt"), "text")
+            val folder = makeFolder("Saves")
+
+            assertError(FsError.Unsupported, provider.replace(file, folder))
+            assertError(FsError.Unsupported, provider.replace(folder, file))
+            assertError(FsError.NotFound, provider.replace(root.child("missing"), file))
+
+            assertEquals(listOf("Saves", "a.txt"), names(root))
+            assertEquals("text", read(file))
+        }
 }

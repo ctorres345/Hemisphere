@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.FileNotFoundException
 
 /**
  * The shared contract suite and the SAF rules against [SafProvider] on a [FakeDocumentStore], on the
@@ -152,6 +153,19 @@ class SafProviderTest : FileSystemProviderContract() {
             }
             assertEquals(listOf("a.txt"), store.allNames())
             assertTrue("rename" !in store.calls)
+        }
+
+    @Test
+    fun `a rename that Android 9 made and then failed on counts as made`() =
+        runTest {
+            write(root.child("a.txt"), "x")
+            val saf = cardProvider(PathTree(store, throwsOnceRenamed = true))
+
+            assertEquals("b.txt", saf.rename(root.child("a.txt"), "b.txt").value().name)
+            assertEquals("B.txt", saf.rename(root.child("b.txt"), "B.txt").value().name)
+            assertEquals(listOf("B.txt"), store.allNames())
+
+            assertError(FsError.NotFound, saf.rename(root.child("gone.txt"), "c.txt"))
         }
 
     private fun cardProvider(
@@ -295,11 +309,13 @@ class SafProviderTest : FileSystemProviderContract() {
     /**
      * The files right under [inner]'s root with Android-style ids (`root/a.txt`), so a rename changes the id. A
      * lookup folds case, and an id that was found once is found again after its file has moved away, as
-     * Android's storage provider does now and then. [twin] is one more file, which only the listing shows.
+     * Android's storage provider does now and then. [twin] is one more file, which only the listing shows. With
+     * [throwsOnceRenamed] a rename works and then throws, as on an SD card with Android 9.
      */
     private class PathTree(
         private val inner: FakeDocumentStore,
         private val twin: String? = null,
+        private val throwsOnceRenamed: Boolean = false,
     ) : DocumentStore by inner {
         private val found = mutableMapOf<String, DocumentRow>()
 
@@ -321,7 +337,12 @@ class SafProviderTest : FileSystemProviderContract() {
         override fun rename(
             id: String,
             name: String,
-        ): String = idOf(inner.query(inner.rename(fileAt(id)!!.id, name))!!.name)
+        ): String {
+            val file = fileAt(id) ?: throw FileNotFoundException(id)
+            val renamed = inner.query(inner.rename(file.id, name))!!.name
+            if (throwsOnceRenamed) throw FileNotFoundException("Missing file for $id")
+            return idOf(renamed)
+        }
     }
 
     /** Android-style ids (`card:Music/deep`), with only the two documents the lookup needs. */

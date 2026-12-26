@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.jobs
 
 import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.TempNames
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 
 /**
@@ -11,10 +12,10 @@ object InternalEntries {
     const val TRASH_FOLDER = ".Trash-hemisphere"
 
     /** A copy's temp files: `.hemisphere-part-<job>-<n>`. */
-    const val COPY_TEMP_PREFIX = ".hemisphere-part-"
+    const val COPY_TEMP_PREFIX = TempNames.PART
 
     /** A case-only rename's temp name: `.hemisphere-rename-<job>`. */
-    const val RENAME_TEMP_PREFIX = ".hemisphere-rename-"
+    const val RENAME_TEMP_PREFIX = TempNames.RENAME
     private val tempPrefixes = listOf(COPY_TEMP_PREFIX, RENAME_TEMP_PREFIX)
 
     fun isInternal(name: String): Boolean = name == TRASH_FOLDER || tempPrefixes.any(name::startsWith)

@@ -36,15 +36,15 @@ import androidx.compose.ui.unit.LayoutDirection
  * the glyphs swap A↔B and X↔Y, so each action keeps its physical button.
  *
  * [hints] says what the buttons do now. At the end, with [dual], L1 and R1 switch the pane; without it, there is
- * no other pane and Select shows it. L1 and R1 are physical buttons, so their pair stays in physical order (L1
- * left of R1), also in RTL (design §13).
+ * no other pane and Select shows it, and with null the screen has no panes. L1 and R1 are physical buttons, so their
+ * pair stays in physical order (L1 left of R1), also in RTL (design §13).
  */
 @Composable
 fun ButtonHintFooter(
     layout: FaceButtonLayout,
     modifier: Modifier = Modifier,
     hints: ButtonHints = ButtonHints.Rows,
-    dual: Boolean = true,
+    dual: Boolean? = true,
 ) {
     if (!LocalInputMode.current.showsHints) return
     val colors = HemisphereTheme.colors
@@ -71,7 +71,17 @@ fun ButtonHintFooter(
                 Hint(glyph = { Glyph(glyph, CircleShape) }, label = label)
             }
             Spacer(Modifier.weight(1f))
-            if (dual) PaneHint() else DualHint()
+            when (dual) {
+                true -> {
+                    PaneHint()
+                }
+
+                false -> {
+                    DualHint()
+                }
+
+                null -> {}
+            }
         }
     }
 }
@@ -86,6 +96,9 @@ enum class ButtonHints {
 
     /** There are no rows: Ⓐ presses the focused control. */
     NoRows,
+
+    /** The focus is in a text: Ⓐ shows the keyboard, and Ⓧ goes to the buttons above it. */
+    Text,
 }
 
 @Composable
@@ -118,16 +131,29 @@ internal fun faceHints(
     val cancel = if (layout == FaceButtonLayout.Xbox) "B" else "A"
     val menu = if (layout == FaceButtonLayout.Xbox) "X" else "Y"
     val mark = if (layout == FaceButtonLayout.Xbox) "Y" else "X"
-    if (hints == ButtonHints.NoRows) {
-        return listOf(confirm to R.string.designsystem_hint_choose, cancel to R.string.designsystem_hint_back)
+    val back = cancel to R.string.designsystem_hint_back
+    return when (hints) {
+        ButtonHints.NoRows -> {
+            listOf(confirm to R.string.designsystem_hint_choose, back)
+        }
+
+        ButtonHints.Text -> {
+            listOf(
+                confirm to R.string.designsystem_hint_keyboard,
+                back,
+                menu to R.string.designsystem_hint_buttons,
+            )
+        }
+
+        ButtonHints.Rows, ButtonHints.Selection -> {
+            listOf(
+                confirm to R.string.designsystem_hint_open,
+                if (hints == ButtonHints.Selection) cancel to R.string.designsystem_hint_clear else back,
+                menu to R.string.designsystem_hint_menu,
+                mark to R.string.designsystem_hint_mark,
+            )
+        }
     }
-    val back = if (hints == ButtonHints.Selection) R.string.designsystem_hint_clear else R.string.designsystem_hint_back
-    return listOf(
-        confirm to R.string.designsystem_hint_open,
-        cancel to back,
-        menu to R.string.designsystem_hint_menu,
-        mark to R.string.designsystem_hint_mark,
-    )
 }
 
 @Composable

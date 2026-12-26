@@ -333,6 +333,10 @@ class BrowserViewModel
                     emit(BrowserResult.Share(ShareResult.Ended(intent.id, intent.problem)))
                 }
 
+                BrowserIntent.EditorOpened -> {
+                    emit(BrowserResult.EditText(file = null))
+                }
+
                 is BrowserIntent.Receive -> {
                     receiving.onIntent(intent.intent)
                 }
