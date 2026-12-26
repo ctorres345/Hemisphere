@@ -113,6 +113,25 @@ class QueueScreenTest {
     }
 
     @Test
+    fun `an extraction says what was wrong with its archive`() {
+        val reasons =
+            mapOf(
+                FsError.Damaged to "The archive is damaged or not complete.",
+                FsError.PasswordNeeded to "The archive needs a password.",
+                FsError.Unsafe to "The archive has unsafe contents or too many files. They were not extracted.",
+                FsError.Unsupported to "Hemisphere can't handle this kind of file.",
+            )
+        val jobs =
+            reasons.keys.mapIndexed { index, error ->
+                ObservedJob(JobSamples.job(index + 1L, JobKind.Extract, JobStatus.Failed), failure = error)
+            }
+        state = JobSamples.state(*jobs.toTypedArray())
+        showSheet()
+
+        reasons.values.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
+    }
+
+    @Test
     fun `a move that left originals behind says how many and why in the sheet, not that it finished`() {
         state = JobSamples.state(JobSamples.keptOriginals)
         showSheet()
@@ -474,6 +493,8 @@ class QueueScreenTest {
         assertEquals("Deleting 1 item", title(JobKind.Delete))
         assertEquals("Deleted from Trash", title(JobKind.DeleteFromTrash, JobStatus.Done))
         assertEquals("Restored 1 item", title(JobKind.Restore, JobStatus.Done))
+        assertEquals("Extracting game0.gba", title(JobKind.Extract))
+        assertEquals("Extracted game0.gba", title(JobKind.Extract, JobStatus.Done))
         assertEquals("Renaming game0.gba", title(JobKind.Rename))
         assertEquals("Created folder game0.gba", title(JobKind.CreateFolder, JobStatus.Done))
         assertEquals("Undoing the last change", title(JobKind.Undo))

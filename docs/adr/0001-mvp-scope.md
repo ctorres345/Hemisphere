@@ -15,4 +15,6 @@ The full in/out list is in `docs/architecture.md` section 1.
 
 - Tabs are out, but each pane's state is already a list of `TabState` (with one tab in the MVP),
   so tabs can be added without changing callers.
-- Archives are out, so ADR 0004 is decided now but built after the MVP.
+- Archives were out at first, so ADR 0004 was decided before anything was built.
+- Changed 2026-12-26: extracting zip files is in the MVP (HEM-130). The first release grows ticket by ticket;
+  the list in `docs/architecture.md` section 1 is the current one.

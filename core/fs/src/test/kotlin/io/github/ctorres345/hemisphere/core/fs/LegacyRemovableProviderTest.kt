@@ -30,7 +30,7 @@ class LegacyRemovableProviderTest : FileSystemProviderContract() {
             val path = write(root.child("a.txt"), "kept")
             val noGrant = LegacyRemovableProvider(files, saf = null)
 
-            assertEquals(Capabilities.NONE, noGrant.capabilities)
+            assertEquals(Capabilities(randomAccess = true), noGrant.capabilities)
             assertError(FsError.ReadOnly, noGrant.openWrite(path, WriteMode.Overwrite))
             assertError(FsError.ReadOnly, noGrant.openWrite(root.child("b.txt"), WriteMode.Create))
             assertError(FsError.ReadOnly, noGrant.createDirectory(root.child("d")))

@@ -18,12 +18,13 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date | Search |
 | Places drawer (phone) and rail (Dual) | Bookmarks |
-| Breadcrumbs | Archives (create and extract) |
+| Breadcrumbs | Archives other than zip, creating archives, looking inside one |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
+| Extract zip files into a folder beside them | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
 | Light, Dark, AMOLED and the 8 accents | |
@@ -51,6 +52,7 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
                ┌───────────────┼───────────────┐   (implementation, hidden from features)
                ▼               ▼               ▼
            core:jobs ───► core:data ───► core:fs                    Data layer
+               ├───────► core:archive ─────► core:fs
                └───────────────────────────► core:fs
                                                │
              every module above ──api──► core:model                 Shared value types
@@ -66,7 +68,8 @@ Three layers, as in Google's guide to app architecture: UI, domain and data. Eac
 | `core:mvi` | The shared strict-MVI base (section 6.1): `MviViewModel` and the `Reducer` type. No Compose. | nothing in the app |
 | `core:domain` | Use cases (section 6.2) and the domain models that combine data from several sources, such as a folder listing with its saved sort | `core:model` (`api`); `core:fs`, `core:jobs`, `core:data` (`implementation`) |
 | `core:fs` | The file-system abstraction (section 3), volumes, the local and SAF providers, MediaStore scans; implements `ShareUriProvider` | `core:model`, `core:platform`; `core:fs-testing` (tests only) |
-| `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data` |
+| `core:jobs` | The job queue (section 4), conflicts, Trash (section 5), and the `state.db` Room database that stores them | `core:fs`, `core:data`, `core:archive` |
+| `core:archive` | Reading archive files (section 3): the formats, and the checks that keep a hostile archive from writing outside its folder or filling the storage | `core:model` (`api`), `core:fs`; `core:fs-testing` (tests only) |
 | `core:data` | The `user.db` Room database, DataStore settings, their repositories, the `VolumeStore` implementation, the license list the build puts in the APK | `core:fs` |
 | `core:fs-testing` | `InMemoryProvider`, `FakeVolumeRepository` and the abstract `FileSystemProviderContract` suite every provider must pass; used by test source sets only | `core:model`, `core:fs` |
 | `core:testing` | Test fakes for every data-layer interface (`FakeJobQueue`, fake repositories) and `core:fs-testing` re-exported, used by test source sets only | `core:fs-testing`, `core:fs`, `core:jobs`, `core:data` |
@@ -88,7 +91,7 @@ Rules:
   `JobQueue` and repositories are not reached through `core:domain`. A build file could still
   declare one directly, so the scaffold adds a module-graph check task: it lists the allowed
   dependencies per module type and fails the build on any other edge, including Compose in
-  `core:domain`, `core:fs`, `core:jobs` or `core:data`. It also fails when an edge these rules
+  `core:domain`, `core:fs`, `core:jobs`, `core:data` or `core:archive`. It also fails when an edge these rules
   require is missing: `core:model` as `api` from the data layer, `core:platform` and
   `core:domain`; the data layer as `implementation` from `core:domain`; and the data layer as
   `api` from `core:testing`, which also exposes `core:fs-testing` as `api`. The table lists what a module may use, so an edge it lists that a
@@ -96,23 +99,23 @@ Rules:
 - The convention plugins give every module's tests JUnit and `kotlinx-coroutines-test`, and every
   Android module's tests `core:testing` (`testImplementation`), so build files do not list them.
   `core:testing` and the modules it is built from (`core:model`, `core:fs`, `core:fs-testing`,
-  `core:jobs`, `core:data`, `core:platform`) do not get `core:testing`; the module-graph check fails
+  `core:jobs`, `core:data`, `core:archive`, `core:platform`) do not get `core:testing`; the module-graph check fails
   if one does. `core:testing` declares `core:fs`, `core:fs-testing`, `core:jobs` and `core:data` as `api`, so test
   code (and only test code) gets the fakes and the data interfaces needed to build real use cases over them.
 - `core:fs-testing` lets the data layer test against `InMemoryProvider` without `core:testing`:
-  `core:fs`, `core:jobs` and `core:data` may declare it as `testImplementation` (and only that). It
+  `core:fs`, `core:jobs`, `core:data` and `core:archive` may declare it as `testImplementation` (and only that). It
   depends on `core:model` and `core:fs` and nothing else, so it never loops with them: `core:fs`'s
   tests use it on top of `core:fs`'s main code, where `LocalProvider` (internal) runs the contract
   suite.
-- `core:domain`, `core:fs`, `core:jobs`, `core:data` and `core:mvi` have no Compose dependency. They are
+- `core:domain`, `core:fs`, `core:jobs`, `core:data`, `core:archive` and `core:mvi` have no Compose dependency. They are
   tested on the JVM. `core:domain` is an Android library module (its dependencies are), but its
   own code imports nothing from `android.*`.
 - `core:input` is UI infrastructure, not a screen: it may read the Face buttons setting from
   `core:data` directly.
-- New features (search, viewer, editor, archives) arrive as new `feature:*` modules. Archive
-  formats arrive as a `core:archive` module (see ADR [0004](adr/0004-archive-libraries.md)),
-  a data-layer module that depends on `core:model`, `core:fs` and `core:jobs`; the module-graph
-  check lists it when it is added.
+- New features (search, viewer, editor) arrive as new `feature:*` modules.
+- `core:archive` reads archive formats (see ADR [0004](adr/0004-archive-libraries.md)) and knows nothing of
+  jobs: `core:jobs` depends on it, because extracting is a job. A new format is added inside
+  `core:archive` only; its [README](../core/archive/README.md) says how.
 
 ## 3. `core:fs`: the file-system abstraction
 
@@ -323,12 +326,13 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   older version. The string form is for storage only: Room tables store it next to a separate
   key column (the serialized `EntryKey`) and look rows up by the key, so a new string version or
   a refreshed `ref` never hides an old row. No other code builds or parses either form.
-- **Random access** (7z extraction, the image viewer) uses `openRandomAccess`. `SeekableSource`
-  wraps a read-only `SeekableByteChannel`, which Commons Compress `SevenZFile` accepts. Callers
+- **Random access** (reading archives, the image viewer) uses `openRandomAccess`. `SeekableSource`
+  wraps a read-only `SeekableByteChannel`, which Commons Compress `ZipFile` and `SevenZFile` accept. Callers
   go through `RandomAccessOpener` in `core:fs`: it calls `openRandomAccess` when the provider has
   the `randomAccess` capability, and otherwise copies the file into a `ScratchFile` first, with
   progress, cancellation and a `NoSpace` error like any copy. Closing that `SeekableSource`
-  deletes the scratch file. Callers never see `File`.
+  deletes the scratch file. Callers never see `File`. `RandomAccessOpener` and `ScratchSpace` are not built yet:
+  until then, an archive a provider cannot seek in fails with `Unsupported`.
 - **Seekable writes** (7z creation, rest of v1): `SevenZOutputFile` needs a
   `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a `ScratchFile`, writes
   the archive through its `channel()`, then copies `source()` to the destination through
@@ -531,6 +535,13 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   An Undo step also keeps the entry's kind, size and modified time as the job left it.
 - **Copy** streams in chunks through `openRead`/`openWrite`, writes to a temp name, then renames.
   A failed or cancelled item leaves no half-written file under the final name.
+- **Extract** (HEM-130) is a copy whose source is an archive: `ExtractJobRunner` gives the copy a read-only
+  provider over the archive's checked list, so progress, pause, conflicts, the space check and Undo of
+  replaced files are the copy's own. The files go into a folder named like the archive, beside it; if that
+  folder exists they merge into it. `core:archive` makes the list safe first. A path that leaves the folder, a link,
+  or a name the app keeps for itself is left out and shown as a failure of that file. An archive that claims
+  more data than it can hold, or has too many entries, is refused whole (`Unsafe`), and so is one with a password
+  (`PasswordNeeded`). While a file is read, it may not give more bytes than its list says and its checksum must match.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field
@@ -911,7 +922,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 
 ## 9. Dependency injection
 
-Hilt. Each data-layer module (`core:fs`, `core:jobs`, `core:data`) exposes interfaces, keeps its
+Hilt. Each data-layer module (`core:fs`, `core:jobs`, `core:data`, `core:archive`) exposes interfaces, keeps its
 implementations `internal`, and has one Hilt `@Module` that binds them. Use cases in `core:domain`
 are public classes with an `@Inject constructor` and need no module. `app` is the only
 `@HiltAndroidApp`. ViewModels use `@HiltViewModel` and are created with `hiltViewModel()`.

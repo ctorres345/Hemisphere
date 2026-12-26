@@ -13,6 +13,8 @@ import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteDialog
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteIntent
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteNotice
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteResult
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractNotice
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractResult
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.open.FileOpening
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
@@ -109,6 +111,11 @@ data class BrowserMessage(
         /** What Delete or Undo did. */
         data class Delete(
             val notice: DeleteNotice,
+        ) : Kind
+
+        /** What Extract did. */
+        data class Extract(
+            val notice: ExtractNotice,
         ) : Kind
     }
 }
@@ -227,6 +234,11 @@ sealed interface BrowserResult {
     /** Delete, its danger dialog or Undo did something. */
     data class Delete(
         val result: DeleteResult,
+    ) : BrowserResult
+
+    /** Extract did something. */
+    data class Extract(
+        val result: ExtractResult,
     ) : BrowserResult
 
     /** A tapped file is to open in another app, or did. */

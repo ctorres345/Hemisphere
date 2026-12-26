@@ -1,6 +1,6 @@
 /**
  * The allowed module graph from docs/architecture.md §2, and the check that compares the real graph
- * against it. A new module (for example `core:archive`) is added here, to [allowed] and, when §2
+ * against it. A new module is added here, to [allowed] and, when §2
  * states one of its edges as a rule, to [required], in the same PR as the module.
  */
 internal object ModuleGraphRules {
@@ -8,6 +8,7 @@ internal object ModuleGraphRules {
     private const val TESTING = ":core:testing"
     private const val FS_TESTING = ":core:fs-testing"
     private val dataLayer = setOf(":core:fs", ":core:jobs", ":core:data")
+    private const val ARCHIVE = ":core:archive"
     private const val MVI = ":core:mvi"
     private val featureDeps = setOf(":core:domain", ":core:designsystem", ":core:input", ":core:platform", MVI)
 
@@ -23,7 +24,8 @@ internal object ModuleGraphRules {
             ":core:domain" to setOf(MODEL) + dataLayer,
             // core:fs-testing is built on core:fs; core:fs takes it in tests only, for LocalProvider's contract test.
             ":core:fs" to setOf(MODEL, ":core:platform", FS_TESTING),
-            ":core:jobs" to setOf(MODEL, ":core:fs", ":core:data", FS_TESTING),
+            ARCHIVE to setOf(MODEL, ":core:fs", FS_TESTING),
+            ":core:jobs" to setOf(MODEL, ":core:fs", ":core:data", ARCHIVE, FS_TESTING),
             ":core:data" to setOf(MODEL, ":core:fs", FS_TESTING),
             FS_TESTING to setOf(MODEL, ":core:fs"),
             TESTING to setOf(MODEL, FS_TESTING) + dataLayer,
@@ -44,7 +46,7 @@ internal object ModuleGraphRules {
         }.last()
 
     /** Modules that must stay free of Compose (architecture §2) and are tested on the JVM. */
-    val noCompose = setOf(MODEL, ":core:domain", MVI, FS_TESTING) + dataLayer
+    val noCompose = setOf(MODEL, ":core:domain", MVI, ARCHIVE, FS_TESTING) + dataLayer
 
     /** `core:domain` exposes only `core:model` as `api`, so the data layer stays off a feature's classpath. */
     private val apiOnly = mapOf(":core:domain" to setOf(MODEL))
@@ -66,7 +68,7 @@ internal object ModuleGraphRules {
      * configuration counts: `debugApi` or `compileOnly` does not meet the rule.
      */
     val required: Set<Required> =
-        (dataLayer + ":core:platform" + ":core:domain").map { Required(it, Scope.API, MODEL) }.toSet() +
+        (dataLayer + ARCHIVE + ":core:platform" + ":core:domain").map { Required(it, Scope.API, MODEL) }.toSet() +
             dataLayer.map { Required(":core:domain", Scope.IMPLEMENTATION, it) } +
             (dataLayer + FS_TESTING).map { Required(TESTING, Scope.API, it) }
 

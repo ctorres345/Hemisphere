@@ -90,6 +90,19 @@ class JobQueueOverlapTest {
             assertEquals(EnqueueResult.InUse, queue.enqueue(rename))
         }
 
+    /** An extraction makes one folder, by its new name; nothing at the destination is called as its archive. */
+    @Test
+    fun anExtractionClaimsItsArchiveAndItsFolder() =
+        runBlocking<Unit> {
+            val queue = kit.queue()
+            val archive = path("sd", "ROMs", "a.zip")
+            queue.enqueue(JobRequest(JobKind.Extract, listOf(archive), path("usb", "Games"), newName = "a")).id()
+            assertEquals(EnqueueResult.InUse, queue.enqueue(delete(archive)))
+            assertEquals(EnqueueResult.InUse, queue.enqueue(delete(path("usb", "Games", "a", "x"))))
+            queue.enqueue(delete(path("sd", "ROMs", "a"))).id()
+            queue.enqueue(delete(path("usb", "Games", "a.zip"))).id()
+        }
+
     @Test
     fun twoRenamesToOneNameAreRefused() =
         runBlocking<Unit> {

@@ -141,6 +141,20 @@ class SelectionReducerTest {
     }
 
     @Test
+    fun `extract is offered for one archive only`() {
+        val zip = Entry("a.ZIP", Entry.Kind.File)
+        val folder = Entry("b.zip", Entry.Kind.Folder)
+        val rows = tab(listOf(zip, folder, a))
+
+        assertTrue(rows.toggle(zip).selectionSummary().allows(SelectionAction.Extract))
+        listOf(rows, rows.toggle(folder), rows.toggle(a), rows.toggle(zip).toggle(a)).forEach {
+            assertFalse(it.selectionSummary().allows(SelectionAction.Extract))
+        }
+        assertEquals(SelectionAction.entries, zip.rowActions)
+        assertFalse(SelectionAction.Extract in folder.rowActions)
+    }
+
+    @Test
     fun `a listing change drops selected rows that are gone`() {
         val selected = tab().longPress(a).longPress(c)
         val pane = PaneState(listOf(selected))

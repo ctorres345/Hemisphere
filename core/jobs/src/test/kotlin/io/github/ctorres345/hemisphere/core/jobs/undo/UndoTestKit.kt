@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.jobs.undo
 
+import io.github.ctorres345.hemisphere.core.archive.allArchives
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
@@ -9,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.jobs.answer
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
 import io.github.ctorres345.hemisphere.core.jobs.copy.TestProvider
+import io.github.ctorres345.hemisphere.core.jobs.extract.ExtractJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.id
 import io.github.ctorres345.hemisphere.core.jobs.move.MoveJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.rename.CreateFolderJobRunner
@@ -68,6 +70,8 @@ internal class UndoTestKit(
                 JobKind.Trash to TrashJobRunner(volumes, jobs.locks, support, jobs.database),
                 JobKind.Move to MoveJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
+                JobKind.Extract to
+                    ExtractJobRunner(volumes, oldFiles, allArchives(), Dispatchers.IO, CopySizes(CHUNK, CHECKPOINT)),
                 JobKind.Rename to RenameJobRunner(volumes, jobs.locks, jobs.database),
                 JobKind.CreateFolder to CreateFolderJobRunner(volumes),
                 JobKind.Restore to RestoreJobRunner(volumes, jobs.locks, support, oldFiles, jobs.database),

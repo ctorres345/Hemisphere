@@ -69,7 +69,7 @@ internal class SafProvider(
     /** A built id missed a document the name walk found: this provider mints other ids, so stop trusting them. */
     @Volatile private var builtIdsMiss = false
 
-    override val capabilities: Capabilities = Capabilities(move = root.move)
+    override val capabilities: Capabilities = Capabilities(move = root.move, randomAccess = true)
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> =
         flow {
@@ -119,6 +119,13 @@ internal class SafProvider(
             if (row.isFolder) FsResult.Err(FsError.Unsupported) else FsResult.Ok(store.openRead(row.id))
         }
     }
+
+    override suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> =
+        io {
+            val row = resolve(path)
+            val source = if (row.isFolder) null else store.openRandomAccess(row.id)
+            if (source == null) FsResult.Err(FsError.Unsupported) else FsResult.Ok(source)
+        }
 
     override suspend fun openWrite(
         path: FsPath,

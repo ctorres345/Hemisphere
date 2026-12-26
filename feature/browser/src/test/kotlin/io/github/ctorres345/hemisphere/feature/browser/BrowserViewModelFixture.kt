@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
@@ -71,6 +72,7 @@ abstract class BrowserViewModelFixture(
         MoveEntriesUseCase(jobs),
         DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
         UndoLastUseCase(jobs),
+        ExtractArchiveUseCase(jobs),
         ObserveFolderUseCase(volumes, folderViews, jobs, main.dispatcher),
         ObserveFolderCountsUseCase(volumes, jobs, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),

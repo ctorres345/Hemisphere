@@ -12,12 +12,12 @@ anything a linter can check is left to the linter and listed only once here.
 | Rule | From | Checked by |
 | --- | --- | --- |
 | A `feature:*` module never depends on another `feature:*` module. | arch §2 | Gradle module graph (scaffold adds a check task) |
-| `core:domain`, `core:fs`, `core:jobs`, `core:data` and `core:mvi` have no Compose dependency. | arch §2 | Module-graph check task (scaffold) |
+| `core:domain`, `core:fs`, `core:jobs`, `core:data`, `core:archive` and `core:mvi` have no Compose dependency. | arch §2 | Module-graph check task (scaffold) |
 | Outside `core:fs`, no `java.io.File`, `java.nio.file.Path`, path strings or `content://` URIs. Use `FsPath`. The only exception is passing `ShareUriProvider.shareableUri` straight into an `Intent`. | ADR 0006 | Detekt `ForbiddenImport` for the types; review for strings and URIs |
 | Check `provider.capabilities`, never the provider's type (`is SafProvider`). | arch §3 | Review |
 | A `feature:*` module depends only on `core:domain`, `core:designsystem`, `core:input`, `core:mvi` and `core:platform`. `core:domain` exposes only `core:model` as `api`. | arch §2 | Module-graph check task (scaffold) |
 | `core:domain` code imports nothing from `android.*` or Compose. | arch §2 | Konsist test |
-| Each data-layer module (`core:fs`, `core:jobs`, `core:data`) exposes interfaces; its implementations are `internal`. | arch §9 | Review |
+| Each data-layer module (`core:fs`, `core:jobs`, `core:data`, `core:archive`) exposes interfaces; its implementations are `internal`. | arch §9 | Review |
 
 ## Errors
 

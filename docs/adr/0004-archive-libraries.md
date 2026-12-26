@@ -24,5 +24,5 @@ small JNI wrapper in `core:archive`.
   Those show `FsError.Unsupported` with a clear message, and the release notes list the
   limits.
 - Creating RAR files is not possible with any free library.
-- libarchive is native code: the scaffold for `core:archive` (after the MVP) builds it with the
+- libarchive is native code: the ticket that adds RAR to `core:archive` builds it with the
   NDK for every ABI we ship, and its version is tracked by Dependabot or a manual check.

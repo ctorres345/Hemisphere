@@ -78,6 +78,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionMenu
 import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
 import io.github.ctorres345.hemisphere.feature.browser.selection.keyOf
+import io.github.ctorres345.hemisphere.feature.browser.selection.rowActions
 import io.github.ctorres345.hemisphere.feature.browser.selection.secondaryClick
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.sort.ScrollToTopOnNewSort
@@ -335,7 +336,12 @@ private fun EntryRow(
                     .padding(horizontal = HemisphereSpacing.xs),
         ) {
             EntryRowContent(entry, look, handlers, onMenu)
-            SelectionMenu(expanded = menu, onDismiss = { menu = false }, onAction = handlers.onAction)
+            SelectionMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                actions = entry.rowActions,
+                onAction = handlers.onAction,
+            )
         }
     }
 }

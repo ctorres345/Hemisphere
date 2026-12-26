@@ -27,7 +27,8 @@ internal class LegacyRemovableProvider(
     private val saf: FileSystemProvider?,
 ) : FileSystemProvider,
     SharesFiles {
-    override val capabilities: Capabilities = saf?.capabilities?.copy(watch = false) ?: Capabilities.NONE
+    override val capabilities: Capabilities =
+        (saf?.capabilities ?: Capabilities.NONE).copy(randomAccess = true, watch = false)
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> = paths.list(dir)
 
@@ -39,6 +40,8 @@ internal class LegacyRemovableProvider(
         path: FsPath,
         offset: Long,
     ): FsResult<Source> = paths.openRead(path, offset)
+
+    override suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> = paths.openRandomAccess(path)
 
     /** The document, as SAF is what this volume is shared through; by path without a grant or when SAF differs. */
     override suspend fun shareSource(path: FsPath): FsResult<ShareSource> {

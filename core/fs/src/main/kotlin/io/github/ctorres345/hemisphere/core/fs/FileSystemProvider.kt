@@ -70,6 +70,14 @@ interface FileSystemProvider {
     ): FsResult<Source>
 
     /**
+     * The content of the file at [path], to read in any order, as an archive needs whose list of files is at its
+     * end. Only when `capabilities.randomAccess`, else `Unsupported`. Even then a backend may find that it cannot
+     * seek in this one file (a SAF document served through a pipe): also `Unsupported`. `NotFound` for a missing
+     * entry, `Unsupported` for a folder. The caller closes the [SeekableSource].
+     */
+    suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> = FsResult.Err(FsError.Unsupported)
+
+    /**
      * Opens [path] for writing under [mode]. The parent folder must exist (`NotFound`).
      * [sizeHint] is the number of bytes the caller is about to write, when it knows; a provider
      * that can tell it will not fit returns `NoSpace` now instead of failing half way.

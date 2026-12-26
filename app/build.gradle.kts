@@ -48,6 +48,11 @@ android {
     }
     // Robolectric reads the merged resources for LiveThemeTest.
     testOptions.unitTests.isIncludeAndroidResources = true
+    // The Apache Commons libraries' notices must ship; the build drops them by default (docs/agents/licenses.md).
+    packaging.resources {
+        excludes -= "/META-INF/NOTICE.txt"
+        merges += "/META-INF/NOTICE.txt"
+    }
 }
 
 // Konsist reads every module's sources from disk, so they are inputs of the tests that run it;
