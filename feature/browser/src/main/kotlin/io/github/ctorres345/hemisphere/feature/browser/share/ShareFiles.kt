@@ -12,14 +12,19 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
 
-/** The [files] of [folder], open in [pane], that the user wants to send to another app. Never empty. */
+/**
+ * The [files] of [folder], open in [pane], that the user wants to send to another app. Never empty. [selected] is
+ * whether they are the selection, not the one row whose menu was used.
+ */
 data class FilesToShare(
     val pane: PaneId,
     val folder: FsPath,
     val files: List<Entry>,
+    val selected: Boolean,
 ) {
     internal val paths: List<FsPath> get() = files.map { folder.child(it.name, it.ref) }
 
@@ -75,7 +80,7 @@ internal fun TabState.filesToShare(
     if (intent !is PaneIntent.Act || intent.action != SelectionAction.Share) return null
     return actionTarget(intent)
         ?.takeIf { target -> target.entries.all { it.kind == Entry.Kind.File } }
-        ?.let { FilesToShare(pane, it.folder, it.entries) }
+        ?.let { FilesToShare(pane, it.folder, it.entries, selected = intent.entry == null) }
 }
 
 /** Pure: no I/O, no coroutines, no clock. New files replace those still waiting, whose end is then ignored. */
@@ -101,8 +106,12 @@ internal fun reduceShare(
         }
     }
 
-/** This state without files whose pane left their folder before the share sheet opened: it must not open later. */
+/**
+ * This state without files the user gave up on before the share sheet opened, by leaving their folder or clearing the
+ * selection: on a slow card it must not open later.
+ */
 internal fun BrowserUiState.withoutStaleSharing(): BrowserUiState {
     val what = sharing?.what ?: return this
-    return if (isIn(what.pane, what.folder)) this else copy(sharing = null)
+    val wanted = isIn(what.pane, what.folder) && (!what.selected || panes.getValue(what.pane).tab.selecting)
+    return if (wanted) this else copy(sharing = null)
 }

@@ -121,12 +121,18 @@ class ShareFilesTest : BrowserViewModelFixture() {
                 IntentCompat.getParcelableArrayListExtra(send, Intent.EXTRA_STREAM, Uri::class.java)
             }
         assertEquals(uris, streams)
-        // Every URI is granted, for reading and nothing else: no write, no persistable grant.
-        val clip = send.clipData!!
-        assertEquals(uris, List(clip.itemCount) { clip.getItemAt(it).uri })
-        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, send.flags)
-        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, sheet.flags)
+        assertGrantsReadOnly(send, uris)
+        assertGrantsReadOnly(sheet, uris)
         assertNull("opened twice", started())
+    }
+
+    private fun assertGrantsReadOnly(
+        intent: Intent,
+        uris: List<Uri>,
+    ) {
+        val clip = intent.clipData!!
+        assertEquals(uris, List(clip.itemCount) { clip.getItemAt(it).uri })
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
     }
 
     @Test
@@ -214,7 +220,7 @@ class ShareFilesTest : BrowserViewModelFixture() {
 
     @Test
     fun `files too many for Android say so before they are looked up`() {
-        shareMany(count = 2_001, name = { "$it.jpg" })
+        shareMany(count = 1_001, name = { "$it.jpg" })
 
         assertEquals(emptyList<FsPath>(), asked)
     }
@@ -277,15 +283,30 @@ class ShareFilesTest : BrowserViewModelFixture() {
     fun `leaving the folder first shares nothing`() {
         ready = CompletableDeferred()
         show()
-        share("a.jpg")
+        viewModel.send(PaneIntent.Act(SelectionAction.Share, from = home, entry = row("a.jpg")))
+        compose.waitForIdle()
+        assertEquals(1, asked.size)
 
-        viewModel.send(PaneIntent.ClearSelection)
         viewModel.open("Music")
         compose.waitForIdle()
         ready.complete(Unit)
         compose.waitForIdle()
 
         assertNull(viewModel.state.value.sharing)
+        assertNull(started())
+    }
+
+    @Test
+    fun `clearing the selection first shares nothing`() {
+        ready = CompletableDeferred()
+        show()
+        share("a.jpg")
+
+        viewModel.send(PaneIntent.ClearSelection)
+        compose.waitForIdle()
+        ready.complete(Unit)
+        compose.waitForIdle()
+
         assertNull(started())
     }
 

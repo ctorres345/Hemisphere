@@ -37,7 +37,7 @@ internal fun OpenShareSheet(
     val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(current.id) {
         val what = current.what
-        val uris = if (what.files.size > MAX_FILES) null else shareUris.shareableUris(what.paths)
+        val uris = if (what.files.size > MOST_FILES_THAT_FIT) null else shareUris.shareableUris(what.paths)
         lifecycle.withResumed {
             val problem =
                 when (uris) {
@@ -134,8 +134,10 @@ private fun FsError.textForMany(): Int =
         else -> R.string.share_many_failed
     }
 
-/** Half of the 1 MB Android allows for everything an app sends at one time. Going over it closes the app. */
-private const val MAX_INTENT_BYTES = 500_000
+/**
+ * Android gives a process 1 MB for all it is being sent, and only half of that for the call that opens a screen.
+ * Going over it closes the app or opens nothing, so this leaves room for what else is on its way.
+ */
+private const val MAX_INTENT_BYTES = 250_000
 
-/** Never fits in [MAX_INTENT_BYTES], so the files need not be looked up first, which is slow on a card. */
-private const val MAX_FILES = 2_000
+private const val MOST_FILES_THAT_FIT = 1_000

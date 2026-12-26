@@ -101,7 +101,7 @@ class ShareScreenshotTest(
         mode: InputMode = InputMode.Touch,
         act: () -> Unit = {},
     ) {
-        // For every window: in touch mode the dialog's buttons take no focus.
+        // A menu is a window of its own, and in touch mode its items take no focus.
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {
