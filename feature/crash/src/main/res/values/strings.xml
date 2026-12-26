@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_title">Hemisphere crashed last time</string>
+    <string name="crash_intro">This report can help to fix it. It has no file names in it, and nothing is sent unless you share it. Closing deletes it.</string>
+    <string name="crash_share">Share report</string>
+    <string name="crash_subject">Hemisphere crash report</string>
+</resources>

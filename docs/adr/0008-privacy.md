@@ -17,7 +17,7 @@ paths, move only by device-to-device transfer (architecture §8).
 ## Consequences
 
 - Release builds never log file names or paths at info level or higher, so a shared log or crash
-  report does not expose them.
+  report does not expose them. The crash report also leaves out every exception message, since they often hold paths.
 
 - We learn about crashes only from users who choose to report them.
 - v1.x network shares need `INTERNET`. Adding it is a visible change: the release notes say

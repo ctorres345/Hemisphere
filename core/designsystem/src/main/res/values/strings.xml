@@ -18,4 +18,6 @@
     <string name="designsystem_glyph_select" translatable="false">Select</string>
     <!-- The button that closes a dialog and does nothing. -->
     <string name="designsystem_cancel">Cancel</string>
+    <!-- The button that ends reading a text. -->
+    <string name="designsystem_close">Close</string>
 </resources>
