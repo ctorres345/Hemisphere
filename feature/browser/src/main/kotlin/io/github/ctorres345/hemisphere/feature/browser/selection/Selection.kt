@@ -1,9 +1,11 @@
 package io.github.ctorres345.hemisphere.feature.browser.selection
 
+import io.github.ctorres345.hemisphere.core.model.ArchiveType
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.EntryKey
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.core.model.isExtractable
 import io.github.ctorres345.hemisphere.feature.browser.open.hasUnknownType
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
@@ -13,9 +15,11 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
  * What the user can do with the selected rows, in the order a row's menu shows them, the deletes last.
  * [ShowInFolder] is for a search result only: it opens the folder that has it. [OpenInNewTab] is for a folder. The
  * action bar and the Dual header keep [DeleteForever] under More, out of the way of a quick press. [OpenWith],
- * [OpenInNewTab], [OpenAs] and [AddBookmark] are in a row's menu only.
+ * [OpenInNewTab], [OpenAs] and [AddBookmark] are in a row's menu only, as is [LookInside], for the image of a disc:
+ * a tap on one opens another app, and on any other archive looks inside.
  */
 enum class SelectionAction {
+    LookInside,
     OpenInNewTab,
     OpenWith,
     OpenAs,
@@ -31,10 +35,40 @@ enum class SelectionAction {
     DeleteForever,
 }
 
-/** What a row's menu offers for this entry, [found] by a search or not. Some are for files only, one for folders. */
-internal fun Entry.rowActions(found: Boolean): List<SelectionAction> =
-    SelectionAction.entries.filter { action ->
+/** What also works on something inside an archive, which is only read. */
+private val READING_ACTIONS =
+    setOf(
+        SelectionAction.OpenInNewTab,
+        SelectionAction.OpenWith,
+        SelectionAction.OpenAs,
+        SelectionAction.ShowInFolder,
+        SelectionAction.Copy,
+        SelectionAction.Share,
+    )
+
+/** Whether this can be done with something that is [readOnly] or not. */
+internal fun SelectionAction.worksIn(readOnly: Boolean): Boolean = !readOnly || this in READING_ACTIONS
+
+/** Whether this is the image of a disc, which emulators open whole. */
+internal val Entry.isDiscImage: Boolean get() = kind == Entry.Kind.File && ArchiveType.of(name) == ArchiveType.Iso
+
+/** Whether nothing can be changed or added where this tab is: inside an archive. */
+internal val TabState.isReadOnly: Boolean get() = folder.archive != null
+
+/** Whether this row is in an archive. A search from inside one can find what is not. */
+internal val LocatedEntry.isReadOnly: Boolean get() = folder.archive != null
+
+/**
+ * What a row's menu offers for this entry, [found] by a search or not, or in an archive and so [readOnly]. Some are for
+ * files only, one for folders.
+ */
+internal fun Entry.rowActions(
+    found: Boolean,
+    readOnly: Boolean = false,
+): List<SelectionAction> =
+    SelectionAction.entries.filter { it.worksIn(readOnly) }.filter { action ->
         when (action) {
+            SelectionAction.LookInside -> isDiscImage
             SelectionAction.OpenWith, SelectionAction.Share -> kind == Entry.Kind.File
             SelectionAction.OpenInNewTab, SelectionAction.AddBookmark -> kind == Entry.Kind.Folder
             SelectionAction.OpenAs -> hasUnknownType
@@ -72,7 +106,7 @@ sealed interface SelectionResult {
  * What the selection header and action bar show: "[count] selected", plus [fileBytes] when every
  * selected row is a file of known size (folder sizes are not counted in the MVP). Rename takes one item, Share
  * ([canShare]) only files, Extract ([canExtract]) one archive, and Show in folder one search result, [found] among
- * others.
+ * others. When one is [readOnly] only what reads them can run.
  */
 data class SelectionSummary(
     val count: Int,
@@ -80,13 +114,16 @@ data class SelectionSummary(
     val canShare: Boolean = false,
     val canExtract: Boolean = false,
     val found: Boolean = false,
+    val readOnly: Boolean = false,
 ) {
     val canRename: Boolean get() = count == 1
 
     /** Whether [action] can run on this selection. */
-    fun allows(action: SelectionAction): Boolean =
+    fun allows(action: SelectionAction): Boolean = action.worksIn(readOnly) && fits(action)
+
+    private fun fits(action: SelectionAction): Boolean =
         when (action) {
-            SelectionAction.OpenWith, SelectionAction.OpenAs, SelectionAction.OpenInNewTab,
+            SelectionAction.LookInside, SelectionAction.OpenWith, SelectionAction.OpenAs, SelectionAction.OpenInNewTab,
             SelectionAction.AddBookmark,
             -> false
 
@@ -126,7 +163,8 @@ val TabState.selecting: Boolean get() = selection.isNotEmpty()
 
 /** The header and action bar for this tab's selection. */
 fun TabState.selectionSummary(): SelectionSummary {
-    val selected = rows.filter { it.path.key in selection }.map { it.entry }
+    val rows = rows.filter { it.path.key in selection }
+    val selected = rows.map { it.entry }
     // While a refresh has not read every selected row yet, a sum would leave some out.
     val allRead = selecting && selected.size == selection.size
     return SelectionSummary(
@@ -135,6 +173,7 @@ fun TabState.selectionSummary(): SelectionSummary {
         canShare = allRead && selected.all { it.kind == Entry.Kind.File },
         canExtract = allRead && selected.singleOrNull()?.isExtractable == true,
         found = search != null,
+        readOnly = rows.any { it.isReadOnly },
     )
 }
 

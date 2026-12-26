@@ -350,8 +350,17 @@ internal fun FsError.messageRes(): Int =
         FsError.AccessDenied -> R.string.browser_error_access_denied
         FsError.VolumeUnavailable -> R.string.browser_error_volume_unavailable
         FsError.Offline, FsError.Timeout, FsError.AuthRequired -> R.string.browser_error_unreachable
+        FsError.Damaged -> R.string.browser_error_damaged
+        FsError.Unsupported -> R.string.browser_error_unsupported
+        FsError.Unsafe -> R.string.browser_error_unsafe
+        FsError.PasswordNeeded -> R.string.browser_error_password_needed
+        FsError.TooMuchMemory -> R.string.browser_error_too_much_memory
+        FsError.InternalStorageFull -> R.string.browser_error_internal_storage_full
         else -> R.string.browser_error_generic
     }
 
 /** Errors that a second try can fix. */
-internal fun FsError.canRetry(): Boolean = this != FsError.InvalidName && this != FsError.Unsupported
+internal fun FsError.canRetry(): Boolean = this !in LASTING_ERRORS
+
+private val LASTING_ERRORS =
+    setOf(FsError.InvalidName, FsError.Unsupported, FsError.Damaged, FsError.Unsafe, FsError.PasswordNeeded)

@@ -113,6 +113,7 @@ internal fun OpenProblem.text(): String =
             OpenProblem.NoApp -> R.string.open_no_app
             OpenProblem.Failed(FsError.NotFound) -> R.string.open_not_found
             OpenProblem.Failed(FsError.VolumeUnavailable) -> R.string.browser_error_volume_unavailable
+            OpenProblem.Failed(FsError.InternalStorageFull) -> R.string.browser_error_internal_storage_full
             is OpenProblem.Failed -> R.string.open_failed
         },
     )

@@ -49,7 +49,8 @@ class VolumeRemovedTest {
     private val kit = JobsTestKit()
     private val runners =
         mapOf(
-            JobKind.Copy to CopyJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT),
+            JobKind.Copy to
+                CopyJobRunner(volumes, kit.oldFiles(volumes), archiveOpener(), Dispatchers.IO, CHUNK, CHECKPOINT),
             JobKind.Move to MoveJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT),
             JobKind.Delete to PermanentDeleteJobRunner(volumes, kit.locks),
             JobKind.Trash to TrashJobRunner(volumes, kit.locks, TrashSupport(volumes), kit.database),

@@ -128,6 +128,7 @@ private fun FsError.textForOne(): Int =
     when (this) {
         FsError.NotFound -> R.string.open_not_found
         FsError.VolumeUnavailable -> R.string.browser_error_volume_unavailable
+        FsError.InternalStorageFull -> R.string.browser_error_internal_storage_full
         else -> R.string.share_failed
     }
 
@@ -135,6 +136,7 @@ private fun FsError.textForMany(): Int =
     when (this) {
         FsError.NotFound -> R.string.share_many_not_found
         FsError.VolumeUnavailable -> R.string.browser_error_volume_unavailable
+        FsError.InternalStorageFull -> R.string.browser_error_internal_storage_full
         else -> R.string.share_many_failed
     }
 

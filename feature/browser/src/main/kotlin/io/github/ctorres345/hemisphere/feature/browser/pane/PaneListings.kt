@@ -36,6 +36,8 @@ internal fun interface FolderFollower {
  * writes into one costs no battery with nobody looking. The next start reads each shown folder once,
  * changed or not, as nothing could signal a change meanwhile. A rotation or a quick app switch is
  * shorter than that and reads nothing.
+ *
+ * A listing can send its pane to another folder, as when the archive it looks into is gone: that one is then read.
  */
 internal class PaneListings(
     private val scope: CoroutineScope,
@@ -149,7 +151,10 @@ internal class PaneListings(
     ) {
         observeFolder(folder, resumes)
             .dropWhile { quiet && !it.complete }
-            .collect { emit(pane, PaneResult.ListingChanged(folder, it)) }
+            .collect {
+                emit(pane, PaneResult.ListingChanged(folder, it))
+                if (state().panes[pane]?.tab?.folder != folder) list(pane)
+            }
     }
 
     /** The folder was listed, at least in part, and Android keeps the same part of it private. */

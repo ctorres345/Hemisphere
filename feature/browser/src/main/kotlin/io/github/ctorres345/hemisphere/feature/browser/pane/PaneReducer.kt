@@ -2,6 +2,8 @@ package io.github.ctorres345.hemisphere.feature.browser.pane
 
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Listing
+import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.storage
 import io.github.ctorres345.hemisphere.feature.browser.search.SearchState
 import io.github.ctorres345.hemisphere.feature.browser.search.keptOn
 import io.github.ctorres345.hemisphere.feature.browser.search.reduceSearch
@@ -13,7 +15,7 @@ import io.github.ctorres345.hemisphere.feature.browser.tabs.reduceTabs
 
 /**
  * The one reducer for a pane, shared by both panes (architecture §6.1). Pure: no I/O, no coroutines,
- * no clock. A result applies to the tab shown, but for volumes that changed, which concern every tab.
+ * no clock. A result applies to the tab shown, but for volumes and archives that went, which concern every tab.
  */
 fun reducePane(
     pane: PaneState,
@@ -21,7 +23,8 @@ fun reducePane(
 ): PaneState =
     when (result) {
         is PaneResult.Tab -> reduceTabs(pane, result.result)
-        is PaneResult.VolumesChanged -> pane.copy(tabs = pane.tabs.map { it.keptOn(result) })
+        is PaneResult.VolumesChanged -> pane.withTabsOn(result.home) { it.storage in result.readable }
+        is PaneResult.ArchiveGone -> pane.withTabsOn(result.home) { it != result.volume }
         else -> pane.withTab(reduceTab(pane.tab, result))
     }
 
@@ -71,7 +74,7 @@ private fun reduceTab(
         }
 
         // They change the pane, not one tab.
-        is PaneResult.Tab, is PaneResult.VolumesChanged -> {
+        is PaneResult.Tab, is PaneResult.VolumesChanged, is PaneResult.ArchiveGone -> {
             tab
         }
     }
@@ -128,20 +131,28 @@ private fun TabState.counted(count: PaneResult.Counted): TabState =
         else -> copy(counts = counts + (count.child to count.items))
     }
 
+private fun PaneState.withTabsOn(
+    home: FsPath,
+    isThere: (VolumeId) -> Boolean,
+): PaneState = copy(tabs = tabs.map { it.keptOn(home, isThere) })
+
 /**
- * The tab without the folders and the search results on volumes that are gone. The open folder stays as it is, or home
- * opens.
+ * The tab without the folders and the search results on volumes that are gone. The open folder stays as it is, or
+ * [home] opens.
  */
-private fun TabState.keptOn(volumes: PaneResult.VolumesChanged): TabState {
-    val levels = backStack.levelsOn(volumes.readable)
-    val found = searches.keptOn(volumes.readable)
+private fun TabState.keptOn(
+    home: FsPath,
+    isThere: (VolumeId) -> Boolean,
+): TabState {
+    val levels = backStack.levelsOn(isThere)
+    val found = searches.keptOn(isThere)
     if (levels.size == backStack.size && found == searches) return this
     val left = levels.map(backStack::get)
-    val stays = folder.volume in volumes.readable
-    val next = if (stays || left.lastOrNull() == volumes.home) left else left.pushed(volumes.home)
+    val stays = isThere(folder.volume)
+    val next = if (stays || left.lastOrNull() == home) left else left.pushed(home)
     val searches = found.mapKeys { (level, _) -> levels.indexOf(level) }.filterKeys { it >= 0 }
     return if (stays) {
-        val selected = selection.filterTo(HashSet()) { it.volume in volumes.readable }
+        val selected = selection.filterTo(HashSet()) { isThere(it.volume) }
         val anchors = anchors.keptFor(next)
         copy(backStack = next, anchors = anchors, searches = searches, selection = selected).withoutStaleAnchor()
     } else {

@@ -70,6 +70,9 @@ sealed interface ClipboardRefusal {
     /** Android keeps the destination, or one of the entries, private. */
     data object Private : ClipboardRefusal
 
+    /** The destination is inside an archive, which is only read. */
+    data object IntoArchive : ClipboardRefusal
+
     /** The destination is one of the entries or inside one. */
     data object IntoItself : ClipboardRefusal
 

@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobRequest
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.core.model.isAtOrInside
 
 /**
@@ -10,7 +11,8 @@ import io.github.ctorres345.hemisphere.core.model.isAtOrInside
  * one path is the other or an ancestor of it. A shared claim clashes only with an exclusive claim
  * on that folder or an ancestor; two shared claims never clash. The entries a job creates in a
  * shared folder are its own exclusive claims, so they still clash with another job's. A rename
- * also claims its new name next to the root, exclusively.
+ * also claims its new name next to the root, exclusively. A root inside an archive claims the archive too (shared):
+ * two jobs may read it, but none may change it meanwhile.
  */
 internal object PathOverlap {
     private class Claim(
@@ -32,7 +34,12 @@ internal object PathOverlap {
             request.newName?.takeIf { request.destination == null }?.let { name ->
                 request.roots.map { Claim(it.parent().child(name), shared = false) }
             }
-        val roots = request.roots.map { Claim(it, shared = false) } + renamed.orEmpty()
+        val archives =
+            request.roots
+                .mapNotNull { it.archive }
+                .distinct()
+                .map { Claim(it, shared = true) }
+        val roots = request.roots.map { Claim(it, shared = false) } + renamed.orEmpty() + archives
         val destination = request.destination ?: return roots
         val created = request.createdNames.map { Claim(destination.child(it), shared = false) }
         return roots + created + Claim(destination, shared = true)

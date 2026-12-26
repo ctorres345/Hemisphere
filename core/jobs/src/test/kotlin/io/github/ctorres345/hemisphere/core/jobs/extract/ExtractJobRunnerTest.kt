@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobPausedException
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.VolumeGuard
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.archiveOpener
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyTestKit
@@ -68,8 +69,7 @@ class ExtractJobRunnerTest {
         ExtractJobRunner(
             kit.volumes,
             kit.jobs.oldFiles(kit.volumes),
-            allArchives(scratch),
-            RandomAccessOpener(scratch),
+            archiveOpener(scratch),
             Dispatchers.IO,
             sizes,
         )
@@ -185,32 +185,7 @@ class ExtractJobRunnerTest {
 
     /** A `tar.gz` with files in an order that is not that of their names. */
     private fun putTar(vararg files: Pair<String, ByteArray>) {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { packed ->
-            files.forEach { (path, bytes) -> packed.writeTarFile(path, bytes) }
-            packed.write(ByteArray(2 * TAR_BLOCK))
-        }
-        kit.memory.putFile(tar, out.toByteArray())
-    }
-
-    private fun OutputStream.writeTarFile(
-        path: String,
-        bytes: ByteArray,
-    ) {
-        val header = ByteArray(TAR_BLOCK)
-
-        fun put(
-            text: String,
-            at: Int,
-        ) = text.toByteArray().copyInto(header, at)
-        put(path, 0)
-        put("%011o".format(bytes.size), 124)
-        put("%011o".format(TIME / 1000), 136)
-        put("0", 156)
-        put(" ".repeat(8), 148)
-        put("%06o\u0000 ".format(header.sumOf { it.toInt() }), 148)
-        write(header)
-        write(bytes.copyOf((bytes.size + TAR_BLOCK - 1) / TAR_BLOCK * TAR_BLOCK))
+        kit.memory.putFile(tar, tarGzipOf(*files, modified = TIME))
     }
 
     @Test
@@ -607,7 +582,5 @@ class ExtractJobRunnerTest {
 
         /** More than is read ahead at once. */
         const val BIG = 200_000
-
-        const val TAR_BLOCK = 512
     }
 }

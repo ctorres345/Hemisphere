@@ -1,8 +1,5 @@
-package io.github.ctorres345.hemisphere.core.jobs.copy
+package io.github.ctorres345.hemisphere.core.fs
 
-import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
-import io.github.ctorres345.hemisphere.core.fs.Sink
-import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
@@ -12,8 +9,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import java.time.Instant
 
-/** What a copy can read and nothing can change: files that are on no volume of their own. */
-internal abstract class ReadOnlyProvider : FileSystemProvider {
+/** What can be read and nothing can change: files that are on no volume of their own. */
+abstract class ReadOnlyProvider : FileSystemProvider {
     override suspend fun isLink(path: FsPath): Boolean = false
 
     override fun observe(dir: FsPath): Flow<Unit> = emptyFlow()

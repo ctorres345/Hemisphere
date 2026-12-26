@@ -2,8 +2,8 @@ package io.github.ctorres345.hemisphere.core.jobs.compress
 
 import io.github.ctorres345.hemisphere.core.archive.NewEntry
 import io.github.ctorres345.hemisphere.core.archive.newZip
+import io.github.ctorres345.hemisphere.core.fs.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.fs.Source
-import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.jobs.copy.StartOverException
 import io.github.ctorres345.hemisphere.core.jobs.copy.millis
 import io.github.ctorres345.hemisphere.core.jobs.orThrow

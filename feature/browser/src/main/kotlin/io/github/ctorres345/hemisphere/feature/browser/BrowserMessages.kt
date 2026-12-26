@@ -57,6 +57,8 @@ private fun BrowserMessage.Kind.Plain.textRes(): Int =
     when (this) {
         BrowserMessage.Kind.FolderIsPrivate -> R.string.browser_locked_message
         BrowserMessage.Kind.VolumeRemoved -> R.string.places_volume_removed
+        BrowserMessage.Kind.ArchiveGone -> R.string.browser_archive_gone
+        BrowserMessage.Kind.Unpacking -> R.string.open_unpacking
         BrowserMessage.Kind.ResultsRemoved -> R.string.search_results_removed
         BrowserMessage.Kind.PathCopied -> R.string.breadcrumb_path_copied
         BrowserMessage.Kind.TooManyTabs -> R.string.tab_too_many

@@ -4,15 +4,18 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMessage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.open.ANY_TYPE
 import io.github.ctorres345.hemisphere.feature.browser.open.mimeTypeOf
+import io.github.ctorres345.hemisphere.feature.browser.open.withoutUnpacking
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 import io.github.ctorres345.hemisphere.feature.browser.selection.withoutSelected
 import io.github.ctorres345.hemisphere.feature.browser.withMessage
@@ -92,13 +95,14 @@ internal fun reduceShare(
     when (result) {
         is ShareResult.Asked -> {
             val id = state.lastSharingId + 1
-            state.copy(sharing = Sharing(id, result.what), lastSharingId = id)
+            val asked = state.copy(sharing = Sharing(id, result.what), lastSharingId = id)
+            if (result.what.files.any { it.isReadOnly }) asked.withMessage(BrowserMessage.Kind.Unpacking) else asked
         }
 
         is ShareResult.Ended -> {
             if (state.sharing?.id != result.id) return state
             val what = state.sharing.what
-            val done = state.copy(sharing = null)
+            val done = state.copy(sharing = null).withoutUnpacking()
             if (result.problem == null) {
                 done.withoutSelected(what.pane, what.files)
             } else {
@@ -114,5 +118,5 @@ internal fun reduceShare(
 internal fun BrowserUiState.withoutStaleSharing(): BrowserUiState {
     val what = sharing?.what ?: return this
     val wanted = isIn(what.pane, what.folder) && (!what.selected || panes.getValue(what.pane).tab.selecting)
-    return if (wanted) this else copy(sharing = null)
+    return if (wanted) this else copy(sharing = null).withoutUnpacking()
 }

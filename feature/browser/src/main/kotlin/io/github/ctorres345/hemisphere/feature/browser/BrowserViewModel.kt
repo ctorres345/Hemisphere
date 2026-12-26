@@ -32,7 +32,6 @@ import io.github.ctorres345.hemisphere.core.domain.jobs.UndoLastUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetShowHiddenFilesUseCase
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.LayoutPin
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Settings
@@ -40,6 +39,9 @@ import io.github.ctorres345.hemisphere.core.model.isSamePlaceAs
 import io.github.ctorres345.hemisphere.core.model.layoutFor
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.mvi.MviViewModel
+import io.github.ctorres345.hemisphere.feature.browser.archive.openedByTap
+import io.github.ctorres345.hemisphere.feature.browser.archive.openedInside
+import io.github.ctorres345.hemisphere.feature.browser.archive.orArchiveGone
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkActions
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkResult
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.bookmarkedBy
@@ -102,7 +104,7 @@ class BrowserViewModel
     @Suppress("LongParameterList") // One use case per action (architecture §6.2), and Hilt fills them in.
     constructor(
         savedState: SavedStateHandle,
-        getHomeFolder: GetHomeFolderUseCase,
+        private val getHomeFolder: GetHomeFolderUseCase,
         observePlaces: ObservePlacesUseCase,
         observeSettings: ObserveSettingsUseCase,
         observeVolumes: ObserveVolumesUseCase,
@@ -150,7 +152,7 @@ class BrowserViewModel
                 followers = listOf(counts, searches),
                 getFolderLock = getFolderLock,
                 state = { state.value },
-                emit = { pane, result -> emit(BrowserResult.Pane(pane, result)) },
+                emit = { pane, result -> emit(BrowserResult.Pane(pane, result.orArchiveGone(getHomeFolder::invoke))) },
             )
         private var window: BrowserWindow? = null
         private var settings: Settings? = null
@@ -500,15 +502,23 @@ class BrowserViewModel
             private fun TabState.movedBy(intent: PaneIntent): PaneResult? =
                 when (intent) {
                     is PaneIntent.OpenEntry -> {
-                        rowOf(intent.entry, intent.from)
-                            ?.takeIf { it.entry.kind == Entry.Kind.Folder }
-                            ?.let { PaneResult.Opened(it.path, intent.leaving) }
+                        rowOf(intent.entry, intent.from)?.openedByTap(intent.leaving)
                     }
 
                     is PaneIntent.Act -> {
-                        val target = if (intent.action == SelectionAction.ShowInFolder) actionTarget(intent) else null
-                        target?.items?.singleOrNull()?.let {
-                            PaneResult.Opened(it.folder, intent.leaving, reveal = it.entry.name)
+                        val row = actionTarget(intent)?.items?.singleOrNull()
+                        when (intent.action) {
+                            SelectionAction.ShowInFolder -> {
+                                row?.let { PaneResult.Opened(it.folder, intent.leaving, reveal = it.entry.name) }
+                            }
+
+                            SelectionAction.LookInside -> {
+                                row?.openedInside(intent.leaving)
+                            }
+
+                            else -> {
+                                null
+                            }
                         }
                     }
 

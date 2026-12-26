@@ -13,6 +13,9 @@ Archives that Commons Compress can read but not make, made with 7-Zip 23.01 and 
 | `sparse-many.tar.xz` | `tar -S --format=pax` of 1,638,400 bytes of zeros with an `x` at every 8,192nd, and a file behind it |
 | `sparse-long-name.tar.xz` | `tar -S --format=gnu` of a file with a name of 150 letters and an `x` at each of 41 places |
 | `sparse-bomb.tar.xz` | `tar -S` of 3 GiB without any data |
+| `iso-both.iso.xz` | genisoimage 1.1.11, `-R -J -joliet-long`, of `1/2/3/4/5/6/7/8/9/deep.txt`, `a long name ` seven times and `é.txt`, `empty`, `link`, `noending` and `readme.txt` |
+| `iso-joliet.iso.xz`, `iso-plain.iso.xz` | The same with `-J -D`, and with `-D` only |
+| `iso-xorriso.iso.xz` | The same made by xorriso 1.5.6, `-as mkisofs -R` |
 
 Rar files, which no free program makes: rar 4.20 made the `rar4` ones and rar 7.00 the `rar5` ones, both with
 `TZ=UTC`, from `a.txt` (`seq 5 3000`), `zero` (empty), `b/numbers.txt` (`seq 1 4000`), `日本/é.txt` (`seq 1 50`), `link`

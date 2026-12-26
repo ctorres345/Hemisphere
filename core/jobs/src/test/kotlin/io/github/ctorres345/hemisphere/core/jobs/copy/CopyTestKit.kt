@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.archiveOpener
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.db.RecordEntity
 import io.github.ctorres345.hemisphere.core.jobs.id
@@ -58,7 +59,7 @@ internal class CopyTestKit(
     val provider = TestProvider(memory)
     val jobs = JobsTestKit()
     val volumes = FakeVolumeRepository(provider, root, limits)
-    val runner = CopyJobRunner(volumes, jobs.oldFiles(volumes), Dispatchers.IO, CHUNK, CHECKPOINT)
+    val runner = CopyJobRunner(volumes, jobs.oldFiles(volumes), archiveOpener(), Dispatchers.IO, CHUNK, CHECKPOINT)
 
     /** Made on first use, so rows saved before it are loaded as an earlier run left them. */
     val queue: RoomJobQueue by lazy { jobs.queue(mapOf(JobKind.Copy to runner), volumes = volumes) }

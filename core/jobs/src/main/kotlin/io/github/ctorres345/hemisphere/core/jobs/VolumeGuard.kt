@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.archive
 import kotlinx.coroutines.flow.first
 
 /** What is known of a job's volumes when it starts. */
@@ -101,8 +102,9 @@ internal class VolumeGuard(
      * destination folder or with another source size or modified time; `Unproven` when only the temp file
      * is missing, which a pull can lose. A permanent delete records nothing and cannot be undone, so it is
      * `Unproven` too. Trash, restore, rename, and a copy or move that stopped between items record nothing either,
-     * but destroy nothing: `Same`, on the volume id alone. The item of an extraction is inside its archive, which
-     * is not opened here, so the archive stands for it: `ArchiveProvider` checks what the temp file already has.
+     * but destroy nothing: `Same`, on the volume id alone. An item inside an archive, as in an extraction, is not
+     * looked at, as the archive is not opened here: the archive stands for it. `ArchiveProvider` checks what the
+     * temp file already has.
      * What another app sent is on no card, so only the destination counts.
      */
     private suspend fun compare(
@@ -128,7 +130,12 @@ internal class VolumeGuard(
     private fun sourceAt(
         position: WalkPosition,
         request: JobRequest,
-    ): FsPath? = if (request.kind == JobKind.Extract) request.roots.first() else position.sourceIn(request)
+    ): FsPath? =
+        if (request.kind == JobKind.Extract) {
+            request.roots.first()
+        } else {
+            position.sourceIn(request)?.let { it.archive ?: it }
+        }
 
     private val JobRequest.copiesTo: FsPath?
         get() = destination.takeIf { kind.writesCopies || kind == JobKind.Move }
@@ -147,10 +154,19 @@ internal class VolumeGuard(
         source: Entry?,
         landed: Entry?,
     ): Boolean =
-        when (request.kind) {
-            JobKind.Extract -> source?.kind == Entry.Kind.File
-            JobKind.Receive -> true
-            else -> source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
+        when {
+            request.kind == JobKind.Receive -> {
+                true
+            }
+
+            request.kind == JobKind.Extract || request.roots.any { it.archive != null } -> {
+                source?.kind ==
+                    Entry.Kind.File
+            }
+
+            else -> {
+                source?.unchangedSince(cursor) ?: moveDeletedSource(request, cursor, landed)
+            }
         }
 
     private fun moveDeletedSource(

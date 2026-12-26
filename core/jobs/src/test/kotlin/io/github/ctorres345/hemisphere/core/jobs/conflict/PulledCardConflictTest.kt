@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.jobs.JobQueue
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.VOLUME_GONE
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.archiveOpener
 import io.github.ctorres345.hemisphere.core.jobs.awaitConflict
 import io.github.ctorres345.hemisphere.core.jobs.awaitStatus
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
@@ -50,7 +51,7 @@ class PulledCardConflictTest {
     private val kit = JobsTestKit()
     private val runners =
         mapOf(
-            JobKind.Copy to CopyJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, 4, 8L),
+            JobKind.Copy to CopyJobRunner(volumes, kit.oldFiles(volumes), archiveOpener(), Dispatchers.IO, 4, 8L),
             JobKind.Move to MoveJobRunner(volumes, kit.oldFiles(volumes), Dispatchers.IO, 4, 8L),
         )
     private val queue = kit.queue(runners, volumes)

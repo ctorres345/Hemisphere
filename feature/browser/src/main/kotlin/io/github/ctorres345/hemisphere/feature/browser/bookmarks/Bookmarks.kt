@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.feature.browser.rename.NameIntent
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameProblem
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 
 /**
  * The folders Places lists: the user's bookmarks, [saved], and the [common] folders that exist. [renaming] is the open
@@ -105,7 +106,7 @@ internal fun TabState.bookmarkedBy(intent: PaneIntent): FsPath? =
             actionTarget(intent)?.items?.singleOrNull()?.path
         }
 
-        intent is PaneIntent.AddBookmark && intent.folder == folder -> {
+        intent is PaneIntent.AddBookmark && intent.folder == folder && !isReadOnly -> {
             folder
         }
 

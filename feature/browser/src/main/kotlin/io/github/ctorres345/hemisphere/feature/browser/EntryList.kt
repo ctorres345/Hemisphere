@@ -22,8 +22,9 @@ import androidx.compose.ui.input.key.key
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.input.LocalGamepadActions
-import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.feature.browser.archive.openedByTap
+import io.github.ctorres345.hemisphere.feature.browser.archive.openedInside
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.FollowTarget
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.RowCursor
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.ShownRows
@@ -128,13 +129,14 @@ private fun rememberRowCallbacks(
         RowCallbacks(
             onOpen = { index ->
                 val row = rows[index]
-                val opens = row.entry.kind == Entry.Kind.Folder && !selecting
-                cursor.opening = if (opens) row.path else null
+                cursor.opening = if (selecting) null else row.openedByTap(leaving = null)?.folder
                 onIntent(PaneIntent.OpenEntry(row.entry, row.folder, listState.anchor(focusedRow = keys[index])))
             },
             onLongPress = { index -> onIntent(rows[index].run { PaneIntent.LongPress(entry, from = folder) }) },
             onAction = { index, action ->
-                onIntent(rows[index].run { PaneIntent.Act(action, from = folder, entry) })
+                val row = rows[index]
+                if (action == SelectionAction.LookInside) cursor.opening = row.openedInside(leaving = null).folder
+                onIntent(PaneIntent.Act(action, from = row.folder, row.entry))
             },
             onOpenAs = { index, type -> onIntent(rows[index].run { PaneIntent.OpenAs(entry, from = folder, type) }) },
             onRetry = { onIntent(PaneIntent.Retry) },
@@ -211,7 +213,8 @@ internal class ListPosition {
 }
 
 /** What a row's menu has that shows other rows. */
-private val LEAVING_ACTIONS = setOf(SelectionAction.ShowInFolder, SelectionAction.OpenInNewTab)
+private val LEAVING_ACTIONS =
+    setOf(SelectionAction.ShowInFolder, SelectionAction.OpenInNewTab, SelectionAction.LookInside)
 
 /** Where the list is now, with [focusedRow] as the row to focus on return, if any. */
 internal fun LazyListState.anchor(focusedRow: String?): ScrollAnchor {

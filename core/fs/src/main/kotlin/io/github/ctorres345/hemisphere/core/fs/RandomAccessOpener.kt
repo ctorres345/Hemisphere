@@ -51,27 +51,36 @@ class RandomAccessOpener
                     }
                     copy.position(0)
                 }
-            // Reading never runs out of space, so it was the copy.
-            return if (copied == FsResult.Err(FsError.NoSpace)) FsResult.Err(FsError.InternalStorageFull) else copied
+            return copied.orInternalStorageFull()
         }
 
         private fun SeekableByteChannel.fill(
             source: Source,
             ensureActive: () -> Unit,
         ) {
-            val part = ByteArray(PART)
-            while (true) {
-                ensureActive()
-                val read = source.read(part)
-                if (read < 0) return
-                writeAll(ByteBuffer.wrap(part, 0, read))
-            }
-        }
-
-        private companion object {
-            const val PART = 64 * 1024
+            source.forEachPart(ensureActive) { part, count -> writeAll(ByteBuffer.wrap(part, 0, count)) }
         }
     }
+
+private const val PART = 64 * 1024
+
+/** Reads this to its end: [use] gets each part and how many bytes of it count. [ensureActive] ends it by throwing. */
+internal inline fun Source.forEachPart(
+    ensureActive: () -> Unit,
+    use: (ByteArray, Int) -> Unit,
+) {
+    val part = ByteArray(PART)
+    while (true) {
+        ensureActive()
+        val read = read(part)
+        if (read < 0) return
+        use(part, read)
+    }
+}
+
+/** This result of a copy to internal storage. Reading never runs out of space, so without room it was the copy. */
+internal fun <T> FsResult<T>.orInternalStorageFull(): FsResult<T> =
+    if (this == FsResult.Err(FsError.NoSpace)) FsResult.Err(FsError.InternalStorageFull) else this
 
 /** Writes all of [bytes]: one `write` may take only some of them. */
 fun SeekableByteChannel.writeAll(bytes: ByteBuffer) {

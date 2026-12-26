@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.feature.browser.tabs
 
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.ScrollAnchor
@@ -65,7 +66,10 @@ private fun PaneState.resultFor(
 ): TabResult? =
     when (intent) {
         TabIntent.New -> {
-            TabResult.Opened(tab.folder.run { FsPath.root(volume, caseInsensitive, idAddressed) }, leaving)
+            TabResult.Opened(
+                (tab.folder.archive ?: tab.folder).run { FsPath.root(volume, caseInsensitive, idAddressed) },
+                leaving,
+            )
         }
 
         is TabIntent.Show -> {

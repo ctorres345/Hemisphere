@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.insideArchive
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -78,5 +79,15 @@ class GetFolderLockUseCaseTest {
 
             assertFalse(lock(grantedAndroid.child("data")).locked)
             assertEquals(FolderLock.NONE, lock(grantedAndroid))
+        }
+
+    @Test
+    fun `nothing inside an archive is locked`() =
+        runTest {
+            val lock = GetFolderLockUseCase(LockedFolders(sdkInt = 34), volumes)
+            val inside = root.child("backup.zip").insideArchive().child("Android")
+
+            assertEquals(FolderLock.NONE, lock(inside))
+            assertEquals(FolderLock.NONE, lock(inside.child("data")))
         }
 }

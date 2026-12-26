@@ -12,9 +12,9 @@ internal fun List<FsPath>.pushed(folder: FsPath): List<FsPath> = (this + folder)
 /** The stack without its top, or unchanged at its root folder. */
 internal fun List<FsPath>.popped(): List<FsPath> = if (size > 1) dropLast(1) else this
 
-/** Where the folders on [readable] volumes are. Of two visits to one folder that end up side by side the last stays. */
-internal fun List<FsPath>.levelsOn(readable: Set<VolumeId>): List<Int> {
-    if (all { it.volume in readable }) return indices.toList()
-    val left = indices.filter { this[it].volume in readable }
+/** Where the folders whose volume [stays] are. Of two visits to one folder that end up side by side the last stays. */
+internal fun List<FsPath>.levelsOn(stays: (VolumeId) -> Boolean): List<Int> {
+    if (all { stays(it.volume) }) return indices.toList()
+    val left = indices.filter { stays(this[it].volume) }
     return left.filterIndexed { i, level -> i == left.lastIndex || this[level] != this[left[i + 1]] }
 }

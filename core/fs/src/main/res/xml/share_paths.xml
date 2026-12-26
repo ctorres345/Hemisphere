@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the FileProvider may hand to another app: the storage the app browses by path, and nothing else.
-     Never add files-path, cache-path or a wider root: they hold the app's private files. -->
+     Never add files-path, the whole cache-path or a wider root: they hold the app's private files. -->
 <paths>
     <!-- Internal storage. -->
     <external-path
@@ -10,4 +10,8 @@
     <root-path
         name="storage"
         path="storage/" />
+    <!-- Copies of files inside an archive that the user opened in another app, and nothing else (`OpenedCopies`). -->
+    <cache-path
+        name="opened"
+        path="opened/" />
 </paths>

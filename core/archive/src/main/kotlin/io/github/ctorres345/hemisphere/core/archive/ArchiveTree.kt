@@ -13,7 +13,7 @@ import java.time.Instant
 internal class ArchiveTree private constructor(
     private val root: Node,
     val leftOut: List<String>,
-) {
+) : ArchiveContents {
     /** A folder, or with [file] a file. */
     class Node(
         val file: ArchiveEntry? = null,
@@ -30,6 +30,10 @@ internal class ArchiveTree private constructor(
                 modified = modified,
             )
     }
+
+    override fun list(path: List<String>): List<Entry>? = at(path)?.children?.map { (name, it) -> it.entry(name) }
+
+    override fun entry(path: List<String>): Entry? = at(path)?.entry(path.lastOrNull().orEmpty())
 
     /** Where [entry] is in the tree; `null` when it was left out, or another file took its place. */
     fun pathOf(entry: ArchiveEntry): List<String>? = namesIn(entry.path).takeIf { at(it)?.file === entry }

@@ -18,6 +18,7 @@ import io.github.ctorres345.hemisphere.feature.browser.open.OpenAsType
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.isLocked
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 
 /** Lets [requester] focus the row whose key [isOn]. A row reads that for itself, so a change redraws only it. */
@@ -67,6 +68,7 @@ internal fun LazyListScope.entryRows(
                 selected = selecting && row.path.key in tab.selection,
                 items = if (entry.kind == Entry.Kind.Folder) tab.counts[row.path.key] else null,
                 place = if (tab.search == null) null else row.folder.placeText(volumes),
+                readOnly = row.isReadOnly,
             )
         EntryRow(entry, look, remember(callbacks, index) { callbacks.forRow(index) }, modifier = focus)
     }

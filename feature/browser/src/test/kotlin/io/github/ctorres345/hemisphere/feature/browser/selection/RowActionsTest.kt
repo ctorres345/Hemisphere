@@ -28,12 +28,13 @@ class RowActionsTest {
                 "a.gz",
                 "a.bz2",
                 "a.xz",
+                "a.iso",
             )
 
         for (name in names) {
             assertTrue(name, SelectionAction.Extract in Entry(name, Entry.Kind.File).rowActions(found = false))
         }
-        assertFalse(SelectionAction.Extract in Entry("a.iso", Entry.Kind.File).rowActions(found = false))
+        assertFalse(SelectionAction.Extract in Entry("a.chd", Entry.Kind.File).rowActions(found = false))
         assertFalse(SelectionAction.Extract in Entry("b.zip", Entry.Kind.Folder).rowActions(found = false))
     }
 
@@ -41,6 +42,7 @@ class RowActionsTest {
     fun `a folder has none of the actions for files`() {
         val forFiles =
             setOf(
+                SelectionAction.LookInside,
                 SelectionAction.OpenWith,
                 SelectionAction.OpenAs,
                 SelectionAction.Share,

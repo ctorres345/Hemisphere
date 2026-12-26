@@ -11,14 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusTarget
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
+import io.github.ctorres345.hemisphere.feature.browser.canRetry
 
 /**
  * Lets the content take focus as a whole while it has no row to: in Dual when the folder is empty, so the
- * D-pad can reach the pane, and in both layouts while the folder loads, so focus stays in the pane. It holds
- * the focus a frame longer, until the first rows are there to take it, and from the moment a folder is
- * [opening], as one that is read at once never shows as loading. So too once Retry is gone, as its folder is
- * read, by itself or not: it had the focus. One focus target for every case, as
- * focus moves while the old rows are being taken away, too early for a new one.
+ * D-pad can reach the pane, in both layouts when it has an error without a Retry button, and in both while the
+ * folder loads, so focus stays in the pane. It holds the focus a frame longer, until the first rows
+ * are there to take it, and from the moment a folder is [opening], as one that is read at once never shows as
+ * loading. So too once Retry is gone, as its folder is read, by itself or not: it had the focus. One focus target
+ * for every case, as focus moves while the old rows are being taken away, too early for a new one.
  */
 @Composable
 internal fun Modifier.holdFocusWithoutRows(
@@ -26,9 +27,9 @@ internal fun Modifier.holdFocusWithoutRows(
     dual: Boolean,
     opening: () -> Boolean,
 ): Modifier {
-    val empty = dual && tab.hasNoRows
-    val noRows = empty || tab.isLoading
     val failed = tab.isDoneWithoutRows && tab.error != null
+    val empty = (dual && tab.hasNoRows) || (failed && tab.error?.canRetry() == false)
+    val noRows = empty || tab.isLoading
     var holding by remember { mutableStateOf(noRows) }
     var hadRetry by remember { mutableStateOf(failed) }
     LaunchedEffect(noRows, failed) {

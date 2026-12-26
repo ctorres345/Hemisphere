@@ -32,6 +32,7 @@ class ArchiveTypeTest {
                 "a.b.tbz" to ArchiveType.TarBzip2,
                 "a.b.tar.xz" to ArchiveType.TarXz,
                 "a.b.txz" to ArchiveType.TarXz,
+                "a.b.iso" to ArchiveType.Iso,
                 "a.b.gz" to ArchiveType.Gzip,
                 "a.b.bz2" to ArchiveType.Bzip2,
                 "a.b.xz" to ArchiveType.Xz,
