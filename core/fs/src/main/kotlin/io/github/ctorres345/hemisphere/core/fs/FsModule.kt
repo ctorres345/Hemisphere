@@ -85,6 +85,13 @@ object FsModule {
 
     @Provides
     @Singleton
+    fun receivedFiles(
+        @ApplicationContext context: Context,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ): ReceivedFiles = ResolverReceivedFiles(context, ioDispatcher)
+
+    @Provides
+    @Singleton
     fun grantRequests(): GrantRequests = ChannelGrantRequests()
 
     @Provides

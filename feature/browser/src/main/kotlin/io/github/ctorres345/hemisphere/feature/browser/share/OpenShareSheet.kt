@@ -71,6 +71,10 @@ private fun Context.share(
     mimeType: String,
 ): ShareProblem? {
     val sheet = Intent.createChooser(sendIntent(uris, mimeType), null)
+    // This app takes files from others, but never its own.
+    packageManager.getLaunchIntentForPackage(packageName)?.component?.let {
+        sheet.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(it))
+    }
     if (sheet.parcelSize() > MAX_INTENT_BYTES) return ShareProblem.TooMany
     val error =
         try {

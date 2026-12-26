@@ -18,10 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
 import io.github.ctorres345.hemisphere.core.designsystem.InputMode
@@ -101,12 +104,20 @@ class MainActivity : ComponentActivity() {
     /** The job whose question the notification's Answer button asked for, until it is shown. */
     private var askedFor by mutableStateOf<JobId?>(null)
 
+    internal val inbox = Inbox(::finish)
+
+    /** Without the intent's extras: every ViewModel would read them all, and another app may send broken ones. */
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = MutableCreationExtras(super.defaultViewModelCreationExtras).apply { set(DEFAULT_ARGS_KEY, Bundle()) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { !splashGate.isOpen }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A recreated Activity gets the intent it was started with again.
         if (savedInstanceState == null) askedFor = AnswerRequest.jobOf(intent)
+        // What was sent, on the other hand, still waits for a folder, also after the process died.
+        if (savedInstanceState?.getBoolean(RECEIVED_KEY) != true) inbox.take(intent)
         // Attaching a keyboard recreates the Activity: keep the mode, so the ring does not blink off.
         val saved = savedInstanceState?.getString(INPUT_MODE_KEY)
         inputModes = InputModeTracker(InputMode.entries.firstOrNull { it.name == saved } ?: InputMode.Touch)
@@ -142,7 +153,7 @@ class MainActivity : ComponentActivity() {
                         viewModel = hiltViewModel(),
                         askedFor = askedFor,
                         onAskedForShown = { askedFor = null },
-                    ) { HemisphereNavHost(shareUris) }
+                    ) { HemisphereNavHost(shareUris, inbox.sent) }
                     CrashReportHost(viewModel = hiltViewModel())
                 }
             }
@@ -152,6 +163,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AnswerRequest.jobOf(intent)?.let { askedFor = it }
+        // A recreated Activity reads what was sent from its intent.
+        if (inbox.take(intent)) setIntent(intent)
     }
 
     /** The layout for the button hints. The buttons follow it from here, so the two cannot differ. */
@@ -190,6 +203,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(INPUT_MODE_KEY, inputModes.mode.value.name)
+        outState.putBoolean(RECEIVED_KEY, inbox.sent == null)
     }
 
     // Activity.dispatchKeyEvent is public platform API; androidx.core's ComponentActivity only marks its
@@ -230,5 +244,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val INPUT_MODE_KEY = "input_mode"
+        const val RECEIVED_KEY = "received"
     }
 }

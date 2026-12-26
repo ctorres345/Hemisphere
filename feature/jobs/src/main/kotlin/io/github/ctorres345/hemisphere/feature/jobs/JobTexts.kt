@@ -90,12 +90,12 @@ internal fun ObservedJob.details(context: Context): String {
 
 /**
  * "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. An archive is
- * extracted beside itself, so there is nothing to say.
+ * extracted beside itself, and received files come from no folder, so there is nothing to say.
  */
 private fun JobState.fromTo(context: Context): String? {
     val from = roots.firstOrNull()?.parent()?.name
     val to = destination?.name
-    val isTold = kind != JobKind.Restore && kind != JobKind.Extract
+    val isTold = kind != JobKind.Restore && kind != JobKind.Extract && kind != JobKind.Receive
     if (from == null || to == null || !isTold) return null
     return context.getString(R.string.queue_from_to, from.isolated(), to.isolated())
 }

@@ -1,27 +1,22 @@
 package io.github.ctorres345.hemisphere.core.jobs.extract
 
 import io.github.ctorres345.hemisphere.core.archive.Archive
-import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
-import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.Source
-import io.github.ctorres345.hemisphere.core.fs.WriteMode
 import io.github.ctorres345.hemisphere.core.jobs.copy.OtherTempException
+import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
-import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.andThen
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import java.io.DataInputStream
 import java.io.InputStream
-import java.time.Instant
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -34,7 +29,7 @@ internal class ArchiveProvider(
     private val root: FsPath,
     private val name: String,
     private val written: suspend () -> FsResult<Source>,
-) : FileSystemProvider {
+) : ReadOnlyProvider() {
     override val capabilities = Capabilities(resume = true)
 
     override fun list(dir: FsPath): Flow<FsResult<List<Entry>>> =
@@ -62,46 +57,6 @@ internal class ArchiveProvider(
     }
 
     private fun inside(path: FsPath): List<String> = path.segments.drop(root.segments.size)
-
-    override suspend fun isLink(path: FsPath): Boolean = false
-
-    override fun observe(dir: FsPath): Flow<Unit> = emptyFlow()
-
-    override suspend fun freeSpace(volume: VolumeId): FsResult<Long?> = FsResult.Ok(null)
-
-    override suspend fun openWrite(
-        path: FsPath,
-        mode: WriteMode,
-        sizeHint: Long?,
-    ): FsResult<Sink> = readOnly
-
-    override suspend fun createDirectory(path: FsPath): FsResult<Entry> = readOnly
-
-    override suspend fun rename(
-        path: FsPath,
-        newName: String,
-    ): FsResult<Entry> = readOnly
-
-    override suspend fun move(
-        from: FsPath,
-        to: FsPath,
-    ): FsResult<Entry> = readOnly
-
-    override suspend fun copy(
-        from: FsPath,
-        to: FsPath,
-    ): FsResult<Entry> = readOnly
-
-    override suspend fun setTimes(
-        path: FsPath,
-        modified: Instant,
-    ): FsResult<Unit> = readOnly
-
-    override suspend fun delete(path: FsPath): FsResult<Unit> = readOnly
-
-    private companion object {
-        val readOnly = FsResult.Err(FsError.ReadOnly)
-    }
 }
 
 /**

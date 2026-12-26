@@ -25,6 +25,7 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
 | Extract zip, 7z, rar, tar and gz, bz2 and xz files into a folder beside them | |
+| Share files, open them in another app, save files that other apps send | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
 | Light, Dark, AMOLED and the 8 accents | |
@@ -122,7 +123,8 @@ Rules:
 
 The rest of the app never sees `java.io.File`, a raw path string, or a `content://` URI. It sees
 `FsPath` and a `FileSystemProvider`. The one exception is `ShareUriProvider.shareableUri`, which hands a URI
-straight to an `Intent` for another app (open with, share) and is never parsed or stored. This is what lets SMB, SFTP and cloud plug in later without a
+straight to an `Intent` for another app (open with, share) and is never parsed or stored. In the other direction the files that another app sends are
+URIs until they are saved: the app carries them as text (`ReceivedFile`), and only `ReceivedFiles` looks into them. This is what lets SMB, SFTP and cloud plug in later without a
 rewrite. See ADR [0006](adr/0006-file-system-abstraction.md).
 
 ```kotlin
@@ -223,6 +225,12 @@ interface ScratchSpace {
   reports a card before its storage provider can read it. Budget: in a 10,000-entry folder the first
   rows show in under 300 ms on a low-end handheld (section 10).
 
+- **Received files** (HEM-138): the share sheet of another app opens `MainActivity` with the URIs of its files. That is
+  untrusted input, so `ReceivedFiles` reads `content:` URIs of other apps only. A `file:` URI would be opened with this
+  app's own storage access, and this app's own provider would give out what it lends to others. A provider that throws is
+  an error (`NotLent` when it does not let the file be read), never a crash. The files wait in the Browser's state
+  (`received`) behind the access gate, until the user picks a folder or cancels, which closes the Activity and so shows
+  the other app again. An intent that Recents repeats is ignored: its files can no longer be read.
 - **Opening a file in another app**: `shareableUri` gives a SAF document's own URI, and a `FileProvider`
   URI for a file read by path. On Android 8 to 10 a file on a removable volume goes by its document,
   or by path when there is no grant or SAF sees another file there. The `FileProvider` shares internal
@@ -570,6 +578,15 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   "Counting files". While a file is read, it may not give more bytes than its list says and its checksum must match.
   Any part of a rar in parts will do: when it is `Damaged` by itself, the job finds the others in the same folder by
   their names (`ArchiveType.partsOf`) and reads them as one file. Without one of them the archive is `Damaged`.
+- **Receive** (HEM-138) is a copy whose source is another app: `ReceiveJobRunner` gives the copy a read-only provider over
+  the received files. Their URIs and sizes are in the job's `options`, and each root is the file's new name in a folder that
+  does not exist, so that a root never clashes with a job on real files. The name another app gives is untrusted:
+  `SaveReceivedFilesUseCase` keeps only its last part, changes what the volume refuses and the app's own names, and numbers
+  the files of one job that would share a name. A size that is known must match. A paused file starts over. Android takes
+  read access back when the receiving Activity closes, so `JobService` is started with a grant of its own
+  (`ReceivedAccess`). It lasts until that service stops, so a job that was paused can only go on while the Activity
+  is still open, and fails with `NotLent` after that. A stop closes the stream, since the other app may keep a read waiting
+  for ever. A job holds at most 1 MB of names and URIs, because a larger row could not be read back.
 - **Temp files** are named `.hemisphere-part-<job>-<n>`, where `n` is a counter stored on the job
   that only goes up, and created as `application/octet-stream` so SAF keeps the name. The job stores the
   current temp file's path as the provider returns it (not the one requested), in its own field

@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.data.user.FolderViewRepository
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.DescribeReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
@@ -16,6 +17,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
@@ -24,6 +26,7 @@ import io.github.ctorres345.hemisphere.core.domain.settings.ObserveSettingsUseCa
 import io.github.ctorres345.hemisphere.core.domain.settings.SetLayoutPinUseCase
 import io.github.ctorres345.hemisphere.core.domain.settings.SetShowHiddenFilesUseCase
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeReceivedFiles
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.jobs.trash.TrashSupport
@@ -54,6 +57,7 @@ abstract class BrowserViewModelFixture(
     protected val settings = FakeSettingsRepository()
     protected val grants = FakeGrantRequests()
     protected val jobs = FakeJobQueue()
+    protected val sent = FakeReceivedFiles()
     protected open val folderViews: FolderViewRepository = FakeFolderViewRepository()
 
     /** A 1080p handheld in landscape: Auto shows Dual. */
@@ -75,6 +79,8 @@ abstract class BrowserViewModelFixture(
         DeleteEntriesUseCase(jobs, volumes, TrashSupport(volumes)),
         UndoLastUseCase(jobs),
         ExtractArchiveUseCase(jobs),
+        DescribeReceivedFilesUseCase(sent),
+        SaveReceivedFilesUseCase(jobs, volumes) {},
         ObserveFolderUseCase(volumes, folderViews, jobs, settings, main.dispatcher),
         ObserveFolderCountsUseCase(volumes, jobs, settings, main.dispatcher),
         GetFolderLockUseCase(LockedFolders(sdkInt), volumes),

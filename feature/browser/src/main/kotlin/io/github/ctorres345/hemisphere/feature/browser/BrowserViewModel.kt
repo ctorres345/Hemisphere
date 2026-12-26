@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.DescribeReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
@@ -17,6 +18,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObservePlacesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.ObserveVolumesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RenameEntryUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RequestVolumeGrantUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SearchFilesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.SetFolderSortUseCase
 import io.github.ctorres345.hemisphere.core.domain.jobs.HasActiveJobsUseCase
@@ -50,6 +52,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.SavedPanes
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
+import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveActions
 import io.github.ctorres345.hemisphere.feature.browser.rename.NameDialogs
 import io.github.ctorres345.hemisphere.feature.browser.rename.nameDialogFor
 import io.github.ctorres345.hemisphere.feature.browser.search.PaneSearches
@@ -94,6 +97,8 @@ class BrowserViewModel
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
         extractArchive: ExtractArchiveUseCase,
+        describeReceivedFiles: DescribeReceivedFilesUseCase,
+        saveReceivedFiles: SaveReceivedFilesUseCase,
         observeFolder: ObserveFolderUseCase,
         observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
@@ -158,6 +163,16 @@ class BrowserViewModel
         private val extractions =
             ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
 
+        private val receiving =
+            ReceiveActions(
+                scope = viewModelScope,
+                describe = describeReceivedFiles,
+                save = saveReceivedFiles,
+                getFolderLock = getFolderLock,
+                state = { state.value },
+                emit = { emit(BrowserResult.Receive(it)) },
+            )
+
         private val freeSpaceRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -178,7 +193,7 @@ class BrowserViewModel
                 .launchIn(viewModelScope)
         }
 
-        @Suppress("CyclomaticComplexMethod") // One branch per intent, each a single call.
+        @Suppress("CyclomaticComplexMethod", "LongMethod") // One branch per intent, each a single call.
         override fun onIntent(intent: BrowserIntent) {
             when (intent) {
                 is BrowserIntent.Pane -> {
@@ -228,6 +243,10 @@ class BrowserViewModel
 
                 is BrowserIntent.FilesShared -> {
                     emit(BrowserResult.Share(ShareResult.Ended(intent.id, intent.problem)))
+                }
+
+                is BrowserIntent.Receive -> {
+                    receiving.onIntent(intent.intent)
                 }
 
                 BrowserIntent.PathCopied -> {

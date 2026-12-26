@@ -309,9 +309,9 @@ internal interface JobsDao {
     @Query("SELECT * FROM jobs WHERE kind = 'Rename' AND temp_path IS NOT NULL ORDER BY id")
     suspend fun renamesWithTemp(): List<JobEntity>
 
-    /** Finished copies, extractions, moves and undos that still name a temp file, left behind when they ended. */
+    /** Finished jobs that write files and still name a temp file, left behind when they ended. */
     @Query(
-        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Extract', 'Move', 'Undo') AND temp_path IS NOT NULL " +
+        "SELECT * FROM jobs WHERE kind IN ('Copy', 'Extract', 'Move', 'Receive', 'Undo') AND temp_path IS NOT NULL " +
             "AND status IN (:finished) ORDER BY id",
     )
     suspend fun finishedCopiesWithTemp(finished: List<String>): List<JobEntity>

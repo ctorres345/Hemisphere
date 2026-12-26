@@ -59,6 +59,9 @@ sealed interface FsError {
     /** Internal storage has no room for the copy of an archive that unpacking it needs, wherever the files go. */
     data object InternalStorageFull : FsError
 
+    /** The app that sent a file does not let this one read it, or not any more. */
+    data object NotLent : FsError
+
     /** Any other I/O failure. [message] is for logs only, never shown to the user. */
     data class Io(
         val message: String?,

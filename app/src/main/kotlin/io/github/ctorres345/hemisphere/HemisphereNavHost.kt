@@ -24,6 +24,7 @@ import io.github.ctorres345.hemisphere.feature.browser.access.AccessIntent
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessPages
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessRoute
 import io.github.ctorres345.hemisphere.feature.browser.access.AccessViewModel
+import io.github.ctorres345.hemisphere.feature.browser.receive.SentFiles
 import io.github.ctorres345.hemisphere.feature.settings.SettingsRoute
 import io.github.ctorres345.hemisphere.feature.settings.licenses.LicensesRoute
 import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
@@ -37,10 +38,13 @@ import io.github.ctorres345.hemisphere.feature.trash.TrashRoute
  * ViewModel store, so a screen's ViewModel lives while its key is on the stack and is cleared when
  * it is popped. The gate reads the access state through its own [AccessViewModel],
  * which also opens the system page when Places offers storage access.
+ *
+ * What another app [sent] waits behind the gate for Browser.
  */
 @Composable
 fun HemisphereNavHost(
     shareUris: ShareUriProvider,
+    sent: SentFiles?,
     modifier: Modifier = Modifier,
     accessViewModel: AccessViewModel = hiltViewModel(),
 ) {
@@ -50,6 +54,7 @@ fun HemisphereNavHost(
         Screens(
             backStack = backStack,
             shareUris = shareUris,
+            sent = sent,
             onGrantStorage = { accessViewModel.onIntent(AccessIntent.GrantClicked) },
             modifier = modifier,
         )
@@ -89,6 +94,7 @@ internal fun BehindAccess(
 private fun Screens(
     backStack: NavBackStack<NavKey>,
     shareUris: ShareUriProvider,
+    sent: SentFiles?,
     onGrantStorage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -108,6 +114,7 @@ private fun Screens(
                     BrowserRoute(
                         viewModel = hiltViewModel(),
                         shareUris = shareUris,
+                        sent = sent,
                         exits =
                             BrowserExits(
                                 onOpenTrash = { backStack.open(TrashKey) },

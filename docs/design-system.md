@@ -441,7 +441,7 @@ shown. Type more of the name.") and the "All storage" chip, which looks as a chi
 is on. The field has the focus at once, and results come as the user types. A result is a row of
 `row.comfortable` = 56dp: its name over the path of its folder, which is cut at the start when it is long, with the
 size at the end. A row's menu has Show in folder (before Copy), which goes to that row in its own folder; every other action
-works as in a folder, also on results from several. Sort, More and Paste are not there during a search. Before a letter
+works as in a folder, also on results from several. Sort, More, Paste and Save here are not there during a search. Before a letter
 is typed the empty state says "Type part of a name", and "Nothing found" names the chip while that is off. Back closes
 the search and returns to the row the user was on; Back from a folder opened in the results returns to them. When a card
 is pulled its results go, and a snackbar says so. With a gamepad, Down goes from the field over the chip to the results,
@@ -454,6 +454,12 @@ action bar takes its place. Switching to Dual hides it and keeps what is on it. 
 a paste empties it. Paste reads the source folder again first: items deleted since are skipped, and the
 snackbar says how many. A refusal ("A folder can't be moved into itself.") is a snackbar too, and what was
 chosen stays on the tray, or selected in Dual. Pasting a copy into the items' own folder keeps both without asking.
+
+**Files from another app** (HEM-138): the same tray, in Single and in Dual, until the files are saved. A save icon,
+"2 files to save" over their size (with the name of a single file), Save here (filled) and Cancel. Save here saves into
+the open folder, in Dual the active pane's. A selection's action bar takes its place in Single, and it takes the
+clipboard's. Back goes up as always; at a root folder Back, like Cancel, saves nothing and returns to the other app. The
+progress chip and the conflict sheet are a copy's.
 
 **Name dialogs** (HEM-61, Rename, New folder and New file): a centered dialog in `surface.overlay`, sheet radius, up to
 `size.sheetWidth` = 520dp wide. Title, the name, a line for what is wrong with it (it keeps its height

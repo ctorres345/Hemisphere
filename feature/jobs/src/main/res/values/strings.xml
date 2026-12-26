@@ -114,6 +114,23 @@
     </plurals>
     <string name="queue_delete_trash">Deleting from Trash</string>
     <string name="queue_delete_trash_done">Deleted from Trash</string>
+    <!-- Files that another app sent. -->
+    <plurals name="queue_receive">
+        <item quantity="one">Saving %1$d file</item>
+        <item quantity="other">Saving %1$d files</item>
+    </plurals>
+    <plurals name="queue_receive_to">
+        <item quantity="one">Saving %1$d file to %2$s</item>
+        <item quantity="other">Saving %1$d files to %2$s</item>
+    </plurals>
+    <plurals name="queue_receive_done">
+        <item quantity="one">Saved %1$d file</item>
+        <item quantity="other">Saved %1$d files</item>
+    </plurals>
+    <plurals name="queue_receive_done_to">
+        <item quantity="one">Saved %1$d file to %2$s</item>
+        <item quantity="other">Saved %1$d files to %2$s</item>
+    </plurals>
     <!-- %1$s is the archive's name, as "games.zip". -->
     <string name="queue_extract">Extracting %1$s</string>
     <string name="queue_extract_done">Extracted %1$s</string>
@@ -166,6 +183,7 @@
     <!-- The archive may be on a card: a copy of it has to go to internal storage first. -->
     <string name="queue_error_internal_storage_full">Internal storage is too full to unpack this archive.</string>
     <string name="queue_error_unsupported">This archive can\'t be opened here.</string>
+    <string name="queue_error_not_lent">The other app no longer lets Hemisphere read this. Share it again.</string>
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
     <string name="queue_waiting_answer">Waiting for answer</string>
@@ -196,6 +214,8 @@
     <string name="conflict_rename_in">Renaming in %1$s</string>
     <string name="conflict_extract">Extracting</string>
     <string name="conflict_extract_to">Extracting to %1$s</string>
+    <string name="conflict_receive">Saving</string>
+    <string name="conflict_receive_to">Saving to %1$s</string>
     <!-- The two cards: what is there now, and what comes in. -->
     <string name="conflict_existing">Already there</string>
     <string name="conflict_existing_in">Already in %1$s</string>
