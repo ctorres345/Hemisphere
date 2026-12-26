@@ -55,6 +55,8 @@ internal class CompressJobRunner(
     override suspend fun run(job: JobContext) {
         val destination = job.request.destination ?: throw JobFailedException(INCOMPLETE)
         val name = job.request.newName ?: throw JobFailedException(INCOMPLETE)
+        // The file an earlier run was at is not why this one fails, if it does before it reads any.
+        job.progress(job.savedProgress, null)
         val target = volumes.awaitProvider(destination.volume).orFail()
         val limits = volumes.limitsFor(destination.volume).orFail()
         InternalEntries.checkName(name, limits)?.fail()
@@ -172,6 +174,8 @@ private class PackingJob(
             volumes.pauseIfGone(error)
             job.progress(packed, unreadable)
         }
+        // An old zip that was replaced, or a file added meanwhile, was counted another way.
+        if (!isFailed) total = JobProgress(itemsTotal = items, bytesTotal = bytes)
         val named =
             records.map { if (it.type == RecordType.Failure) it.copy(path = unreadable ?: it.path) else it }
         job.itemFinished(cursor, packed, named)

@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayInputStream
+import java.time.Instant
 import java.util.zip.ZipInputStream
 import kotlin.random.Random
 
@@ -110,6 +111,21 @@ class CompressJobRunnerTest {
         }
 
     @Test
+    fun `files and folders keep their dates`() =
+        runBlocking<Unit> {
+            put(saves.child("a.sav"))
+            kit.memory.setTimes(saves, FOLDER_TIME)
+
+            compress()
+
+            val times =
+                ZipInputStream(ByteArrayInputStream(kit.memory.bytesOf(zip))).use { input ->
+                    generateSequence { input.nextEntry }.associate { it.name to it.lastModifiedTime.toInstant() }
+                }
+            assertEquals(mapOf("Saves/" to FOLDER_TIME, "Saves/a.sav" to OLD), times)
+        }
+
+    @Test
     fun `the app's own files and the zip itself stay out`() =
         runBlocking<Unit> {
             put(saves.child("a.sav"))
@@ -132,7 +148,8 @@ class CompressJobRunnerTest {
             compress(inside, ConflictChoice.KeepBoth)
             assertEquals(setOf("Saves/", "Saves/a.sav", "Saves/all.zip"), read(saves.child("all (2).zip")).keys)
 
-            compress(inside, ConflictChoice.Replace)
+            val job = compress(inside, ConflictChoice.Replace)
+            assertEquals(JobProgress(3, 3, job.progress.bytesDone, job.progress.bytesDone), job.progress)
             assertEquals(setOf("Saves/", "Saves/a.sav", "Saves/all (2).zip"), read(saves.child("all.zip")).keys)
         }
 
@@ -319,4 +336,8 @@ class CompressJobRunnerTest {
         }
 
     private fun String.inside(folder: FsPath): FsPath = split('/').fold(folder) { path, name -> path.child(name) }
+
+    private companion object {
+        val FOLDER_TIME: Instant = Instant.parse("2019-05-06T07:08:10Z")
+    }
 }
