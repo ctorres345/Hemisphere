@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.extract
 
+import android.webkit.MimeTypeMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -40,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -103,6 +105,8 @@ class ExtractScreenshotTest(
         act: () -> Unit = {},
     ) {
         // For every window: in touch mode the dialog's buttons take no focus.
+        // Android knows this type; Robolectric does only once it is added.
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("zip", "application/zip")
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {

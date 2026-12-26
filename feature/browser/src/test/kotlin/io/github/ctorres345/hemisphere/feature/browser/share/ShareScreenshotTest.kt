@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.feature.browser.share
 
+import android.webkit.MimeTypeMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -39,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -102,6 +104,8 @@ class ShareScreenshotTest(
         act: () -> Unit = {},
     ) {
         // A menu is a window of its own, and in touch mode its items take no focus.
+        // Android knows this type; Robolectric does only once it is added.
+        shadowOf(MimeTypeMap.getSingleton()).addExtensionMimeTypeMapping("jpg", "image/jpeg")
         InstrumentationRegistry.getInstrumentation().setInTouchMode(mode == InputMode.Touch)
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides mode) {

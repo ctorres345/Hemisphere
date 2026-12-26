@@ -77,6 +77,15 @@
     <string name="selection_copy_to_other">Copy to other pane</string>
     <string name="selection_move_to_other">Move to other pane</string>
     <string name="selection_select">Select</string>
+    <!-- Opens a file in an app the user picks each time. -->
+    <string name="action_open_with">Open with</string>
+    <!-- For a file Android does not know: leads to a menu of the kinds below. -->
+    <string name="action_open_as">Open as</string>
+    <string name="open_as_text">Text</string>
+    <string name="open_as_image">Image</string>
+    <string name="open_as_video">Video</string>
+    <string name="open_as_audio">Audio</string>
+    <string name="open_as_any">Any file</string>
     <string name="action_copy">Copy</string>
     <string name="action_move">Move</string>
     <string name="action_delete">Delete</string>
