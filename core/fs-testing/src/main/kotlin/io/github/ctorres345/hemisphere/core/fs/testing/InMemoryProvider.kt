@@ -1,6 +1,7 @@
 package io.github.ctorres345.hemisphere.core.fs.testing
 
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
@@ -47,6 +48,7 @@ class InMemoryProvider(
         Capabilities(
             idAddressed = idAddressed,
             move = true,
+            randomAccess = true,
             resume = true,
             serverCopy = true,
             setTimes = true,
@@ -237,6 +239,12 @@ class InMemoryProvider(
             withStreamFault({ it == StreamFault.Read }) { fault ->
                 tree(path.volume).openRead(path, offset, capabilities.resume, fault)
             }
+        }
+
+    /** Counted and failed as [FsCall.OpenRead]. */
+    override suspend fun openRandomAccess(path: FsPath): FsResult<SeekableSource> =
+        run(FsCall.OpenRead) {
+            unsupportedUnless(capabilities.randomAccess) ?: tree(path.volume).openRandomAccess(path)
         }
 
     override suspend fun openWrite(

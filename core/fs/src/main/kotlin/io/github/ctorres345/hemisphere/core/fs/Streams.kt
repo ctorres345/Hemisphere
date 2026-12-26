@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.core.fs
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.channels.SeekableByteChannel
 
 /**
  * Bytes read from a provider, as a plain `java.io.InputStream`.
@@ -17,6 +18,12 @@ import java.io.OutputStream
  * callers map it with their own `FsError.Io`. Close the stream when done.
  */
 typealias Source = InputStream
+
+/**
+ * A file's bytes to read in any order, as a plain read-only `java.nio` channel, which Commons Compress takes as it
+ * is. Blocking, and it fails as a [Source] does. Close it when done.
+ */
+typealias SeekableSource = SeekableByteChannel
 
 /**
  * Bytes written to a provider, as a plain `java.io.OutputStream`. See [Source] for why `java.io`.

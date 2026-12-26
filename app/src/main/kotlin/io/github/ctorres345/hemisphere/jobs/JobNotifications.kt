@@ -207,6 +207,7 @@ class JobNotifications
                     JobKind.Trash -> R.string.job_trash
                     JobKind.Delete, JobKind.DeleteFromTrash -> R.string.job_delete
                     JobKind.Restore -> R.string.job_restore
+                    JobKind.Extract -> R.string.job_extract
                     JobKind.Undo -> R.string.job_undo
                     JobKind.Rename, JobKind.CreateFolder, JobKind.UndoNewFolder, null -> R.string.job_channel
                 }

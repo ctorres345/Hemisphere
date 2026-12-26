@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ctorres345.hemisphere.core.domain.files.CopyEntriesUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.CreateFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.DeleteEntriesUseCase
+import io.github.ctorres345.hemisphere.core.domain.files.ExtractArchiveUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetFolderLockUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.GetHomeFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.MoveEntriesUseCase
@@ -36,6 +37,8 @@ import io.github.ctorres345.hemisphere.feature.browser.clipboard.ClipboardSender
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.clipboardFor
 import io.github.ctorres345.hemisphere.feature.browser.delete.DeleteActions
 import io.github.ctorres345.hemisphere.feature.browser.delete.deleteRequestFor
+import io.github.ctorres345.hemisphere.feature.browser.extract.ExtractActions
+import io.github.ctorres345.hemisphere.feature.browser.extract.extractionFor
 import io.github.ctorres345.hemisphere.feature.browser.layout.BrowserWindow
 import io.github.ctorres345.hemisphere.feature.browser.layout.SavedShell
 import io.github.ctorres345.hemisphere.feature.browser.open.OpenFileResult
@@ -86,6 +89,7 @@ class BrowserViewModel
         moveEntries: MoveEntriesUseCase,
         deleteEntries: DeleteEntriesUseCase,
         undoLast: UndoLastUseCase,
+        extractArchive: ExtractArchiveUseCase,
         observeFolder: ObserveFolderUseCase,
         observeFolderCounts: ObserveFolderCountsUseCase,
         getFolderLock: GetFolderLockUseCase,
@@ -140,6 +144,9 @@ class BrowserViewModel
                 state = { state.value },
                 emit = { emit(BrowserResult.Delete(it)) },
             )
+
+        private val extractions =
+            ExtractActions(viewModelScope, extractArchive) { emit(BrowserResult.Extract(it)) }
 
         private val freeSpaceRefreshes =
             MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -288,8 +295,6 @@ class BrowserViewModel
             val selection = tab.selectionResultFor(intent)
             val moved = if (selection == null) tab.movedBy(intent) else null
             val naming = tab.nameDialogFor(pane, intent)
-            val chosen = tab.clipboardFor(intent)
-            val delete = tab.deleteRequestFor(pane, intent)
             val file = tab.fileToOpen(pane, intent)
             when {
                 selection != null -> {
@@ -305,13 +310,7 @@ class BrowserViewModel
                     nameDialogs.open(naming)
                 }
 
-                chosen != null -> {
-                    clipboard.start(pane, chosen)
-                }
-
-                delete != null -> {
-                    deletes.start(delete)
-                }
+                startsJob(pane, tab, intent) -> {}
 
                 file != null -> {
                     emit(BrowserResult.OpenFile(OpenFileResult.Asked(file, hasActiveJobs())))
@@ -332,6 +331,21 @@ class BrowserViewModel
                 // Back at the root is left to the system.
                 else -> {}
             }
+        }
+
+        /** Starts the copy, move, delete or extraction [intent] asks for, and says whether it asked for one. */
+        private fun startsJob(
+            pane: PaneId,
+            tab: TabState,
+            intent: PaneIntent,
+        ): Boolean {
+            val chosen = tab.clipboardFor(intent)
+            val delete = tab.deleteRequestFor(pane, intent)
+            val extraction = tab.extractionFor(pane, intent)
+            chosen?.let { clipboard.start(pane, it) }
+            delete?.let(deletes::start)
+            extraction?.let(extractions::start)
+            return chosen != null || delete != null || extraction != null
         }
 
         private fun sort(

@@ -42,12 +42,18 @@ internal inline fun <T> catching(block: () -> T): FsResult<T> =
 fun fsErrorOf(error: Throwable?): FsError =
     errnoOf(error)
         ?: when (error) {
+            is FsErrorException -> error.error
             is FileAlreadyExistsException -> FsError.AlreadyExists
             is NoSuchFileException -> FsError.NotFound
             is NotDirectoryException -> FsError.Unsupported
             is AccessDeniedException -> FsError.AccessDenied
             else -> FsError.Io(error?.message)
         }
+
+/** A stream's way to fail with a known [error], such as a damaged archive: [fsErrorOf] gives it back. */
+class FsErrorException(
+    val error: FsError,
+) : IOException(error.toString())
 
 /** The [FsError] for the first errno named anywhere in [error]'s cause chain, or null. */
 private fun errnoOf(error: Throwable?): FsError? =

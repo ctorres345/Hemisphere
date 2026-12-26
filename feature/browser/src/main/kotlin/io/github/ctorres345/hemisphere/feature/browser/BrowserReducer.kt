@@ -4,8 +4,10 @@ import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
 import io.github.ctorres345.hemisphere.feature.browser.delete.withoutStaleDelete
+import io.github.ctorres345.hemisphere.feature.browser.extract.reduceExtract
 import io.github.ctorres345.hemisphere.feature.browser.open.reduceOpenFile
 import io.github.ctorres345.hemisphere.feature.browser.open.withoutStaleOpening
+import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.reducePane
 import io.github.ctorres345.hemisphere.feature.browser.rename.reduceNaming
@@ -43,6 +45,10 @@ private fun reduceResult(
             reduceDelete(state, result.result)
         }
 
+        is BrowserResult.Extract -> {
+            reduceExtract(state, result.result)
+        }
+
         is BrowserResult.OpenFile -> {
             reduceOpenFile(state, result.result)
         }
@@ -64,12 +70,14 @@ private fun reduceResult(
             state.copy(shell = state.shell.copy(layout = result.layout))
         }
 
-        // Single shows only the active pane: there is no other pane to tap.
         is BrowserResult.Activated -> {
-            if (state.shell.layout != PaneLayout.Dual) return state
-            state.copy(shell = state.shell.copy(activePane = result.pane))
+            state.withActive(result.pane)
         }
     }
+
+/** Single shows only the active pane: there is no other pane to tap. */
+private fun BrowserUiState.withActive(pane: PaneId): BrowserUiState =
+    if (shell.layout == PaneLayout.Dual) copy(shell = shell.copy(activePane = pane)) else this
 
 private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState {
     val pane = panes[result.pane] ?: return this

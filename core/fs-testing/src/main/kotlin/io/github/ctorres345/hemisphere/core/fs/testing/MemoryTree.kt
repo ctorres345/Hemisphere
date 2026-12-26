@@ -1,5 +1,6 @@
 package io.github.ctorres345.hemisphere.core.fs.testing
 
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
 import io.github.ctorres345.hemisphere.core.fs.Sink
 import io.github.ctorres345.hemisphere.core.fs.Source
 import io.github.ctorres345.hemisphere.core.fs.WriteMode
@@ -190,6 +191,11 @@ internal class MemoryTree(
                     FsResult.Ok(if (fault == StreamFault.Read) FailingSource(bytes) else bytes)
                 }
             }
+        }
+
+    fun openRandomAccess(path: FsPath): FsResult<SeekableSource> =
+        found(path).andThen { node ->
+            if (node.isFolder) FsResult.Err(FsError.Unsupported) else FsResult.Ok(MemoryChannel(node.data))
         }
 
     /**

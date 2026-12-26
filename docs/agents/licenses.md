@@ -17,9 +17,10 @@ The build makes that list, so adding or updating a library usually needs nothing
 | "... has no text" | Add `config/aboutlibraries/licenses/<id>.json` with `hash` and `spdxId` (both the SPDX id), `name`, `url` and `content`. |
 | "... ships but is not listed" | The generator missed it. Look at the AboutLibraries version first: version 14 left `lifecycle-viewmodel` out. A local `.jar` or `.aar` is never listed; use a Maven library. |
 
-Some Apache libraries come with a NOTICE file, which must ship too. Nothing checks this. Today only
-`jakarta.inject-api` has one, and the build keeps it in the APK as `META-INF/NOTICE.md`; Android's build drops
-`META-INF/NOTICE` and `NOTICE.txt`, so a library with one of those needs a `packaging` rule in `app`.
+Some Apache libraries come with a NOTICE file, which must ship too. Nothing checks this. `jakarta.inject-api`
+has one, and the build keeps it in the APK as `META-INF/NOTICE.md`. Android's build drops `META-INF/NOTICE` and
+`NOTICE.txt`, so the `packaging` rule in `app` joins every `NOTICE.txt` (Commons Compress and the Commons
+libraries it uses) into one. A library with a `META-INF/NOTICE` needs the same rule for that name.
 
 BSD and MIT texts name their copyright holder. They are allowed per library, not for all, because each
 library needs the text with its own name in it.

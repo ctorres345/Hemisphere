@@ -44,6 +44,14 @@ class JobBlockTest {
         assertNull(paused(error).failure)
     }
 
+    @Test
+    fun `an unsupported step is told only for an archive, the one job where it is about the kind of file`() {
+        val failed = paused(describe(FsError.Unsupported)).copy(status = JobStatus.Failed)
+
+        assertEquals(FsError.Unsupported, failed.copy(kind = JobKind.Extract).failure)
+        assertNull(failed.copy(kind = JobKind.Trash).failure)
+    }
+
     private fun blocks(job: JobState) = job.needsCard to job.needsSpace
 
     private fun paused(error: String?) = JobState(JobId(1), JobKind.Copy, JobStatus.Paused, error = error)

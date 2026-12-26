@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.asConflictSide
+import java.io.IOException
 
 /** The file [FileCopy] is copying; [earlier] is the unfinished run it continues. */
 internal class CopyItem(
@@ -34,6 +35,9 @@ internal class CopyItem(
 
     suspend fun takeBack(bytes: Long) = progress.bytes(-bytes, source)
 }
+
+/** A source read from an offset throws it when the temp file does not hold what comes before: start the file over. */
+internal class OtherTempException : IOException("the temp file is not the start of this file")
 
 /** How one try at a file ended. */
 internal sealed interface CopyAttempt {
@@ -224,6 +228,13 @@ internal class FilePlacing(
         target.delete(temp)
         return CopyAttempt.Restart
     }
+
+    /** After [cause], which is [error], ended a try: the file starts over when only its temp file was wrong. */
+    suspend fun giveUp(
+        temp: FsPath,
+        cause: IOException,
+        error: FsError,
+    ): CopyAttempt = if (cause is OtherTempException) restart(temp) else discard(temp, error)
 
     suspend fun discard(
         temp: FsPath,

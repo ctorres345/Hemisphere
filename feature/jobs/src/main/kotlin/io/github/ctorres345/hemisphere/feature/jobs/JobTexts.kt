@@ -25,6 +25,10 @@ internal fun FsError?.messageRes(): Int =
         FsError.ReadOnly -> R.string.queue_error_read_only
         FsError.VolumeUnavailable -> R.string.queue_error_volume_unavailable
         FsError.FileTooLarge -> R.string.queue_error_file_too_large
+        FsError.Damaged -> R.string.queue_error_damaged
+        FsError.PasswordNeeded -> R.string.queue_error_password_needed
+        FsError.Unsafe -> R.string.queue_error_unsafe
+        FsError.Unsupported -> R.string.queue_error_unsupported
         else -> R.string.queue_error_generic
     }
 
@@ -103,11 +107,15 @@ internal fun ObservedJob.details(context: Context): String {
     return parts.filterNotNull().joinToString(context.getString(R.string.queue_separator))
 }
 
-/** "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. */
+/**
+ * "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. An archive is
+ * extracted beside itself, so there is nothing to say.
+ */
 private fun JobState.fromTo(context: Context): String? {
     val from = roots.firstOrNull()?.parent()?.name
     val to = destination?.name
-    if (from == null || to == null || kind == JobKind.Restore) return null
+    val isTold = kind != JobKind.Restore && kind != JobKind.Extract
+    if (from == null || to == null || !isTold) return null
     return context.getString(R.string.queue_from_to, from.isolated(), to.isolated())
 }
 
