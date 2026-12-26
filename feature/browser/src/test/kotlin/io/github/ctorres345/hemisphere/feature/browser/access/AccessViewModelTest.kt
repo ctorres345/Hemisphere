@@ -7,7 +7,6 @@ import io.github.ctorres345.hemisphere.core.domain.files.ObserveStorageAccessUse
 import io.github.ctorres345.hemisphere.core.domain.files.PickFolderUseCase
 import io.github.ctorres345.hemisphere.core.domain.files.RecordStoragePermissionResultUseCase
 import io.github.ctorres345.hemisphere.core.fs.GrantRequest
-import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
@@ -18,8 +17,6 @@ import io.github.ctorres345.hemisphere.core.testing.FakeAccessChoiceRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeGrantRequests
 import io.github.ctorres345.hemisphere.core.testing.FakeStorageAccess
 import io.github.ctorres345.hemisphere.core.testing.MainDispatcherRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,16 +33,14 @@ class AccessViewModelTest {
     private val choice = FakeAccessChoiceRepository()
     private val card = Volume(VolumeId("1234-ABCD"), "SD card", Volume.Kind.SdCard)
 
-    private fun viewModel(
-        access: FakeStorageAccess,
-        volumes: VolumeRepository = this.volumes,
-    ) = AccessViewModel(
-        ObserveStorageAccessUseCase(access),
-        ObserveLimitedBrowsingUseCase(volumes, choice),
-        RecordStoragePermissionResultUseCase(access),
-        PickFolderUseCase(requests),
-        BrowseWithoutAccessUseCase(choice),
-    )
+    private fun viewModel(access: FakeStorageAccess) =
+        AccessViewModel(
+            ObserveStorageAccessUseCase(access),
+            ObserveLimitedBrowsingUseCase(volumes, choice),
+            RecordStoragePermissionResultUseCase(access),
+            PickFolderUseCase(requests),
+            BrowseWithoutAccessUseCase(choice),
+        )
 
     @Test
     fun `denied access shows the access screen state`() =
@@ -148,11 +143,8 @@ class AccessViewModelTest {
     @Test
     fun `what can be browsed is unknown until the volumes are read, and a card that hangs ends the wait`() =
         runTest(main.dispatcher) {
-            val hanging =
-                object : VolumeRepository by volumes {
-                    override fun observeVolumes(): Flow<List<Volume>> = emptyFlow()
-                }
-            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied), hanging)
+            volumes.startWithoutCards()
+            val viewModel = viewModel(FakeStorageAccess(StorageAccessState.Denied))
             assertEquals(null, viewModel.state.value.canBrowse)
 
             advanceTimeBy(3_000)

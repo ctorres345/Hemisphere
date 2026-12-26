@@ -6,11 +6,16 @@ import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.root
 import io.github.ctorres345.hemisphere.core.testing.FakeAccessChoiceRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class) // runCurrent
 class ObserveLimitedBrowsingUseCaseTest {
     private val volumes = FakeVolumeRepository()
     private val choice = FakeAccessChoiceRepository()
@@ -48,6 +53,20 @@ class ObserveLimitedBrowsingUseCaseTest {
 
             mount(card.copy(access = Volume.Access.ReadOnly))
             assertEquals(LimitedBrowsing.Chosen, observe().first())
+        }
+
+    @Test
+    fun `a card that is slow to answer at start is not taken for no card`() =
+        runTest {
+            val cardsKnown = volumes.startWithoutCards()
+            val first = async { observe().first() }
+            runCurrent()
+
+            assertFalse(first.isCompleted)
+            mount(card.copy(pickedFolder = card.root()))
+            cardsKnown.complete(Unit)
+
+            assertEquals(LimitedBrowsing.Chosen, first.await())
         }
 
     @Test

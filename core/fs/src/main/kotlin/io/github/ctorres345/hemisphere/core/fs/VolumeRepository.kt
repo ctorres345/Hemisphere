@@ -6,6 +6,8 @@ import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 /**
  * The volumes the app can reach and the one provider that owns each (architecture §3).
@@ -20,7 +22,11 @@ interface VolumeRepository {
      */
     fun providerFor(volume: VolumeId): FsResult<FileSystemProvider>
 
-    /** The volumes reachable now. Emits the current list on collect, then again when one mounts or goes away. */
+    /**
+     * The volumes reachable now. Emits the current list on collect, then again when one mounts or goes away.
+     * Right after a cold start the first list may hold internal storage only: a busy card takes seconds to
+     * answer. A caller that takes a missing card for a removed one uses [observeSettledVolumes].
+     */
     fun observeVolumes(): Flow<List<Volume>>
 
     /**
@@ -29,6 +35,16 @@ interface VolumeRepository {
      * does not call a mounted SD card unavailable. Call it before [providerFor] from a coroutine.
      */
     suspend fun awaitVolume(volume: VolumeId) = Unit
+
+    /** [observeVolumes] from the first list that holds the removable volumes mounted at start. */
+    fun observeSettledVolumes(): Flow<List<Volume>> =
+        flow {
+            awaitRemovableVolumes()
+            emitAll(observeVolumes())
+        }
+
+    /** Returns once the removable volumes mounted at start are known: one [observeVolumes] leaves out is then out. */
+    suspend fun awaitRemovableVolumes() = Unit
 
     /** What [volume]'s file system refuses, or `VolumeUnavailable` when it is not mounted. */
     fun limitsFor(volume: VolumeId): FsResult<VolumeLimits>

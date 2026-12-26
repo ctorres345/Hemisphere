@@ -237,7 +237,10 @@ interface ScratchFile : AutoCloseable {   // close() deletes the file
   So on Android 11, while a job is active and the switch is off, the Browser warns before it opens an APK.
 
 - **`Volume`**: one storage root (internal, an SD card, a USB OTG drive; later an SMB share).
-  `VolumeRepository` lists volumes and emits when one is mounted or removed.
+  `VolumeRepository` lists volumes and emits when one is mounted or removed. At start it lists internal
+  storage at once and the cards once each has answered the read and write probe, which takes seconds on a
+  card still busy with the writes of a stopped copy. So code that takes a missing card for a removed one (a
+  pane going home, a job pausing) waits: `awaitVolume` for one volume, `observeSettledVolumes` for the list.
 - **`VolumeStore`**: an interface in `core:fs` for what must be saved about volumes (SAF grants,
   ids of volumes without a UUID, later network connections and their credentials).
   `core:data` implements it, so `core:fs` does not depend on `core:data`, and network providers

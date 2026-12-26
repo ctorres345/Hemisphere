@@ -66,7 +66,7 @@ class DebugJobReceiver : BroadcastReceiver() {
         val home = INTERNAL.firstOrNull { absolute == it || absolute.startsWith("$it/") }
         val names = absolute.removePrefix(home ?: "/storage").split('/').filter { it.isNotEmpty() }
         if (home != null) return names.fold(volumes.homeFolder()) { folder, name -> folder.child(name) }
-        val volume = volumes.observeVolumes().first().firstOrNull { it.id.value == names.firstOrNull() }
+        val volume = volumes.observeSettledVolumes().first().firstOrNull { it.id.value == names.firstOrNull() }
         return volume?.let { names.drop(1).fold(it.root()) { folder, name -> folder.child(name) } }
     }
 

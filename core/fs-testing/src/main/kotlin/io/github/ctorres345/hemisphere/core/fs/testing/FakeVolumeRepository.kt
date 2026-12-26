@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -25,6 +26,17 @@ class FakeVolumeRepository(
 ) : VolumeRepository {
     private val mounted =
         MutableStateFlow(listOf(Mounted(volumeOf(home.volume, limits), provider, followsProvider = true)))
+
+    private var cardsKnown = CompletableDeferred(Unit)
+
+    /** As right after a cold start with a slow card: whoever waits for removable volumes waits until this completes. */
+    fun startWithoutCards(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { cardsKnown = it }
+
+    override suspend fun awaitVolume(volume: VolumeId) {
+        if (volume != home.volume) awaitRemovableVolumes()
+    }
+
+    override suspend fun awaitRemovableVolumes() = cardsKnown.await()
 
     /** Makes [volume] reachable through [provider], replacing a volume mounted with the same id. */
     fun mount(
