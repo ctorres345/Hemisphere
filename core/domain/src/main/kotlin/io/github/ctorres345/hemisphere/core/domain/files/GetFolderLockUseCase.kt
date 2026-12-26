@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.core.domain.files
 import io.github.ctorres345.hemisphere.core.fs.LockedFolders
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.archive
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -20,7 +21,8 @@ class GetFolderLockUseCase
         private val volumes: VolumeRepository,
     ) {
         suspend operator fun invoke(dir: FsPath): FolderLock {
-            if (!lockedFolders.mayLock(dir)) return FolderLock.NONE
+            // The inside of an archive is no storage: a backup of `Android/data` can be looked at.
+            if (dir.archive != null || !lockedFolders.mayLock(dir)) return FolderLock.NONE
             // A failed lookup leaves the root unknown, which locks: never list a real root by mistake.
             val root =
                 runCatching {

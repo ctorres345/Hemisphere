@@ -55,7 +55,9 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Safe with your files.** When a name is taken you choose Skip, Replace or Keep both. Deleted files
   go to Trash, where you can restore them for 30 days (you can change this in Settings). After that they
   are removed for good. Where there is no Trash, the app asks before it deletes for good.
-- **Extract archives**: zip, rar, 7z, tar, gz, bz2 and xz. The files go into a folder next to the archive.
+- **Look inside archives**: zip, rar, 7z, tar, gz, bz2 and xz open like a folder. Copy out only the files you
+  want, or open one in another app. Disc images (iso) too, with Look inside in their menu.
+- **Extract archives** and disc images. The files go into a folder next to the archive.
   Archives with a password can't be opened yet.
 - **Make a zip** from any files and folders you select.
 - **Previews** of pictures, videos and APKs in the file list.

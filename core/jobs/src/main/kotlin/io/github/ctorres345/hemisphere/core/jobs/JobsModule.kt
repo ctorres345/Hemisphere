@@ -13,7 +13,10 @@ import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
+import io.github.ctorres345.hemisphere.core.archive.ArchiveOpener
+import io.github.ctorres345.hemisphere.core.archive.ArchiveVolumes
 import io.github.ctorres345.hemisphere.core.fs.IoDispatcher
+import io.github.ctorres345.hemisphere.core.fs.RealVolumes
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.jobs.compress.CompressJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
@@ -169,6 +172,14 @@ object JobsModule {
             .databaseBuilder(context, StateDatabase::class.java, StateDatabase.FILE_NAME)
             .setQueryCoroutineContext(ioDispatcher)
             .build()
+
+    /** Here, as this module knows which names the app keeps for itself. */
+    @Provides
+    @Singleton
+    internal fun volumeRepository(
+        @RealVolumes real: VolumeRepository,
+        opener: ArchiveOpener,
+    ): VolumeRepository = ArchiveVolumes(real, opener, InternalEntries::isReserved)
 
     @Provides
     @Singleton

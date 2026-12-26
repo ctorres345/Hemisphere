@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.search
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.isAtOrInside
+import io.github.ctorres345.hemisphere.core.model.storage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -93,10 +94,10 @@ private fun SearchState.with(result: SearchResult.Found): SearchState =
         }
     }
 
-/** These searches without the results on volumes that are not [readable] any more. */
-internal fun Map<Int, SearchState>.keptOn(readable: Set<VolumeId>): Map<Int, SearchState> =
+/** These searches without the results whose volume is not there any more. */
+internal fun Map<Int, SearchState>.keptOn(isThere: (VolumeId) -> Boolean): Map<Int, SearchState> =
     mapValues { (_, search) ->
-        search.copy(results = search.results.filter { it.folder.volume in readable })
+        search.copy(results = search.results.filter { isThere(it.folder.volume) })
     }
 
 /** Whether the search [pane] shows, on screen, has results on a volume that [isGone]. */
@@ -110,4 +111,4 @@ internal fun BrowserUiState.showsResultsOn(
             ?.search
             ?.results
             .orEmpty()
-            .any { isGone(it.folder.volume) }
+            .any { isGone(it.folder.storage) }

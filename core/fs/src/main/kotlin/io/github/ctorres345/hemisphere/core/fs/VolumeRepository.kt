@@ -8,6 +8,12 @@ import io.github.ctorres345.hemisphere.core.model.VolumeLimits
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import javax.inject.Qualifier
+
+/** The volumes that are real storage: the [VolumeRepository] without qualifier has more (architecture §3). */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class RealVolumes
 
 /**
  * The volumes the app can reach and the one provider that owns each (architecture §3).

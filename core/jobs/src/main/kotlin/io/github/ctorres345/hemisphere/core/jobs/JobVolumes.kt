@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.JobRequest
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.storage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
@@ -17,9 +18,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The error of a job paused because its card is out. */
 internal val VOLUME_GONE: String = describe(FsError.VolumeUnavailable)
 
-/** Every volume this request reads or writes. */
+/** Every volume this request reads or writes; that of an archive for what is inside it. */
 internal val JobRequest.volumes: Set<VolumeId>
-    get() = (roots + listOfNotNull(destination)).mapTo(mutableSetOf()) { it.volume }
+    get() = (roots + listOfNotNull(destination)).mapTo(mutableSetOf()) { it.storage }
 
 /**
  * `false` for a volume that stays listed while it is away: a folder granted by hand whose card is out, and

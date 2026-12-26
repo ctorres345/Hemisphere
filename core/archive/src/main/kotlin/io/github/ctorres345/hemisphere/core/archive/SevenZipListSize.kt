@@ -29,7 +29,8 @@ internal fun sevenZipListSize(
     }
 }
 
-private fun SeekableSource.bytesAt(
+/** The [count] bytes at [at], numbers with their low end first; damaged when it ends before them. */
+internal fun SeekableSource.bytesAt(
     at: Long,
     count: Int,
 ): ByteBuffer {

@@ -2,9 +2,14 @@ package io.github.ctorres345.hemisphere.core.jobs
 
 import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
+import io.github.ctorres345.hemisphere.core.archive.ArchiveOpener
+import io.github.ctorres345.hemisphere.core.archive.allArchives
 import io.github.ctorres345.hemisphere.core.fs.FileSystemProvider
+import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
+import io.github.ctorres345.hemisphere.core.fs.ScratchSpace
 import io.github.ctorres345.hemisphere.core.fs.VolumeRepository
 import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
 import io.github.ctorres345.hemisphere.core.jobs.conflict.OldFiles
 import io.github.ctorres345.hemisphere.core.jobs.db.JobEntity
 import io.github.ctorres345.hemisphere.core.jobs.db.JobsDao
@@ -261,3 +266,7 @@ internal suspend fun JobsTestKit.waitFor(check: suspend () -> Boolean) =
     }
 
 private const val POLL_MS = 20L
+
+/** Opens every kind of archive, for a runner. */
+internal fun archiveOpener(scratch: ScratchSpace = MemoryScratchSpace()) =
+    ArchiveOpener(allArchives(scratch), RandomAccessOpener(scratch), Dispatchers.IO)

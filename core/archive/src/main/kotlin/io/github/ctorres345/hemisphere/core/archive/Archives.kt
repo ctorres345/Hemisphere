@@ -29,13 +29,21 @@ interface Archives {
     ): FsResult<Archive>
 }
 
-/** An open archive as a folder tree with only safe names in it. */
-interface Archive : Closeable {
+/** What an archive holds, as a folder tree with only safe names in it. It needs nothing of the archive any more. */
+interface ArchiveContents {
     /** The entries right in the folder at [path], names from the top of the archive; `null` when it is no folder. */
     fun list(path: List<String>): List<Entry>?
 
     /** The entry at [path], or `null`. The top is a folder without a name. */
     fun entry(path: List<String>): Entry?
+}
+
+/** An open archive. */
+interface Archive :
+    ArchiveContents,
+    Closeable {
+    /** What it holds, to keep after it is closed. */
+    val contents: ArchiveContents
 
     /**
      * The entries left out of the tree, by the text the archive has: links, a path with `..`, too deep a path, a
@@ -96,12 +104,11 @@ internal class CheckedArchives(
 private class OpenArchive(
     private val reader: ArchiveReader,
     private val tree: ArchiveTree,
-) : Archive {
+) : Archive,
+    ArchiveContents by tree {
+    override val contents get() = tree
+
     override val leftOut = tree.leftOut
-
-    override fun list(path: List<String>): List<Entry>? = tree.at(path)?.children?.map { (name, it) -> it.entry(name) }
-
-    override fun entry(path: List<String>): Entry? = tree.at(path)?.entry(path.lastOrNull().orEmpty())
 
     override fun read(
         path: List<String>,

@@ -1,0 +1,149 @@
+package io.github.ctorres345.hemisphere.core.archive
+
+import io.github.ctorres345.hemisphere.core.fs.RandomAccessOpener
+import io.github.ctorres345.hemisphere.core.fs.SeekableSource
+import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.fs.testing.MemoryScratchSpace
+import io.github.ctorres345.hemisphere.core.model.ArchiveType
+import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsError
+import io.github.ctorres345.hemisphere.core.model.FsPath
+import io.github.ctorres345.hemisphere.core.model.FsResult
+import io.github.ctorres345.hemisphere.core.model.insideArchive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.single
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ArchiveVolumesTest {
+    private val memory = InMemoryProvider()
+    private val real = FakeVolumeRepository(memory)
+    private val file = real.homeFolder().child("game.zip")
+    private val inside = file.insideArchive()
+    private val scratch = MemoryScratchSpace()
+    private val opened = mutableListOf<SeekableSource>()
+    private val archives =
+        object : Archives {
+            override fun open(
+                type: ArchiveType,
+                source: SeekableSource,
+                name: String,
+                refuses: (String) -> Boolean,
+            ) = allArchives(scratch).open(type, source.also(opened::add), name, refuses)
+        }
+    private val volumes =
+        ArchiveVolumes(real, ArchiveOpener(archives, RandomAccessOpener(scratch), Dispatchers.IO)) { it == "mine" }
+
+    private fun put(vararg items: Item) = memory.putFile(file, archiveOf(ArchiveType.Zip, items.toList()))
+
+    private suspend fun listed(dir: FsPath): FsResult<List<String>> =
+        when (val provider = volumes.providerFor(dir.volume)) {
+            is FsResult.Err -> {
+                provider
+            }
+
+            is FsResult.Ok -> {
+                when (val batch = provider.value.list(dir).single()) {
+                    is FsResult.Err -> batch
+                    is FsResult.Ok -> FsResult.Ok(batch.value.map { it.name })
+                }
+            }
+        }
+
+    private fun provider(dir: FsPath) = (volumes.providerFor(dir.volume) as FsResult.Ok).value
+
+    @Test
+    fun `folders are listed and the archive is read once and closed`() =
+        runBlocking {
+            put(Item("a/b/c", byteArrayOf(1)), Item("d"), Item("mine"))
+
+            assertEquals(FsResult.Ok(listOf("a", "d")), listed(inside))
+            assertEquals(FsResult.Ok(listOf("b")), listed(inside.child("a")))
+            assertEquals(FsResult.Ok(listOf("c")), listed(inside.child("a").child("b")))
+            assertEquals(FsResult.Err(FsError.NotFound), listed(inside.child("x")))
+            assertEquals(FsResult.Err(FsError.Unsupported), listed(inside.child("d")))
+            assertEquals(Entry.Kind.Folder, (provider(inside).stat(inside) as FsResult.Ok).value.kind)
+            assertEquals(1, opened.size)
+            assertFalse(opened.single().isOpen)
+        }
+
+    @Test
+    fun `a file is read, and the archive closed with it`() =
+        runBlocking {
+            put(Item("a", byteArrayOf(1, 2)))
+
+            val source = (provider(inside).openRead(inside.child("a")) as FsResult.Ok).value
+            assertTrue(opened.last().isOpen)
+            assertArrayEquals(byteArrayOf(1, 2), source.use { it.readBytes() })
+            assertFalse(opened.last().isOpen)
+            assertEquals(FsResult.Err(FsError.NotFound), provider(inside).openRead(inside.child("x")))
+            assertEquals(FsResult.Err(FsError.Unsupported), provider(inside).openRead(inside))
+        }
+
+    @Test
+    fun `an archive that changed is read again, and one that is gone has nothing`() =
+        runBlocking {
+            put(Item("a"))
+            listed(inside)
+
+            put(Item("a"), Item("b"))
+            assertEquals(FsResult.Ok(listOf("a", "b")), listed(inside))
+
+            memory.delete(file)
+            assertEquals(FsResult.Err(FsError.NotFound), listed(inside))
+            real.unmount(file.volume)
+            assertEquals(FsResult.Err(FsError.VolumeUnavailable), listed(inside))
+        }
+
+    @Test
+    fun `an archive that is damaged is not read again and again`() =
+        runBlocking {
+            memory.putFile(file, byteArrayOf(1))
+
+            repeat(3) { assertEquals(FsResult.Err(FsError.Damaged), listed(inside)) }
+            assertEquals(1, opened.size)
+        }
+
+    @Test(timeout = 20_000)
+    fun `an archive with 10,000 files in 100 folders is listed at once, and read only once`() =
+        runBlocking {
+            put(*Array(10_000) { Item("folder ${it % 100}/file $it", byteArrayOf(1)) })
+
+            assertEquals(100, (listed(inside) as FsResult.Ok).value.size)
+            repeat(100) { assertEquals(100, (listed(inside.child("folder $it")) as FsResult.Ok).value.size) }
+            assertEquals(1, opened.size)
+        }
+
+    @Test
+    fun `nothing inside can be changed`() =
+        runBlocking {
+            put(Item("a"))
+
+            assertEquals(FsResult.Err(FsError.ReadOnly), provider(inside).delete(inside.child("a")))
+            assertEquals(FsResult.Err(FsError.ReadOnly), provider(inside).createDirectory(inside.child("b")))
+            assertEquals(FsResult.Err(FsError.ReadOnly), provider(inside).rename(inside.child("a"), "b"))
+        }
+
+    @Test
+    fun `an archive whose reader is stopped as it opens is closed`() =
+        runBlocking {
+            put(Item("a"))
+            val opener = ArchiveOpener(archives, RandomAccessOpener(scratch), Dispatchers.IO)
+
+            // The names are looked at when all is read, so nothing stops the opening itself any more.
+            launch(Dispatchers.Default) {
+                val reader = currentCoroutineContext().job
+                opener.open(memory, file, refuses = { false.also { reader.cancel() } })
+            }.join()
+
+            assertFalse(opened.single().isOpen)
+        }
+}

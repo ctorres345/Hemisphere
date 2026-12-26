@@ -11,6 +11,7 @@ import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.LocatedEntry
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneId
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -28,14 +29,14 @@ internal class ClipboardSender(
         chosen: Clipboard,
         into: FsPath,
         pane: PaneId,
-    ): ClipboardResult = unlessPrivate(chosen, into) { queue(chosen, chosen.items, into, pane) }
+    ): ClipboardResult = unlessRefused(chosen, into) { queue(chosen, chosen.items, into, pane) }
 
     /** Sends what waited on the tray: the source folders are read again, as entries can be deleted meanwhile. */
     suspend fun paste(
         clipboard: Clipboard,
         into: FsPath,
     ): ClipboardResult =
-        unlessPrivate(clipboard, into) {
+        unlessRefused(clipboard, into) {
             val left = mutableListOf<LocatedEntry>()
             var error: FsError? = null
             for ((folder, items) in clipboard.items.groupBy { it.folder }) {
@@ -50,12 +51,16 @@ internal class ClipboardSender(
             }
         }
 
-    private suspend fun unlessPrivate(
+    private suspend fun unlessRefused(
         clipboard: Clipboard,
         into: FsPath,
         send: suspend () -> ClipboardResult,
     ): ClipboardResult =
-        if (getFolderLock(into).locked) ClipboardResult.Refused(clipboard, ClipboardRefusal.Private) else send()
+        when {
+            into.archive != null -> ClipboardResult.Refused(clipboard, ClipboardRefusal.IntoArchive)
+            getFolderLock(into).locked -> ClipboardResult.Refused(clipboard, ClipboardRefusal.Private)
+            else -> send()
+        }
 
     private suspend fun queue(
         chosen: Clipboard,

@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.andThen
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.core.platform.ShareUriProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -15,21 +16,32 @@ import java.io.File
 
 /**
  * [ShareUriProvider] over the volumes: the document's own URI for a file served by SAF, and a
- * [FileProvider] URI for one read by path. The manifest declares that `FileProvider` under [authority]
+ * [FileProvider] URI for one read by path or, for a file inside an archive, for a copy of it ([OpenedCopies]). The manifest declares that `FileProvider` under [authority]
  * with the roots in `res/xml/share_paths.xml`; it resolves links first and refuses a file outside them.
  */
 internal class AndroidShareUriProvider(
     private val context: Context,
     private val volumes: VolumeRepository,
     private val ioDispatcher: CoroutineDispatcher,
+    private val copies: OpenedCopies,
     private val authority: String = context.packageName + AUTHORITY_SUFFIX,
 ) : ShareUriProvider {
     override suspend fun shareableUri(path: FsPath): FsResult<Uri> {
         volumes.awaitVolume(path.volume)
         return volumes
             .providerFor(path.volume)
-            .andThen { it.shareSourceOf(path) }
-            .andThen { source ->
+            .andThen { provider ->
+                val archive = path.archive
+                if (archive == null) {
+                    provider.shareSourceOf(path)
+                } else {
+                    volumes
+                        .providerFor(archive.volume)
+                        .andThen { it.stat(archive) }
+                        .andThen { copies.copyOf(provider, path, it) }
+                        .andThen { FsResult.Ok(ShareSource.LocalFile(it)) }
+                }
+            }.andThen { source ->
                 when (source) {
                     is ShareSource.Document -> FsResult.Ok(source.uri.toUri())
                     is ShareSource.LocalFile -> fileUri(source.file)

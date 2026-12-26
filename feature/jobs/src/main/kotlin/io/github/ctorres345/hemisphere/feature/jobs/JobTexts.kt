@@ -10,6 +10,7 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
+import io.github.ctorres345.hemisphere.core.model.archive
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 
@@ -104,7 +105,7 @@ internal fun ObservedJob.details(context: Context): String {
  * to say.
  */
 private fun JobState.fromTo(context: Context): String? {
-    val from = roots.firstOrNull()?.parent()?.name
+    val from = roots.firstOrNull()?.parent()?.let { it.name ?: it.archive?.name }
     val to = destination?.name
     val isTold = kind == JobKind.Copy || kind == JobKind.Move
     if (from == null || to == null || !isTold) return null

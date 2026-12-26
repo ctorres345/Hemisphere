@@ -18,13 +18,13 @@ normal releases. See ADR [0001](adr/0001-mvp-scope.md).
 | Single and Dual layouts, Auto mode, per-orientation pin | Grid and Gallery views |
 | List view, sort by name, size, date, type; hidden files on or off | |
 | Places drawer (phone) and rail (Dual) | |
-| Breadcrumbs, search by name | Creating 7z and tar archives, looking inside an archive |
+| Breadcrumbs, search by name | Creating 7z and tar archives |
 | Selection (touch and gamepad) | Image viewer, text editor |
 | Copy, move, rename, new folder, new file | Properties sheet, permissions, hashes |
 | Copy or move to the other pane (Dual), clipboard tray (Single) | Button remapping |
 | Job queue with progress, pause, cancel, notification | Material You accent |
 | Conflict sheet (Skip, Replace, Keep both, apply to all) | Drag and drop between panes |
-| Extract zip, 7z, rar, tar and gz, bz2 and xz files into a folder beside them; pack files into a zip | |
+| Look inside zip, 7z, rar, tar, iso and gz, bz2 and xz files, or extract them into a folder beside them; pack files into a zip | |
 | Share files, open them in another app, save files that other apps send | |
 | Delete to Trash, Undo, restore, empty Trash | Comfortable density |
 | Full gamepad support with the default mapping and Face buttons setting | |
@@ -371,6 +371,17 @@ interface ScratchSpace {
   for. So a crafted name, link or date never reaches native code, and neither does a set of parts, which libarchive
   reads wrong when a part ends inside the start of a packed block. `src/main/cpp/README.md` there says how libarchive
   is built and updated.
+- **Looking inside an archive** (HEM-134): what an archive holds is a volume of its own, whose id says where the archive
+  is (`FsPath.insideArchive`, `VolumeId.archive`). So a path in it is a plain `FsPath`, and listing, sorting, search,
+  history, breadcrumbs, saved state and the copy job work inside one without knowing it. `ArchiveVolumes` in
+  `core:archive` wraps the real `VolumeRepository` and answers for such ids with `BrowsedArchive`, a read-only
+  provider; `observeVolumes` never lists one. Whoever asks which card the bytes are on uses `FsPath.storage`.
+  The archive is open only while it is read, as Android ends an app that holds a file open on a card that is pulled.
+  Its checked list is kept until the file's size or date changes. When the file is gone the listing is `NotFound`, and
+  the pane goes home. A packed tar has no list, so opening one reads it whole. An archive in an archive is a plain file.
+- **A file in an archive for another app** is unpacked into `opened/` in the cache folder first (`OpenedCopies` in
+  `core:fs`), and the other app gets a link to that copy. All copies are deleted at the next app start.
+- **Disc images** (`IsoFormat`) are read in Kotlin: ISO 9660 with the names of Rock Ridge, else Joliet, else its own.
 - **Seekable writes** (planned, not built yet: 7z creation, rest of v1): `SevenZOutputFile` needs a
   `SeekableByteChannel`, which a `Sink` cannot give. The writer creates a scratch file, writes
   the archive to it, then copies it to the destination through

@@ -42,6 +42,10 @@ private fun ClipboardRefusal.messageRes(action: ClipboardAction): Int =
             }
         }
 
+        ClipboardRefusal.IntoArchive -> {
+            R.string.clipboard_into_archive
+        }
+
         ClipboardRefusal.AlreadyThere -> {
             R.string.clipboard_already_there
         }

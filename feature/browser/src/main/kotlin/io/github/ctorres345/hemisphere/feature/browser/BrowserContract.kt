@@ -4,6 +4,8 @@ import io.github.ctorres345.hemisphere.core.domain.files.Place
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.archive
+import io.github.ctorres345.hemisphere.core.model.storage
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkIntent
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkNotice
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkResult
@@ -96,11 +98,12 @@ data class BrowserUiState(
     fun nameOf(folder: FsPath): String? = volumes.nameOf(folder)
 }
 
-/** The volume that [folder] is on, unless it is not mounted or not known yet. */
-internal fun List<Volume>.of(folder: FsPath): Volume? = firstOrNull { it.id == folder.volume }
+/** The volume that [folder], or the archive it is in, is on, unless it is not mounted or not known yet. */
+internal fun List<Volume>.of(folder: FsPath): Volume? = firstOrNull { it.id == folder.storage }
 
-/** The name of [folder], its volume's at a root; null when that is not known. */
-internal fun List<Volume>.nameOf(folder: FsPath): String? = folder.name ?: of(folder)?.label
+/** The name of [folder], its archive's or volume's at a root; null when that is not known. */
+internal fun List<Volume>.nameOf(folder: FsPath): String? =
+    folder.name ?: folder.archive.let { if (it == null) of(folder)?.label else it.name }
 
 /**
  * Screen-wide state: which pane is active and the layout shown. [clipboard] is what the tray holds in Single;
@@ -126,6 +129,12 @@ data class BrowserMessage(
 
         /** The volume a pane on screen showed was removed, so the pane went to the home folder. */
         data object VolumeRemoved : Plain
+
+        /** The archive a pane looked into was moved or changed, so the pane went to the home folder. */
+        data object ArchiveGone : Plain
+
+        /** A file is taken out of its archive for another app, which can take long. */
+        data object Unpacking : Plain
 
         /** The volume that some search results on screen were on was removed, so they went. */
         data object ResultsRemoved : Plain

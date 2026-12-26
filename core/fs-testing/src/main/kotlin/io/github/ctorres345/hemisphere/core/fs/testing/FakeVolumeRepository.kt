@@ -9,6 +9,9 @@ import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.andThen
+import io.github.ctorres345.hemisphere.core.model.archive
+import io.github.ctorres345.hemisphere.core.model.storage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +20,8 @@ import kotlinx.coroutines.flow.update
 
 /**
  * A [VolumeRepository] for tests. It starts with one volume backed by [provider], with [home] as
- * the home folder; [mount] and [unmount] add and remove volumes, and [observeVolumes] emits on each.
+ * the home folder; [mount] and [unmount] add and remove volumes, and [observeVolumes] emits on each. What an archive
+ * holds is what its volume's provider holds at `insideArchive()`, for as long as the archive's file is there.
  */
 class FakeVolumeRepository(
     provider: FileSystemProvider = InMemoryProvider(),
@@ -33,7 +37,7 @@ class FakeVolumeRepository(
     fun startWithoutCards(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { cardsKnown = it }
 
     override suspend fun awaitVolume(volume: VolumeId) {
-        if (volume != home.volume) awaitRemovableVolumes()
+        if (volume.storage != home.volume) awaitRemovableVolumes()
     }
 
     override suspend fun awaitRemovableVolumes() = cardsKnown.await()
@@ -49,7 +53,17 @@ class FakeVolumeRepository(
 
     override fun homeFolder(): FsPath = home
 
-    override fun providerFor(volume: VolumeId): FsResult<FileSystemProvider> =
+    private val archives = HashMap<VolumeId, FakeArchiveProvider>()
+
+    override fun providerFor(volume: VolumeId): FsResult<FileSystemProvider> {
+        val archive = volume.archive ?: return mountedAs(volume)
+        return mountedAs(archive.volume).andThen { storage ->
+            val known = archives[volume]?.takeIf { it.storage === storage }
+            FsResult.Ok(known ?: FakeArchiveProvider(storage, archive).also { archives[volume] = it })
+        }
+    }
+
+    private fun mountedAs(volume: VolumeId): FsResult<FileSystemProvider> =
         mounted.value.firstOrNull { it.volume.id == volume }?.let { FsResult.Ok(it.provider) }
             ?: FsResult.Err(FsError.VolumeUnavailable)
 

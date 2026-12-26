@@ -9,6 +9,7 @@ import io.github.ctorres345.hemisphere.core.jobs.InternalEntries
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.archiveOpener
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
 import io.github.ctorres345.hemisphere.core.jobs.copy.TestProvider
@@ -72,13 +73,12 @@ internal class UndoTestKit(
             mapOf(
                 JobKind.Trash to TrashJobRunner(volumes, jobs.locks, support, jobs.database),
                 JobKind.Move to MoveJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
-                JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHECKPOINT),
+                JobKind.Copy to CopyJobRunner(volumes, oldFiles, archiveOpener(), Dispatchers.IO, CHUNK, CHECKPOINT),
                 JobKind.Extract to
                     ExtractJobRunner(
                         volumes,
                         oldFiles,
-                        allArchives(scratch),
-                        RandomAccessOpener(scratch),
+                        archiveOpener(scratch),
                         Dispatchers.IO,
                         CopySizes(CHUNK, CHECKPOINT),
                     ),

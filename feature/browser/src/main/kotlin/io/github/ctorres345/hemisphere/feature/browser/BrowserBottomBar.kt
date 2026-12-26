@@ -26,6 +26,7 @@ import io.github.ctorres345.hemisphere.feature.browser.receive.ReceiveTray
 import io.github.ctorres345.hemisphere.feature.browser.receive.waitingFiles
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionActionBar
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionSummary
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 
 /**
@@ -94,7 +95,7 @@ private fun ListBottomBar(
         val onSave = { onIntent(BrowserIntent.Receive(ReceiveIntent.Save(into = folder))) }
         ReceiveTray(
             received = received,
-            onSave = onSave.takeUnless { tab.lock.locked || tab.search != null },
+            onSave = onSave.takeUnless { tab.takesNothing },
             onCancel = { onIntent(BrowserIntent.Receive(ReceiveIntent.Cancel)) },
         )
     } else if (clipboard != null) {
@@ -102,8 +103,11 @@ private fun ListBottomBar(
         ClipboardTray(
             clipboard = clipboard,
             fromName = clipboard.from?.let(state::nameOf),
-            onPaste = onPaste.takeUnless { tab.lock.locked || tab.search != null },
+            onPaste = onPaste.takeUnless { tab.takesNothing },
             onClear = { onIntent(BrowserIntent.Clipboard(ClipboardIntent.Clear)) },
         )
     }
 }
+
+/** Whether nothing can be put where this tab is: a private folder, a search, or the inside of an archive. */
+private val TabState.takesNothing: Boolean get() = lock.locked || search != null || isReadOnly

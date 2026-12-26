@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.ProviderRef
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.insideArchive
 import io.github.ctorres345.hemisphere.core.testing.FakeFolderViewRepository
 import io.github.ctorres345.hemisphere.core.testing.FakeJobQueue
 import io.github.ctorres345.hemisphere.core.testing.FakeSettingsRepository
@@ -333,6 +334,23 @@ class ObserveFolderRefreshTest {
         assertTrue(copyIn.touches(open))
         assertTrue(moveAway.touches(open.child("Camera", ProviderRef("doc:4"))))
         assertFalse(elsewhereOnly.touches(open))
+    }
+
+    @Test
+    fun `a job that changes an archive touches the folders inside it`() {
+        val sd = FsPath.root(VolumeId("sd"))
+        val zip = sd.child("Games").child("a.zip")
+        val inside = zip.insideArchive().child("saves")
+
+        fun job(
+            root: FsPath,
+            into: FsPath? = null,
+        ) = JobState(JobId(1), JobKind.Move, JobStatus.Done, roots = listOf(root), destination = into)
+
+        assertTrue(job(zip, into = sd).touches(inside))
+        assertTrue(job(sd.child("Games"), into = sd.child("Old")).touches(inside))
+        assertTrue(job(sd.child("a.zip"), into = sd.child("Games")).touches(inside))
+        assertFalse(job(sd.child("Music"), into = sd.child("Old")).touches(inside))
     }
 
     private suspend fun enqueueRename() =

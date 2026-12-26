@@ -42,6 +42,7 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.insideArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -561,5 +562,15 @@ class QueueScreenTest {
     private companion object {
         const val SCREEN = "the screen below"
         const val CHIP = "1 operation, 46 percent. Open queue"
+    }
+
+    @Test
+    fun `a copy out of an archive says which one it comes from`() {
+        val archive = FsPath.root(VolumeId("primary")).child("Saves.zip")
+        val copy = JobSamples.queued.state.copy(kind = JobKind.Copy, roots = listOf(archive.insideArchive().child("a")))
+        state = JobSamples.state(JobSamples.queued.copy(state = copy))
+        showSheet()
+
+        compose.onNodeWithText("Waiting · Saves.zip › Backups").assertExists()
     }
 }

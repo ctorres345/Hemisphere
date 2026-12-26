@@ -2,6 +2,8 @@ package io.github.ctorres345.hemisphere.feature.browser.breadcrumbs
 
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
+import io.github.ctorres345.hemisphere.core.model.archive
+import io.github.ctorres345.hemisphere.core.model.up
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneResult
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
@@ -17,7 +19,8 @@ internal data class Crumb(
 )
 
 /**
- * The breadcrumbs of [folder]: its [volume] first, then each folder down to [folder] itself. [volume] is
+ * The breadcrumbs of [folder]: its [volume] first, then each folder down to [folder] itself. An archive
+ * among them is one more folder. [volume] is
  * null when it is not listed: not mounted, not known yet, or internal storage without the storage
  * permission. Only then does [accessDenied], the open folder's own refusal, disable the crumbs; on a listed
  * volume the folders above a refused one can still be opened.
@@ -28,8 +31,8 @@ internal fun crumbsOf(
     accessDenied: Boolean = false,
 ): List<Crumb> {
     val enabled = volume?.access?.browsable ?: !accessDenied
-    return generateSequence(folder) { if (it.segments.isEmpty()) null else it.parent() }
-        .map { Crumb(it, label = it.name ?: volume?.label, enabled = enabled) }
+    return generateSequence(folder) { above -> above.up().takeIf { it != above } }
+        .map { Crumb(it, label = it.name ?: it.archive?.name ?: volume?.label, enabled = enabled) }
         .toList()
         .asReversed()
 }

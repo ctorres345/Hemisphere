@@ -6,6 +6,7 @@ import io.github.ctorres345.hemisphere.core.model.Bookmark
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.storage
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.BookmarkNotice
 
@@ -51,7 +52,7 @@ internal fun BrowserUiState.placesShown(): PlacesShown {
         volumes = places,
         bookmarks = bookmarks.saved.map { BookmarkPlace(it, statusOf(it)) },
         common = unmarked,
-        openVolume = open?.volume.takeIf { openFolder == null },
+        openVolume = open?.storage.takeIf { openFolder == null },
         openFolder = openFolder,
     )
 }

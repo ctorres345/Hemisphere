@@ -1,8 +1,8 @@
 package io.github.ctorres345.hemisphere.core.jobs.extract
 
 import io.github.ctorres345.hemisphere.core.archive.Archive
+import io.github.ctorres345.hemisphere.core.fs.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.fs.Source
-import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.jobs.copy.StartOverException
 import io.github.ctorres345.hemisphere.core.jobs.copy.WalkPosition
 import io.github.ctorres345.hemisphere.core.model.Capabilities
@@ -20,14 +20,16 @@ import java.io.InputStream
 import kotlin.coroutines.CoroutineContext
 
 /**
- * The open [archive] at [root] as a folder called [name], read-only, so that a copy's walk can take its files out as
- * it takes them from any folder. A path in it is the archive's own path, then the names inside. [written] opens what
- * an earlier run already took out of the file that is then read from an offset.
+ * The open [archive], whose top is the folder [root] called [name], read-only, so that a copy's walk can take its
+ * files out as it takes them from any folder. A path in it is [root], then the names inside. [positionOf] tells where
+ * the walk comes by a file, `null` for one it does not copy. [written] opens what an earlier run already took out of
+ * the file that is then read from an offset.
  */
 internal class ArchiveProvider(
     private val archive: Archive,
     private val root: FsPath,
     private val name: String,
+    private val positionOf: (List<String>) -> WalkPosition?,
     private val written: suspend () -> FsResult<Source>,
 ) : ReadOnlyProvider() {
     override val capabilities = Capabilities(resume = true)
@@ -47,8 +49,12 @@ internal class ArchiveProvider(
     ): FsResult<Source> {
         val at = inside(path)
         // The walk only goes forward, so what comes before this file is done or was left out.
-        val position = WalkPosition(0, at)
-        val file = archive.read(at) { WalkPosition(0, it) > position } ?: return FsResult.Err(FsError.NotFound)
+        val position = positionOf(at)
+        val isWantedLater = { other: List<String> ->
+            val later = positionOf(other)
+            position != null && later != null && later > position
+        }
+        val file = archive.read(at, isWantedLater) ?: return FsResult.Err(FsError.NotFound)
         return if (offset == 0L) {
             FsResult.Ok(file)
         } else {

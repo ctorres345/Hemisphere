@@ -16,6 +16,7 @@ import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.Listing
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.archive
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
@@ -233,9 +234,12 @@ internal fun JobQueue.observeJustFinished(): Flow<List<JobState>> =
  * Whether this job changed [dir]'s entries: [dir] is its destination, holds one of its roots (a rename,
  * a new folder, an entry moved or deleted), or is a root or inside one (a folder moved away).
  * A restore's roots are in Trash and do not say where its items went, so it counts for every folder on
- * their volume.
+ * their volume. A folder inside an archive is touched with the archive.
  */
-internal fun JobState.touches(dir: FsPath): Boolean {
+internal fun JobState.touches(dir: FsPath): Boolean =
+    dir.archive?.let { changed(it) || changed(it.parent()) } ?: changed(dir)
+
+private fun JobState.changed(dir: FsPath): Boolean {
     if (kind == JobKind.Restore) return roots.any { it.volume == dir.volume }
     val open = dir.nameKey()
     val target = destination

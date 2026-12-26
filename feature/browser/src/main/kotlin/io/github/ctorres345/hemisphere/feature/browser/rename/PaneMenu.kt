@@ -15,6 +15,7 @@ import androidx.compose.ui.state.ToggleableState
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.Entry
+import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
 import io.github.ctorres345.hemisphere.feature.browser.CheckMenuItem
 import io.github.ctorres345.hemisphere.feature.browser.MenuItem
@@ -22,13 +23,14 @@ import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.rememberMenuOpen
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 import io.github.ctorres345.hemisphere.feature.browser.tabs.TabIntent
 
 /**
  * The button that opens [tab]'s More menu: in the app bar in Single, in each pane's header in Dual. Nothing
- * can be put in a folder Android keeps private, so it has no button. It steps down when its pane is not the
- * [active] one. A [closable] tab can be closed from here. "Show hidden files" waits for the saved setting, as the
- * sort button does for its sort.
+ * can be put in a folder Android keeps private, so it has no button; inside an archive it has less. It
+ * steps down when its pane is not the [active] one. A [closable] tab can be closed from here. "Show hidden
+ * files" waits for the saved setting, as the sort button does for its sort.
  */
 @Composable
 internal fun PaneMenuButton(
@@ -54,20 +56,13 @@ internal fun PaneMenuButton(
                 open = false
                 onIntent(it)
             }
-            val newFolder = stringResource(R.string.new_folder)
-            MenuItem(R.string.new_folder, R.drawable.ic_new_folder) {
-                choose(PaneIntent.NewEntry(Entry.Kind.Folder, from = tab.folder, suggestion = newFolder))
-            }
-            val newFile = stringResource(R.string.new_file_name)
-            MenuItem(R.string.new_file, R.drawable.ic_new_file) {
-                choose(PaneIntent.NewEntry(Entry.Kind.File, from = tab.folder, suggestion = newFile))
-            }
+            if (!tab.isReadOnly) NewEntryItems(tab.folder, choose)
             MenuItem(R.string.tab_new, R.drawable.ic_new_tab) { choose(PaneIntent.Tab(TabIntent.New)) }
             if (closable) {
                 MenuItem(R.string.tab_close, R.drawable.ic_close) { choose(PaneIntent.Tab(TabIntent.Close(tab.id))) }
             }
             // The root of a volume is in Places already.
-            if (tab.folder.name != null) {
+            if (tab.folder.name != null && !tab.isReadOnly) {
                 MenuItem(R.string.bookmark_add, R.drawable.ic_bookmark) { choose(PaneIntent.AddBookmark(tab.folder)) }
             }
             val showsHidden = tab.listing.showsHidden
@@ -80,5 +75,20 @@ internal fun PaneMenuButton(
                 choose(PaneIntent.ShowHidden(showsHidden != true))
             }
         }
+    }
+}
+
+@Composable
+private fun NewEntryItems(
+    folder: FsPath,
+    choose: (PaneIntent) -> Unit,
+) {
+    val newFolder = stringResource(R.string.new_folder)
+    MenuItem(R.string.new_folder, R.drawable.ic_new_folder) {
+        choose(PaneIntent.NewEntry(Entry.Kind.Folder, from = folder, suggestion = newFolder))
+    }
+    val newFile = stringResource(R.string.new_file_name)
+    MenuItem(R.string.new_file, R.drawable.ic_new_file) {
+        choose(PaneIntent.NewEntry(Entry.Kind.File, from = folder, suggestion = newFile))
     }
 }

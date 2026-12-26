@@ -15,9 +15,9 @@ data class ActionTarget(
 )
 
 /**
- * The rows [intent] acts on, or null when it must be dropped: it came from a folder this tab has left
- * (a tap queued before Back or a refresh), its row is no longer listed, or a selected row is not listed
- * yet. A row's menu acts on its [PaneIntent.Act.entry] alone; the action bar acts on the selection.
+ * The rows [intent] acts on, or null when it must be dropped: its action does not work inside an archive, it came
+ * from a folder this tab has left (a tap queued before Back or a refresh), its row is no longer listed, or a selected
+ * row is not listed yet. A row's menu acts on its [PaneIntent.Act.entry] alone; the action bar acts on the selection.
  *
  * A search can find a folder and something in it. With both selected only the folder is acted on, as what it holds
  * goes with it.
@@ -30,7 +30,7 @@ fun TabState.actionTarget(intent: PaneIntent.Act): ActionTarget? {
         }
     val items = rows.filter { it.path.key in wanted }
     val isListed = items.isNotEmpty() && items.size == wanted.size
-    return if (isListed) {
+    return if (isListed && items.all { intent.action.worksIn(it.isReadOnly) }) {
         ActionTarget(
             intent.action,
             folder,

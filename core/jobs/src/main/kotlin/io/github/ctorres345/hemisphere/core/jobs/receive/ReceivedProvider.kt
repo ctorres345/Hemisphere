@@ -1,8 +1,8 @@
 package io.github.ctorres345.hemisphere.core.jobs.receive
 
+import io.github.ctorres345.hemisphere.core.fs.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.fs.ReceivedFiles
 import io.github.ctorres345.hemisphere.core.fs.Source
-import io.github.ctorres345.hemisphere.core.jobs.copy.ReadOnlyProvider
 import io.github.ctorres345.hemisphere.core.model.Capabilities
 import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError

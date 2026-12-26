@@ -47,6 +47,7 @@ internal fun archiveOf(
         ArchiveType.TarGzip -> pack(ArchiveType.Gzip, tarOf(items))
         ArchiveType.TarBzip2 -> pack(ArchiveType.Bzip2, tarOf(items))
         ArchiveType.TarXz -> pack(ArchiveType.Xz, tarOf(items))
+        ArchiveType.Iso -> isoOf(items)
         ArchiveType.Gzip, ArchiveType.Bzip2, ArchiveType.Xz -> error("holds one file")
     }
 

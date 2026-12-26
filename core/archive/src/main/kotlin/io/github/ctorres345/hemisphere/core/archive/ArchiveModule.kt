@@ -20,6 +20,7 @@ private fun formatOf(
         ArchiveType.TarGzip -> TarFormat(scratch, Compression.Gzip)
         ArchiveType.TarBzip2 -> TarFormat(scratch, Compression.Bzip2)
         ArchiveType.TarXz -> TarFormat(scratch, Compression.Xz)
+        ArchiveType.Iso -> IsoFormat
         ArchiveType.Gzip -> PackedFileFormat(Compression.Gzip)
         ArchiveType.Bzip2 -> PackedFileFormat(Compression.Bzip2)
         ArchiveType.Xz -> PackedFileFormat(Compression.Xz)

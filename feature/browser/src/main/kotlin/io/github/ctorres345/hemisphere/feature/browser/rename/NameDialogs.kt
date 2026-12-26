@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import io.github.ctorres345.hemisphere.feature.browser.selection.SelectionAction
 import io.github.ctorres345.hemisphere.feature.browser.selection.actionTarget
+import io.github.ctorres345.hemisphere.feature.browser.selection.isReadOnly
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -108,7 +109,7 @@ private fun TabState.nameDialogFor(
 
         is PaneIntent.NewEntry -> {
             NameDialog(pane, folder, entry = null, name = intent.suggestion, creates = intent.kind)
-                .takeIf { intent.from == folder }
+                .takeIf { intent.from == folder && !isReadOnly }
         }
 
         else -> {

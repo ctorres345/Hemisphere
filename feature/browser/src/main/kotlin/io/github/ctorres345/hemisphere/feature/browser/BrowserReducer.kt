@@ -2,6 +2,7 @@ package io.github.ctorres345.hemisphere.feature.browser
 
 import io.github.ctorres345.hemisphere.core.model.PaneLayout
 import io.github.ctorres345.hemisphere.core.model.VolumeId
+import io.github.ctorres345.hemisphere.core.model.storage
 import io.github.ctorres345.hemisphere.feature.browser.bookmarks.reduceBookmarks
 import io.github.ctorres345.hemisphere.feature.browser.clipboard.reduceClipboard
 import io.github.ctorres345.hemisphere.feature.browser.delete.reduceDelete
@@ -114,6 +115,10 @@ private fun BrowserUiState.withPane(result: BrowserResult.Pane): BrowserUiState 
             next.withMessage(BrowserMessage.Kind.FolderIsPrivate)
         }
 
+        change is PaneResult.ArchiveGone -> {
+            next.withMessage(BrowserMessage.Kind.ArchiveGone)
+        }
+
         change is PaneResult.Search && losesResults(result.pane, change.result) -> {
             next.withMessage(BrowserMessage.Kind.ResultsRemoved)
         }
@@ -153,7 +158,7 @@ private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): Brow
         shownPanes.any {
             panes
                 .getValue(it)
-                .tab.folder.volume !in readable
+                .tab.folder.storage !in readable
         }
     val resultsWent = shownPanes.any { pane -> showsResultsOn(pane) { it !in readable } }
     return when {
@@ -166,8 +171,8 @@ private fun BrowserUiState.withPlaces(result: BrowserResult.PlacesChanged): Brow
 /** A search result can be on another volume than the folder that is open: its dialog goes with its card. */
 private fun BrowserUiState.withoutDialogsOff(readable: Set<VolumeId>): BrowserUiState =
     copy(
-        naming = naming?.takeIf { it.folder.volume in readable },
-        deleting = deleting?.takeIf { dialog -> dialog.what.items.all { it.folder.volume in readable } },
+        naming = naming?.takeIf { it.folder.storage in readable },
+        deleting = deleting?.takeIf { dialog -> dialog.what.items.all { it.folder.storage in readable } },
     )
 
 /** Shows a message of [kind], in place of the one showing. */

@@ -66,6 +66,7 @@ import io.github.ctorres345.hemisphere.feature.browser.selection.selecting
 /**
  * How one row is drawn. While [selecting], every row shows its check; a [selected] row is tinted. [items] is how many a
  * folder holds, null while that is not known. [place] is where a search result is, null for a row of the open folder.
+ * A row that is [readOnly] is in an archive.
  */
 internal data class RowLook(
     val locked: Boolean,
@@ -73,6 +74,7 @@ internal data class RowLook(
     val selected: Boolean,
     val items: Int?,
     val place: String?,
+    val readOnly: Boolean = false,
 )
 
 /** One row's callbacks, bound to its index. */
@@ -114,7 +116,10 @@ internal fun EntryRow(
             SelectionMenu(
                 expanded = menu,
                 onDismiss = { menu = false },
-                actions = remember(entry, look.place) { entry.rowActions(found = look.place != null) },
+                actions =
+                    remember(entry, look.place, look.readOnly) {
+                        entry.rowActions(found = look.place != null, look.readOnly)
+                    },
                 onAction = { if (it == SelectionAction.OpenAs) openAsMenu = true else handlers.onAction(it) },
             )
             OpenAsMenu(expanded = openAsMenu, onDismiss = { openAsMenu = false }, onChoice = handlers.onOpenAs)

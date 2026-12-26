@@ -8,6 +8,7 @@ import io.github.ctorres345.hemisphere.core.fs.appHomeVolumes
 import io.github.ctorres345.hemisphere.core.jobs.JobsTestKit
 import io.github.ctorres345.hemisphere.core.jobs.RoomJobQueue
 import io.github.ctorres345.hemisphere.core.jobs.answer
+import io.github.ctorres345.hemisphere.core.jobs.archiveOpener
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopyJobRunner
 import io.github.ctorres345.hemisphere.core.jobs.copy.CopySizes
 import io.github.ctorres345.hemisphere.core.jobs.id
@@ -65,7 +66,15 @@ class InternalStorageTrashTest {
             mapOf(
                 JobKind.Trash to TrashJobRunner(volumes, jobs.locks, support, jobs.database),
                 JobKind.Restore to RestoreJobRunner(volumes, jobs.locks, support, oldFiles, jobs.database),
-                JobKind.Copy to CopyJobRunner(volumes, oldFiles, Dispatchers.IO, CHUNK, CHUNK.toLong()),
+                JobKind.Copy to
+                    CopyJobRunner(
+                        volumes,
+                        oldFiles,
+                        archiveOpener(),
+                        Dispatchers.IO,
+                        CHUNK,
+                        CHUNK.toLong(),
+                    ),
                 JobKind.Undo to UndoJobRunner(volumes, undoTrash, oldFiles, jobs.database, Dispatchers.IO, sizes),
             ),
             volumes = volumes,

@@ -9,9 +9,11 @@ import io.github.ctorres345.hemisphere.feature.browser.BrowserMenu
 import io.github.ctorres345.hemisphere.feature.browser.MenuItem
 import io.github.ctorres345.hemisphere.feature.browser.R
 
+@Suppress("CyclomaticComplexMethod") // One branch per action, each a single value.
 @StringRes
 internal fun SelectionAction.label(): Int =
     when (this) {
+        SelectionAction.LookInside -> R.string.action_look_inside
         SelectionAction.OpenInNewTab -> R.string.action_open_new_tab
         SelectionAction.OpenWith -> R.string.action_open_with
         SelectionAction.OpenAs -> R.string.action_open_as
@@ -30,6 +32,7 @@ internal fun SelectionAction.label(): Int =
 @DrawableRes
 internal fun SelectionAction.icon(): Int =
     when (this) {
+        SelectionAction.LookInside -> R.drawable.ic_type_archive
         SelectionAction.OpenInNewTab -> R.drawable.ic_new_tab
         SelectionAction.OpenWith -> R.drawable.ic_open_with
         SelectionAction.OpenAs -> R.drawable.ic_open_as

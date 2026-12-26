@@ -504,6 +504,13 @@ item) and opens the danger dialog. Where there is no Trash, Delete opens that di
 Android asks; Open with always asks. Open as is there only for a file of unknown type: a menu in the same place lists
 Text, Image, Video, Audio and Any file, then Android asks which app.
 
+**Look inside** (HEM-134): a tap on an archive opens it in the pane like a folder, with the same rows, header and
+breadcrumbs, in which the archive is one more step. An `.iso` still opens another app, as emulators need the whole file;
+Look inside is first in its menu. Inside an archive nothing can be changed: Paste here, Save here, New folder, New file
+and Add bookmark are not there, a row's menu has only Open in new tab, Open with, Open as, Copy and Share, and Move,
+Rename and Delete are off in the action bar. Copying into it from the other pane says why not. While one
+file is unpacked for another app a snackbar says so. If the archive goes away the pane goes home, with a snackbar.
+
 **Extract** (HEM-130): between Rename and Delete in the row's menu of an archive (zip, 7z, tar, `tar.gz` and
 its like, gz, bz2, xz); when one archive is selected it is
 under More (Single) and in the Dual header's More. It asks nothing: the files go into a folder named like the

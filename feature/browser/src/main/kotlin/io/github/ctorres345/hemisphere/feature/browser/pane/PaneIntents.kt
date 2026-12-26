@@ -157,6 +157,12 @@ sealed interface PaneResult {
         val home: FsPath,
     ) : PaneResult
 
+    /** The archive that [volume] is the inside of is not there any more: as when its volume went, [home] opens. */
+    data class ArchiveGone(
+        val volume: VolumeId,
+        val home: FsPath,
+    ) : PaneResult
+
     /** Started reading [folder]; [lock] says what Android keeps private there. */
     data class ListingStarted(
         val folder: FsPath,

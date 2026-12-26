@@ -9,12 +9,17 @@ import android.provider.DocumentsContract
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import io.github.ctorres345.hemisphere.core.fs.testing.FakeVolumeRepository
+import io.github.ctorres345.hemisphere.core.fs.testing.InMemoryProvider
+import io.github.ctorres345.hemisphere.core.model.Capabilities
+import io.github.ctorres345.hemisphere.core.model.Entry
 import io.github.ctorres345.hemisphere.core.model.FsError
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.FsResult
 import io.github.ctorres345.hemisphere.core.model.Volume
 import io.github.ctorres345.hemisphere.core.model.VolumeId
 import io.github.ctorres345.hemisphere.core.model.VolumeLimits
+import io.github.ctorres345.hemisphere.core.model.insideArchive
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -28,7 +33,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
+import java.time.Instant
 import java.util.UUID
 
 /** Files on every kind of volume as URIs, through the real `FileProvider` and the app's real `share_paths.xml`. */
@@ -42,7 +49,18 @@ class ShareUriProviderTest {
 
     // FileProvider keeps its roots per authority for the whole process, and the storage folder is new in each test.
     private val authority = "test-${UUID.randomUUID()}.files"
-    private val share = AndroidShareUriProvider(app, volumes, Dispatchers.Unconfined, authority)
+    private val opened = app.cacheDir.resolve("opened")
+    private val share = AndroidShareUriProvider(app, volumes, Dispatchers.Unconfined, copies(), authority)
+
+    /** As after the app starts. */
+    private fun copies() = OpenedCopies(opened, Dispatchers.Unconfined, CoroutineScope(Dispatchers.Unconfined))
+
+    private fun copiesLeft(): List<String> =
+        opened
+            .walk()
+            .filter { it.isFile }
+            .map { it.name }
+            .toList()
 
     @Before
     fun declareFileProvider() {
@@ -89,6 +107,75 @@ class ShareUriProviderTest {
 
             assertEquals("content://$authority/internal/Pictures/a%20b.jpg", uri.toString())
             assertEquals("photo", app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
+        }
+
+    @Test
+    fun `a file inside an archive is given as a copy, which the next start deletes`() =
+        runTest {
+            val memory = InMemoryProvider()
+            val archive = mount(PrimaryVolume, memory).child("a.zip")
+            val inside = archive.insideArchive()
+            memory.putFile(archive, ByteArray(1))
+            memory.putFile(inside.child("a b.txt"), "text".toByteArray())
+
+            val uri = share.shareableUri(inside.child("a b.txt")).uri()
+
+            assertEquals("text", app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
+            assertEquals("the same copy", uri, share.shareableUri(inside.child("a b.txt")).uri())
+            assertEquals(listOf("a b.txt"), copiesLeft())
+            assertEquals(FsResult.Err(FsError.NotFound), share.shareableUri(inside.child("x")))
+            copies()
+            assertEquals(emptyList<String>(), copiesLeft())
+        }
+
+    @Test
+    fun `copies that Android cleared are made again, each in a place of its own`() =
+        runTest {
+            val memory = InMemoryProvider()
+            val root = FsPath.root(PrimaryVolume)
+            val copies = copies()
+
+            suspend fun copyOf(folder: String): File {
+                val file = root.child(folder).child("a.txt")
+                if (memory.bytesOf(file) == null) memory.putFile(file, folder.toByteArray())
+                return (copies.copyOf(memory, file) as FsResult.Ok).value
+            }
+            copyOf("one")
+            opened.deleteRecursively()
+
+            val one = copyOf("one")
+            val two = copyOf("two")
+
+            assertEquals(listOf("one", "two"), listOf(one.readText(), two.readText()))
+        }
+
+    @Test
+    fun `a copy that breaks off or does not fit is not left behind`() =
+        runTest {
+            val file = FsPath.root(PrimaryVolume).child("a")
+            val broken =
+                object : ReadOnlyProvider() {
+                    override val capabilities = Capabilities.NONE
+                    var size = 5L
+
+                    override fun list(dir: FsPath) = error("not asked")
+
+                    override suspend fun stat(path: FsPath) = FsResult.Ok(Entry("a", Entry.Kind.File, size))
+
+                    override suspend fun openRead(
+                        path: FsPath,
+                        offset: Long,
+                    ) = FsResult.Ok(
+                        object : InputStream() {
+                            override fun read(): Int = throw FsErrorException(FsError.Damaged)
+                        },
+                    )
+                }
+
+            assertEquals(FsResult.Err(FsError.Damaged), copies().copyOf(broken, file))
+            broken.size = Long.MAX_VALUE
+            assertEquals(FsResult.Err(FsError.InternalStorageFull), copies().copyOf(broken, file))
+            assertEquals(emptyList<String>(), copiesLeft())
         }
 
     @Test
@@ -197,5 +284,26 @@ class ShareUriProviderTest {
             assertEquals(FsResult.Err(FsError.NotFound), share.shareableUri(documents.child("gone.txt")))
             volumes.unmount(card)
             assertTrue(share.shareableUri(documents.child("a.txt")) == FsResult.Err(FsError.VolumeUnavailable))
+        }
+
+    @Test
+    fun `a file of a changed archive is copied again, also when it has the same size and date`() =
+        runTest {
+            val memory = InMemoryProvider(clock = { Instant.EPOCH })
+            val archive = mount(PrimaryVolume, memory).child("a.zip")
+            val file = archive.insideArchive().child("save.dat")
+
+            suspend fun shared(
+                text: String,
+                archiveSize: Int,
+            ): String {
+                memory.putFile(archive, ByteArray(archiveSize))
+                memory.putFile(file, text.toByteArray())
+                val uri = share.shareableUri(file).uri()
+                return app.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+            }
+
+            assertEquals("old", shared("old", archiveSize = 1))
+            assertEquals("new", shared("new", archiveSize = 2))
         }
 }

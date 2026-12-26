@@ -17,6 +17,9 @@ enum class ArchiveType(
     TarBzip2("tar.bz2", "tbz2", "tbz"),
     TarXz("tar.xz", "txz"),
 
+    /** The image of a disc, which other apps such as emulators open whole. */
+    Iso("iso"),
+
     /** One packed file, not an archive: it has no list and often no name for what it holds. So are the next two. */
     Gzip("gz"),
     Bzip2("bz2"),

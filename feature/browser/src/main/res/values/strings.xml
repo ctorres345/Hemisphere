@@ -45,12 +45,24 @@
     <!-- Read by TalkBack after the folder's name: "data, folder, private". -->
     <string name="browser_locked_row">folder, private</string>
     <string name="browser_locked_message">Android keeps this folder private</string>
+    <string name="browser_error_damaged">This archive is damaged or not complete.</string>
+    <!-- An archive or disc image of a kind the app cannot read. -->
+    <string name="browser_error_unsupported">Hemisphere can\'t look inside this file. Another app may still open it.</string>
+    <string name="browser_error_unsafe">This archive has unsafe contents or too many files, so it isn\'t shown.</string>
+    <string name="browser_error_password_needed">This archive needs a password. Hemisphere can\'t open those yet.</string>
+    <string name="browser_error_too_much_memory">This archive needs more memory than this device can give.</string>
+    <!-- A file has to be copied to internal storage to be read or handed to another app. -->
+    <string name="browser_error_internal_storage_full">Internal storage is too full to unpack this.</string>
+    <!-- The archive that was open is not where it was. -->
+    <string name="browser_archive_gone">That archive was moved, changed or deleted. Showing the home folder.</string>
     <string name="browser_error_not_found">This folder no longer exists.</string>
     <string name="browser_error_access_denied">Hemisphere can\'t open this folder.</string>
     <string name="browser_error_volume_unavailable">This storage isn\'t available. Is it still connected?</string>
     <string name="browser_error_unreachable">Can\'t reach this storage right now.</string>
     <string name="browser_error_generic">Something went wrong while reading this folder.</string>
     <!-- The messages after a tap on a file that did not open. -->
+    <!-- A file in an archive is copied out before another app gets it. -->
+    <string name="open_unpacking">Unpacking the file for the other app. This can take a moment.</string>
     <string name="open_no_app">No app can open this file</string>
     <string name="open_not_found">This file no longer exists.</string>
     <string name="open_failed">Hemisphere can\'t open this file.</string>
@@ -97,6 +109,8 @@
     <string name="action_move">Move</string>
     <string name="action_delete">Delete</string>
     <string name="action_rename">Rename</string>
+    <!-- Shows what the image of a disc holds, as a folder. -->
+    <string name="action_look_inside">Look inside</string>
     <!-- Takes the files out of an archive, into a folder of its name. -->
     <string name="action_extract">Extract</string>
     <!-- Packs the selected files into a new zip. -->
@@ -195,6 +209,7 @@
     <string name="clipboard_gone">The items on the clipboard no longer exist.</string>
     <string name="clipboard_copy_into_itself">A folder can\'t be copied into itself.</string>
     <string name="clipboard_move_into_itself">A folder can\'t be moved into itself.</string>
+    <string name="clipboard_into_archive">Hemisphere can\'t put files into an archive.</string>
     <string name="clipboard_already_there">The items are already in that folder.</string>
     <!-- %1$s is the new folder, named after the archive. -->
     <string name="extract_started">Extracting to %1$s</string>

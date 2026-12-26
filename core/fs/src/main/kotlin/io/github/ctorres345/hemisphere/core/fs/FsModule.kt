@@ -42,6 +42,7 @@ object FsModule {
 
     @Provides
     @Singleton
+    @RealVolumes
     fun volumeRepository(
         @ApplicationContext context: Context,
         storageAccess: StorageAccess,
@@ -81,7 +82,13 @@ object FsModule {
         @ApplicationContext context: Context,
         volumeRepository: VolumeRepository,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
-    ): ShareUriProvider = AndroidShareUriProvider(context, volumeRepository, ioDispatcher)
+    ): ShareUriProvider =
+        AndroidShareUriProvider(
+            context,
+            volumeRepository,
+            ioDispatcher,
+            OpenedCopies(context.cacheDir.resolve("opened"), ioDispatcher, CoroutineScope(SupervisorJob())),
+        )
 
     @Provides
     @Singleton

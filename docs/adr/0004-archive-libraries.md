@@ -18,6 +18,11 @@ small JNI wrapper in `core:archive`.
 - **7-Zip / p7zip native code.** Mostly LGPL, but its RAR code carries the unRAR restriction.
   Rejected for the same reason.
 
+- **libarchive for disc images (ISO 9660) too.** The plan of HEM-134. Rejected when it was built: the format is a few
+  fixed tables, and names, folders and sizes read from a file someone else made are what we keep out of native code.
+  `IsoFormat` reads them in Kotlin, the unit tests run it, and it is checked like every other format. Discs with only
+  UDF are refused with a message (`FsError.Unsupported`).
+
 ## Consequences
 
 - RAR is extract-only, and libarchive cannot unpack every kind. These are refused whole with a clear message

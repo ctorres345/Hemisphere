@@ -7,6 +7,7 @@ import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesResult
 import io.github.ctorres345.hemisphere.core.domain.files.SaveReceivedFilesUseCase
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.ReceivedFile
+import io.github.ctorres345.hemisphere.core.model.archive
 import io.github.ctorres345.hemisphere.feature.browser.BrowserUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -67,7 +68,7 @@ internal class ReceiveActions(
         val uris = state().waitingFiles?.uris
         val files = reading
         if (uris == null || files == null) return
-        if (saving?.isActive == true || state().activePane?.tab?.folder != into) return
+        if (saving?.isActive == true || state().activePane?.tab?.folder != into || into.archive != null) return
         saving =
             scope.launch {
                 val named = files.await()
