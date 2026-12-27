@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +65,7 @@ internal fun JobChip(
                 // 32dp in layout; touch still reaches 48dp, since Compose widens a small target's hit area.
                 .focusRing(shape = shape, placement = FocusRingPlacement.Outside)
                 .clip(shape)
-                .then(if (onlyFailed) Modifier.failedSurface() else Modifier.background(colors.accent.tint))
+                .background(if (onlyFailed) colors.surfaceControl else colors.accent.tint)
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label }
                 .heightIn(min = HemisphereSizes.queueChip)
@@ -85,46 +87,66 @@ internal fun JobChip(
             contentDescription = null,
             tint = content,
         )
-        Text(
-            text = chip.text(),
-            style = HemisphereTheme.typography.meta,
-            color = content,
-            maxLines = if (wraps) MAX_LINES_WITH_REASON else 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (percent != null) {
-            ProgressTrack(
-                percent,
-                Modifier.width(HemisphereSizes.queueChipBarWidth).height(HemisphereSizes.queueChipBar),
-            )
+        CompositionLocalProvider(LocalContentColor provides content) {
+            chip.progressTexts().forEach { ChipText(it) }
+            if (percent != null) {
+                ProgressTrack(
+                    percent,
+                    isRunning = chip.running,
+                    modifier = Modifier.width(HemisphereSizes.queueChipBarWidth).height(HemisphereSizes.queueChipBar),
+                )
+            }
+            chip.failureText()?.let {
+                ChipText(
+                    text = it,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = if (wraps) MAX_LINES_WITH_REASON else 1,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Modifier.failedSurface(): Modifier {
-    val colors = HemisphereTheme.colors
-    return background(colors.surfaceRaised).border(HemisphereSizes.border, colors.borderStrong, HemisphereShapes.chip)
+private fun ChipText(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+) {
+    Text(
+        text = text,
+        style = HemisphereTheme.typography.meta,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+/** What the active jobs do, each fact on its own: how many when there is more than one, then how far they are. */
+@Composable
+private fun ChipState.progressTexts(): List<String> {
+    val tasks = pluralStringResource(R.plurals.queue_chip_tasks, jobs, jobs)
+    return when {
+        jobs == 0 -> emptyList()
+        waiting -> listOf(stringResource(R.string.queue_waiting_answer))
+        percent == null -> listOf(tasks)
+        else -> listOfNotNull(tasks.takeIf { jobs > 1 }, stringResource(R.string.queue_percent, percent))
+    }
 }
 
 @Composable
-private fun ChipState.text(): String {
-    val progress =
-        when {
-            jobs == 0 -> null
-            waiting -> stringResource(R.string.queue_chip_waiting, jobs)
-            percent == null -> jobs.toString()
-            else -> stringResource(R.string.queue_chip_percent, jobs, percent)
-        }
+private fun ChipState.failureText(): String? {
     val failures =
         when {
             originalsKept > 0 -> pluralStringResource(R.plurals.queue_originals_kept, originalsKept, originalsKept)
             failed > 0 -> pluralStringResource(R.plurals.queue_chip_failed, failed, failed)
             else -> null
         }
-    val reason = if (jobs == 0) failure?.let { stringResource(it.messageRes()) } else null
-    return listOfNotNull(progress, failures, reason).joinToString(stringResource(R.string.queue_separator))
+    return if (failures == null || failure == null || jobs > 0) {
+        failures
+    } else {
+        stringResource(R.string.queue_chip_why, failures, stringResource(failure.messageRes()))
+    }
 }
 
 @Composable
@@ -166,15 +188,20 @@ private fun ChipState.activeLabel(): String =
         else -> pluralStringResource(R.plurals.queue_chip_label_percent, jobs, jobs, percent)
     }
 
-/** A progress bar in `accent.fill` on `border.default` (prototype `.prog`). Empty while [percent] is null. */
+/**
+ * A progress bar on `border.default` (prototype `.prog`): `accent.fill` while the job [isRunning], gray while it does
+ * not. Empty while [percent] is null.
+ */
 @Composable
 internal fun ProgressTrack(
     percent: Int?,
+    isRunning: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = HemisphereTheme.colors
+    val fill = if (isRunning) colors.accent.fill else colors.borderStrong
     Box(modifier.clip(CircleShape).background(colors.borderDefault)) {
-        Box(Modifier.fillMaxWidth((percent ?: 0) / FULL).fillMaxHeight().background(colors.accent.fill))
+        Box(Modifier.fillMaxWidth((percent ?: 0) / FULL).fillMaxHeight().background(fill))
     }
 }
 

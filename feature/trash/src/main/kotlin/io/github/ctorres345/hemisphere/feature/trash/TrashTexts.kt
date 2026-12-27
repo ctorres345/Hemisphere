@@ -14,14 +14,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** "3 selected · 1.2 GB", or "3 selected" when a size is not known. */
 @Composable
 internal fun selectionTitle(summary: TrashSummary): String =
-    if (summary.complete) {
-        counted(R.plurals.trash_selected_size, summary)
-    } else {
-        pluralStringResource(R.plurals.trash_selected, summary.count, summary.count)
-    }
+    pluralStringResource(R.plurals.trash_selected, summary.count, summary.count)
 
 /** What the danger dialog says: how many items go, their size as far as it is known, and that it is for good. */
 @Composable

@@ -1,11 +1,6 @@
 package io.github.ctorres345.hemisphere.core.designsystem
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,7 +9,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 
@@ -31,7 +25,7 @@ fun ConfirmDialog(
     modifier: Modifier = Modifier,
 ) {
     QuestionDialog(title, text, onDismiss, modifier) {
-        OutlinedDialogButton(action.onClick, HemisphereTheme.colors.textPrimary) { Text(action.label) }
+        FilledButton(action.label, action.onClick)
     }
 }
 
@@ -61,9 +55,7 @@ internal fun QuestionDialog(
         startsOn = cancel,
         modifier = modifier,
         dismissButton = {
-            OutlinedDialogButton(onDismiss, HemisphereTheme.colors.textPrimary, Modifier.focusRequester(cancel)) {
-                Text(stringResource(R.string.designsystem_cancel))
-            }
+            PlainButton(stringResource(R.string.designsystem_cancel), onDismiss, Modifier.focusRequester(cancel))
         },
         confirmButton = confirmButton,
     ) { Text(text, style = HemisphereTheme.typography.body) }
@@ -104,21 +96,4 @@ fun HemisphereDialog(
         textContentColor = colors.textSecondary,
         properties = properties,
     )
-}
-
-@Composable
-internal fun OutlinedDialogButton(
-    onClick: () -> Unit,
-    color: Color,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = HemisphereShapes.row,
-        border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-        contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-        modifier = modifier.focusRing().heightIn(min = HemisphereSizes.button),
-    ) { content() }
 }

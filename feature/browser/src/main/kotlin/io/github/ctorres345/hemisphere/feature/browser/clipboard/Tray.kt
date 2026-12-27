@@ -119,7 +119,8 @@ private fun TrayLines(
                 style = HemisphereTheme.typography.meta,
                 color = HemisphereTheme.colors.textSecondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                // A size can stand at either end.
+                overflow = TextOverflow.MiddleEllipsis,
             )
         }
     }

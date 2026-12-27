@@ -96,6 +96,15 @@ class QueueScreenshotTest(
             }
         }
 
+    /** Every job is paused, so the bar is gray. */
+    @Test
+    fun chipPaused() =
+        capture("JobChip_paused") {
+            Box(Modifier.background(HemisphereTheme.colors.surfaceCanvas).padding(HemisphereSpacing.l)) {
+                JobChip(ChipState(jobs = 1, percent = 40), onClick = {})
+            }
+        }
+
     /** Over a screen, as nothing else says that the copy failed. */
     @Test
     fun chipFailed() =
@@ -115,9 +124,9 @@ class QueueScreenshotTest(
                 Modifier.background(HemisphereTheme.colors.surfaceCanvas).padding(HemisphereSpacing.l),
                 verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.l),
             ) {
-                JobChip(ChipState(jobs = 2, percent = 40, failed = 1), onClick = {})
+                JobChip(ChipState(jobs = 2, percent = 40, running = true, failed = 1), onClick = {})
                 JobChip(ChipState(jobs = 0, percent = null, failed = 1, originalsKept = 3), onClick = {})
-                JobChip(ChipState(jobs = 2, percent = 40, failed = 1, originalsKept = 3), onClick = {})
+                JobChip(ChipState(jobs = 2, percent = 40, running = true, failed = 1, originalsKept = 3), onClick = {})
                 JobChip(ChipState(jobs = 0, percent = null, failed = 2), onClick = {}, Modifier.focusRequester(focus))
             }
         }

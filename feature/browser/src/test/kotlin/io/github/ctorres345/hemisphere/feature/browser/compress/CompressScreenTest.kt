@@ -94,7 +94,7 @@ class CompressScreenTest : GamepadScreenFixture() {
         compose.onNode(confirm).performClick()
         settle()
 
-        compose.onNodeWithText("In use by a job. Try again when it finishes.").assertIsDisplayed()
+        compose.onNodeWithText("In use by a file task. Try again when it finishes.").assertIsDisplayed()
         assertEquals(listOf("a.txt"), selectedNames())
         assertEquals(emptyList<JobRequest>(), jobs.enqueued)
     }

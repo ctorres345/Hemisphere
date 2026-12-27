@@ -10,7 +10,6 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobState
 import io.github.ctorres345.hemisphere.core.model.JobStatus
-import io.github.ctorres345.hemisphere.core.model.archive
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 
@@ -58,76 +57,77 @@ internal fun JobState.keptText(context: Context): String =
 internal val ObservedJob.needText: Int?
     get() =
         when (need) {
-            JobNeed.Card, JobNeed.CardConfirmation -> R.string.queue_needs_card
+            JobNeed.Card -> R.string.queue_needs_card
+            JobNeed.CardConfirmation -> R.string.queue_same_card
             JobNeed.Space -> R.string.queue_needs_space
             JobNeed.Password -> R.string.queue_needs_password
             null -> R.string.queue_waiting_answer.takeIf { state.status == JobStatus.WaitingForConflict }
         }
 
-/** The line under a job: how far it is, then its speed and time left, or where it copies from and to. */
-internal fun ObservedJob.details(context: Context): String {
-    val progress = state.progress
-    val known = if (progress.percent == null) emptyList() else progress.amount(context)
-    val parts =
-        when (state.status) {
-            JobStatus.Queued -> {
-                listOf(context.getString(R.string.queue_queued)) + known + state.fromTo(context)
-            }
+/** The line under a job's bar. Each fact has its own place: at the [start], in the [middle] and at the [end]. */
+internal data class JobLine(
+    val start: String?,
+    val middle: String? = null,
+    val end: String? = null,
+)
 
-            JobStatus.Running -> {
-                progress.amount(context) +
-                    listOf(
-                        bytesPerSecond?.let {
-                            context.getString(R.string.queue_speed, Formatter.formatShortFileSize(context, it))
-                        },
-                        timeLeft?.text(context),
-                    )
-            }
-
-            JobStatus.Paused -> {
-                known + context.getString(R.string.queue_paused)
-            }
-
-            JobStatus.WaitingForConflict -> {
-                progress.amount(context)
-            }
-
-            JobStatus.Done, JobStatus.Failed, JobStatus.Cancelled -> {
-                val size = progress.bytesDone.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
-                listOf(size, state.fromTo(context))
-            }
+/** How far an active job is, then its speed and the time left, or why it does not go on. */
+internal fun ObservedJob.line(context: Context): JobLine {
+    val amount = state.progress.amount(context)
+    val counting = context.getString(R.string.queue_counting)
+    return when (state.status) {
+        JobStatus.Running -> {
+            JobLine(
+                start = amount ?: counting,
+                middle =
+                    bytesPerSecond?.let {
+                        context.getString(R.string.queue_speed, Formatter.formatShortFileSize(context, it))
+                    },
+                end = timeLeft?.text(context),
+            )
         }
-    return parts.filterNotNull().joinToString(context.getString(R.string.queue_separator))
+
+        JobStatus.WaitingForConflict -> {
+            JobLine(start = amount ?: counting)
+        }
+
+        else -> {
+            val still =
+                when {
+                    // What it needs is said under the line.
+                    need != null -> null
+
+                    state.status == JobStatus.Queued -> context.getString(R.string.queue_queued)
+
+                    else -> context.getString(R.string.queue_paused)
+                }
+            if (amount == null) JobLine(start = still) else JobLine(start = amount, end = still)
+        }
+    }
 }
 
-/**
- * "ROMs › Backups", or null for a job that writes into no folder, or whose folder is a whole volume. An archive is
- * extracted beside itself, a zip is made beside its files, and received files come from no folder, so there is nothing
- * to say.
- */
-private fun JobState.fromTo(context: Context): String? {
-    val from = roots.firstOrNull()?.parent()?.let { it.name ?: it.archive?.name }
-    val to = destination?.name
-    val isTold = kind == JobKind.Copy || kind == JobKind.Move
-    if (from == null || to == null || !isTold) return null
-    return context.getString(R.string.queue_from_to, from.isolated(), to.isolated())
-}
+/** What stands beside the title of a job that ended: that it was cancelled, or how much it did. */
+internal fun JobState.endText(context: Context): String? =
+    when {
+        status == JobStatus.Cancelled -> context.getString(R.string.queue_cancelled)
+        progress.bytesDone > 0 -> Formatter.formatShortFileSize(context, progress.bytesDone)
+        else -> null
+    }
 
-private fun JobProgress.amount(context: Context): List<String> {
-    val percent = percent ?: return listOf(context.getString(R.string.queue_counting))
+/** "553 MB of 1.2 GB", or in items when there are no bytes to count; null while the files are still counted. */
+private fun JobProgress.amount(context: Context): String? {
+    if (percent == null) return null
     val bytes = bytesTotal ?: 0
     val items = itemsTotal ?: 0
-    val amount =
-        if (bytes > 0) {
-            context.getString(
-                R.string.queue_bytes,
-                Formatter.formatShortFileSize(context, bytesDone),
-                Formatter.formatShortFileSize(context, bytes),
-            )
-        } else {
-            context.resources.getQuantityString(R.plurals.queue_items, items.toInt(), itemsDone, items)
-        }
-    return listOf(amount, context.getString(R.string.queue_percent, percent))
+    return if (bytes > 0) {
+        context.getString(
+            R.string.queue_bytes,
+            Formatter.formatShortFileSize(context, bytesDone),
+            Formatter.formatShortFileSize(context, bytes),
+        )
+    } else {
+        context.resources.getQuantityString(R.plurals.queue_items, items.toInt(), itemsDone, items)
+    }
 }
 
 private fun Duration.text(context: Context): String {

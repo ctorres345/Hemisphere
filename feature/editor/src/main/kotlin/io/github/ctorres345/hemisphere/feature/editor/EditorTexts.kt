@@ -9,22 +9,19 @@ import io.github.ctorres345.hemisphere.core.model.LineEnding
 import io.github.ctorres345.hemisphere.core.model.TextEncoding
 import io.github.ctorres345.hemisphere.core.model.TextFormat
 
+/** Whether the text is saved, or why it cannot be changed; null when there is nothing to say. */
 @Composable
-internal fun statusText(
+internal fun saveStatus(
     state: EditorUiState,
     document: EditorDocument,
-): String =
-    listOfNotNull(
-        encodingName(document.format),
-        stringResource(document.format.lineEnding.label),
-        when {
-            document.readOnly != null -> stringResource(document.readOnly.label)
-            !document.canSave -> stringResource(ReadOnlyReason.Storage.label)
-            state.saving -> stringResource(R.string.editor_saving)
-            document.isDirty -> stringResource(R.string.editor_not_saved)
-            else -> null
-        },
-    ).joinToString(" · ")
+): String? =
+    when {
+        document.readOnly != null -> stringResource(document.readOnly.label)
+        !document.canSave -> stringResource(ReadOnlyReason.Storage.label)
+        state.saving -> stringResource(R.string.editor_saving)
+        document.isDirty -> stringResource(R.string.editor_not_saved)
+        else -> null
+    }
 
 @Composable
 internal fun encodingName(format: TextFormat): String {
@@ -40,7 +37,7 @@ internal fun encodingName(format: TextFormat): String {
     return if (format.hasMark) stringResource(R.string.editor_encoding_with_mark, name) else name
 }
 
-private val LineEnding.label: Int
+internal val LineEnding.label: Int
     @StringRes get() =
         when (this) {
             LineEnding.Lf -> R.string.editor_lines_lf

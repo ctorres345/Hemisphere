@@ -11,6 +11,10 @@
       },
       "overlay": {
         "$value": "#141416"
+      },
+      "control": {
+        "$value": "#2A2C31",
+        "$description": "A button that is not the main one. Sits on any other surface."
       }
     },
     "border": {

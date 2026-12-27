@@ -2,7 +2,9 @@ package io.github.ctorres345.hemisphere.feature.editor
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
@@ -127,7 +130,7 @@ internal fun BarButton(
     }
 }
 
-/** The encoding, the line endings, and whether the text is saved or why it cannot be changed. */
+/** The encoding and the line endings, and at the end whether the text is saved or why it cannot be changed. */
 @Composable
 internal fun StatusLine(
     state: EditorUiState,
@@ -135,15 +138,32 @@ internal fun StatusLine(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Text(
-            text = statusText(state, document),
-            style = HemisphereTheme.typography.meta,
-            color = HemisphereTheme.colors.textSecondary,
+        Row(
             modifier =
                 Modifier
                     .padding(horizontal = HemisphereSpacing.l, vertical = HemisphereSpacing.xs)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-        )
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.l),
+        ) {
+            StatusText(encodingName(document.format))
+            StatusText(stringResource(document.format.lineEnding.label))
+            StatusText(saveStatus(state, document).orEmpty(), Modifier.weight(1f), TextAlign.End)
+        }
         HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
     }
+}
+
+@Composable
+private fun StatusText(
+    text: String,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    Text(
+        text = text,
+        style = HemisphereTheme.typography.meta,
+        color = HemisphereTheme.colors.textSecondary,
+        textAlign = textAlign,
+        modifier = modifier,
+    )
 }

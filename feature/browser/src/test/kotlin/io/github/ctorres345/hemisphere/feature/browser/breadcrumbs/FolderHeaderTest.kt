@@ -7,7 +7,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -58,7 +57,7 @@ class FolderHeaderTest {
         show(roms.child("GBA"))
 
         compose.onNodeWithText("GBA").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        compose.onNodeWithContentDescription("24 items").assertIsDisplayed()
+        compose.onNodeWithText("24 items").assertIsDisplayed()
         compose.onNodeWithText("ROMs").performClick()
         compose.onNodeWithText("SD card").performClick()
         assertEquals(listOf(roms, root), opened)
@@ -77,7 +76,7 @@ class FolderHeaderTest {
         show(roms, items = null)
 
         compose.onNodeWithText("item", substring = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("item", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("item", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -85,7 +84,7 @@ class FolderHeaderTest {
         show(root, items = 1, volume = null)
 
         compose.onNodeWithText("Storage").assertIsDisplayed()
-        compose.onNodeWithContentDescription("1 item").assertIsDisplayed()
+        compose.onNodeWithText("1 item").assertIsDisplayed()
     }
 
     @Test

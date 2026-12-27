@@ -105,7 +105,7 @@ class ClipboardScreenTest : BrowserViewModelFixture() {
     fun `the tray says what is on it, and Paste here sends it to the open folder`() {
         val viewModel = show()
         viewModel.copy(a)
-        compose.onNodeWithText("1 item · Copy").assertIsDisplayed()
+        compose.onNodeWithText("Copy 1 item").assertIsDisplayed()
         compose.onNodeWithText("1 item on the clipboard. Go to a folder and paste.").assertIsDisplayed()
 
         viewModel.openAndWait("ROMs")
@@ -124,7 +124,7 @@ class ClipboardScreenTest : BrowserViewModelFixture() {
         show().copy(a)
 
         val layouts = mutableListOf<TextLayoutResult>()
-        val title = compose.onNodeWithText("1 item · Copy", useUnmergedTree = true)
+        val title = compose.onNodeWithText("Copy 1 item", useUnmergedTree = true)
         title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
 
         assertFalse(layouts.single().hasVisualOverflow)

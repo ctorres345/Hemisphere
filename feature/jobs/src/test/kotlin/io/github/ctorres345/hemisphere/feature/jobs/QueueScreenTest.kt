@@ -44,7 +44,6 @@ import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
 import io.github.ctorres345.hemisphere.core.model.VolumeId
-import io.github.ctorres345.hemisphere.core.model.insideArchive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,7 +72,7 @@ class QueueScreenTest {
         compose.onNodeWithText(SCREEN).assertTopPositionInRootIsEqualTo(Dp.Hairline)
 
         state = JobSamples.state(JobSamples.running, JobSamples.queued).copy(sheetOpen = false)
-        val chip = compose.onNodeWithContentDescription("2 operations, 46 percent. Open queue")
+        val chip = compose.onNodeWithContentDescription("2 file tasks, 46 percent. Open queue")
         chip.assertIsDisplayed()
         assertTrue(compose.onNodeWithText(SCREEN).getBoundsInRoot().top >= chip.getBoundsInRoot().bottom)
         chip.performClick()
@@ -88,9 +87,9 @@ class QueueScreenTest {
         state = JobSamples.state(JobSamples.running, JobSamples.waiting).copy(sheetOpen = false)
         showFrame()
 
-        val label = "2 operations. Waiting for answer. Open question"
+        val label = "2 file tasks. Waiting for your answer. Open question"
         compose.onNodeWithContentDescription(label).assertIsDisplayed()
-        compose.onNodeWithText("2 · Waiting for answer", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Waiting for your answer", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -98,9 +97,9 @@ class QueueScreenTest {
         state = JobSamples.state(JobSamples.failedCopy).copy(sheetOpen = false)
         showFrame()
 
-        compose.onNodeWithText("1 failed · There is not enough space.", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1 failed: There is not enough space.", useUnmergedTree = true).assertIsDisplayed()
         compose
-            .onNodeWithContentDescription("1 operation failed. There is not enough space. Open queue")
+            .onNodeWithContentDescription("1 file task failed. There is not enough space. Open queue")
             .performClick()
         assertEquals(listOf<QueueIntent>(QueueIntent.Open), intents)
     }
@@ -112,7 +111,7 @@ class QueueScreenTest {
 
         compose.onNodeWithText("2 items failed", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Copied", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -167,7 +166,7 @@ class QueueScreenTest {
 
         compose.onNodeWithText("3 originals not deleted", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("This storage is read-only.", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Finished", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Moved", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -185,16 +184,16 @@ class QueueScreenTest {
         state = JobSamples.state(JobSamples.keptOriginals).copy(sheetOpen = false)
         showFrame()
         compose
-            .onNodeWithText("3 originals not deleted · This storage is read-only.", useUnmergedTree = true)
+            .onNodeWithText("3 originals not deleted: This storage is read-only.", useUnmergedTree = true)
             .assertIsDisplayed()
         compose
             .onNodeWithContentDescription("3 originals not deleted. This storage is read-only. Open queue")
             .assertIsDisplayed()
 
         state = with(JobSamples) { state(running, keptOriginals) }.copy(sheetOpen = false)
-        compose.onNodeWithText("1 · 46% · 3 originals not deleted", useUnmergedTree = true).assertIsDisplayed()
+        assertInChip("46%", "3 originals not deleted")
         compose
-            .onNodeWithContentDescription("3 originals not deleted. 1 operation, 46 percent. Open queue")
+            .onNodeWithContentDescription("3 originals not deleted. 1 file task, 46 percent. Open queue")
             .assertIsDisplayed()
     }
 
@@ -203,16 +202,16 @@ class QueueScreenTest {
         state = with(JobSamples) { state(failed, failedCopy) }.copy(sheetOpen = false)
         showFrame()
         compose.onNodeWithText("2 failed", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithContentDescription("2 operations failed. Open queue").assertIsDisplayed()
+        compose.onNodeWithContentDescription("2 file tasks failed. Open queue").assertIsDisplayed()
 
         state = with(JobSamples) { state(running, failedCopy) }.copy(sheetOpen = false)
-        compose.onNodeWithText("1 · 46% · 1 failed", useUnmergedTree = true).assertIsDisplayed()
+        assertInChip("46%", "1 failed")
         compose
-            .onNodeWithContentDescription("1 operation failed. 1 operation, 46 percent. Open queue")
+            .onNodeWithContentDescription("1 file task failed. 1 file task, 46 percent. Open queue")
             .assertIsDisplayed()
 
         state = with(JobSamples) { state(waiting, failedCopy) }.copy(sheetOpen = false)
-        compose.onNodeWithText("1 · Waiting for answer · 1 failed", useUnmergedTree = true).assertIsDisplayed()
+        assertInChip("Waiting for your answer", "1 failed")
     }
 
     @Test
@@ -225,7 +224,7 @@ class QueueScreenTest {
 
         val layouts = mutableListOf<TextLayoutResult>()
         compose
-            .onNodeWithText("1 failed · The storage isn't available. Is it still connected?", useUnmergedTree = true)
+            .onNodeWithText("1 failed: The storage isn't available. Is it still connected?", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertFalse(layouts.single().hasVisualOverflow)
     }
@@ -240,7 +239,7 @@ class QueueScreenTest {
 
         state = reduce(state, QueueResult.JobsLoaded(listOf(JobSamples.failedCopy)))
         compose
-            .onNodeWithContentDescription("1 operation failed. There is not enough space. Open queue")
+            .onNodeWithContentDescription("1 file task failed. There is not enough space. Open queue")
             .assertIsFocused()
 
         state = reduce(state, QueueResult.SheetOpened)
@@ -271,7 +270,7 @@ class QueueScreenTest {
         compose.onNodeWithText("Answer").performClick()
 
         compose.onNodeWithContentDescription("Pause: Copying 3 items to Backups").performClick()
-        compose.onNodeWithText("Same card, resume").performClick()
+        compose.onNodeWithText("Yes, resume").performClick()
         compose.onNodeWithContentDescription("Cancel: Copying 5 items to Backups").performClick()
         compose.onNodeWithContentDescription("Resume: Moving 2 items to Backups").performClick()
         compose.onNodeWithContentDescription("Resume: Moving 6 items to Backups").assertDoesNotExist()
@@ -372,7 +371,7 @@ class QueueScreenTest {
         state = JobSamples.state(JobSamples.confirmCard)
         showSheet()
 
-        compose.onNodeWithText("Same card, resume").assertIsFocused()
+        compose.onNodeWithText("Yes, resume").assertIsFocused()
     }
 
     @Test
@@ -420,7 +419,7 @@ class QueueScreenTest {
 
         listOf(
             JobSamples.running to "Copying 3 items to Backups",
-            JobSamples.waiting to "Copying 5 items to Backups: Waiting for answer",
+            JobSamples.waiting to "Copying 5 items to Backups: Waiting for your answer",
             JobSamples.done to "Copied 12 items to Backups",
             JobSamples.failed to "Moving 1 item to Trash: Failed",
             JobSamples.partlyFailed to "Copying 5 items to Backups: 2 items failed",
@@ -449,7 +448,7 @@ class QueueScreenTest {
         state = JobSamples.state(resumed)
         showSheet()
 
-        compose.onNodeWithText("Waiting · 60 MB of 240 MB · 25% · ROMs › Backups").assertExists()
+        listOf("60 MB of 240 MB", "Waiting for its turn").forEach { compose.onNodeWithText(it).assertExists() }
     }
 
     @Test
@@ -500,9 +499,9 @@ class QueueScreenTest {
         state = with(JobSamples) { state(running, queued, needsCard, failed) }
         showSheet()
 
-        compose.onNodeWithText("553 MB of 1.2 GB · 46% · 18 MB/s · 36 s left").assertExists()
-        compose.onNodeWithText("Waiting · ROMs › Backups").assertExists()
-        compose.onNodeWithText("60 MB of 240 MB · 25% · Paused").assertExists()
+        listOf("553 MB of 1.2 GB", "18 MB/s", "36 s left", "Waiting for its turn", "60 MB of 240 MB")
+            .forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Paused").assertDoesNotExist()
         compose.onNodeWithText("Needs this card").assertExists()
         compose.onNodeWithText("Failed", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Hemisphere can't change files in this folder.", useUnmergedTree = true).assertExists()
@@ -534,7 +533,7 @@ class QueueScreenTest {
         assertEquals("Undid the last change", title(JobKind.UndoNewFolder, JobStatus.Done))
         val toRoot = JobSamples.job(1, JobKind.Move, JobStatus.Done).copy(destination = FsPath.root(VolumeId("sd")))
         assertEquals("Moved 1 item", toRoot.title(context))
-        assertEquals("File operation", toRoot.copy(roots = emptyList()).title(context))
+        assertEquals("File task", toRoot.copy(roots = emptyList()).title(context))
     }
 
     @Test
@@ -546,6 +545,9 @@ class QueueScreenTest {
 
         assertEquals(listOf<QueueIntent>(QueueIntent.Open), intents)
     }
+
+    private fun assertInChip(vararg texts: String) =
+        texts.forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
 
     private fun showFrame() =
         compose.setContent {
@@ -565,17 +567,18 @@ class QueueScreenTest {
 
     private companion object {
         const val SCREEN = "the screen below"
-        const val CHIP = "1 operation, 46 percent. Open queue"
+        const val CHIP = "1 file task, 46 percent. Open queue"
     }
 
     @Test
-    fun `a copy out of an archive says which one it comes from`() {
-        val archive = FsPath.root(VolumeId("primary")).child("Saves.zip")
-        val copy = JobSamples.queued.state.copy(kind = JobKind.Copy, roots = listOf(archive.insideArchive().child("a")))
-        state = JobSamples.state(JobSamples.queued.copy(state = copy))
+    fun `a paused job says so at the end of its line`() {
+        state = JobSamples.state(JobSamples.paused)
         showSheet()
 
-        compose.onNodeWithText("Waiting · Saves.zip › Backups").assertExists()
+        val amount = compose.onNodeWithText("60 MB of 240 MB").getBoundsInRoot()
+        val paused = compose.onNodeWithText("Paused").getBoundsInRoot()
+        assertEquals(amount.top, paused.top)
+        assertTrue(paused.left > amount.right)
     }
 
     @Test

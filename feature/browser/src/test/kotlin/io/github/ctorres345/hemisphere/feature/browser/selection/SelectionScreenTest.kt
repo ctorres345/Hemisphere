@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
@@ -37,6 +39,9 @@ class SelectionScreenTest {
     private val root = FsPath.root(VolumeId("v"))
     private val folder = Entry("Albums", Entry.Kind.Folder)
     private val song = Entry("a.flac", Entry.Kind.File, size = 2_000_000)
+
+    /** The size in the header, not the one in the file's row. */
+    private val size get() = compose.onNode(hasText("2.0 MB") and !hasClickAction())
     private val atRoot = TabState(backStack = listOf(root), listing = Listing(listOf(folder, song), complete = true))
 
     private fun show(
@@ -74,13 +79,15 @@ class SelectionScreenTest {
     @Test
     fun `the header shows the count, and the size only for files`() {
         show(atRoot.selected(song))
-        compose.onNodeWithText("1 selected · ", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        size.assertIsDisplayed()
     }
 
     @Test
     fun `the header has no size once a folder is selected`() {
         show(atRoot.selected(folder, song))
         compose.onNodeWithText("2 selected").assertIsDisplayed()
+        size.assertDoesNotExist()
     }
 
     @Test

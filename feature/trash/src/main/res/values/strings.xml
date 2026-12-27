@@ -18,10 +18,6 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
-    <plurals name="trash_selected_size">
-        <item quantity="one">%1$d selected · %2$s</item>
-        <item quantity="other">%1$d selected · %2$s</item>
-    </plurals>
     <string name="trash_leave_selection">Leave selection</string>
     <string name="trash_select_all">Select all</string>
     <!-- Read by TalkBack as what a press on a row does. -->
@@ -41,7 +37,7 @@
         <item quantity="one">%1$d item (%2$s, not counting folders) will be deleted forever. You can\'t undo this.</item>
         <item quantity="other">%1$d items (%2$s, not counting folders) will be deleted forever. You can\'t undo this.</item>
     </plurals>
-    <string name="trash_in_use">These items are in use by a job. Try again when it ends.</string>
-    <string name="trash_some_in_use">Some items are in use by a job, so they stay in Trash.</string>
+    <string name="trash_in_use">These items are in use by a file task. Try again when it ends.</string>
+    <string name="trash_some_in_use">Some items are in use by a file task, so they stay in Trash.</string>
     <string name="trash_failed">That didn\'t work. Try again.</string>
 </resources>

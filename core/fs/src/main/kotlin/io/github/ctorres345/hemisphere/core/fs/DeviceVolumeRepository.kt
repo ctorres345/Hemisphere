@@ -154,7 +154,7 @@ internal class DeviceVolumeRepository(
 
     /**
      * Internal storage once access is granted. Without it, the first folder the user picked that can be
-     * read, on a volume of its own or in a card, so "Pick a folder instead" opens on that folder.
+     * read, on a volume of its own or in a card, so "Pick one folder instead" opens on that folder.
      */
     override fun homeFolder(): FsPath {
         if (device.storageAccess.state.value == StorageAccessState.Granted) return base.homeFolder()

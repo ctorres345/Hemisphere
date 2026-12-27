@@ -7,7 +7,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 import io.github.ctorres345.hemisphere.core.model.ConflictSide
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -17,30 +16,32 @@ import io.github.ctorres345.hemisphere.core.model.JobKind
 internal val ConflictDetails.folder: String?
     get() = target.parent().name?.isolated()
 
-@get:StringRes
-internal val ConflictDetails.titleText: Int
-    get() =
-        when (existing?.kind) {
-            Entry.Kind.File -> R.string.conflict_title_file
-            Entry.Kind.Folder -> R.string.conflict_title_folder
-            null -> R.string.conflict_title_unknown
-        }
-
-/** "Copying to ROMs". Only these seven kinds of job ask. */
+/** "Backups already has this file". A file that meets a folder, or the other way round, is not "this" one. */
 @Composable
-internal fun JobKind.action(folder: String?): String {
-    val (plain, toFolder) =
-        when (this) {
-            JobKind.Move -> R.string.conflict_move to R.string.conflict_move_to
-            JobKind.Restore -> R.string.conflict_restore to R.string.conflict_restore_to
-            JobKind.Rename -> R.string.conflict_rename to R.string.conflict_rename_in
-            JobKind.Extract -> R.string.conflict_extract to R.string.conflict_extract_to
-            JobKind.Compress -> R.string.conflict_compress to R.string.conflict_compress_to
-            JobKind.Receive -> R.string.conflict_receive to R.string.conflict_receive_to
-            else -> R.string.conflict_copy to R.string.conflict_copy_to
+internal fun ConflictDetails.title(): String {
+    val there = existing?.kind ?: return stringResource(R.string.conflict_title_unknown)
+    val isFolder = there == Entry.Kind.Folder
+    val (plain, inFolder) =
+        if (there == incoming.kind) {
+            if (isFolder) {
+                R.string.conflict_title_folder to R.string.conflict_title_folder_in
+            } else {
+                R.string.conflict_title_file to R.string.conflict_title_file_in
+            }
+        } else if (isFolder) {
+            R.string.conflict_title_other_folder to R.string.conflict_title_other_folder_in
+        } else {
+            R.string.conflict_title_other_file to R.string.conflict_title_other_file_in
         }
-    return if (folder == null) stringResource(plain) else stringResource(toFolder, folder)
+    return withFolder(plain, inFolder)
 }
+
+/** [inFolder] with the folder's name, or [plain] at the top of a volume. */
+@Composable
+internal fun ConflictDetails.withFolder(
+    @StringRes plain: Int,
+    @StringRes inFolder: Int,
+): String = folder?.let { stringResource(inFolder, it) } ?: stringResource(plain)
 
 @get:StringRes
 internal val JobKind.incomingText: Int
@@ -55,42 +56,45 @@ internal val JobKind.incomingText: Int
             else -> R.string.conflict_copy_in
         }
 
-/** The size, or that it is a folder, then when it was changed. */
-internal fun ConflictSide?.lines(context: Context): List<String> {
-    if (this == null) return listOf(context.getString(R.string.conflict_no_details))
-    val amount =
-        when (kind) {
-            Entry.Kind.Folder -> context.getString(R.string.conflict_folder)
-            Entry.Kind.File -> size?.let { Formatter.formatShortFileSize(context, it) }
-        }
-    val date = modified?.let { DateUtils.formatDateTime(context, it.toEpochMilli(), DATE_AND_TIME) }
-    return listOfNotNull(amount, date).ifEmpty { listOf(context.getString(R.string.conflict_no_details)) }
+/** One line of the conflict sheet's table. */
+internal data class ConflictFact(
+    @param:StringRes val label: Int,
+    val existing: String,
+    val incoming: String,
+)
+
+/**
+ * What can tell the two entries apart. The name and the kind are only there when they differ: the sheet's title and
+ * the line under it say them otherwise.
+ */
+internal fun ConflictDetails.facts(context: Context): List<ConflictFact> {
+    val existing = existing
+    val unknown = context.getString(R.string.conflict_not_known)
+
+    fun fact(
+        @StringRes label: Int,
+        old: String?,
+        new: String?,
+    ) = if (old == null && new == null) null else ConflictFact(label, old ?: unknown, new ?: unknown)
+
+    val namesDiffer = source.name != target.name
+    val kindsDiffer = existing != null && existing.kind != incoming.kind
+    return listOfNotNull(
+        if (namesDiffer) fact(R.string.conflict_name, target.name?.isolated(), source.name?.isolated()) else null,
+        if (kindsDiffer) fact(R.string.conflict_type, existing.type(context), incoming.type(context)) else null,
+        fact(R.string.conflict_size, existing?.sizeText(context), incoming.sizeText(context)),
+        fact(R.string.conflict_changed, existing?.dateText(context), incoming.dateText(context)),
+    )
 }
 
-@get:StringRes
-internal val Difference.text: Int
-    get() =
-        when (this) {
-            Difference.Newer -> R.string.conflict_newer
-            Difference.Older -> R.string.conflict_older
-            Difference.Larger -> R.string.conflict_larger
-        }
+private fun ConflictSide.type(context: Context): String =
+    context.getString(if (kind == Entry.Kind.Folder) R.string.conflict_folder else R.string.conflict_file)
 
-@get:StringRes
-internal val ConflictChoice.buttonText: Int
-    get() =
-        when (this) {
-            ConflictChoice.Skip -> R.string.conflict_skip
-            ConflictChoice.Replace -> R.string.conflict_replace
-            ConflictChoice.KeepBoth -> R.string.conflict_keep_both
-        }
+private fun ConflictSide.sizeText(context: Context): String? =
+    size?.takeIf { kind == Entry.Kind.File }?.let { Formatter.formatShortFileSize(context, it) }
 
-internal fun ConflictChoice.look(permanent: Boolean): ButtonLook =
-    when (this) {
-        ConflictChoice.Skip -> ButtonLook.Plain
-        ConflictChoice.Replace -> if (permanent) ButtonLook.Danger else ButtonLook.Plain
-        ConflictChoice.KeepBoth -> ButtonLook.Primary
-    }
+private fun ConflictSide.dateText(context: Context): String? =
+    modified?.let { DateUtils.formatDateTime(context, it.toEpochMilli(), DATE_AND_TIME) }
 
 private const val DATE_AND_TIME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or

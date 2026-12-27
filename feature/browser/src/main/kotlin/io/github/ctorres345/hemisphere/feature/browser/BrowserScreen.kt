@@ -36,12 +36,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
+import io.github.ctorres345.hemisphere.core.designsystem.GrayButton
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSnackbarHost
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
 import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocus
 import io.github.ctorres345.hemisphere.core.model.FsError
@@ -332,13 +333,13 @@ internal fun ErrorMessage(
             textAlign = TextAlign.Center,
         )
         if (error.canRetry()) {
-            OutlineButton(stringResource(R.string.browser_retry), onRetry, Modifier.focusRequester(retry))
+            GrayButton(stringResource(R.string.browser_retry), onRetry, Modifier.focusRequester(retry))
         }
         if (error == FsError.PasswordNeeded) {
-            OutlineButton(stringResource(R.string.browser_enter_password), onEnterPassword)
+            FilledButton(stringResource(R.string.browser_enter_password), onEnterPassword)
         }
         if (onRemoveBookmark != null) {
-            OutlineButton(
+            GrayButton(
                 text = stringResource(R.string.bookmark_remove),
                 onClick = {
                     // This button goes with the bookmark, and must not take the focus with it.

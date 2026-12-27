@@ -94,7 +94,7 @@ class ExtractScreenTest : GamepadScreenFixture() {
 
         jobs.refuseNext = true
         extractSelection()
-        compose.onNodeWithText("In use by a job. Try again when it finishes.").assertIsDisplayed()
+        compose.onNodeWithText("In use by a file task. Try again when it finishes.").assertIsDisplayed()
 
         jobs.failNext = SQLException("disk full")
         extractSelection()

@@ -5,7 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
@@ -20,8 +19,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
@@ -53,8 +50,8 @@ internal data class HeaderInfo(
 )
 
 /**
- * A Dual pane's title: the open folder's name, under a small line with the folders above it, one button
- * each, and how many items it holds. At the root of a storage the line says
+ * A Dual pane's title: the open folder's name with how many items it holds, under a small line with the folders
+ * above it, one button each. At the root of a storage the line says
  * what storage it is instead. A long-press copies the path, as on [Breadcrumbs]. [focus] is where the
  * D-pad goes from and to here.
  */
@@ -72,28 +69,40 @@ internal fun FolderHeader(
     val labels = crumbs.map { it.label ?: unnamed }
     val actions = CrumbActions(onOpen, copyPath = rememberCopyPath(labels, onPathCopied))
     Column(modifier.copiesPath(labels, actions.copyPath).padding(vertical = HemisphereSpacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (crumbs.size > 1) {
-                ParentCrumbs(crumbs, labels, actions, focus, Modifier.weight(1f, fill = false))
-            } else if (storage != null) {
-                HeaderMeta(
-                    stringResource(storage.labelRes()),
-                    Modifier.weight(1f, fill = false).padding(start = HemisphereSpacing.l, end = CrumbInset),
-                )
-            } else {
-                HeaderMeta("", Modifier.padding(start = HemisphereSpacing.l))
-            }
-            if (info.items != null) ItemCount(info.items, afterText = crumbs.size > 1 || storage != null)
+        if (crumbs.size > 1) {
+            ParentCrumbs(crumbs, labels, actions, focus)
+        } else {
+            // Without a kind of storage the line stays empty, so the names of both panes line up.
+            HeaderMeta(
+                text = storage?.let { stringResource(it.labelRes()) }.orEmpty(),
+                modifier = Modifier.padding(start = HemisphereSpacing.l),
+            )
         }
-        Text(
-            text = labels.last(),
-            style = HemisphereTheme.typography.title.copy(textDirection = TextDirection.ContentOrLtr),
-            color = HemisphereTheme.colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.MiddleEllipsis,
-            modifier = Modifier.padding(start = HemisphereSpacing.l).semantics { heading() },
-        )
+        Row(Modifier.padding(start = HemisphereSpacing.l), Arrangement.spacedBy(HemisphereSpacing.s)) {
+            FolderName(labels.last(), Modifier.weight(1f, fill = false).alignByBaseline())
+            if (info.items != null) {
+                HeaderMeta(
+                    pluralStringResource(R.plurals.browser_items, info.items, info.items),
+                    Modifier.alignByBaseline(),
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun FolderName(
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = name,
+        style = HemisphereTheme.typography.title.copy(textDirection = TextDirection.ContentOrLtr),
+        color = HemisphereTheme.colors.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.MiddleEllipsis,
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,17 +142,7 @@ private fun ParentCrumbs(
     }
 }
 
-@Composable
-private fun ItemCount(
-    items: Int,
-    afterText: Boolean,
-) {
-    val count = pluralStringResource(R.plurals.browser_items, items, items)
-    val text = if (afterText) stringResource(R.string.browser_header_count, count) else count
-    HeaderMeta(text, Modifier.clearAndSetSemantics { contentDescription = count })
-}
-
-/** Text of the small line, as high as a crumb, so the headers of both panes line up. */
+/** The small text of a header, as high as a crumb, so the headers of both panes line up. */
 @Composable
 private fun HeaderMeta(
     text: String,

@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.SectionHeader
 import io.github.ctorres345.hemisphere.core.designsystem.SettingRow
 import io.github.ctorres345.hemisphere.core.model.FTP_USER_NAME
@@ -45,7 +45,7 @@ internal fun ConnectSection(
             valueLabel = if (password?.text == null) stringResource(R.string.ftp_password_hidden) else null,
         ) {
             val label = stringResource(if (shown) R.string.ftp_hide_password else R.string.ftp_show_password)
-            OutlineButton(
+            PlainButton(
                 text = stringResource(if (shown) R.string.ftp_hide else R.string.ftp_show),
                 onClick = { onIntent(FtpIntent.ShowPassword(!shown)) },
                 modifier = Modifier.semantics { contentDescription = label },
@@ -65,7 +65,7 @@ private fun CopyButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    OutlineButton(
+    PlainButton(
         text = stringResource(R.string.ftp_copy),
         onClick = onClick,
         modifier = Modifier.semantics { contentDescription = label },

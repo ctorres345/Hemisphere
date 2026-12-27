@@ -1,13 +1,10 @@
 package io.github.ctorres345.hemisphere.core.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,13 +58,9 @@ fun PasswordDialog(
             modifier = Modifier.align(Alignment.End),
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
         ) {
-            CompactButtons {
-                OutlinedDialogButton(onDismiss, HemisphereTheme.colors.textPrimary) {
-                    Text(stringResource(R.string.designsystem_cancel))
-                }
-                // Not off while the password is checked: that would take the focus away.
-                UnlockButton(onClick = submit, enabled = password.isNotEmpty())
-            }
+            PlainButton(stringResource(R.string.designsystem_cancel), onDismiss)
+            // Not off while the password is checked: that would take the focus away.
+            FilledButton(stringResource(R.string.designsystem_password_unlock), submit, enabled = password.isNotEmpty())
         }
     }
 }
@@ -130,20 +123,3 @@ private val PASSWORD_KEYBOARD =
         keyboardType = KeyboardType.Password,
         imeAction = ImeAction.Done,
     )
-
-@Composable
-private fun UnlockButton(
-    onClick: () -> Unit,
-    enabled: Boolean,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = HemisphereShapes.row,
-        contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-        modifier =
-            Modifier
-                .focusRing(placement = FocusRingPlacement.Outside)
-                .heightIn(min = HemisphereSizes.button),
-    ) { Text(stringResource(R.string.designsystem_password_unlock)) }
-}

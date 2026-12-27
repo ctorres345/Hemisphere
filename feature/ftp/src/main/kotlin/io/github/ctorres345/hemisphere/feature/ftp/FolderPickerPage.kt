@@ -42,7 +42,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.leavesUpTo
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -180,7 +180,7 @@ private fun OpenFolder(
                 modifier = Modifier.focusRequester(choose),
                 enabled = picker.canChoose,
             )
-            OutlineButton(stringResource(DesignSystemR.string.designsystem_cancel), { onIntent(PickerIntent.Close) })
+            PlainButton(stringResource(DesignSystemR.string.designsystem_cancel), { onIntent(PickerIntent.Close) })
         }
         val note =
             when {

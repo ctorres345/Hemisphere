@@ -564,19 +564,12 @@
       },
       "$description": "The box of a checkbox row (prototype .box)."
     },
-    "compareGap": {
+    "choiceGap": {
       "$value": {
         "value": 2,
         "unit": "px"
       },
-      "$description": "Gap between the lines of a card in the conflict sheet (prototype .cmp > div)."
-    },
-    "compareIcon": {
-      "$value": {
-        "value": 14,
-        "unit": "px"
-      },
-      "$description": "The icon before Newer or Larger in the conflict sheet (prototype .cmp .tag svg)."
+      "$description": "Gap between an answer's name and what it does, in the conflict sheet."
     }
   }
 }

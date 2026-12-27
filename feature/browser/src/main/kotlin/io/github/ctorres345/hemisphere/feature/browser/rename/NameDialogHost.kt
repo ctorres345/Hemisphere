@@ -37,7 +37,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.FormProblem
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.model.Entry
@@ -99,7 +99,7 @@ internal fun NameFormDialog(
             modifier = Modifier.align(Alignment.End),
             horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
         ) {
-            OutlineButton(stringResource(R.string.name_cancel), { onIntent(NameIntent.Dismiss) })
+            PlainButton(stringResource(R.string.name_cancel), { onIntent(NameIntent.Dismiss) })
             FilledButton(
                 text = stringResource(form.confirm),
                 onClick = { onIntent(NameIntent.Confirm) },

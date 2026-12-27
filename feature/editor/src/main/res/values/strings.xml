@@ -53,7 +53,7 @@
     <!-- %1$s is a file name. -->
     <string name="editor_message_saved_copy">Saved as “%1$s”</string>
     <string name="editor_message_restored">Your unsaved changes are back.</string>
-    <string name="editor_message_in_use">A job is using this file. Save again when it finishes.</string>
+    <string name="editor_message_in_use">A file task is using this file. Save again when it finishes.</string>
     <string name="editor_message_broken_text">Not saved. The text has half of a broken character, such as part of an emoji.</string>
     <string name="editor_message_draft_not_kept">This device is too full to keep your unsaved text. Save it soon.</string>
     <string name="editor_save_no_space">Not saved. There is not enough space.</string>

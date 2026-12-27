@@ -48,7 +48,8 @@ fun Modifier.focusRing(
 /**
  * The ripple for an element drawn with `focusRing(fill = true)`: Material's own press feedback in the
  * content color, but no focus layer, so a focused row shows only the ring and its 8% fill. Provide it
- * with `LocalRippleConfiguration` around that element only; other Material controls keep their focus layer.
+ * with `LocalRippleConfiguration` around that element only; [CompactButtons] does so for text buttons.
+ * Other Material controls keep their focus layer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 val FocusFillRipple: RippleConfiguration =

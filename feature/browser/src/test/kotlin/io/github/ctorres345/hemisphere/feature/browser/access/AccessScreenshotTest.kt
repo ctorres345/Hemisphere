@@ -58,7 +58,7 @@ class AccessScreenshotTest(
         show(InputMode.Gamepad)
         compose.onNode(hasText("Allow access") and hasClickAction()).requestFocus()
         repeat(2) { compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
-        compose.onNode(hasText("Continue without access") and hasClickAction()).assertIsFocused()
+        compose.onNode(hasText("Not now") and hasClickAction()).assertIsFocused()
         capture("offered_handheld_gamepad")
     }
 
