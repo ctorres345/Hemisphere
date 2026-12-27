@@ -267,13 +267,7 @@ class SettingsScreenTest {
         assertTrue(themeLines().toString(), themeLines().size > 1)
     }
 
-    private fun themeLines(): Set<Dp> =
-        listOf(
-            "System",
-            "Light",
-            "Dark",
-            "AMOLED",
-        ).map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }.toSet()
+    private fun themeLines(): Set<Dp> = THEMES.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }.toSet()
 
     @Test
     fun `columns go from all to two to one`() {

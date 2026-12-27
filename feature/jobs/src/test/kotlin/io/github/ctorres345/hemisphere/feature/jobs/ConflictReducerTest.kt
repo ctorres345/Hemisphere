@@ -6,7 +6,6 @@ import io.github.ctorres345.hemisphere.core.model.ConflictChoice.KeepBoth
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice.Replace
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice.Skip
 import io.github.ctorres345.hemisphere.core.model.ConflictId
-import io.github.ctorres345.hemisphere.core.model.ConflictSide
 import io.github.ctorres345.hemisphere.core.model.JobId
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.JobStatus
@@ -163,20 +162,14 @@ class ConflictReducerTest {
     }
 
     @Test
-    fun `the incoming one is said to be newer, older or larger only when it is`() {
-        fun differences(
-            incoming: ConflictSide,
-            existing: ConflictSide?,
-        ) = questionOf(JobSamples.asking(JobSamples.onto(incoming, existing))).differences()
-
-        val new = JobSamples.file(20, JobSamples.NEW)
-        assertEquals(listOf(Difference.Newer, Difference.Larger), differences(new, file))
-        assertEquals(listOf(Difference.Older), differences(file, new))
-        assertEquals(emptyList<Difference>(), differences(file, file))
-        assertEquals(emptyList<Difference>(), differences(file.copy(modified = JobSamples.OLD.plusSeconds(1)), file))
-        assertEquals(listOf(Difference.Newer), differences(file.copy(modified = JobSamples.OLD.plusSeconds(2)), file))
-        assertEquals(emptyList<Difference>(), differences(new, null))
-        assertEquals(emptyList<Difference>(), differences(new, ConflictSide(new.kind)))
+    fun `the number that Keep both adds is found, and nothing else is taken for it`() {
+        assertEquals("(2)", addedTo("game.gba", "game (2).gba"))
+        assertEquals("(12)", addedTo("Saves", "Saves (12)"))
+        assertEquals("(2)", addedTo("game (2).gba", "game (2) (2).gba"))
+        assertEquals("(2)", addedTo(".hidden", ".hidden (2)"))
+        assertEquals(null, addedTo("a very long name.gba", "a very lo (2).gba"))
+        assertEquals(null, addedTo("game (2).gba", "game (3).gba"))
+        assertEquals(null, addedTo("game.gba", "game.gba"))
     }
 
     private val next = JobSamples.asking(JobSamples.onto(file, file), conflict = 41)

@@ -9,7 +9,8 @@ import androidx.compose.ui.focus.focusRequester
 
 /**
  * Asks what to do when there is more than one way to go on. [dismiss] is the button that changes nothing, where
- * a gamepad's focus starts; it comes first, then the [choices] in order.
+ * a gamepad's focus starts; it comes first, then the [choices] in order. The last one that loses nothing is
+ * the main button.
  */
 @Composable
 fun ChoiceDialog(
@@ -19,22 +20,22 @@ fun ChoiceDialog(
     dismiss: DialogChoice,
     modifier: Modifier = Modifier,
 ) {
-    val colors = HemisphereTheme.colors
     val start = remember { FocusRequester() }
+    val main = choices.lastOrNull { !it.danger }
     HemisphereDialog(
         title = title,
         onDismiss = dismiss.onClick,
         startsOn = start,
         modifier = modifier,
         dismissButton = {
-            OutlinedDialogButton(dismiss.onClick, colors.textPrimary, Modifier.focusRequester(start)) {
-                Text(dismiss.label)
-            }
+            PlainButton(dismiss.label, dismiss.onClick, Modifier.focusRequester(start))
         },
         confirmButton = {
             choices.forEach { choice ->
-                OutlinedDialogButton(choice.onClick, if (choice.danger) colors.danger else colors.textPrimary) {
-                    Text(choice.label)
+                if (choice === main) {
+                    FilledButton(choice.label, choice.onClick)
+                } else {
+                    GrayButton(choice.label, choice.onClick, danger = choice.danger)
                 }
             }
         },

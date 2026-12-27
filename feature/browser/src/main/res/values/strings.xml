@@ -38,8 +38,6 @@
     <string name="browser_storage_internal">This device</string>
     <string name="browser_storage_removable">Removable storage</string>
     <string name="browser_storage_granted">Folder you picked</string>
-    <!-- After the folders above the open one, or the kind of storage: "SD card · 24 items". The parameter is "24 items". -->
-    <string name="browser_header_count">·\u2002%1$s</string>
     <string name="browser_retry">Retry</string>
     <string name="browser_locked_folder">Android keeps this folder private.</string>
     <string name="browser_locked_folder_reason">Only the app that owns it can open it.</string>
@@ -76,22 +74,19 @@
     <string name="share_many_not_found">Some of these files no longer exist. Nothing was shared.</string>
     <string name="share_many_failed">Some of these files can\'t be shared. Nothing was shared.</string>
     <!-- Android 11 only: before an app file opens in the installer while a job is running. -->
-    <string name="open_install_title">This may pause your jobs</string>
-    <string name="open_install_text">Android may close Hemisphere when it opens an app to install, and your running jobs pause. Open Hemisphere again to resume them.</string>
+    <string name="open_install_title">This may pause your file tasks</string>
+    <string name="open_install_text">Android may close Hemisphere when it opens an app to install, and your running file tasks pause. Open Hemisphere again to resume them.</string>
     <string name="open_install_continue">Continue</string>
-    <string name="access_reason">Hemisphere needs access to your files to show and manage them.</string>
-    <string name="access_reason_settings">Turn on file access for Hemisphere in the app settings.</string>
+    <string name="access_title">Let Hemisphere see your files</string>
+    <string name="access_reason">It needs this to show, copy and move them.</string>
+    <string name="access_reason_settings">Turn on file access in the app settings.</string>
     <string name="access_grant">Allow access</string>
     <string name="access_open_settings">Open settings</string>
-    <string name="access_pick_folder">Pick a folder instead</string>
-    <string name="access_continue">Continue without access</string>
+    <string name="access_pick_folder">Pick one folder instead</string>
+    <string name="access_continue">Not now</string>
     <plurals name="selection_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
-    </plurals>
-    <plurals name="selection_count_size">
-        <item quantity="one">%1$d selected · %2$s</item>
-        <item quantity="other">%1$d selected · %2$s</item>
     </plurals>
     <string name="selection_leave">Leave selection</string>
     <string name="selection_select_all">Select all</string>
@@ -175,23 +170,23 @@
     <string name="name_error_ending">A name can\'t end with a dot or a space here.</string>
     <string name="name_error_not_allowed">This name can\'t be used here.</string>
     <string name="name_error_taken">This name is already used in this folder.</string>
-    <string name="name_error_in_use">In use by a job. Try again when it finishes.</string>
+    <string name="name_error_in_use">In use by a file task. Try again when it finishes.</string>
     <string name="name_error_access_denied">Hemisphere can\'t change files in this folder.</string>
     <string name="name_error_read_only">This storage is read-only.</string>
     <string name="name_error_generic">Something went wrong. Try again.</string>
     <string name="clipboard_title">Clipboard</string>
     <!-- On the clipboard tray: how many items, and what pasting does with them. -->
     <plurals name="clipboard_items_copy">
-        <item quantity="one">%1$d item · Copy</item>
-        <item quantity="other">%1$d items · Copy</item>
+        <item quantity="one">Copy %1$d item</item>
+        <item quantity="other">Copy %1$d items</item>
     </plurals>
     <plurals name="clipboard_items_move">
-        <item quantity="one">%1$d item · Move</item>
-        <item quantity="other">%1$d items · Move</item>
+        <item quantity="one">Move %1$d item</item>
+        <item quantity="other">Move %1$d items</item>
     </plurals>
     <!-- %1$s is a folder name, %2$s a size such as "1.2 GB". -->
     <string name="clipboard_from">From %1$s</string>
-    <string name="clipboard_from_size">From %1$s · %2$s</string>
+    <string name="clipboard_from_size">%2$s from %1$s</string>
     <string name="clipboard_paste">Paste here</string>
     <string name="clipboard_clear">Clear clipboard</string>
     <plurals name="clipboard_filled">
@@ -229,8 +224,8 @@
         <item quantity="one">%1$d file to save</item>
         <item quantity="other">%1$d files to save</item>
     </plurals>
-    <!-- A file's size, then its name, whose end may not fit. -->
-    <string name="receive_size_name">%1$s · %2$s</string>
+    <!-- A file's name, then its size. -->
+    <string name="receive_size_name">%2$s (%1$s)</string>
     <string name="receive_save">Save here</string>
     <string name="receive_cancel">Cancel, save nothing</string>
     <!-- %2$s is a folder name. -->

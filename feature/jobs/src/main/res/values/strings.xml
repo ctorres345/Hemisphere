@@ -1,47 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="queue_title">Operations</string>
-    <string name="queue_in_progress">In progress</string>
+    <string name="queue_title">File tasks</string>
     <string name="queue_done">Done</string>
     <string name="queue_empty">Nothing is running.</string>
     <string name="queue_close">Close</string>
     <string name="queue_clear">Clear</string>
     <string name="queue_change_failed">That change could not be saved. Check the free space, then try again.</string>
-    <!-- The progress chip: how many operations, and how far they are. -->
-    <string name="queue_chip_percent">%1$d · %2$d%%</string>
+    <!-- The progress chip, when there is more than one, before how far they are. -->
+    <plurals name="queue_chip_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
     <!-- Read by TalkBack on the progress chip. -->
     <plurals name="queue_chip_label_percent">
-        <item quantity="one">%1$d operation, %2$d percent. Open queue</item>
-        <item quantity="other">%1$d operations, %2$d percent. Open queue</item>
+        <item quantity="one">%1$d file task, %2$d percent. Open queue</item>
+        <item quantity="other">%1$d file tasks, %2$d percent. Open queue</item>
     </plurals>
     <plurals name="queue_chip_label">
-        <item quantity="one">%1$d operation. Open queue</item>
-        <item quantity="other">%1$d operations. Open queue</item>
+        <item quantity="one">%1$d file task. Open queue</item>
+        <item quantity="other">%1$d file tasks. Open queue</item>
     </plurals>
-    <string name="queue_chip_waiting">%1$d · Waiting for answer</string>
     <plurals name="queue_chip_label_waiting">
-        <item quantity="one">%1$d operation. Waiting for answer. Open question</item>
-        <item quantity="other">%1$d operations. Waiting for answer. Open question</item>
+        <item quantity="one">%1$d file task. Waiting for your answer. Open question</item>
+        <item quantity="other">%1$d file tasks. Waiting for your answer. Open question</item>
     </plurals>
-    <!-- Operations that failed, on the progress chip: "1 failed", also after how far the others are. -->
+    <!-- File tasks that failed, on the progress chip: "1 failed", also after how far the others are. -->
     <plurals name="queue_chip_failed">
         <item quantity="one">%1$d failed</item>
         <item quantity="other">%1$d failed</item>
     </plurals>
     <!-- Read by TalkBack on the progress chip once nothing runs any more. -->
     <plurals name="queue_chip_label_failed">
-        <item quantity="one">%1$d operation failed. Open queue</item>
-        <item quantity="other">%1$d operations failed. Open queue</item>
+        <item quantity="one">%1$d file task failed. Open queue</item>
+        <item quantity="other">%1$d file tasks failed. Open queue</item>
     </plurals>
     <!-- %2$s is a whole sentence: "There is not enough space." -->
     <plurals name="queue_chip_label_failed_why">
-        <item quantity="one">%1$d operation failed. %2$s Open queue</item>
-        <item quantity="other">%1$d operations failed. %2$s Open queue</item>
+        <item quantity="one">%1$d file task failed. %2$s Open queue</item>
+        <item quantity="other">%1$d file tasks failed. %2$s Open queue</item>
     </plurals>
-    <!-- %2$s is what the chip says about the running ones: "2 operations, 46 percent. Open queue". -->
+    <!-- %2$s is what the chip says about the running ones: "2 file tasks, 46 percent. Open queue". -->
     <plurals name="queue_chip_label_and_failed">
-        <item quantity="one">%1$d operation failed. %2$s</item>
-        <item quantity="other">%1$d operations failed. %2$s</item>
+        <item quantity="one">%1$d file task failed. %2$s</item>
+        <item quantity="other">%1$d file tasks failed. %2$s</item>
     </plurals>
     <!-- What a move could not do: the files were copied, but the ones it copied from are still there. -->
     <plurals name="queue_originals_kept">
@@ -49,7 +50,7 @@
         <item quantity="other">%1$d originals not deleted</item>
     </plurals>
     <!-- Read by TalkBack. %2$s is what else there is to say: why, then "Open queue", what the chip says about the
-         running operations, or "2 items failed". -->
+         running file tasks, or "2 items failed". -->
     <plurals name="queue_label_kept">
         <item quantity="one">%1$d original not deleted. %2$s</item>
         <item quantity="other">%1$d originals not deleted. %2$s</item>
@@ -150,28 +151,26 @@
     <string name="queue_create_file_done">Created file %1$s</string>
     <string name="queue_undo">Undoing the last change</string>
     <string name="queue_undo_done">Undid the last change</string>
-    <!-- A saved operation that can no longer be read. -->
-    <string name="queue_unknown">File operation</string>
-    <!-- The folder it reads from and the folder it writes to. -->
-    <string name="queue_from_to">%1$s › %2$s</string>
-    <!-- Between the parts of a line: "1.2 GB of 3 GB · 40% · 18 MB/s". -->
-    <string name="queue_separator">" · "</string>
+    <!-- A saved file task that can no longer be read. -->
+    <string name="queue_unknown">File task</string>
+    <!-- On the progress chip: what went wrong, as "1 failed", and why, as a whole sentence. -->
+    <string name="queue_chip_why">%1$s: %2$s</string>
     <string name="queue_bytes">%1$s of %2$s</string>
     <plurals name="queue_items">
         <item quantity="one">%1$d of %2$d item</item>
         <item quantity="other">%1$d of %2$d items</item>
     </plurals>
+    <!-- On the progress chip. -->
     <string name="queue_percent">%1$d%%</string>
     <string name="queue_speed">%1$s/s</string>
     <string name="queue_left_seconds">%1$d s left</string>
     <string name="queue_left_minutes">%1$d min left</string>
     <string name="queue_left_hours">%1$d h %2$d min left</string>
     <string name="queue_counting">Counting files</string>
-    <string name="queue_queued">Waiting</string>
+    <string name="queue_queued">Waiting for its turn</string>
     <string name="queue_paused">Paused</string>
-    <string name="queue_finished">Finished</string>
     <string name="queue_failed">Failed</string>
-    <!-- The operation did the rest of its items. -->
+    <!-- The file task did the rest of its items. -->
     <plurals name="queue_items_failed">
         <item quantity="one">%1$d item failed</item>
         <item quantity="other">%1$d items failed</item>
@@ -198,57 +197,86 @@
     <string name="queue_error_not_lent">The other app no longer lets Hemisphere read this. Share it again.</string>
     <string name="queue_error_generic">Something went wrong.</string>
     <string name="queue_cancelled">Cancelled</string>
-    <string name="queue_waiting_answer">Waiting for answer</string>
+    <string name="queue_waiting_answer">Waiting for your answer</string>
     <string name="queue_answer">Answer</string>
     <string name="queue_needs_card">Needs this card</string>
     <string name="queue_needs_card_hint">Put the card back, then resume.</string>
-    <string name="queue_confirm_card_hint">Is the card that is in now the one this operation was using?</string>
-    <string name="queue_confirm_card">Same card, resume</string>
+    <!-- A card is in: whether it is the one the task was using. -->
+    <string name="queue_same_card">Is this the same card?</string>
+    <string name="queue_confirm_card">Yes, resume</string>
     <string name="queue_needs_password">Needs the password of the archive</string>
     <string name="queue_enter_password">Enter password</string>
     <string name="queue_needs_space">Not enough space</string>
     <!-- Read by TalkBack: "Copying 3 items to ROMs: Failed". -->
     <string name="queue_announcement">%1$s: %2$s</string>
-    <!-- Read by TalkBack; %1$s is the operation, as "Copying 3 items to ROMs". -->
+    <!-- Read by TalkBack; %1$s is the file task, as "Copying 3 items to ROMs". -->
     <string name="queue_pause">Pause: %1$s</string>
     <string name="queue_resume">Resume: %1$s</string>
     <string name="queue_cancel">Cancel: %1$s</string>
-    <!-- The conflict sheet: a name that is already taken where an operation writes. -->
-    <string name="conflict_title_file">A file with this name already exists</string>
-    <string name="conflict_title_folder">A folder with this name already exists</string>
+    <!-- The conflict sheet: a name that is already taken where a task writes. %1$s is a folder name; the file's own name
+         is under the title. The ones without a folder are for the top of a storage. -->
+    <string name="conflict_title_file_in">%1$s already has this file</string>
+    <string name="conflict_title_folder_in">%1$s already has this folder</string>
+    <string name="conflict_title_file">This file is already there</string>
+    <string name="conflict_title_folder">This folder is already there</string>
+    <!-- When only one of the two is a folder. -->
+    <string name="conflict_title_other_file_in">%1$s already has a file with this name</string>
+    <string name="conflict_title_other_folder_in">%1$s already has a folder with this name</string>
+    <string name="conflict_title_other_file">A file with this name is already there</string>
+    <string name="conflict_title_other_folder">A folder with this name is already there</string>
     <string name="conflict_title_unknown">This name is already taken</string>
-    <!-- What the operation does with the incoming file or folder; %1$s is a folder name. -->
-    <string name="conflict_copy">Copying</string>
-    <string name="conflict_copy_to">Copying to %1$s</string>
-    <string name="conflict_move">Moving</string>
-    <string name="conflict_move_to">Moving to %1$s</string>
-    <string name="conflict_restore">Restoring</string>
-    <string name="conflict_restore_to">Restoring to %1$s</string>
-    <string name="conflict_rename">Renaming</string>
-    <string name="conflict_rename_in">Renaming in %1$s</string>
-    <string name="conflict_extract">Extracting</string>
-    <string name="conflict_extract_to">Extracting to %1$s</string>
-    <string name="conflict_compress">Compressing</string>
-    <string name="conflict_compress_to">Compressing to %1$s</string>
-    <string name="conflict_receive">Saving</string>
-    <string name="conflict_receive_to">Saving to %1$s</string>
-    <!-- The two cards: what is there now, and what comes in. -->
+    <!-- Above the two columns: what is there now, and what comes in. -->
     <string name="conflict_existing">Already there</string>
-    <string name="conflict_existing_in">Already in %1$s</string>
+    <string name="conflict_existing_in">In %1$s</string>
     <string name="conflict_copy_in">Copying in</string>
     <string name="conflict_move_in">Moving in</string>
+    <string name="conflict_restore">Restoring</string>
+    <string name="conflict_rename">Renaming</string>
+    <string name="conflict_extract">Extracting</string>
+    <string name="conflict_compress">Compressing</string>
+    <string name="conflict_receive">Saving</string>
+    <!-- Before the two columns. -->
+    <string name="conflict_name">Name</string>
+    <string name="conflict_type">Type</string>
+    <string name="conflict_size">Size</string>
+    <string name="conflict_changed">Changed</string>
+    <string name="conflict_file">File</string>
     <string name="conflict_folder">Folder</string>
+    <!-- In a column, for a size or a date that only the other one has. -->
+    <string name="conflict_not_known">Not known</string>
     <string name="conflict_no_details">No details available</string>
-    <!-- The incoming one, compared with the one that is there. -->
-    <string name="conflict_newer">Newer</string>
-    <string name="conflict_older">Older</string>
-    <string name="conflict_larger">Larger</string>
-    <string name="conflict_apply_to_all">Do this for all remaining conflicts</string>
-    <string name="conflict_replace_hint">Replace moves the old file to Trash.</string>
-    <string name="conflict_replace_permanent">Replace deletes the old file for good. This storage has no Trash.</string>
-    <!-- %1$s is a new name, as "game (2).gba". -->
-    <string name="conflict_keep_both_hint">Keep both saves the incoming one as %1$s.</string>
-    <string name="conflict_skip">Skip</string>
-    <string name="conflict_replace">Replace</string>
+    <!-- Read by TalkBack for a line of the table: "Size. In Backups: 8.1 MB. Copying in: 8.4 MB". -->
+    <string name="conflict_row">%1$s. %2$s: %3$s. %4$s: %5$s</string>
+    <string name="conflict_apply_to_all">Do the same for all remaining conflicts</string>
+    <!-- The answers, each with what it does under it. -->
     <string name="conflict_keep_both">Keep both</string>
+    <!-- %1$s is what is added to the name, as "(2)". -->
+    <string name="conflict_keep_both_copy">The copy gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_move">The moved one gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_restore">The restored one gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_rename">The renamed one gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_extract">The extracted one gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_compress">The new zip gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_receive">The saved one gets “%1$s” in its name</string>
+    <string name="conflict_keep_both_no_name">There is no free name for it</string>
+    <!-- %1$s is the whole new name, as "game (2).gba". -->
+    <string name="conflict_keep_both_named">The one coming in is named %1$s</string>
+    <string name="conflict_replace">Replace</string>
+    <!-- %1$s is a folder name. -->
+    <string name="conflict_replace_trash_in">The one in %1$s goes to Trash</string>
+    <string name="conflict_replace_trash">The one already there goes to Trash</string>
+    <string name="conflict_replace_permanent_in">The one in %1$s is deleted for good. This storage has no Trash.</string>
+    <string name="conflict_replace_permanent">The one already there is deleted for good. This storage has no Trash.</string>
+    <string name="conflict_skip">Skip</string>
+    <string name="conflict_skip_copy_file">This file is not copied</string>
+    <string name="conflict_skip_copy_folder">This folder is not copied</string>
+    <string name="conflict_skip_move_file">This file is not moved</string>
+    <string name="conflict_skip_move_folder">This folder is not moved</string>
+    <string name="conflict_skip_restore_file">This file stays in Trash</string>
+    <string name="conflict_skip_restore_folder">This folder stays in Trash</string>
+    <string name="conflict_skip_extract_file">This file is not extracted</string>
+    <string name="conflict_skip_extract_folder">This folder is not extracted</string>
+    <string name="conflict_skip_rename">It keeps its old name</string>
+    <string name="conflict_skip_compress">The zip is not made</string>
+    <string name="conflict_skip_receive">This file is not saved</string>
 </resources>

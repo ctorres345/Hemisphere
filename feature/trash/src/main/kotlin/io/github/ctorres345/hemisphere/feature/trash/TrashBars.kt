@@ -78,7 +78,7 @@ internal data class TopBarLayout(
 )
 
 /**
- * Back, the title and Empty Trash; while selecting, Leave selection, the count, Select all and, where the
+ * Back, the title and Empty Trash; while selecting, Leave selection, the count, the size, Select all and, where the
  * [layout] has room for them, the actions. The first button is one and the same, so a gamepad's focus stays
  * on it when it changes.
  */
@@ -106,6 +106,7 @@ internal fun TrashTopBar(
             },
             actions = {
                 if (selecting) {
+                    SelectionSize(state.selectedItems.summary())
                     BarIcon(R.drawable.ic_select_all, R.string.trash_select_all, { onIntent(TrashIntent.SelectAll) })
                     if (layout.holdsActions) {
                         SelectionAction.entries.forEach { action ->
@@ -166,6 +167,18 @@ private fun SelectionTitle(
             )
         }
     }
+}
+
+/** How big the selection is, on its own at the end of the bar. Nothing while a size is not known. */
+@Composable
+private fun SelectionSize(summary: TrashSummary) {
+    if (!summary.complete) return
+    Text(
+        text = sizeText(summary.bytes),
+        style = HemisphereTheme.typography.body.merge(EQUAL_WIDTH_DIGITS),
+        color = HemisphereTheme.colors.textPrimary,
+        maxLines = 1,
+    )
 }
 
 private val EQUAL_WIDTH_DIGITS = TextStyle(fontFeatureSettings = "tnum")

@@ -182,9 +182,6 @@ object HemisphereSizes {
     /** The box of a checkbox row (prototype .box). */
     val checkbox: Dp = ThemeTokens.sizeCheckbox
 
-    /** The gap between the lines of a card in the conflict sheet (prototype .cmp > div). */
-    val compareGap: Dp = ThemeTokens.sizeCompareGap
-
-    /** The icon before Newer or Larger in the conflict sheet (prototype .cmp .tag svg). */
-    val compareIcon: Dp = ThemeTokens.sizeCompareIcon
+    /** The gap between an answer's name and what it does, in the conflict sheet. */
+    val choiceGap: Dp = ThemeTokens.sizeChoiceGap
 }

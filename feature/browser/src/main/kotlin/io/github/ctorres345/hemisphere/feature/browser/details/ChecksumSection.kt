@@ -40,7 +40,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.designsystem.leavesWithUpAndDown
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumKind
@@ -96,7 +96,7 @@ private fun ReadOrStop(
             progress == null -> R.string.checksum_calculate
             else -> R.string.checksum_again
         }
-    OutlineButton(
+    PlainButton(
         text = stringResource(label),
         onClick = { onIntent(if (reading) DetailsIntent.StopReading else DetailsIntent.ReadChecksums) },
         modifier = modifier,

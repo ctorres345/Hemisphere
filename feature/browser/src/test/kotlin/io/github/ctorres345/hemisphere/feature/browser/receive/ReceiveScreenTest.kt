@@ -163,7 +163,7 @@ class ReceiveScreenTest : GamepadScreenFixture() {
         jobs.refuseNext = true
         compose.onNodeWithText("Save here").performClick()
         settle()
-        compose.onNodeWithText("In use by a job. Try again when it finishes.").assertIsDisplayed()
+        compose.onNodeWithText("In use by a file task. Try again when it finishes.").assertIsDisplayed()
 
         jobs.failNext = SQLException("disk full")
         compose.onNodeWithText("Save here").performClick()

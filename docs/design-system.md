@@ -140,6 +140,7 @@ remove anything that looks generated.
 | `surface.canvas` | `#F7F7F8` | `#111214` | `#000000` |
 | `surface.raised` | `#FFFFFF` | `#18191C` | `#0B0B0C` |
 | `surface.overlay` | `#FFFFFF` | `#202226` | `#141416` |
+| `surface.control` | `#E6E7EA` | `#36393F` | `#2A2C31` |
 | `border.default` | `#E3E4E7` | `#26282C` | `#1E1F22` |
 | `text.primary` | `#16171A` | `#E9E9EB` | `#E9E9EB` |
 | `text.secondary` | `#5E6168` | `#A3A5AA` | `#A3A5AA` |
@@ -149,6 +150,8 @@ remove anything that looks generated.
 The values come from `tokens/color.light.json`, `tokens/color.dark.json` and
 `tokens/color.amoled.json`, and pass the contrast check in CI (section 11).
 
+- `surface.control` is the fill of a gray button (section 13, Buttons), which sits on any of the surfaces above. Text on
+  it, also in `danger` and `warning`, is ≥ 4.5:1. Its edge is not checked, as the button is known by its text.
 - `border.default` is decorative only (row dividers, pane split). Anything whose boundary is the
   only way to see it (text fields, checkboxes, toggles) uses `border.strong` at ≥ 3:1 against its
   surface (WCAG 1.4.11).
@@ -162,7 +165,7 @@ The values come from `tokens/color.light.json`, `tokens/color.dark.json` and
 
 | Role | Use | Contrast rule |
 |---|---|---|
-| `accent.fill` | FAB, primary button, switch on, progress, active-pane bar | ≥ 3:1 on every surface |
+| `accent.fill` | FAB, primary button, switch on, progress of a running task, active-pane bar | ≥ 3:1 on every surface |
 | `accent.onFill` | Text and icons on `accent.fill` | ≥ 4.5:1 on `accent.fill` |
 | `accent.tint` | Selected rows and chips: `accent.fill` mixed into `surface.raised` (12% Light, 18% Dark, 20% AMOLED) | `text.primary` and `text.secondary` ≥ 4.5:1 on it |
 | `accent.focus` | Gamepad focus ring | ≥ 3:1 on every surface and on `accent.tint` |
@@ -302,7 +305,7 @@ PHONE (Single)                         HANDHELD (Dual)
 | Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page. Under the storage come the bookmarks (star icon) and the common folders that exist (Download, Documents, Pictures, DCIM, Movies, Music; one with a bookmark shows only as that). The rail has Trash and Share over Wi-Fi before them, so they stay in view. The row of the folder open in the active pane is tinted, else that of its storage |
 | Bookmarks | "Add to bookmarks" is in a folder's menu and in the More menu, except at the root of a storage. A bookmark's row ends in a ⋮ button for Rename and Remove bookmark; a long-press or Ⓧ opens that menu too. One whose card is out is dimmed (`text.tertiary`) and says "Card not in"; choosing it says so in a message. One the app has no access to is dimmed and asks for the grant. One whose folder is gone opens on "This folder no longer exists." with Retry and Remove bookmark |
 | Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
-| Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one and how many items it holds ("SD card · 8 items"), over the folder's name in `title`, then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device · 8 items" over "Internal storage". No count while the folder is still being read, or cannot be |
+| Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one, over the folder's name in `title` with how many items it holds beside it ("8 items"), then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device" over "Internal storage". No count while the folder is still being read, or cannot be |
 | Tabs | Per pane, compact chips, up to 8, in a row above the header (Dual) or the breadcrumbs (Single). With one tab there is no row. A chip has the storage's icon and the open folder's name; the one shown is filled and has a ✕, and the row ends in a + for New tab, which opens at the root of the storage. "Open in new tab" is first in a folder's menu; New tab and Close tab are in the More menu too. L2/R2 switch, and go round at the ends. A closed tab makes way for the one after it, or the one before the last. While selecting in Dual, the selection takes the row's place |
 | Back stack | One per tab; system back follows the active tab |
 | Search | Scoped to the current folder and all below it; a chip widens it to all storage (§13) |
@@ -316,34 +319,37 @@ PHONE (Single)                         HANDHELD (Dual)
 | Touch | Long-press | Long-press a second item | Back / ✕ |
 | Gamepad | Ⓨ | Hold Ⓨ + D-pad (a direction starts the range at once) | Ⓑ |
 
-- The selection header shows **"3 selected · 1.2 GB"**.
+- The selection header shows **"3 selected"**, and the size ("1.2 GB") on its own at the end, before Select all. There is
+  no size when a folder is selected, or in a Dual pane under 400dp.
 - Action bar: at the bottom on phone, in the active pane's header in Dual.
 - **Dual**: one-step **Copy → other pane** and **Move → other pane**, without the clipboard. A snackbar
   confirms it with the target: "Copying 2 items to Music".
 - **Single**: Copy or Move puts items in the **clipboard tray**, which stays at the bottom across
-  tabs and places: `⧉ 3 items · Copy  [Paste here]  ✕`, with "From ROMs · 1.2 GB" under it (section 13).
+  tabs and places: `⧉ Copy 3 items  [Paste here]  ✕`, with "1.2 GB from ROMs" under it (section 13).
 - Drag and drop between panes on touch.
-- **Conflicts**: one sheet with Skip / Replace / Keep both + "apply to all", comparing size
-  and date side by side. It opens from the chip, from Answer in the queue sheet and from Answer in the
+- **Facts are not joined with middle dots** (HEM-156). Each has its own place: at the start, in the middle or at the end
+  of its line, or in its own column. So one that changes moves nothing beside it.
+- **Conflicts**: one sheet with Keep both / Replace / Skip + "apply to all", comparing size
+  and date in a table (section 13). It opens from the chip, from Answer in the queue sheet and from Answer in the
   notification. The next question of the job just answered takes its place; no other question opens by
   itself. Only the choices the conflict offers have a button; Keep both is the primary one and has the first
-  focus. It says what Replace does with the old file (in `danger` where there is no Trash) and the
-  name Keep both would give. "Do this for all remaining conflicts" starts unticked, as the job does not know
+  focus. Each says what it does under its name: what Keep both adds to the name, where Replace puts the old file (in
+  `danger` where there is no Trash), and what Skip leaves out. "Do the same for all remaining conflicts" starts unticked, as the job does not know
   how many are left. Closing the sheet leaves the job waiting and shows the queue sheet.
 - **Queue**: copy and move run in the background, with a progress chip (tap it to see the list, pause, or
   cancel) and a system notification. The chip has its own row above every screen, at the end, while a job is
   queued, running, paused or waiting; it covers nothing. After a failure the chip stays, also when no job is
   left and after the app restarts, until the user has opened and closed the list, or cleared it. Then it
-  says "1 failed" and why ("There is not enough space.") in `danger` on `surface.raised`, on two lines if it
+  says "1 failed" and why ("There is not enough space.") in `danger` on `surface.control`, on two lines if it
   must. The reason is left out when the failures do not share a known one. Next to active jobs it adds "1
-  failed" to their count. A job that did only some of its items counts as failed too; the list says "2 items
+  failed" after how far they are. How many are active ("2 tasks") is said when there is more than one. A job that did only some of its items counts as failed too; the list says "2 items
   failed" and why. A move that copied files but could not delete the originals says "2 originals not
   deleted" and why instead, in `warning`, as nothing is lost. When items failed too, the chip counts the job
   as failed, and the list and TalkBack say both. The list is a bottom sheet on a phone and a centered 520dp
-  dialog on a handheld. While a job waits for an answer the chip says "Waiting for answer" in place of the
+  dialog on a handheld. While a job waits for an answer the chip says "Waiting for your answer" in place of the
   percent, and opens that question over the list. A job that needs the user says so in words with an icon:
-  "Waiting for answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until
-  cleared.
+  "Waiting for your answer", "Needs this card", "Not enough space". Finished jobs stay under "Done" until
+  cleared. The app calls a job a "file task".
 - **Trash**: delete goes to Trash (30-day retention, adjustable). Each writable volume (internal,
   SD card, USB OTG) has its own hidden trash folder, so trashing is a rename, never a cross-volume
   copy. Where that isn't possible (read-only or SAF-limited volumes, network shares), delete is
@@ -466,25 +472,25 @@ is pulled its results go, and a snackbar says so. With a gamepad, Down goes from
 Up the same way back, and Search on the keyboard goes to the first result.
 
 **Clipboard tray** (HEM-59, prototype `.tray`): Single only, under the list, at least `size.clipboardTray` =
-56dp high, in `surface.overlay` with the sheet radius. The icon of Copy or Move, "2 items · Copy" over
-"From ROMs · 1.2 GB" (no size when a folder is among them, no folder for search results from several), Paste here (filled) and Clear. While selecting, the
+56dp high, in `surface.overlay` with the sheet radius. The icon of Copy or Move, "Copy 2 items" over
+"1.2 GB from ROMs" (no size when a folder is among them, no folder for search results from several), Paste here (filled) and Clear. While selecting, the
 action bar takes its place. Switching to Dual hides it and keeps what is on it. Copy or Move again replaces it, and
 a paste empties it. Paste reads the source folder again first: items deleted since are skipped, and the
 snackbar says how many. A refusal ("A folder can't be moved into itself.") is a snackbar too, and what was
 chosen stays on the tray, or selected in Dual. Pasting a copy into the items' own folder keeps both without asking.
 
 **Files from another app** (HEM-138): the same tray, in Single and in Dual, until the files are saved. A save icon,
-"2 files to save" over their size (with the name of a single file), Save here (filled) and Cancel. Save here saves into
+"2 files to save" over their size (after the name of a single file), Save here (filled) and Cancel. Save here saves into
 the open folder, in Dual the active pane's. A selection's action bar takes its place in Single, and it takes the
 clipboard's. Back goes up as always; at a root folder Back, like Cancel, saves nothing and returns to the other app. The
 progress chip and the conflict sheet are a copy's.
 
 **Name dialogs** (HEM-61, Rename, New folder and New file): a centered dialog in `surface.overlay`, sheet radius, up to
 `size.sheetWidth` = 520dp wide. Title, the name, a line for what is wrong with it (it keeps its height
-when empty, so the buttons stay in place), then Cancel (outlined) and
+when empty, so the buttons stay in place), then Cancel and
 Rename or Create (filled). The name has focus at once: a file's name is selected without its extension, a
 folder's in full. A new file starts as "New file.txt". It is checked as the user types; a problem shows in `danger` with the `info` icon and turns
-the filled button off. A refusal that comes after confirming ("In use by a job") keeps the button on, so the
+the filled button off. A refusal that comes after confirming ("In use by a file task") keeps the button on, so the
 user can try again. D-pad Up and Down leave the text field. After it closes, the list goes to the new or
 renamed row, with focus on a gamepad unless the user has moved to the other pane. A row that takes more than
 5 seconds to come is not gone to.
@@ -499,13 +505,13 @@ count. Delete forever and Empty Trash ask first. Items of a card that is out are
 hidden until it is back.
 
 **Danger dialog** (`DangerDialog`): `surface.overlay`, sheet radius. It says how many items go, their size (not
-counting folders) and that it can't be undone. Cancel, then the action in `danger` with its icon; both
-outlined. With a gamepad or keyboard, focus starts on Cancel, and a button held down since before the dialog
+counting folders) and that it can't be undone. Cancel, then the action in `danger` with its icon, on a gray
+button. With a gamepad or keyboard, focus starts on Cancel, and a button held down since before the dialog
 opened presses nothing in it.
 
 **Crash report** (HEM-151, `ReportDialog`, no prototype artboard): on the start after a crash, a dialog over any
 screen. The title says that the app crashed; the text says that nothing is sent unless it is shared; the report
-follows in `meta`. They scroll together. Close and Share report, both outlined. With a gamepad or keyboard, focus
+follows in `meta`. They scroll together. Close, then Share report (filled). With a gamepad or keyboard, focus
 starts on the text, where Up and Down scroll, and past the end move to the buttons. A tap beside it does nothing.
 
 **Delete** (HEM-60): Delete, in the action bar, the Dual header and a row's menu, sends to Trash at once. The
@@ -519,7 +525,7 @@ Text, Image, Video, Audio and Any file, then Android asks which app.
 
 **Edit text** (HEM-152): after Open as in a file's row menu, for text and for files of unknown type, and not inside an
 archive. A tap on the file still opens the default app. The editor is a screen of its own: an app bar with Back, the
-file's name, Find, Undo, Redo and Save, then a line with the encoding, the line endings, "Not saved" and why a file can
+file's name, Find, Undo, Redo and Save, then a line with the encoding and the line endings, and at its end "Not saved" or why a file can
 only be read. The text is Android's monospace face at `meta` size. Find opens a bar with the count ("2 of 4"), Previous,
 Next and Close; the match has the `accent.tint` background.
 - Gamepad: the D-pad moves the cursor, and Up from the first line goes to the app bar. Ⓧ goes to Save from anywhere in the
@@ -538,7 +544,7 @@ file is unpacked for another app a snackbar says so. If the archive goes away th
 
 **Password dialog** (HEM-135, `PasswordDialog`): the look of the name dialogs, titled "Password needed", with the name of
 the archive, the password, Show password (a checkbox row, so a gamepad reaches it with Down), the line for what is wrong,
-then Cancel (outlined) and Unlock (filled, off while the field is empty). The text shows as dots until Show password is
+then Cancel and Unlock (filled, off while the field is empty). The text shows as dots until Show password is
 ticked, and the keyboard learns nothing from it. While the password is tried the line says so; a wrong one says that it
 may be wrong or that the archive is damaged, and what was typed stays. It opens by itself for a locked zip or 7z that is
 tapped or extracted. After Cancel the pane says that the archive is locked, with an Enter password button that has
@@ -580,6 +586,31 @@ With a gamepad focus starts on Start or Stop, or on the shared folder while Star
 
 *Folder picker*: takes the list's place. The storages, then the folders in one, each a press deeper; Back goes up. Share
 this folder and Cancel are above the list. Up from the first row goes to Share this folder.
+
+**Buttons** (HEM-156): how much a button counts shows in how it is filled. None has an outline.
+
+| Button | Look | For |
+|---|---|---|
+| `FilledButton` | `accent.fill` | The one main action: Paste here, Save, Unlock. At most one in a place |
+| `GrayButton` | `surface.control`, text in `text.primary`, or in `danger` when it loses something for good | Another real choice: Answer, Retry, Discard, Delete forever |
+| `PlainButton` | Text only, in `text.primary`; *quiet* in `text.secondary` | The way out and small actions: Cancel, Close, Copy; quiet: Clear, Not now |
+
+Height `size.button`, row radius. The focus is the ring alone, with no layer over the fill.
+
+**Conflict sheet** (HEM-156): "Backups already has this file" in `title` (or "a folder with this name", when a file
+meets a folder), the file's name under it, then a table: a column
+for what is there ("In Backups"), one for what comes in ("Copying in"), and a row each for Size and Changed. Name and
+Type have a row only when they differ. Then the checkbox, and the answers as buttons of the sheet's full width, each with
+what it does under its name. All of it scrolls together on a short screen; Up and Down go through every part.
+
+**Queue sheet** (HEM-156): "File tasks". A task is its title with Pause and Cancel, its bar, and a line with how much is
+done at the start, the speed in the middle and the time left at the end. The bar is `accent.fill` while it runs and
+`border.strong` while it does not; TalkBack reads the percent from it. What the task needs has its button at the end of the same
+line. Under "Done" a task has its size at the end, and a color only for what went wrong. Clear and Close are plain.
+
+**Access screen** (HEM-39, HEM-156): the drawing of the app's icon in the orange and blue accents, "Let Hemisphere see your
+files", why, then Allow access (filled), Pick one folder instead (gray) and, when a card can be read without it, Not now
+(quiet).
 
 **Selection and operations**: selection header · action bar · clipboard tray · progress chip ·
 queue sheet · conflict sheet · snackbar with Undo · confirm dialog (danger) · confirm dialog (plain: a side effect

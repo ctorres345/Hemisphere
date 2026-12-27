@@ -134,6 +134,9 @@ class EditorScreenTest {
         compose.waitForIdle()
     }
 
+    private fun assertInStatusLine(text: String) =
+        compose.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+
     private fun button(label: String) = compose.onNodeWithContentDescription(label)
 
     private fun type(text: String) {
@@ -189,7 +192,7 @@ class EditorScreenTest {
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         type("X")
         assertEquals("one\nXtwo\nthree", state.document?.text)
-        compose.onNodeWithText("UTF-8 · LF · Not saved").assertIsDisplayed()
+        listOf("UTF-8", "LF", "Not saved").forEach(::assertInStatusLine)
 
         press(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP)
         press(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_CENTER)
@@ -261,7 +264,7 @@ class EditorScreenTest {
     @Test
     fun `a text that can only be read says why, has Save off, and scrolls with the D-pad`() {
         show(EditorSamples.opened("first line\n" + EditorSamples.config, ReadOnlyReason.TooLarge))
-        compose.onNodeWithText("UTF-8 · LF · Read only: larger than 1 MB").assertIsDisplayed()
+        listOf("UTF-8", "LF", "Read only: larger than 1 MB").forEach(::assertInStatusLine)
         button("Save").assertIsNotEnabled()
         button("Undo").assertDoesNotExist()
         button("Text of the file").assertIsFocused()
@@ -316,7 +319,7 @@ class EditorScreenTest {
     fun `the encoding, mark and line endings are said`() {
         val format = TextFormat(TextEncoding.Utf16Le, hasMark = true, lineEnding = LineEnding.CrLf)
         show(EditorSamples.opened("a", format = format), InputMode.Touch)
-        compose.onNodeWithText("UTF-16 LE with BOM · CRLF").assertIsDisplayed()
+        listOf("UTF-16 LE with BOM", "CRLF").forEach(::assertInStatusLine)
     }
 
     @Test

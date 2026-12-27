@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.jobs
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 import io.github.ctorres345.hemisphere.core.model.JobProgress
 import io.github.ctorres345.hemisphere.core.model.JobState
+import io.github.ctorres345.hemisphere.core.model.JobStatus
 
 /** Null when there is nothing to say: no job is active, and the user has seen every failure. */
 internal fun chipOf(
@@ -15,6 +16,7 @@ internal fun chipOf(
         jobs = active.size,
         percent = active.map { it.state.progress }.percentOfCountedJobs(),
         waiting = active.any { it.question() != null },
+        running = active.any { it.state.status == JobStatus.Running },
         failed = failed.size,
         originalsKept = failed.map { it.state }.originalsKeptOnly(),
         failure = failed.map { it.failure }.distinct().singleOrNull(),

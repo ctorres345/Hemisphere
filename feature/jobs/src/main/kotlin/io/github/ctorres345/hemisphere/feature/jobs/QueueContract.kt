@@ -63,14 +63,16 @@ data class JobPassword(
 
 /**
  * The progress chip: how many jobs are active and how far they are together, null until that is known.
- * [waiting] is set while a job waits for the answer to a conflict. [failed] counts the jobs that failed, in
- * full or in part, since the user last closed the queue sheet, and [failure] is why, when they all have the same
- * known reason. [originalsKept] is set when all that went wrong is that moves could not delete originals: how many.
+ * [waiting] is set while a job waits for the answer to a conflict, and [running] while at least one works.
+ * [failed] counts the jobs that failed, in full or in part, since the user last closed the queue sheet, and
+ * [failure] is why, when they all have the same known reason.
+ * [originalsKept] is set when all that went wrong is that moves could not delete originals: how many.
  */
 data class ChipState(
     val jobs: Int,
     val percent: Int?,
     val waiting: Boolean = false,
+    val running: Boolean = false,
     val failed: Int = 0,
     val originalsKept: Int = 0,
     val failure: FsError? = null,

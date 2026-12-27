@@ -13,8 +13,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -28,6 +31,7 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
 import io.github.ctorres345.hemisphere.core.model.ConflictId
+import io.github.ctorres345.hemisphere.core.model.ConflictSide
 import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.core.model.JobKind
 import io.github.ctorres345.hemisphere.core.model.VolumeId
@@ -54,38 +58,39 @@ class ConflictScreenTest {
     private val new = JobSamples.file(9, JobSamples.NEW)
 
     @Test
-    fun `a file onto a file shows both, what the answers do, and sends each answer`() {
+    fun `a file onto a file shows both, what each answer does, and sends it`() {
         show(JobSamples.state(JobSamples.waiting))
 
         listOf(
-            "A file with this name already exists",
+            "Backups already has this file",
             "Pocket Racer Turbo (USA).gba",
-            "Copying to Backups",
-            "Already in Backups",
+            "In Backups",
+            "Copying in",
             "8.4 MB",
             "8.1 MB",
-            "Newer · Larger",
-            "Replace moves the old file to Trash.",
-            "Keep both saves the incoming one as Pocket Racer Turbo (USA) (2).gba.",
+            "The copy gets “(2)” in its name",
+            "The one in Backups goes to Trash",
+            "This file is not copied",
         ).forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertIsDisplayed() }
-        listOf("Skip", "Replace", "Keep both").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithContentDescription("Size. In Backups: 8.1 MB. Copying in: 8.4 MB").assertIsDisplayed()
+        ANSWERS.forEach { answer(it).performClick() }
 
-        assertEquals(ConflictChoice.entries.map { QueueIntent.Answer(id, ConflictId(40), it, false) }, intents)
+        val sent = listOf(ConflictChoice.KeepBoth, ConflictChoice.Replace, ConflictChoice.Skip)
+        assertEquals(sent.map { QueueIntent.Answer(id, ConflictId(40), it, false) }, intents)
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-hdpi")
-    fun `on a handheld it shows as a dialog`() =
-        `a file onto a file shows both, what the answers do, and sends each answer`()
+    fun `on a handheld it shows as a dialog`() = `a file onto a file shows both, what each answer does, and sends it`()
 
     @Test
     fun `the row of the checkbox answers for all`() {
         show(JobSamples.state(JobSamples.waiting))
-        val row = compose.onNodeWithText("Do this for all remaining conflicts")
+        val row = compose.onNodeWithText("Do the same for all remaining conflicts")
         row.assertIsOff().performClick()
         state = reduce(state, QueueResult.ApplyToAllSet(on = true))
         row.assertIsOn()
-        compose.onNodeWithText("Skip").performClick()
+        answer("Skip").performClick()
 
         val answer = QueueIntent.Answer(id, ConflictId(40), ConflictChoice.Skip, applyToAll = true)
         assertEquals(listOf(QueueIntent.SetApplyToAll(on = true), answer), intents)
@@ -97,11 +102,13 @@ class ConflictScreenTest {
         show(JobSamples.state(JobSamples.waiting))
         listOf(folder to folder, old to folder, folder to old).forEach { (incoming, existing) ->
             state = open(JobSamples.state(JobSamples.asking(JobSamples.onto(incoming, existing))))
-            val title = if (existing == folder) "A folder" else "A file"
-            compose.onNodeWithText("$title with this name already exists").assertIsDisplayed()
-            compose.onNodeWithText("Skip").assertIsDisplayed()
-            compose.onNodeWithText("Keep both").assertIsDisplayed()
-            compose.onNodeWithText("Replace", substring = true).assertDoesNotExist()
+            val kind = if (existing == folder) "folder" else "file"
+            val same = if (incoming == folder) "folder" else "file"
+            val which = if (kind == same) "this $kind" else "a $kind with this name"
+            compose.onNodeWithText("Backups already has $which").assertIsDisplayed()
+            answer("Skip").assertIsDisplayed()
+            answer("Keep both").assertIsDisplayed()
+            answer("Replace").assertDoesNotExist()
         }
     }
 
@@ -109,9 +116,67 @@ class ConflictScreenTest {
     fun `without Trash it says that Replace deletes for good`() {
         show(JobSamples.state(JobSamples.asking(JobSamples.onto(new, old, permanent = true))))
 
+        compose.onNodeWithText(DELETES, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("goes to Trash", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `each answer says what it does for the kind of job that asks`() {
+        val folder = JobSamples.folder(JobSamples.NEW)
+        val skipped =
+            mapOf(
+                JobKind.Copy to ("This file is not copied" to "This folder is not copied"),
+                JobKind.Move to ("This file is not moved" to "This folder is not moved"),
+                JobKind.Restore to ("This file stays in Trash" to "This folder stays in Trash"),
+                JobKind.Extract to ("This file is not extracted" to "This folder is not extracted"),
+                JobKind.Rename to ("It keeps its old name" to "It keeps its old name"),
+                JobKind.Compress to ("The zip is not made" to "The zip is not made"),
+                JobKind.Receive to ("This file is not saved" to "This file is not saved"),
+            )
+        val kept =
+            mapOf(
+                JobKind.Copy to "copy",
+                JobKind.Move to "moved one",
+                JobKind.Restore to "restored one",
+                JobKind.Extract to "extracted one",
+                JobKind.Rename to "renamed one",
+                JobKind.Compress to "new zip",
+                JobKind.Receive to "saved one",
+            )
+        show(JobSamples.state(JobSamples.waiting))
+
+        skipped.forEach { (kind, texts) ->
+            listOf(new to texts.first, folder to texts.second).forEach { (incoming, text) ->
+                val asking = JobSamples.asking(JobSamples.onto(incoming, old))
+                state = open(JobSamples.state(asking.copy(state = asking.state.copy(kind = kind))))
+                compose.onNodeWithText(text, useUnmergedTree = true).assertExists()
+                val one = kept.getValue(kind)
+                compose.onNodeWithText("The $one gets “(2)” in its name", useUnmergedTree = true).assertExists()
+            }
+        }
+    }
+
+    @Test
+    fun `a new name that was cut short is shown whole`() {
+        val details = JobSamples.onto(new, old).copy(keepBothName = "Pocket Rac (2).gba")
+        show(JobSamples.state(JobSamples.asking(details)))
+
         compose
-            .onNodeWithText("Replace deletes the old file for good. This storage has no Trash.")
-            .assertIsDisplayed()
+            .onNodeWithText(
+                "The one coming in is named Pocket Rac (2).gba",
+                useUnmergedTree = true,
+            ).assertIsDisplayed()
+
+        state = open(JobSamples.state(JobSamples.asking(details.copy(keepBothName = null))))
+        compose.onNodeWithText("There is no free name for it", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a file and a folder are told apart, and a size that is missing is said`() {
+        show(JobSamples.state(JobSamples.asking(JobSamples.onto(new, JobSamples.folder(JobSamples.OLD)))))
+
+        compose.onNodeWithContentDescription("Type. In Backups: Folder. Copying in: File").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Size. In Backups: Not known. Copying in: 9 B").assertIsDisplayed()
     }
 
     @Test
@@ -124,15 +189,18 @@ class ConflictScreenTest {
 
         compose.onNodeWithText("a.txt", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Already there", useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText("Do this for all remaining conflicts").assertDoesNotExist()
+        compose.onNodeWithText("Do the same for all remaining conflicts").assertDoesNotExist()
     }
 
     @Test
-    fun `an entry that cannot be shown is said to have no details`() {
+    fun `an entry that cannot be shown is said to be not known`() {
         show(JobSamples.state(JobSamples.asking(JobSamples.onto(new, null))))
 
         compose.onNodeWithText("This name is already taken").assertIsDisplayed()
-        compose.onNodeWithText("No details available", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Size. In Backups: Not known. Copying in: 9 B").assertIsDisplayed()
+
+        state = open(JobSamples.state(JobSamples.asking(JobSamples.onto(ConflictSide(new.kind), null))))
+        compose.onNodeWithText("No details available").assertIsDisplayed()
     }
 
     @Test
@@ -157,8 +225,8 @@ class ConflictScreenTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         mode = InputMode.Gamepad
         show(JobSamples.state(JobSamples.running, JobSamples.waiting))
-        compose.onNodeWithText("Keep both").assertIsFocused()
-        compose.onNodeWithText("Do this for all remaining conflicts").requestFocus()
+        answer("Keep both").assertIsFocused()
+        compose.onNodeWithText("Do the same for all remaining conflicts").requestFocus()
 
         state = reduce(state, QueueResult.QuestionLeft)
 
@@ -176,33 +244,36 @@ class ConflictScreenTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         mode = InputMode.Gamepad
         show(JobSamples.state(JobSamples.asking(JobSamples.onto(new, old, permanent = true))))
-        compose.onNodeWithText("Keep both").assertIsFocused()
-        compose
-            .onNodeWithText("Replace deletes the old file for good. This storage has no Trash.")
-            .assertIsDisplayed()
+        answer("Keep both").assertIsFocused().assertIsDisplayed()
 
+        press(Key.DirectionDown)
+        answer("Replace").assertIsFocused()
+        compose.onNodeWithText(DELETES, useUnmergedTree = true).assertIsDisplayed()
+        press(Key.DirectionDown)
+        answer("Skip").assertIsFocused().assertIsDisplayed()
+        repeat(times = 3) { press(Key.DirectionUp) }
+        compose.onNodeWithText("Do the same for all remaining conflicts").assertIsFocused().assertIsDisplayed()
         press(Key.DirectionUp)
-        compose.onNodeWithText("Keep both saves", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("In Backups", useUnmergedTree = true).assertIsDisplayed()
         press(Key.DirectionUp)
-        compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused().assertIsDisplayed()
-        press(Key.DirectionUp)
-        compose.onNodeWithText("Already in Backups", useUnmergedTree = true).assertIsDisplayed()
-        press(Key.DirectionUp)
-        compose.onNodeWithText("A file with this name already exists").assertIsDisplayed()
-        repeat(times = 4) { press(Key.DirectionDown) }
-        compose.onNodeWithText("Keep both").assertIsFocused()
+        compose.onNodeWithText("Backups already has this file").assertIsDisplayed()
+        repeat(times = 3) { press(Key.DirectionDown) }
+        answer("Keep both").assertIsFocused()
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "w640dp-h300dp-land-hdpi", fontScale = 2f)
-    fun `large text and a long name leave the buttons on a short screen`() {
+    fun `with large text and a long name every answer is reached on a short screen`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        mode = InputMode.Gamepad
         val details = JobSamples.onto(new, old, permanent = true).copy(keepBothName = "n".repeat(200) + " (2).gba")
         show(JobSamples.state(JobSamples.asking(details)))
+        answer("Keep both").assertIsFocused()
 
-        compose
-            .onNodeWithText("Replace deletes the old file for good. This storage has no Trash.")
-            .assertIsDisplayed()
-        listOf("Skip", "Replace", "Keep both").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Replace", "Skip").forEach {
+            press(Key.DirectionDown)
+            answer(it).assertIsFocused().assertIsDisplayed()
+        }
     }
 
     @Test
@@ -210,11 +281,11 @@ class ConflictScreenTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         mode = InputMode.Gamepad
         show(JobSamples.state(JobSamples.waiting))
-        compose.onNodeWithText("Keep both").assertIsFocused()
+        answer("Keep both").assertIsFocused()
 
         press(Key.DirectionUp)
 
-        compose.onNodeWithText("Do this for all remaining conflicts").assertIsFocused()
+        compose.onNodeWithText("Do the same for all remaining conflicts").assertIsFocused()
     }
 
     @Test
@@ -222,19 +293,21 @@ class ConflictScreenTest {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         mode = InputMode.Keyboard
         show(JobSamples.state(JobSamples.waiting))
-        compose.onNodeWithText("Keep both").assertIsFocused()
+        answer("Keep both").assertIsFocused()
 
-        listOf("Do this for all remaining conflicts", "Skip", "Replace", "Keep both").forEach(::tabTo)
+        listOf("Replace", "Skip", "Do the same for all remaining conflicts", "Keep both").forEach(::tabTo)
 
         val source = listOfNotNull(JobSamples.waiting.state.conflict).map { it.details.source }
         state = open(JobSamples.state(JobSamples.waiting.copy(state = JobSamples.waiting.state.copy(roots = source))))
-        listOf("Skip", "Replace", "Keep both").forEach(::tabTo)
+        listOf("Replace", "Skip", "Keep both").forEach(::tabTo)
     }
 
     private fun tabTo(text: String) {
         press(Key.Tab)
-        compose.onNodeWithText(text).assertIsFocused()
+        compose.onNode(hasClickAction() and hasText(text)).assertIsFocused()
     }
+
+    private fun answer(name: String) = compose.onNode(hasClickAction() and hasText(name))
 
     private fun press(key: Key) {
         compose.onNode(isFocused()).performKeyInput { pressKey(key) }
@@ -246,7 +319,7 @@ class ConflictScreenTest {
         show(JobSamples.state(JobSamples.waiting))
         mode = InputMode.Gamepad
 
-        compose.onNodeWithText("Keep both").assertIsFocused()
+        answer("Keep both").assertIsFocused()
     }
 
     private fun open(jobs: QueueUiState) = reduce(jobs, QueueResult.QuestionShown(id))
@@ -260,5 +333,10 @@ class ConflictScreenTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        val ANSWERS = listOf("Keep both", "Replace", "Skip")
+        const val DELETES = "The one in Backups is deleted for good. This storage has no Trash."
     }
 }

@@ -31,7 +31,7 @@ class QueueReducerTest {
                 when (status) {
                     JobStatus.Failed -> ChipState(jobs = 0, percent = null, failed = 1)
                     JobStatus.Done, JobStatus.Cancelled -> null
-                    else -> ChipState(jobs = 1, percent = null)
+                    else -> ChipState(jobs = 1, percent = null, running = status == JobStatus.Running)
                 }
             assertEquals(status.name, expected, chip)
         }
@@ -45,7 +45,7 @@ class QueueReducerTest {
         val small = ObservedJob(JobSamples.job(2, JobKind.Copy, JobStatus.Paused, bytes = JobSamples.bytes(100, 100)))
         val uncounted = ObservedJob(JobSamples.job(3, JobKind.Move, JobStatus.Queued))
 
-        assertEquals(ChipState(jobs = 3, percent = 20), JobSamples.state(big, small, uncounted).chip)
+        assertEquals(ChipState(jobs = 3, percent = 20, running = true), JobSamples.state(big, small, uncounted).chip)
     }
 
     @Test
@@ -69,7 +69,7 @@ class QueueReducerTest {
         val closed = reduce(JobSamples.state(*old.toTypedArray()), QueueResult.SheetClosed)
 
         val stale = reduce(closed, QueueResult.JobsLoaded(old))
-        assertEquals(ChipState(jobs = 1, percent = 46), stale.chip)
+        assertEquals(ChipState(jobs = 1, percent = 46, running = true), stale.chip)
 
         assertEquals(1, reduce(stale, QueueResult.JobsLoaded(old + JobSamples.partlyFailed)).chip?.failed)
     }
@@ -86,7 +86,7 @@ class QueueReducerTest {
     fun `failures count next to the active jobs, and have a reason only when they share it`() {
         val sameReason = JobSamples.failedCopy.copy(state = JobSamples.failedCopy.state.copy(id = JobId(11)))
         val same = with(JobSamples) { state(running, failedCopy, sameReason) }.chip
-        assertEquals(ChipState(jobs = 1, percent = 46, failed = 2, failure = FsError.NoSpace), same)
+        assertEquals(ChipState(jobs = 1, percent = 46, running = true, failed = 2, failure = FsError.NoSpace), same)
 
         val mixed = with(JobSamples) { state(failed, failedCopy) }.chip
         assertEquals(ChipState(jobs = 0, percent = null, failed = 2), mixed)

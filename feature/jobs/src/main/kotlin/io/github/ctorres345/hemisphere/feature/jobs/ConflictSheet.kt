@@ -4,9 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -14,12 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -38,7 +34,6 @@ import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
 import io.github.ctorres345.hemisphere.core.designsystem.SheetWindow
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.model.ConflictChoice
-import io.github.ctorres345.hemisphere.core.model.ConflictDetails
 
 /** The conflict sheet in its window. Closing it leaves the question open: the job goes on waiting. */
 @Composable
@@ -51,9 +46,9 @@ internal fun ConflictSheet(
 }
 
 /**
- * What a job asks when a name is taken (prototype artboard "Conflict sheet"): both entries side by side, whether
- * the answer is for all, what the answers do, and a button for each answer the conflict offers. With a gamepad or
- * a keyboard, focus starts on Keep both, which never loses data.
+ * What a job asks when a name is taken: both entries side by side, whether the answer is for all, and a button for
+ * each answer the conflict offers, which says what it does. With a gamepad or a keyboard, focus starts on Keep both,
+ * which never loses data. All of it scrolls together, so the D-pad reaches each part on a short screen.
  */
 @Composable
 internal fun ConflictSheetContent(
@@ -65,100 +60,75 @@ internal fun ConflictSheetContent(
     val details = question.conflict.details
     val showsFocus = LocalInputMode.current.showsFocus
     val scroll = rememberScrollState()
-    val stops = remember(scroll) { SheetStops(scroll) }
+    val first = remember { FocusRequester() }
+    val keepBoth = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(showsFocus, hasFocus) {
-        if (showsFocus && !hasFocus) stops.keepBoth.requestFocusOnceLaidOut()
+        if (showsFocus && !hasFocus) keepBoth.requestFocusOnceLaidOut()
     }
-    val title = stringResource(details.titleText)
+    val title = details.title()
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .semantics { paneTitle = title }
                 .onFocusChanged { hasFocus = it.hasFocus }
-                .focusProperties { onEnter = { if (!requestedFocusDirection.isTab) stops.keepBoth.requestFocus() } }
+                .focusProperties { onEnter = { if (!requestedFocusDirection.isTab) keepBoth.requestFocus() } }
                 .focusGroup()
-                .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l),
+                .padding(start = HemisphereSpacing.m, end = HemisphereSpacing.m, bottom = HemisphereSpacing.l)
+                .verticalScroll(scroll)
+                .padding(FOCUS_RING_CLEARANCE),
         verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
-        ScrollingPart(question, changeFailed, onIntent, stops, Modifier.weight(1f, fill = false))
-        if (details.canReplace && details.permanent) {
-            Box(Modifier.padding(horizontal = FOCUS_RING_CLEARANCE)) {
-                IconStateLabel(Tone.Danger, R.string.conflict_replace_permanent)
-            }
-        }
-        Answers(
-            question,
-            onIntent,
-            stops,
-            Modifier
-                .align(Alignment.End)
-                .padding(horizontal = FOCUS_RING_CLEARANCE)
-                // On a short screen the last thing above can be scrolled away, and the D-pad would skip it.
-                .focusProperties {
-                    onEnter = { if (!requestedFocusDirection.isTab) stops.keepBoth.requestFocus() }
-                    onExit = { stops.after(requestedFocusDirection, question)?.requestFocus() }
-                }.focusGroup(),
-        )
-    }
-}
-
-/** Tab and Shift+Tab go through every stop in turn, so they do not start on Keep both. */
-private val FocusDirection.isTab: Boolean
-    get() = this == FocusDirection.Next || this == FocusDirection.Previous
-
-/** Where focus can be sent in the sheet. */
-@Stable
-private class SheetStops(
-    val scroll: ScrollState,
-) {
-    val title = FocusRequester()
-    val applyToAll = FocusRequester()
-    val hints = FocusRequester()
-    val skip = FocusRequester()
-    val keepBoth = FocusRequester()
-
-    /** Where focus goes from the answers: up to the one right above, or by Tab round to the first one. */
-    fun after(
-        direction: FocusDirection,
-        question: ConflictQuestion,
-    ): FocusRequester? {
-        val checkbox = applyToAll.takeIf { question.mayAskAgain }
-        return when (direction) {
-            FocusDirection.Up -> hints.takeIf { scroll.scrolls && question.conflict.details.hasHints } ?: checkbox
-            FocusDirection.Next -> title.takeIf { scroll.scrolls } ?: checkbox ?: skip
-            else -> null
-        }
-    }
-}
-
-/** All that may be scrolled away on a short screen. What Replace deletes and the buttons may not. */
-@Composable
-private fun ScrollingPart(
-    question: ConflictQuestion,
-    changeFailed: Boolean,
-    onIntent: (QueueIntent) -> Unit,
-    stops: SheetStops,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.verticalScroll(stops.scroll).padding(horizontal = FOCUS_RING_CLEARANCE),
-        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
-    ) {
-        WhatIsAsked(question, changeFailed, Modifier.focusRequester(stops.title).stopWhenScrolling(stops.scroll))
-        Comparison(question, Modifier.stopWhenScrolling(stops.scroll))
+        val firstWhenScrolling = if (scroll.scrolls) Modifier.focusRequester(first) else Modifier
+        WhatIsAsked(title, details.target.name, changeFailed, firstWhenScrolling.stopWhenScrolling(scroll))
+        ConflictTable(question, Modifier.stopWhenScrolling(scroll))
         if (question.mayAskAgain) {
             CheckRow(
                 text = stringResource(R.string.conflict_apply_to_all),
                 checked = question.applyToAll,
                 onChange = { onIntent(QueueIntent.SetApplyToAll(it)) },
-                modifier = Modifier.focusRequester(stops.applyToAll),
+                modifier = if (scroll.scrolls) Modifier else Modifier.focusRequester(first),
             )
         }
-        AnswerHints(question.conflict.details, Modifier.focusRequester(stops.hints).stopWhenScrolling(stops.scroll))
+        val hasStopsBefore = scroll.scrolls || question.mayAskAgain
+        Answers(question, onIntent, keepBoth, afterLast = if (hasStopsBefore) first else keepBoth)
     }
 }
+
+/** A button for each answer the conflict offers. Tab goes from the last one to [afterLast], the sheet's first stop. */
+@Composable
+private fun Answers(
+    question: ConflictQuestion,
+    onIntent: (QueueIntent) -> Unit,
+    keepBoth: FocusRequester,
+    afterLast: FocusRequester,
+) {
+    Column(
+        modifier =
+            Modifier
+                .focusProperties {
+                    onExit = { if (requestedFocusDirection == FocusDirection.Next) afterLast.requestFocus() }
+                }.focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
+    ) {
+        ANSWERS.filter { it in question.conflict.details.choices }.forEach { choice ->
+            ConflictChoiceButton(
+                choice = choice,
+                question = question,
+                onClick = { onIntent(question.answer(choice)) },
+                modifier = if (choice == ConflictChoice.KeepBoth) Modifier.focusRequester(keepBoth) else Modifier,
+            )
+        }
+    }
+}
+
+/** The order on the sheet: the one that loses nothing comes first. */
+private val ANSWERS = listOf(ConflictChoice.KeepBoth, ConflictChoice.Replace, ConflictChoice.Skip)
+
+/** Tab and Shift+Tab go through every stop in turn, so they do not start on Keep both. */
+private val FocusDirection.isTab: Boolean
+    get() = this == FocusDirection.Next || this == FocusDirection.Previous
 
 /** Lets a gamepad scroll to this text, where the window is too short to show all of the sheet. */
 private fun Modifier.stopWhenScrolling(scroll: ScrollState): Modifier =
@@ -170,75 +140,23 @@ private val ScrollState.scrolls: Boolean
 
 @Composable
 private fun WhatIsAsked(
-    question: ConflictQuestion,
+    title: String,
+    name: String?,
     changeFailed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val details = question.conflict.details
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
         Text(
-            text = stringResource(details.titleText),
+            text = title,
             style = HemisphereTheme.typography.title,
             color = HemisphereTheme.colors.textPrimary,
             modifier = Modifier.semantics { heading() },
         )
+        Text(
+            text = name.orEmpty().isolated(),
+            style = HemisphereTheme.typography.body,
+            color = HemisphereTheme.colors.textSecondary,
+        )
         if (changeFailed) ChangeFailed()
-        Column {
-            MetaText(
-                details.target.name
-                    .orEmpty()
-                    .isolated(),
-            )
-            MetaText(question.job.kind.action(details.folder))
-        }
     }
 }
-
-/** A button for each answer the conflict offers. */
-@Composable
-private fun Answers(
-    question: ConflictQuestion,
-    onIntent: (QueueIntent) -> Unit,
-    stops: SheetStops,
-    modifier: Modifier = Modifier,
-) {
-    val details = question.conflict.details
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
-    ) {
-        details.choices.forEach { choice ->
-            SheetButton(
-                text = stringResource(choice.buttonText),
-                onClick = { onIntent(question.answer(choice)) },
-                modifier =
-                    when (choice) {
-                        ConflictChoice.Skip -> Modifier.focusRequester(stops.skip)
-                        ConflictChoice.KeepBoth -> Modifier.focusRequester(stops.keepBoth)
-                        ConflictChoice.Replace -> Modifier
-                    },
-                look = choice.look(details.permanent),
-            )
-        }
-    }
-}
-
-/** That Replace keeps the old file in Trash, and the name Keep both would give. */
-@Composable
-private fun AnswerHints(
-    details: ConflictDetails,
-    modifier: Modifier = Modifier,
-) {
-    if (!details.hasHints) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs)) {
-        if (details.replacesIntoTrash) MetaText(stringResource(R.string.conflict_replace_hint))
-        details.keepBothName?.let { MetaText(stringResource(R.string.conflict_keep_both_hint, it.isolated())) }
-    }
-}
-
-private val ConflictDetails.replacesIntoTrash: Boolean
-    get() = canReplace && !permanent
-
-private val ConflictDetails.hasHints: Boolean
-    get() = replacesIntoTrash || keepBothName != null

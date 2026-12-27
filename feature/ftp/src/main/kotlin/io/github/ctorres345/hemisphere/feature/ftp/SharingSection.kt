@@ -3,40 +3,32 @@ package io.github.ctorres345.hemisphere.feature.ftp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.DialogProperties
 import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
-import io.github.ctorres345.hemisphere.core.designsystem.FocusFillRipple
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereDialog
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.SectionHeader
 import io.github.ctorres345.hemisphere.core.designsystem.SettingLink
 import io.github.ctorres345.hemisphere.core.designsystem.SettingRow
@@ -140,7 +132,7 @@ private fun PortDialog(
         startsOn = field,
         modifier = Modifier.padding(horizontal = HemisphereSpacing.l),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        dismissButton = { OutlineButton(stringResource(DesignSystemR.string.designsystem_cancel), onDismiss) },
+        dismissButton = { PlainButton(stringResource(DesignSystemR.string.designsystem_cancel), onDismiss) },
         confirmButton = {
             FilledButton(stringResource(R.string.ftp_save), { typed?.let(onChoose) }, enabled = typed != null)
         },

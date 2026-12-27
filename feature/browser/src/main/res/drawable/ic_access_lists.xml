@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two lists of the app's icon, under ic_access_sun. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="60"
+    android:viewportHeight="60">
+    <group
+        android:translateX="-24"
+        android:translateY="-24">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M29.8 56H47.9a3.8 3.8 0 0 1 0 7.6H29.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 56H78.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM31.8 65.6H47.9a3.8 3.8 0 0 1 0 7.6H31.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 65.6H76.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM40.8 75.2H47.9a3.8 3.8 0 0 1 0 7.6H40.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 75.2H67.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6Z" />
+    </group>
+</vector>

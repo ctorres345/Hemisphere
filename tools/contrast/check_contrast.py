@@ -36,6 +36,7 @@ ACCENTS = ("blue", "teal", "green", "amber", "orange", "red", "pink", "violet")
 ACCENT_ROLES = ("fill", "onFill", "tint", "focus", "text")
 FILE_TYPES = ("folder", "image", "video", "audio", "archive", "apk", "rom", "document", "code", "other")
 SURFACES = ("surface.canvas", "surface.raised", "surface.overlay")
+CONTROL = "surface.control"  # the gray buttons, which sit on the surfaces above
 TEXT = 4.5
 NON_TEXT = 3.0
 MIN_HUE_GAP = 5.0  # degrees of OKLCh hue
@@ -183,6 +184,7 @@ def load_theme(tokens_dir: Path, theme: str) -> dict[str, str]:
 
     required = [
         *SURFACES,
+        CONTROL,
         "border.default",
         "border.strong",
         "text.primary",
@@ -213,6 +215,9 @@ def theme_pairs() -> list[Pair]:
         # The locked folder row's lock icon (HEM-73): the meta's color, stepped down in the inactive pane.
         for t in ("text.secondary", "text.tertiary"):
             pairs.append(Pair(t, s, NON_TEXT, "lock icon"))
+    # The gray buttons: a label, a line about it, and a label for something that is lost for good (HEM-156).
+    for t in ("text.primary", "text.secondary", "semantic.danger", "semantic.warning"):
+        pairs.append(Pair(t, CONTROL, TEXT, "label on a gray button", "text"))
     # A row's file icon sits on the screen (HEM-155); in a grid it is on its own tile.
     for t in FILE_TYPES:
         for s in SURFACES:

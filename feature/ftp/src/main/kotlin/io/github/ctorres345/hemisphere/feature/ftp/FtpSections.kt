@@ -30,10 +30,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
+import io.github.ctorres345.hemisphere.core.designsystem.GrayButton
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
 import io.github.ctorres345.hemisphere.core.designsystem.returnFocus
 import io.github.ctorres345.hemisphere.core.domain.ftp.FtpSharing
 import io.github.ctorres345.hemisphere.core.model.FtpOffReason
@@ -140,7 +140,7 @@ private fun StartOrStop(
                 enabled = enabled,
             )
             if (sharing.server == FtpServerState.Off(FtpOffReason.NoLocalNetworkAccess)) {
-                OutlineButton(stringResource(R.string.ftp_open_app_settings), exits.onOpenAppSettings)
+                GrayButton(stringResource(R.string.ftp_open_app_settings), exits.onOpenAppSettings)
             }
         }
     }

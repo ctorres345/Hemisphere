@@ -145,6 +145,7 @@ class ThemeTokensCodegenTest {
             "surface.canvas" to "surfaceCanvas",
             "surface.raised" to "surfaceRaised",
             "surface.overlay" to "surfaceOverlay",
+            "surface.control" to "surfaceControl",
             "border.default" to "borderDefault",
             "border.strong" to "borderStrong",
             "text.primary" to "textPrimary",

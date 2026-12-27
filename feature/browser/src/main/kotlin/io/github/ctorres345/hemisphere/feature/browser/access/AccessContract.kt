@@ -35,10 +35,10 @@ enum class AccessLaunch {
 sealed interface AccessIntent {
     data object GrantClicked : AccessIntent
 
-    /** The "Pick a folder instead" button. */
+    /** The "Pick one folder instead" button. */
     data object PickFolderClicked : AccessIntent
 
-    /** The "Continue without access" button, there while [AccessUiState.limited] is offered. */
+    /** The "Not now" button, which goes on without access: there while [AccessUiState.limited] is offered. */
     data object ContinueClicked : AccessIntent
 
     /** The screen opened the page asked for by [AccessUiState.launch]. */

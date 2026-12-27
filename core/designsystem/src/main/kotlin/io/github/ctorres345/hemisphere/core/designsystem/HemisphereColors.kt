@@ -54,6 +54,7 @@ data class HemisphereColors(
     val surfaceCanvas: Color,
     val surfaceRaised: Color,
     val surfaceOverlay: Color,
+    val surfaceControl: Color,
     val borderDefault: Color,
     val borderStrong: Color,
     val textPrimary: Color,

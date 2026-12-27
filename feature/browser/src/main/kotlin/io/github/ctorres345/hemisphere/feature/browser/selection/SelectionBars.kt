@@ -47,22 +47,29 @@ import io.github.ctorres345.hemisphere.core.model.FsPath
 import io.github.ctorres345.hemisphere.feature.browser.R
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 
-/** "3 selected", or "3 selected · 1.2 GB" when only files of known size are selected. */
 @Composable
-internal fun selectionTitle(summary: SelectionSummary): String {
-    val bytes =
-        summary.fileBytes ?: return pluralStringResource(R.plurals.selection_count, summary.count, summary.count)
-    return pluralStringResource(
-        R.plurals.selection_count_size,
-        summary.count,
-        summary.count,
-        Formatter.formatShortFileSize(LocalContext.current, bytes),
+internal fun selectionTitle(summary: SelectionSummary): String =
+    pluralStringResource(R.plurals.selection_count, summary.count, summary.count)
+
+/** How big the selection is, on its own at the end of the bar. Nothing while a size is not known. */
+@Composable
+private fun SelectionSize(
+    summary: SelectionSummary,
+    modifier: Modifier = Modifier,
+) {
+    val bytes = summary.fileBytes ?: return
+    Text(
+        text = Formatter.formatShortFileSize(LocalContext.current, bytes),
+        style = HemisphereTheme.typography.body.merge(TABULAR),
+        color = HemisphereTheme.colors.textPrimary,
+        maxLines = 1,
+        modifier = modifier,
     )
 }
 
 /**
  * Single's app bar while selecting (prototype `.appbar.selhead`): Leave selection, the count over the name of what
- * the rows are in (null at a root, shown as Home), Select all.
+ * the rows are in (null at a root, shown as Home), the size, Select all.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +99,7 @@ internal fun SelectionTopBar(
         },
         navigationIcon = { LeaveSelection(onIntent) },
         actions = {
+            SelectionSize(summary)
             SelectAll(onIntent)
         },
         expandedHeight = HemisphereSizes.appBar,
@@ -135,7 +143,7 @@ private fun LeaveSelection(
 /**
  * The active pane's selection row in Dual (prototype `.psel`): Leave selection, the count, Copy →
  * and Move → to the other pane, Delete, and an overflow with Select all, Rename, Share, Extract and Delete forever. A
- * narrow pane (a 640dp handheld) shows Copy and Move as icons, so the count keeps its room.
+ * narrow pane (a 640dp handheld) shows Copy and Move as icons and no size, so the count keeps its room.
  */
 @Composable
 internal fun PaneSelectionHeader(
@@ -154,7 +162,7 @@ internal fun PaneSelectionHeader(
                     .background(HemisphereTheme.colors.accent.tint)
                     .padding(start = HemisphereSpacing.xs, end = HemisphereSpacing.s),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
+            horizontalArrangement = if (compact) Arrangement.Start else Arrangement.spacedBy(HemisphereSpacing.xs),
         ) {
             LeaveSelection(onIntent, Modifier.size(HemisphereSizes.selectionBar))
             Text(
@@ -166,6 +174,7 @@ internal fun PaneSelectionHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (!compact) SelectionSize(summary, Modifier.padding(end = HemisphereSpacing.s))
             HEADER_ACTIONS.forEach { action ->
                 HeaderAction(action, summary.allows(action), compact = compact, from = from, onIntent = onIntent)
             }

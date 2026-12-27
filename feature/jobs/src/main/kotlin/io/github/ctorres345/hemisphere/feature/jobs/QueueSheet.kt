@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,10 +33,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.SheetWindow
 import io.github.ctorres345.hemisphere.core.domain.jobs.ObservedJob
 
@@ -68,8 +68,7 @@ internal fun QueueSheetContent(
     var hasFocus by remember { mutableStateOf(false) }
     val mayTakeFocus = started || state.active.isEmpty()
     val startRow = state.active.indexOfFirst { it.state.id == state.startOn }.coerceAtLeast(0)
-    // The rows come after the "In progress" label.
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 0) 0 else startRow + 1)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = startRow)
     val asking = state.active.getOrNull(startRow)?.takeIf { it.question() != null }
     val fallback = { if (asking != null && list.shows(asking)) first else close }
     LaunchedEffect(showsFocus, hasFocus, mayTakeFocus) {
@@ -111,7 +110,7 @@ internal fun QueueSheetContent(
             }
             finishedJobs(state.finished, onIntent)
         }
-        SheetButton(
+        PlainButton(
             text = stringResource(R.string.queue_close),
             onClick = { onIntent(QueueIntent.Close) },
             modifier = Modifier.align(Alignment.End).padding(horizontal = FOCUS_RING_CLEARANCE).focusRequester(close),
@@ -143,15 +142,8 @@ private fun LazyListScope.activeJobs(
     startButton: FocusRequester,
     onStartRow: @Composable () -> Unit,
 ) {
-    item(key = "active") {
-        if (jobs.isEmpty()) {
-            MetaText(stringResource(R.string.queue_empty))
-        } else {
-            SectionLabel(stringResource(R.string.queue_in_progress))
-        }
-    }
+    if (jobs.isEmpty()) item(key = "none") { MetaText(stringResource(R.string.queue_empty)) }
     itemsIndexed(jobs, key = { _, job -> job.state.id.value }) { index, job ->
-        if (index > 0) RowDivider()
         if (index == startRow) onStartRow()
         ActiveJobRow(job, onIntent, startButton = startButton.takeIf { index == startRow })
     }
@@ -163,36 +155,23 @@ private fun LazyListScope.finishedJobs(
 ) {
     if (jobs.isEmpty()) return
     item(key = "done") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.queue_done), Modifier.weight(1f))
-            SheetButton(
+        Row(Modifier.padding(top = HemisphereSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.queue_done),
+                style = HemisphereTheme.typography.heading,
+                color = HemisphereTheme.colors.textPrimary,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            PlainButton(
                 text = stringResource(R.string.queue_clear),
                 onClick = { onIntent(QueueIntent.ClearFinished) },
+                quiet = true,
             )
         }
     }
-    itemsIndexed(jobs, key = { _, job -> job.state.id.value }) { index, job ->
-        if (index > 0) RowDivider()
+    items(jobs, key = { it.state.id.value }) { job ->
         FinishedJobRow(job)
     }
-}
-
-@Composable
-private fun SectionLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Text(
-        text = text,
-        style = HemisphereTheme.typography.caption,
-        color = HemisphereTheme.colors.textSecondary,
-        modifier = modifier.padding(vertical = HemisphereSpacing.xs).semantics { heading() },
-    )
-}
-
-@Composable
-private fun RowDivider() {
-    HorizontalDivider(thickness = HemisphereSizes.border, color = HemisphereTheme.colors.borderDefault)
 }
 
 internal val FOCUS_RING_CLEARANCE = HemisphereSpacing.xs

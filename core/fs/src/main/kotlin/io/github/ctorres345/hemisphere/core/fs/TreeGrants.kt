@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 
 /** A SAF tree the app wants the user to pick. `app` turns it into the system picker. */
 sealed interface GrantRequest {
-    /** "Pick a folder instead": any folder, which becomes a volume of its own or extends one. */
+    /** "Pick one folder instead": any folder, which becomes a volume of its own or extends one. */
     data object PickFolder : GrantRequest
 
     /** The root of a removable [volume] that needs a grant (architecture §3, "Volume-root grant"). */

@@ -35,10 +35,10 @@ fun ReportDialog(
         modifier = modifier,
         properties = DialogProperties(dismissOnClickOutside = false),
         dismissButton = {
-            OutlinedDialogButton(onDismiss, colors.textPrimary) { Text(stringResource(R.string.designsystem_close)) }
+            PlainButton(stringResource(R.string.designsystem_close), onDismiss)
         },
         confirmButton = {
-            OutlinedDialogButton(action.onClick, colors.textPrimary) { Text(action.label) }
+            FilledButton(action.label, action.onClick)
         },
     ) {
         val scroll = rememberScrollState()

@@ -4,22 +4,19 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,19 +28,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
-import io.github.ctorres345.hemisphere.core.designsystem.HemisphereShapes
+import io.github.ctorres345.hemisphere.core.designsystem.Accent
+import io.github.ctorres345.hemisphere.core.designsystem.FilledButton
+import io.github.ctorres345.hemisphere.core.designsystem.GrayButton
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStyle
 import io.github.ctorres345.hemisphere.core.designsystem.ThemeStylePreviews
-import io.github.ctorres345.hemisphere.core.designsystem.focusRing
 import io.github.ctorres345.hemisphere.core.domain.files.LimitedBrowsing
 import io.github.ctorres345.hemisphere.core.model.StorageAccessState
 import io.github.ctorres345.hemisphere.feature.browser.R
@@ -93,8 +93,8 @@ fun AccessPages(
 }
 
 /**
- * Stateless: state in, intents out. The design system's empty state: icon, one line, one primary button. It
- * scrolls, since three buttons do not fit a phone held sideways.
+ * Stateless: state in, intents out. The app's own drawing, what it asks for and why, and the ways to go
+ * on, each less strong than the one above it. It scrolls, since that does not fit a phone held sideways.
  */
 @Composable
 fun AccessScreen(
@@ -118,54 +118,70 @@ fun AccessScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.m, Alignment.CenterVertically),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_access_folder),
-                contentDescription = null,
-                tint = HemisphereTheme.colors.textSecondary,
-            )
-            Text(
-                text = stringResource(if (needsSettings) R.string.access_reason_settings else R.string.access_reason),
-                style = HemisphereTheme.typography.heading,
-                color = HemisphereTheme.colors.textPrimary,
-                textAlign = TextAlign.Center,
-            )
-            // The one primary action: the accent fill.
-            Button(
+            AppDrawing()
+            WhatIsNeeded(needsSettings)
+            val wide = Modifier.widthIn(max = HemisphereSizes.sheetWidth).fillMaxWidth()
+            FilledButton(
+                text = stringResource(if (needsSettings) R.string.access_open_settings else R.string.access_grant),
                 onClick = { onIntent(AccessIntent.GrantClicked) },
-                // Outside: the ring sits past the accent fill with a gap, so focus never blends with it.
-                modifier = Modifier.focusRing(placement = FocusRingPlacement.Outside),
-                shape = HemisphereShapes.row,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = HemisphereTheme.colors.accent.fill,
-                        contentColor = HemisphereTheme.colors.accent.onFill,
-                    ),
-                contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
-            ) {
-                Text(stringResource(if (needsSettings) R.string.access_open_settings else R.string.access_grant))
-            }
-            SecondaryButton(R.string.access_pick_folder) { onIntent(AccessIntent.PickFolderClicked) }
+                modifier = wide,
+            )
+            GrayButton(
+                text = stringResource(R.string.access_pick_folder),
+                onClick = { onIntent(AccessIntent.PickFolderClicked) },
+                modifier = wide,
+            )
             if (state.limited == LimitedBrowsing.Offered) {
-                SecondaryButton(R.string.access_continue) { onIntent(AccessIntent.ContinueClicked) }
+                PlainButton(
+                    text = stringResource(R.string.access_continue),
+                    onClick = { onIntent(AccessIntent.ContinueClicked) },
+                    quiet = true,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SecondaryButton(
-    @StringRes label: Int,
-    onClick: () -> Unit,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier.focusRing(placement = FocusRingPlacement.Outside),
-        shape = HemisphereShapes.row,
-        border = BorderStroke(HemisphereSizes.border, HemisphereTheme.colors.borderStrong),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = HemisphereTheme.colors.textSecondary),
-        contentPadding = PaddingValues(horizontal = HemisphereSpacing.l),
+private fun WhatIsNeeded(needsSettings: Boolean) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.xs),
     ) {
-        Text(stringResource(label))
+        Text(
+            text = stringResource(R.string.access_title),
+            style = HemisphereTheme.typography.title,
+            color = HemisphereTheme.colors.textPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text =
+                stringResource(
+                    if (needsSettings) R.string.access_reason_settings else R.string.access_reason,
+                ),
+            style = HemisphereTheme.typography.body,
+            color = HemisphereTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The drawing of the app's icon, in the two accents it is made of, whatever accent the user picked. */
+@Composable
+private fun AppDrawing(modifier: Modifier = Modifier) {
+    val accents = HemisphereTheme.colors.accents
+    Box(modifier) {
+        Icon(
+            painter = painterResource(R.drawable.ic_access_sun),
+            contentDescription = null,
+            tint = accents.getValue(Accent.Orange).fill,
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_access_lists),
+            contentDescription = null,
+            tint = accents.getValue(Accent.Blue).fill,
+        )
     }
 }
 

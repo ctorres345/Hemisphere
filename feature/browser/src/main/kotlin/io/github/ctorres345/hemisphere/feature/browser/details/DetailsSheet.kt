@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.LocalInputMode
-import io.github.ctorres345.hemisphere.core.designsystem.OutlineButton
+import io.github.ctorres345.hemisphere.core.designsystem.PlainButton
 import io.github.ctorres345.hemisphere.core.designsystem.SheetWindow
 import io.github.ctorres345.hemisphere.core.domain.details.ChecksumProgress
 import io.github.ctorres345.hemisphere.core.model.Volume
@@ -114,7 +114,7 @@ internal fun DetailsSheetContent(
                 ChecksumSection(details, onIntent, firstChecksum, onStopFocus = { isOnStop = it })
             }
         }
-        OutlineButton(
+        PlainButton(
             text = stringResource(R.string.details_close),
             onClick = { onIntent(DetailsIntent.Close) },
             modifier = Modifier.align(Alignment.End).padding(horizontal = RING_CLEARANCE),

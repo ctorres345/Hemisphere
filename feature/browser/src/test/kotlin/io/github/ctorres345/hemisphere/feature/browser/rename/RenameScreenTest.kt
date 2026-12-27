@@ -310,7 +310,7 @@ class RenameScreenTest {
 
         apply(BrowserResult.Naming(NameResult.Refused(NameProblem.InUse)))
 
-        compose.onNodeWithText("In use by a job. Try again when it finishes.").assertIsDisplayed()
+        compose.onNodeWithText("In use by a file task. Try again when it finishes.").assertIsDisplayed()
         button("Rename").assertIsEnabled()
     }
 

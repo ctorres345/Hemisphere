@@ -57,7 +57,7 @@ _Avoid_: hit, match
 ## Jobs
 
 **Job**:
-One user action on files that runs in the queue, such as copying three files to a folder.
+One user action on files that runs in the queue, such as copying three files to a folder. On screen it is a "file task".
 _Avoid_: task, operation, transfer
 
 **Job queue**:

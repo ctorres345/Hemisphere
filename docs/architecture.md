@@ -544,7 +544,7 @@ ObserveJobsUseCase ◄── StateFlow<List<JobState>> (progress chip, queue she
   its roots and each entry it creates in the destination (`destination/<root name>`); those claims
   are exclusive. The destination folder itself is a shared claim: two copies may write into one
   folder, but no job may change that folder or an ancestor while another writes into it. The
-  refused job is not queued; the user sees "In use by a job". A rename waiting on the conflict sheet
+  refused job is not queued; the user sees "In use by a file task". A rename waiting on the conflict sheet
   keeps its claim until it is answered or cancelled.
 - **Rename**: the use case checks the new name against the volume's limits before enqueueing.
   The conflict check skips the entry being renamed: on a case-insensitive volume `a.txt` to
@@ -1017,7 +1017,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
   from Settings; a license text is state of the Licenses screen, not a key. The editor's key holds the file's path only.
 - Access is a gate, not history (HEM-39, ADR 0002): until storage access is granted the stack is
   only `[ Access ]`. Two choices open Browser without it, while there is something to read: a folder or
-  card the user picked, and "Continue without access", which the screen offers when a card can be read
+  card the user picked, and "Not now", which the screen offers when a card can be read
   anyway (some handhelds let every app read the SD card with no permission). That a card can be read is
   never enough by itself. A folder picked in a card the app can already read is the home folder
   (`Volume.pickedFolder`). Nothing is drawn until it is known whether the app can browse. Places then lists internal storage as "Grant access to Internal storage". A change of access replaces the whole stack, so a grant opens Browser and a
@@ -1045,7 +1045,7 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 | Data | Store | Why |
 | --- | --- | --- |
 | Settings: theme, accent, Face buttons, density, Trash retention, hidden files shown, view of folders without their own | Preferences DataStore | Small key-value data, observed as `Flow` |
-| "Continue without access" chosen | Preferences DataStore, a file of its own (`access`) | Belongs to one install, like the access itself: never backed up, so a reinstall asks again |
+| "Not now" chosen on the access screen | Preferences DataStore, a file of its own (`access`) | Belongs to one install, like the access itself: never backed up, so a reinstall asks again |
 | Layout pin per orientation | Preferences DataStore, key includes a device-class id | One backup restores correctly on a phone and a handheld |
 | Per-folder view and sort | Room, `user.db` | Many rows, queried by path. One row holds both; a folder that only has its own sort has no view of its own |
 | Job queue (jobs, cursors, records, Undo) | Room, `state.db` | Must survive process death |
