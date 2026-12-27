@@ -205,6 +205,9 @@ internal class ListPosition {
     /** The focus in the row of tabs above the list. */
     val tabs = TabFocus()
 
+    /** The button of an empty folder, which shows in place of the list. */
+    val newFolder = FocusRequester()
+
     fun read(): ScrollAnchor? = cursor.list?.anchor(focusedRow = null)
 
     /**

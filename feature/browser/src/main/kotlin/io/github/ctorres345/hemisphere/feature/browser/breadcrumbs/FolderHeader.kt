@@ -64,28 +64,18 @@ internal fun FolderHeader(
     modifier: Modifier = Modifier,
 ) {
     val crumbs = info.crumbs
-    val storage = info.storage
     val unnamed = stringResource(R.string.breadcrumb_volume)
     val labels = crumbs.map { it.label ?: unnamed }
     val actions = CrumbActions(onOpen, copyPath = rememberCopyPath(labels, onPathCopied))
     Column(modifier.copiesPath(labels, actions.copyPath).padding(vertical = HemisphereSpacing.s)) {
         if (crumbs.size > 1) {
-            ParentCrumbs(crumbs, labels, actions, focus)
+            ParentCrumbs(crumbs, labels, actions, focus = focus)
         } else {
-            // Without a kind of storage the line stays empty, so the names of both panes line up.
-            HeaderMeta(
-                text = storage?.let { stringResource(it.labelRes()) }.orEmpty(),
-                modifier = Modifier.padding(start = HemisphereSpacing.l),
-            )
+            StorageKind(info.storage)
         }
         Row(Modifier.padding(start = HemisphereSpacing.l), Arrangement.spacedBy(HemisphereSpacing.s)) {
             FolderName(labels.last(), Modifier.weight(1f, fill = false).alignByBaseline())
-            if (info.items != null) {
-                HeaderMeta(
-                    pluralStringResource(R.plurals.browser_items, info.items, info.items),
-                    Modifier.alignByBaseline(),
-                )
-            }
+            ItemCount(info.items, Modifier.alignByBaseline())
         }
     }
 }
@@ -105,14 +95,15 @@ private fun FolderName(
     )
 }
 
+/** The folders above the open one, a button each. Without [focus], as in Single, the line ends with a separator. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ParentCrumbs(
+internal fun ParentCrumbs(
     crumbs: List<Crumb>,
     labels: List<String>,
     actions: CrumbActions,
-    focus: HeaderFocus,
     modifier: Modifier = Modifier,
+    focus: HeaderFocus? = null,
 ) {
     Row(
         modifier =
@@ -130,16 +121,47 @@ private fun ParentCrumbs(
                 CrumbButton(
                     crumb = crumb,
                     label = labels[index],
-                    current = false,
                     actions = actions,
                     modifier =
-                        Modifier
-                            .then(if (index == lastParent) Modifier.focusRequester(focus.parent) else Modifier)
-                            .focusProperties { down = focus.rows },
+                        if (focus ==
+                            null
+                        ) {
+                            Modifier
+                        } else {
+                            Modifier.inHeader(focus, isParent = index == lastParent)
+                        },
                 )
             }
+            if (focus == null) CrumbSeparator()
         }
     }
+}
+
+private fun Modifier.inHeader(
+    focus: HeaderFocus,
+    isParent: Boolean,
+): Modifier =
+    then(if (isParent) Modifier.focusRequester(focus.parent) else Modifier).focusProperties {
+        down =
+            focus.rows
+    }
+
+/** What kind of storage this is. Unknown, it stays empty, so the names of both panes line up in Dual. */
+@Composable
+internal fun StorageKind(storage: Volume.Kind?) {
+    HeaderMeta(
+        text = storage?.let { stringResource(it.labelRes()) }.orEmpty(),
+        modifier = Modifier.padding(start = HemisphereSpacing.l),
+    )
+}
+
+/** "3 items"; nothing while that is not known, or for an empty folder, which says so itself. */
+@Composable
+internal fun ItemCount(
+    items: Int?,
+    modifier: Modifier = Modifier,
+) {
+    if (items != null && items > 0) HeaderMeta(pluralStringResource(R.plurals.browser_items, items, items), modifier)
 }
 
 /** The small text of a header, as high as a crumb, so the headers of both panes line up. */

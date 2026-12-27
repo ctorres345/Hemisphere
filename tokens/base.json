@@ -570,6 +570,13 @@
         "unit": "px"
       },
       "$description": "Gap between an answer's name and what it does, in the conflict sheet."
+    },
+    "factLabel": {
+      "$value": {
+        "value": 104,
+        "unit": "px"
+      },
+      "$description": "Width of the labels in the Details sheet; the values start after it."
     }
   }
 }

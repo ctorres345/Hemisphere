@@ -304,7 +304,7 @@ PHONE (Single)                         HANDHELD (Dual)
 |---|---|
 | Places | A drawer on phone; a collapsible 56dp icon rail in Dual that you reach with the D-pad. The rail expands over the panes to show names and free space, on gamepad or keyboard focus or on a first tap; the next tap opens the place. When a gamepad takes over from a tap that opened it, focus goes into the rail, and Ⓑ closes it and gives focus back to the pane. It belongs to the Browser: Settings and Trash show Back in its place. A storage the app has no access to shows a lock and "Grant access to …" instead of its name; for internal storage that opens the system's file access page. Under the storage come the bookmarks (star icon) and the common folders that exist (Download, Documents, Pictures, DCIM, Movies, Music; one with a bookmark shows only as that). The rail has Trash and Share over Wi-Fi before them, so they stay in view. The row of the folder open in the active pane is tinted, else that of its storage |
 | Bookmarks | "Add to bookmarks" is in a folder's menu and in the More menu, except at the root of a storage. A bookmark's row ends in a ⋮ button for Rename and Remove bookmark; a long-press or Ⓧ opens that menu too. One whose card is out is dimmed (`text.tertiary`) and says "Card not in"; choosing it says so in a message. One the app has no access to is dimmed and asks for the grant. One whose folder is gone opens on "This folder no longer exists." with Retry and Remove bookmark |
-| Breadcrumbs | Per pane; scroll sideways; tap to jump; long-press to copy the path. In Dual they are the small line of the pane's header |
+| Breadcrumbs | Per pane: the folders above the open one, never its own name, which is the title. They scroll sideways; tap to jump; long-press to copy the whole path. In Single the line ends with the number of items; in Dual it is the small line of the pane's header. At the root of a storage it says what storage it is |
 | Pane header | Dual only, and there is no bar above the panes. A small line with the folders above the open one, over the folder's name in `title` with how many items it holds beside it ("8 items"), then the search, sort and More buttons. At the root of a storage the small line says what it is: "This device" over "Internal storage". No count while the folder is still being read, or cannot be |
 | Tabs | Per pane, compact chips, up to 8, in a row above the header (Dual) or the breadcrumbs (Single). With one tab there is no row. A chip has the storage's icon and the open folder's name; the one shown is filled and has a ✕, and the row ends in a + for New tab, which opens at the root of the storage. "Open in new tab" is first in a folder's menu; New tab and Close tab are in the More menu too. L2/R2 switch, and go round at the ends. A closed tab makes way for the one after it, or the one before the last. While selecting in Dual, the selection takes the row's place |
 | Back stack | One per tab; system back follows the active tab |
@@ -434,7 +434,7 @@ HEM-73):
   a tap while selecting and Ⓧ each show "Android keeps this folder private" in a snackbar instead;
   Select all leaves it out without a message. The `Android` folder itself behaves normally; what a
   copy or delete of it does with the private folders inside is left to the job queue.
-- *State* (the folder opened): the empty state's layout. The lock icon, the heading "Android keeps
+- *State* (the folder opened): the empty state's layout, without the sun. The lock icon, the heading "Android keeps
   this folder private." and the line "Only the app that owns it can open it." Nothing can be put
   in it: no New button, no New folder, New file or Select all in the menu, no Paste in the clipboard
   tray (Single), and in Dual, Copy or Move to the pane showing it is refused with the same snackbar.
@@ -443,6 +443,11 @@ HEM-73):
   hint footer shows only `Ⓐ Choose` and `Ⓑ Back` (plus the layout hint): no Menu or Mark.
 - The lock icon pairs (3:1 against every surface it sits on) are in the contrast matrix. A locked
   row is never selected, but the `accent.tint` pair is kept as a guard in case that changes.
+
+**Empty folder** (HEM-157): in the middle of the pane, the sun of the app's icon half set (96 by 54dp, `accent.orange`
+over a line in `border.strong`), "This folder is empty" in `heading`, "Paste files here, or start with a folder.", and
+New folder (gray, with its icon). In an archive there is only the sun and the heading. An error is in the same place, without the sun. A search
+keeps its message at the top, as the keyboard comes and goes.
 
 **Sort menu** (HEM-57): a `sort` icon button, in the app bar in Single and at the end of each pane's header
 in Dual. The menu lists Name, Size, Date modified and Type (HEM-140), a divider, then Ascending and Descending; a check marks
@@ -561,10 +566,12 @@ name dialog, titled Compress, with the name of the one item, or of the open fold
 file could not be read, the queue names it.
 
 **Details** (HEM-147): before the deletes in a row's menu, and under More for a selection. It opens a sheet: a bottom sheet
-on a phone, a centered dialog of `size.sheetWidth` = 520dp on a handheld. One row shows its full name, the folder it is
-in, type, size and date; a picture its size in pixels, a video also its length, an APK its name and version. A folder or a
+on a phone, a centered dialog of `size.sheetWidth` = 520dp on a handheld. Labels are at the start, in a column of
+`size.factLabel` = 104dp, and the values beside them; from a text size of 150% on, each value is under its label (HEM-157).
+One row shows its full name, the folder it is
+in, type, size with the exact bytes under it, and date; a picture its size in pixels, a video also its length, an APK its name and version. A folder or a
 selection shows its total size and "12 files, 3 folders", which grow while they are counted ("so far…"); a line says
-when folders that Android keeps private are left out. For one file "Checksums" has Calculate, then a progress bar with Stop,
+when folders that Android keeps private are left out. For one file "Checksums" has Calculate at its end, then a progress bar with Stop,
 then CRC32, MD5, SHA-1 and SHA-256, each with a copy button, and the "Compare with" field, which says "Match" or "No
 match" in words with an icon. Close stays in view, and closing stops all of it. With a gamepad, focus starts on the
 facts, where Up and Down scroll until their end is in view.
@@ -656,7 +663,7 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 | Search result | "Racer 64 (Europe).zip, Internal storage › Download › ROMs, 734 MB" |
 | Selected row | the row label, then "selected" (state, not part of the name) |
 | Icon button | its action: "Search this folder", "Switch to Dual", "More actions", "Leave selection" |
-| Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button, the last is "current" |
+| Breadcrumb | "Path: Internal storage, Download, ROMs"; each crumb is a button |
 | Pane | "Left pane, active" / "Right pane" |
 | Tab chip | "ROMs, tab 1 of 2, selected" |
 | Progress chip | "2 operations, 46 percent. Open queue", or "2 operations. Waiting for answer. Open question"; after a failure, "1 operation failed. There is not enough space. Open queue"; after a move that left originals behind, "2 originals not deleted. This storage is read-only. Open queue" |
@@ -682,7 +689,8 @@ focus, and TalkBack follows it. The app never relies on TalkBack swipes to move 
 - After Retry, and when a pulled card comes back, focus stays in the pane: on the row the user was on, or the
   first one. When it fails again, focus stays on Retry.
 - When a folder has no rows (empty or locked), focus stays in its pane: in Dual the
-  pane itself takes it, in Single it goes to the Places button. This holds when opening the folder, on L1/R1
+  pane itself takes it, in Single it goes to the Places button. From there Down reaches New folder, which never
+  takes the focus by itself. This holds when opening the folder, on L1/R1
   into its pane and on L2/R2 onto its tab, so Ⓐ never flips the layout or opens the queue by accident.
 
 ### Announcements
@@ -709,7 +717,7 @@ Use polite live regions. Progress is announced at start, at end and on error, no
 - **Filenames and paths are user data**: they are bidi-isolated (`BidiFormatter` / `TextDirectionHeuristics.FIRSTSTRONG_LTR`),
   so a Latin filename reads left to right inside an RTL layout and an Arabic one reads right to left
   inside an LTR layout. Sizes and dates use the locale's number and date format.
-- **Breadcrumbs** run from the root at the start edge. They scroll so the current folder is visible,
+- **Breadcrumbs** run from the root at the start edge. They scroll so the closest folder is visible,
   in both directions.
 - **Middle-cut filenames** keep the end of the name (extension and region tag) and cut the middle,
   measured in grapheme clusters so emoji and combined letters are never split. In RTL the kept part

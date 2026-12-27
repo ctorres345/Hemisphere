@@ -244,7 +244,7 @@ private fun Modifier.holdsFocus(
     val cursor = handle.position.cursor
     return onFocusChanged { cursor.contentFocused = it.hasFocus }
         .focusRequester(handle.focus)
-        .holdFocusWithoutRows(tab, look.dual, opening = { cursor.opening != null })
+        .holdFocusWithoutRows(tab, look.dual, handle.position.newFolder, opening = { cursor.opening != null })
 }
 
 /** In place of [PathRow] during a search. In Single the search field is in the app bar. */
@@ -265,7 +265,10 @@ private fun SearchRows(
     SearchStatus(search, handle.searchField.takeIf { fieldShows }, onIntent)
 }
 
-/** Where the pane is: the breadcrumbs in Single; in Dual the folder's header, with the pane's buttons at its end. */
+/**
+ * Where the pane is: the folders above in Single, whose app bar has the name; in Dual the folder's header, with the
+ * pane's buttons at its end.
+ */
 @Composable
 private fun PathRow(
     tab: TabState,
@@ -296,16 +299,17 @@ private fun PathRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SteppedDownText(enabled = !look.active) {
+            val info = HeaderInfo(crumbs, volume?.kind, tab.itemCount)
             if (look.dual) {
                 FolderHeader(
-                    HeaderInfo(crumbs, volume?.kind, tab.itemCount),
+                    info,
                     onOpenCrumb,
                     onPathCopied,
                     focus,
                     Modifier.weight(1f),
                 )
             } else {
-                Breadcrumbs(crumbs, onOpenCrumb, onPathCopied, Modifier.weight(1f))
+                Breadcrumbs(info, onOpenCrumb, onPathCopied, Modifier.weight(1f))
             }
         }
         if (look.dual) {

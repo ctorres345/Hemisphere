@@ -184,4 +184,7 @@ object HemisphereSizes {
 
     /** The gap between an answer's name and what it does, in the conflict sheet. */
     val choiceGap: Dp = ThemeTokens.sizeChoiceGap
+
+    /** The labels in the Details sheet; the values start after it. */
+    val factLabel: Dp = ThemeTokens.sizeFactLabel
 }

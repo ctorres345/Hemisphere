@@ -23,6 +23,8 @@
     <string name="browser_pane_right">Right pane</string>
     <string name="browser_pane_active">%1$s, active</string>
     <string name="browser_empty_folder">This folder is empty</string>
+    <!-- Under it, with a New folder button below. -->
+    <string name="browser_empty_folder_hint">Paste files here, or start with a folder.</string>
     <!-- In place of the line above when all that the folder holds is hidden. The second names pane_show_hidden. -->
     <string name="browser_only_hidden">This folder has only hidden files</string>
     <string name="browser_only_hidden_hint">Turn on “Show hidden files” in the More actions menu to see them.</string>
@@ -123,8 +125,6 @@
     <string name="action_delete_forever">Delete forever</string>
     <!-- Read by TalkBack for the whole breadcrumb row: "Path: Internal storage, Download, ROMs". -->
     <string name="breadcrumb_path">Path: %1$s</string>
-    <!-- Read by TalkBack after the open folder's breadcrumb: "ROMs, current". -->
-    <string name="breadcrumb_current">current</string>
     <!-- The first breadcrumb when the volume's own name is not known, such as a card that was pulled. -->
     <string name="breadcrumb_volume">Storage</string>
     <string name="breadcrumb_separator" translatable="false">›</string>
@@ -304,21 +304,21 @@
         <item quantity="other">%1$,d items</item>
     </plurals>
     <string name="details_name">Name</string>
-    <string name="details_place">In</string>
+    <string name="details_place">Folder</string>
     <string name="details_type">Type</string>
     <string name="details_size">Size</string>
     <string name="details_contains">Contains</string>
-    <string name="details_modified">Date modified</string>
-    <string name="details_pixels">Picture size</string>
+    <string name="details_modified">Changed</string>
+    <string name="details_pixels">Picture</string>
     <string name="details_length">Length</string>
     <string name="details_app">App</string>
     <string name="details_version">Version</string>
     <!-- "4000 × 3000", in pixels. -->
     <string name="details_pixels_value">%1$d × %2$d</string>
-    <!-- "1.2 GB (1,234,567,890 bytes)" -->
+    <!-- Under a size such as "1.2 GB": the exact one. -->
     <plurals name="details_size_value">
-        <item quantity="one">%1$s (%2$,d byte)</item>
-        <item quantity="other">%1$s (%2$,d bytes)</item>
+        <item quantity="one">%1$,d byte</item>
+        <item quantity="other">%1$,d bytes</item>
     </plurals>
     <plurals name="details_files">
         <item quantity="one">%1$,d file</item>
@@ -348,7 +348,7 @@
     <string name="details_type_other">File</string>
     <string name="details_close">Close</string>
     <string name="checksum_title">Checksums</string>
-    <string name="checksum_hint">They show if a download is complete, or if two files are the same.</string>
+    <string name="checksum_hint">See if a download is complete</string>
     <string name="checksum_calculate">Calculate</string>
     <string name="checksum_stop">Stop</string>
     <string name="checksum_again">Try again</string>

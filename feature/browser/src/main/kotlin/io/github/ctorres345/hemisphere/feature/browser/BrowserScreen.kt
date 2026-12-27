@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.zIndex
@@ -257,12 +259,17 @@ internal fun TabContent(
     val search = tab.search
     when {
         tab.lock.locked -> {
-            CenteredText(
-                text = stringResource(R.string.browser_locked_folder),
-                modifier = modifier,
-                icon = R.drawable.ic_lock,
-                body = stringResource(R.string.browser_locked_folder_reason),
-            )
+            WithoutRows(modifier) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_lock),
+                    contentDescription = null,
+                    tint = HemisphereTheme.colors.textSecondary,
+                )
+                WhyNoRows(
+                    text = stringResource(R.string.browser_locked_folder),
+                    body = stringResource(R.string.browser_locked_folder_reason),
+                )
+            }
         }
 
         tab.isLoading -> {
@@ -292,13 +299,14 @@ internal fun TabContent(
 
         tab.rows.isEmpty() -> {
             if (listing.hiddenLeftOut > 0) {
-                CenteredText(
-                    text = stringResource(R.string.browser_only_hidden),
-                    modifier = modifier,
-                    body = stringResource(R.string.browser_only_hidden_hint),
-                )
+                WithoutRows(modifier) {
+                    WhyNoRows(
+                        text = stringResource(R.string.browser_only_hidden),
+                        body = stringResource(R.string.browser_only_hidden_hint),
+                    )
+                }
             } else {
-                CenteredText(stringResource(R.string.browser_empty_folder), modifier)
+                EmptyFolder(tab, onIntent, position.newFolder, modifier)
             }
         }
 

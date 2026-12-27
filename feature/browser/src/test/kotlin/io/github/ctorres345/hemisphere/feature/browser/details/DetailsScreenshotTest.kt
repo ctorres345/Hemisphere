@@ -73,6 +73,10 @@ class DetailsScreenshotTest(
     fun videoPhone() = capture("video_phone", VIDEO)
 
     @Test
+    @Config(qualifiers = "w320dp-h1200dp-port-hdpi", fontScale = 2f)
+    fun largeText() = capture("large_text_phone", VIDEO)
+
+    @Test
     fun matchPhone() = capture("match_phone", VIDEO.copy(checksums = DONE, expected = "CBF4 3926"))
 
     @Test
