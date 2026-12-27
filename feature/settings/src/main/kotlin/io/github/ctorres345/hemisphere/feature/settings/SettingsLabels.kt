@@ -25,7 +25,7 @@ internal val TRASH_RETENTION_CHOICES =
 /** The saved accent's design token. Both enums are named after docs/design-system.md. */
 fun Accent.token(): AccentToken = AccentToken.valueOf(name)
 
-/** A Face buttons choice; Auto names the layout it picks, as "Auto (Xbox)" in the prototype. */
+/** A Face buttons choice; Automatic names the layout it picks, as "Automatic (Xbox)". */
 @Composable
 internal fun faceButtonsLabel(
     choice: FaceButtons,
@@ -50,12 +50,6 @@ internal fun Orientation.label(): Int =
     when (this) {
         Orientation.Portrait -> R.string.settings_layout_portrait
         Orientation.Landscape -> R.string.settings_layout_landscape
-    }
-
-internal fun Orientation.hint(): Int =
-    when (this) {
-        Orientation.Portrait -> R.string.settings_layout_portrait_hint
-        Orientation.Landscape -> R.string.settings_layout_landscape_hint
     }
 
 internal fun LayoutPin.label(): Int =

@@ -81,7 +81,7 @@ fun SettingsRoute(
 
 /**
  * Stateless: state in, intents out. The prototype's Settings screen: an app bar with Back, then the
- * Appearance, Layout, Controls, Files and About sections. Theme and accent save on one press; the
+ * Appearance, Screen and buttons, Files and About sections. Theme and accent save on one press; the
  * other choices open a picker, as in the prototype.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,7 +118,7 @@ fun SettingsScreen(
                     .then(if (wide) Modifier.padding(horizontal = HemisphereSpacing.xl) else Modifier)
                     .padding(bottom = HemisphereSpacing.l),
             ) {
-                // Rendered only once the saved values are read, so a chip never flashes the default first.
+                // Rendered only once the saved values are read, so a choice never flashes the default first.
                 state.settings?.let { SettingsSections(it, device, onIntent, exits.onOpenLicenses) }
             }
         }
@@ -169,31 +169,29 @@ private fun SettingsSections(
     onOpenLicenses: () -> Unit,
 ) {
     val themeFocus = rememberStartFocus()
-    SectionHeader(stringResource(R.string.settings_section_appearance))
-    SettingRow(stringResource(R.string.settings_theme), hint = stringResource(R.string.settings_theme_hint))
-    ChoiceChips(
+    SectionHeader(stringResource(R.string.settings_section_appearance), first = true)
+    SettingRow(stringResource(R.string.settings_theme))
+    SegmentedChoice(
         choices = THEME_CHOICES,
         selected = settings.theme,
         label = { stringResource(it.label()) },
         onChoose = { onIntent(SettingsIntent.ThemeChosen(it)) },
         selectedFocus = themeFocus,
     )
-    SettingRow(stringResource(R.string.settings_accent), hint = stringResource(R.string.settings_accent_hint))
+    SettingRow(stringResource(R.string.settings_accent))
     AccentSwatches(settings.accent, onChoose = { onIntent(SettingsIntent.AccentChosen(it)) })
 
-    SectionHeader(stringResource(R.string.settings_section_layout))
+    SectionHeader(stringResource(R.string.settings_section_screen))
     val pins = LayoutPin.entries.map { it to stringResource(it.label()) }
     Orientation.entries.forEach { orientation ->
         SettingPicker(
             title = stringResource(orientation.label()),
-            hint = stringResource(orientation.hint()),
             choices = pins,
             selected = settings.pinFor(orientation),
             onChoose = { onIntent(SettingsIntent.LayoutPinChosen(orientation, it)) },
         )
     }
 
-    SectionHeader(stringResource(R.string.settings_section_controls))
     SettingPicker(
         title = stringResource(R.string.settings_face_buttons),
         hint = stringResource(R.string.settings_face_buttons_hint),
@@ -221,7 +219,6 @@ private fun LicensesLink(onOpen: () -> Unit) {
     }
     SettingLink(
         title = stringResource(R.string.settings_licenses),
-        hint = stringResource(R.string.settings_licenses_hint),
         onClick = {
             left = true
             onOpen()

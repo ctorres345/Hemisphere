@@ -56,7 +56,6 @@ internal fun EntryTile(
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             TypeTile(
                 type = entry.fileType,
-                iconSize = HemisphereSizes.gridIcon,
                 preview = rememberPreview(row, HemisphereSizes.gridPreview),
                 modifier = Modifier.matchParentSize(),
             )

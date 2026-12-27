@@ -2,8 +2,11 @@ package io.github.ctorres345.hemisphere.core.designsystem
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
@@ -17,8 +20,8 @@ internal data class TokenTextStyle(
 )
 
 /**
- * The five type tokens (docs/design-system.md §6). Inter is not bundled yet, so the family is the
- * system sans-serif (Roboto), the tokens' fallback.
+ * The five type tokens (docs/design-system.md §6). Android takes a letter the family does not have, such as a
+ * Cyrillic or Japanese one, from the system's fonts.
  */
 @Immutable
 data class HemisphereTypography(
@@ -29,10 +32,25 @@ data class HemisphereTypography(
     val caption: TextStyle,
 )
 
+/** One variable font file. Each weight the app uses is an instance of it. */
+@OptIn(ExperimentalTextApi::class)
+private fun atkinsonFont(weight: FontWeight) =
+    Font(
+        R.font.atkinson_hyperlegible_next,
+        weight,
+        variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+    )
+
+private val atkinson =
+    FontFamily(
+        atkinsonFont(ThemeTokens.typeBody.fontWeight),
+        atkinsonFont(ThemeTokens.typeHeading.fontWeight),
+    )
+
 /** Centred, untrimmed line boxes, as CSS lays out the prototype's text (and as Material's styles do). */
 private fun TokenTextStyle.toTextStyle() =
     TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = atkinson,
         fontSize = fontSize,
         lineHeight = lineHeight,
         fontWeight = fontWeight,

@@ -31,7 +31,13 @@ class BundledLicensesTest {
             val ids = licenses.libraries.map { it.id }
             assertTrue(
                 ids.toString(),
-                ids.containsAll(listOf("androidx.compose.ui:ui", "com.google.dagger:hilt-android")),
+                ids.containsAll(
+                    listOf(
+                        "androidx.compose.ui:ui",
+                        "com.google.dagger:hilt-android",
+                        "org.brailleinstitute:atkinson-hyperlegible-next",
+                    ),
+                ),
             )
             val withoutText =
                 licenses.libraries.filter {

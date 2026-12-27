@@ -117,7 +117,7 @@ private fun OffRow(
     modifier: Modifier = Modifier,
 ) {
     if (isOff) {
-        SettingLink(title, hint, onClick, modifier)
+        SettingLink(title, onClick, modifier, hint = hint)
     } else {
         SettingRow(title, modifier, hint = hint, value = stringResource(R.string.ftp_stop_to_change))
     }

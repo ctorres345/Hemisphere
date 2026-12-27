@@ -39,8 +39,8 @@ internal fun LicenseTexts(
         state = state,
         contentPadding = PaddingValues(bottom = HemisphereSpacing.l),
     ) {
-        texts.forEach { (name, paragraphs) ->
-            item { SectionHeader(name) }
+        texts.forEachIndexed { index, (name, paragraphs) ->
+            item { SectionHeader(name, first = index == 0) }
             items(paragraphs) { paragraph ->
                 Text(
                     text = paragraph,

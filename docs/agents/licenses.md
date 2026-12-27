@@ -10,7 +10,8 @@ The build makes that list, so adding or updating a library usually needs nothing
 
 libarchive is built from source in `core:archive`, so it is in no classpath: it is listed by
 `config/aboutlibraries/libraries/libarchive.json`, and `checkLicenses` compares that with the version in its
-`archive.h`. It also fails when a file of our native code says that it is from unRAR.
+`archive.h`. The font is a file in `core:designsystem`, listed by
+`config/aboutlibraries/libraries/atkinson-hyperlegible-next.json`; nothing compares its version. The check also fails when a file of our native code says that it is from unRAR.
 
 ## When the build fails
 

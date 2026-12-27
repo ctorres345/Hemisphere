@@ -17,7 +17,7 @@ One open folder in a pane, with its own history, place and selection. A pane hol
 _Avoid_: page, window
 
 **Layout mode**:
-Auto, Single or Dual.
+Auto, Single or Dual. The screen says Automatic, One pane and Two panes.
 _Avoid_: view mode (that word is for List, Grid, Gallery)
 
 **View mode**:

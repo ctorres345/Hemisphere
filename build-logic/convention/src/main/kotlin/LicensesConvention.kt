@@ -20,6 +20,9 @@ private const val LIBARCHIVE = "org.libarchive:libarchive"
 private const val NATIVE_CODE = "core/archive/src/main/cpp"
 private const val LIBARCHIVE_HEADER = "$NATIVE_CODE/libarchive/archive.h"
 
+/** The app's font, a file in `core:designsystem`, so it is in no classpath either. */
+private const val FONT = "org.brailleinstitute:atkinson-hyperlegible-next"
+
 /** The assets the Licenses screen reads (`AssetLicensesRepository` in `core:data`). */
 private const val LIBRARIES_ASSET = "licenses/libraries.json"
 private const val APP_LICENSE_ASSET = "licenses/app.txt"
@@ -47,6 +50,7 @@ internal fun Project.configureLicenses() {
         license.allowedLicensesMap.put("0BSD", listOf("org.tukaani:xz"))
         license.allowedLicensesMap.put("BSD-2-Clause", listOf(LIBARCHIVE))
         license.allowedLicensesMap.put("MIT", listOf("org.slf4j:slf4j-api"))
+        license.allowedLicensesMap.put("OFL-1.1", listOf(FONT))
         license.allowedLicensesMap.put("BSD-3-Clause", listOf("androidx.datastore:datastore-preferences-external-protobuf"))
     }
     val listLibraries =

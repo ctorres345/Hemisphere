@@ -12,7 +12,8 @@ the key screens in light, dark and AMOLED, with touch and gamepad focus, and lis
 screen. Once approved, it is the visual spec for UI tickets (`prototype-fidelity`). Its surface, text,
 border, semantic, accent and file-type colors match the token files in [`tokens/`](../tokens/) (HEM-6). The scrim
 alphas in it are still provisional. Its Dual top bar, plain folder rows and pane headers are older than HEM-128:
-there sections 7, 9 and 13 win.
+there sections 7, 9 and 13 win. Its font (Inter), its file icons
+and its Settings are older than HEM-155: there sections 5, 6 and 13 win.
 
 **Tokens**: [`tokens/`](../tokens/) is the source of truth for every color, spacing, shape and type value
 in sections 5 to 7 (W3C Design Tokens format). Where this document and a token file differ, the token
@@ -223,8 +224,10 @@ or warning.
 
 `rom` covers game and disc images (`.iso` too). The type comes from the end of the file's name.
 
-Each icon sits on a tile of its own color: 15% of it mixed into `surface.raised`. Icon on tile is ≥ 3:1 in every
-theme, and in the contrast matrix. The icons keep their colors in the inactive pane.
+In a row the icon is a solid shape straight on the screen, with no tile, so the type is told by its outline first and its
+color second (HEM-155, which replaced the tiles of HEM-128). A grid's square is a tile of the type's color: 15% of it
+mixed into `surface.raised`. The icon is ≥ 3:1 on every surface, on a selected row and on its tile, and in the contrast
+matrix. The icons keep their colors in the inactive pane.
 
 ---
 
@@ -232,13 +235,15 @@ theme, and in the contrast matrix. The icons keep their colors in the inactive p
 
 | Token | Size | Weight | Use |
 |---|---|---|---|
-| `title` | 20sp | 500 | Screen and dialog titles, the folder name in a Dual pane's header |
+| `title` | 20sp | 500 | Screen and dialog titles, section titles in Settings and Share over Wi-Fi, the folder name in a Dual pane's header |
 | `heading` | 16sp | 500 | Section labels, empty states |
 | `body` | 14sp | 400 | File names |
 | `meta` | 12sp | 400 | Size, date, counts (tabular numbers), gamepad button hints |
-| `caption` | 11sp | 400 | Badges, section labels |
+| `caption` | 11sp | 400 | Badges |
 
-- **Inter** (variable, OFL) for all UI, with `tnum` on numbers.
+- **Atkinson Hyperlegible Next** (variable, OFL, in `core:designsystem`) for all UI, with `tnum` on numbers (HEM-155). It
+  keeps look-alikes such as `0 O` and `1 l I` apart, which file names need. It has no Cyrillic, Greek or Asian letters:
+  Android shows those in the system font.
 - **JetBrains Mono** (OFL) only for permissions, hashes, and paths in the editor.
 - Two weights only: 400 and 500.
 - All sizes in `sp`, so they respect the system font size.
@@ -250,7 +255,7 @@ theme, and in the contrast matrix. The icons keep their colors in the inactive p
 
 ```
 space:  4 · 8 · 12 · 16 · 24 · 32   (4dp grid)
-radius: 4 chips, badges · 6 file-icon tiles · 8 focused rows, inputs · 12 sheets, dialogs
+radius: 4 chips, badges · 6 previews, grid tiles, segments · 8 focused rows, inputs · 12 sheets, dialogs
 ```
 
 | Density | Row | Default for | Content |
@@ -259,7 +264,7 @@ radius: 4 chips, badges · 6 file-icon tiles · 8 focused rows, inputs · 12 she
 | Default | 48dp | Touch | One line + size or count on the right |
 | Compact | 40dp | Gamepad | One line, smaller icon |
 
-A row's icon tile is 32dp with a 20dp icon in touch mode, and 28dp with an 18dp icon in gamepad mode. Rows have
+A row's icon is 26dp in a 32dp space in touch mode, and 23dp in 28dp in gamepad mode; a preview fills that space. Rows have
 no dividers: the icons keep them apart.
 
 Touch targets never go below 48dp in touch mode.
@@ -394,12 +399,12 @@ layout-mode toggle · button-hint footer
 **Content**: file row (3 densities) · grid tile · gallery tile · column header (sortable) ·
 empty state · loading skeleton · error state · locked folder row · locked folder state
 
-**File row** (HEM-128): the selection check while selecting, the icon tile (§5, §7), the name, then a file's size
+**File row** (HEM-128): the selection check while selecting, the icon (§5, §7), the name, then a file's size
 or how many items a folder holds ("24 items"). A folder is counted when its row is on screen, so the count can
 come a moment after the name; until then, and when the folder cannot be read, there is nothing in its place. Trash
 rows have no icon.
 
-**Previews** (HEM-145): a picture, a video (one frame) or an APK (its icon) fills the row's icon tile, cut to its middle
+**Previews** (HEM-145): a picture, a video (one frame) or an APK (its icon) fills the space of the row's icon, cut to its middle
 and to the tile's radius. The type's icon shows until the preview is there, and stays when there is none; the row never
 moves. TalkBack does not read a preview.
 
@@ -415,8 +420,8 @@ HEM-73):
 
 - *Row*: the normal folder row (folder icon, name in the row's usual colors). A stroked lock icon
   (`lock`) stands where the item count would be, at
-  `size.lockIcon` = 18dp (tokens/base.json). Its line is as heavy as the folder icon's on the same row:
-  stroke 1.94 beside the 20dp icon, 1.75 in compact (gamepad) rows where the folder icon is 18dp too. It takes the
+  `size.lockIcon` = 18dp (tokens/base.json). Its line is
+  1.94 wide in touch rows and 1.75 in compact (gamepad) rows. It takes the
   meta's color: `text.secondary`, and `text.tertiary` in the inactive pane. TalkBack reads "data,
   folder, private".
 - *Actions*: a locked folder can be opened, to see why it is closed, and nothing else. Ⓨ, long-press,
@@ -450,7 +455,7 @@ dot goes out of sight at once, so a snackbar says so and the list goes nowhere.
 **Search** (HEM-141, no prototype artboard beyond the button): a `search` icon button, first in the app bar's actions in
 Single and in each pane's header in Dual. A locked folder has none. The search takes the place of the folder's name
 and path: Back and the text field in one row, then a line with how far it is ("Searching…", "12 found", "First 1,000
-shown. Type more of the name.") and the "All storage" chip, which looks as a chip in Settings and has a check while it
+shown. Type more of the name.") and the "All storage" chip, which has a tint and a check while it
 is on. The field has the focus at once, and results come as the user types. A result is a row of
 `row.comfortable` = 56dp: its name over the path of its folder, which is cut at the start when it is long, with the
 size at the end. A row's menu has Show in folder (before Copy), which goes to that row in its own folder; every other action
@@ -590,6 +595,14 @@ goes back to the list. Its focus ring is `surface.canvas`, as the accent is not 
 
 **Forms and sheets**: context menu · properties sheet · rename dialog · new file/folder dialog ·
 sort and view sheet · search field + scope chip · settings rows · accent picker · theme picker
+
+**Settings** (HEM-155): four sections, Appearance, Screen and buttons, Files and About. A section's title is `title` in
+`text.primary`, in line with the rows' names, and a `border.default` line across the list parts it from the section above.
+Share over Wi-Fi and the licenses use the same titles. A row is a name in `body` with its value at the end in `body` and
+`text.secondary`; it has a hint only when the name does not say enough. Layout modes are named by what they show:
+Automatic, One pane, Two panes. The theme is a segmented choice: segments of one width in a `surface.raised` track, at most
+`size.sheetWidth` wide. The chosen one has `accent.tint`, a 1dp `accent.fill` line and weight 500. When a name does not
+fit in one line the segments make two columns, then one.
 
 **Later tiers**: network connection form · cloud auth sheet · root warning · password/encryption
 prompt · storage analyzer chart · app list row

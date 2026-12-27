@@ -213,8 +213,10 @@ def theme_pairs() -> list[Pair]:
         # The locked folder row's lock icon (HEM-73): the meta's color, stepped down in the inactive pane.
         for t in ("text.secondary", "text.tertiary"):
             pairs.append(Pair(t, s, NON_TEXT, "lock icon"))
-    # The tile is opaque, so a file icon always sits on it, also in a focused or selected row (HEM-128).
+    # A row's file icon sits on the screen (HEM-155); in a grid it is on its own tile.
     for t in FILE_TYPES:
+        for s in SURFACES:
+            pairs.append(Pair(f"fileType.{t}.icon", s, NON_TEXT, "file icon"))
         pairs.append(Pair(f"fileType.{t}.icon", f"fileType.{t}.tile", NON_TEXT, "file icon"))
     return pairs
 
@@ -231,6 +233,8 @@ def accent_pairs(accent: str) -> list[Pair]:
     # text.tertiary is never used on accent.tint (docs/design-system.md section 3).
     for t in ("text.primary", "text.secondary"):
         pairs.append(Pair(t, f"{a}.tint", TEXT, "selected row", "text"))
+    for t in FILE_TYPES:
+        pairs.append(Pair(f"fileType.{t}.icon", f"{a}.tint", NON_TEXT, "file icon in a selected row"))
     # A selected locked row keeps its lock in text.secondary, in either pane (HEM-73).
     pairs.append(Pair("text.secondary", f"{a}.tint", NON_TEXT, "lock icon"))
     return pairs

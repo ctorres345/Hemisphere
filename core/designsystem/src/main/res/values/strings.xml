@@ -10,7 +10,7 @@
     <!-- Clears the selection. -->
     <string name="designsystem_hint_clear">Clear</string>
     <!-- Switches to two panes side by side. -->
-    <string name="designsystem_hint_dual">Dual</string>
+    <string name="designsystem_hint_dual">Two panes</string>
     <string name="designsystem_hint_menu">Menu</string>
     <!-- "Mark", not "Select", so it is not confused with the physical Select button. -->
     <string name="designsystem_hint_mark">Mark</string>
