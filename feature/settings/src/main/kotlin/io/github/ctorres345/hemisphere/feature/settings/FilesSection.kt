@@ -17,7 +17,6 @@ internal fun FilesSection(
     SectionHeader(stringResource(R.string.settings_section_files))
     SettingPicker(
         title = stringResource(R.string.settings_view),
-        hint = stringResource(R.string.settings_view_hint),
         choices = ViewMode.entries.map { it to stringResource(it.label()) },
         selected = settings.viewMode,
         onChoose = { onIntent(SettingsIntent.ViewModeChosen(it)) },
@@ -29,7 +28,6 @@ internal fun FilesSection(
         }
     SettingPicker(
         title = stringResource(R.string.settings_trash),
-        hint = stringResource(R.string.settings_trash_hint),
         choices = days.map { it to pluralStringResource(R.plurals.settings_trash_days, it, it) },
         selected = settings.trashRetentionDays,
         onChoose = { onIntent(SettingsIntent.TrashRetentionChosen(it)) },

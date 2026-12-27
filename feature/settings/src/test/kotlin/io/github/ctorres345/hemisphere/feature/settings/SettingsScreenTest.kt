@@ -3,10 +3,16 @@ package io.github.ctorres345.hemisphere.feature.settings
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode.Companion.Keyboard
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -15,6 +21,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,7 +29,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Dp
 import io.github.ctorres345.hemisphere.core.designsystem.FaceButtonLayout
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
@@ -43,8 +52,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/** Each chip and swatch on the screen sends its own intent, and the saved values show selected. */
+/** Each choice and swatch on the screen sends its own intent, and the saved values show selected. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SettingsScreenTest {
@@ -53,6 +63,7 @@ class SettingsScreenTest {
 
     private val sent = mutableListOf<SettingsIntent>()
 
+    @OptIn(ExperimentalComposeUiApi::class)
     private fun show(
         settings: Settings,
         input: InputMode = InputMode.Touch,
@@ -60,6 +71,8 @@ class SettingsScreenTest {
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalInputMode provides input) {
+                val modes = LocalInputModeManager.current
+                LaunchedEffect(modes) { if (input.showsFocus) modes.requestInputMode(Keyboard) }
                 HemisphereTheme {
                     SettingsScreen(
                         state = SettingsUiState(settings = settings),
@@ -77,6 +90,66 @@ class SettingsScreenTest {
         show(Settings(theme = ThemeSetting.Light), input = InputMode.Gamepad)
 
         compose.onNodeWithText("Light").assertIsFocused()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `the D-pad reaches every setting`() {
+        show(Settings(theme = ThemeSetting.FollowSystem), input = InputMode.Gamepad)
+
+        listOf("Light", "Dark", "AMOLED").forEach { theme ->
+            pressKey(Key.DirectionRight)
+            compose.onNodeWithText(theme).assertIsFocused()
+        }
+        repeat(3) { pressKey(Key.DirectionLeft) }
+        // Teal is under System.
+        pressKey(Key.DirectionDown)
+        pressKey(Key.DirectionLeft)
+        Accent.entries.forEachIndexed { index, accent ->
+            if (index > 0) pressKey(Key.DirectionRight)
+            compose.onNodeWithContentDescription(accent.name).assertIsFocused()
+        }
+        assertRowsBelow()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    fun `the D-pad reaches every setting with large text`() {
+        show(Settings(theme = ThemeSetting.FollowSystem), input = InputMode.Gamepad)
+
+        // Two columns: right, down, then back left.
+        listOf(
+            "Light" to Key.DirectionRight,
+            "AMOLED" to Key.DirectionDown,
+            "Dark" to Key.DirectionLeft,
+        ).forEach { (theme, key) ->
+            pressKey(key)
+            compose.onNodeWithText(theme).assertIsFocused().assertIsDisplayed()
+        }
+        // The swatches take two lines here.
+        repeat(2) { pressKey(Key.DirectionDown) }
+        assertRowsBelow()
+    }
+
+    private fun assertRowsBelow() {
+        listOf(
+            "Portrait",
+            "Landscape",
+            "Face buttons",
+            "Show folders as",
+            "Keep deleted files for",
+            "Open-source licenses",
+        ).forEach { row ->
+            pressKey(Key.DirectionDown)
+            compose.onNodeWithText(row).assertIsFocused().assertIsDisplayed()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun pressKey(key: Key) {
+        compose.onNode(isRoot()).performKeyInput { pressKey(key) }
     }
 
     @Test
@@ -129,11 +202,11 @@ class SettingsScreenTest {
 
         press("AMOLED")
         compose.onNodeWithContentDescription("Violet").performScrollTo().performClick()
-        pick("Portrait", "Dual")
-        pick("Landscape", "Single")
+        pick("Portrait", "Two panes")
+        pick("Landscape", "One pane")
         pick("Face buttons", "Nintendo")
         pick("Show folders as", "Grid")
-        pick("Keep deleted files", "90 days")
+        pick("Keep deleted files for", "90 days")
 
         assertEquals(
             listOf(
@@ -163,17 +236,50 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Dark").assertIsSelected()
         compose.onNodeWithContentDescription("Pink").assertIsSelected()
-        compose.onNodeWithText("Portrait").assert(hasText("Auto"))
-        compose.onNodeWithText("Landscape").assert(hasText("Single"))
+        compose.onNodeWithText("Portrait").assert(hasText("Automatic"))
+        compose.onNodeWithText("Landscape").assert(hasText("One pane"))
         compose.onNodeWithText("Face buttons").assert(hasText("Xbox"))
-        compose.onNodeWithText("Keep deleted files").assert(hasText("7 days"))
+        compose.onNodeWithText("Keep deleted files for").assert(hasText("7 days"))
     }
 
     @Test
     fun `Auto names the layout it picks for the connected pad`() {
         show(Settings.DEFAULT, device = SettingsDevice("0.1.0", autoFaceButtons = FaceButtonLayout.Nintendo))
 
-        compose.onNodeWithText("Face buttons").assert(hasText("Auto (Nintendo)"))
+        compose.onNodeWithText("Face buttons").assert(hasText("Automatic (Nintendo)"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w411dp-h914dp")
+    fun `the themes stand in one line when their names fit`() {
+        show(Settings.DEFAULT)
+
+        assertEquals(1, themeLines().size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+    fun `large text puts the themes on more lines`() {
+        show(Settings.DEFAULT)
+
+        assertTrue(themeLines().toString(), themeLines().size > 1)
+    }
+
+    private fun themeLines(): Set<Dp> =
+        listOf(
+            "System",
+            "Light",
+            "Dark",
+            "AMOLED",
+        ).map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }.toSet()
+
+    @Test
+    fun `columns go from all to two to one`() {
+        assertEquals(4, columnsFor(count = 4, widest = 22, gap = 4, width = 100))
+        assertEquals(2, columnsFor(count = 4, widest = 23, gap = 4, width = 100))
+        assertEquals(1, columnsFor(count = 4, widest = 49, gap = 4, width = 100))
     }
 
     /** The screen over the real reducer, starting with one failed save. */
@@ -236,7 +342,7 @@ class SettingsScreenTest {
 
         press("Landscape")
 
-        compose.onAllNodesWithText("Single").filterToOne(isSelected()).assertExists()
+        compose.onAllNodesWithText("One pane").filterToOne(isSelected()).assertExists()
     }
 
     /** The bar's height, from the Back button centered in it: Single is taller than Dual. */
@@ -306,6 +412,8 @@ class SettingsScreenTest {
     }
 
     private companion object {
+        val THEMES = listOf("System", "Light", "Dark", "AMOLED")
+
         const val HANDHELD = "w960dp-h540dp-land"
 
         /** Rounding to whole pixels. */

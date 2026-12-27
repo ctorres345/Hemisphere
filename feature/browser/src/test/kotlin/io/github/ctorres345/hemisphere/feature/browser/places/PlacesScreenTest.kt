@@ -515,13 +515,13 @@ class PlacesScreenTest {
     @Test
     fun `Dual has no top bar, and the rail has the layout switch`() {
         show(PaneLayout.Single)
-        compose.onNodeWithContentDescription("Switch to Dual").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Show two panes").assertIsDisplayed()
 
         state = state.copy(shell = state.shell.copy(layout = PaneLayout.Dual))
         compose.waitForIdle()
 
-        compose.onNodeWithContentDescription("Switch to Dual").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Switch to Single").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Show two panes").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Show one pane").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Sort").assertCountEquals(PaneId.entries.size)
     }
 
@@ -529,7 +529,7 @@ class PlacesScreenTest {
     fun `one tap on the rail's layout switch goes to Single`() {
         show(PaneLayout.Dual)
 
-        tap("Switch to Single")
+        tap("Show one pane")
 
         assertEquals(listOf<BrowserIntent>(BrowserIntent.ToggleLayout), intents)
     }
@@ -537,7 +537,7 @@ class PlacesScreenTest {
     @Test
     fun `switching to Single from the rail with a gamepad puts focus in the list`() {
         show(PaneLayout.Dual, InputMode.Gamepad)
-        compose.onNodeWithContentDescription("Switch to Single").requestFocus()
+        compose.onNodeWithContentDescription("Show one pane").requestFocus()
 
         press(Key.DirectionCenter)
         state = state.copy(shell = state.shell.copy(layout = PaneLayout.Single))

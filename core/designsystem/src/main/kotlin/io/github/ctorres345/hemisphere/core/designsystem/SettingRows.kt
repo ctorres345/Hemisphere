@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -21,35 +22,47 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 
-/** A section title in the accent's text color (prototype `.sec`). */
+/**
+ * A section's title, as large as the screen's own so that it does not look like a row. A line parts it from the
+ * section above, unless it is the [first].
+ */
 @Composable
 fun SectionHeader(
     text: String,
     modifier: Modifier = Modifier,
+    first: Boolean = false,
 ) {
-    val caption = HemisphereTheme.typography.caption
-    Text(
-        text = text,
-        style = caption.copy(fontWeight = HemisphereTheme.typography.heading.fontWeight),
-        color = HemisphereTheme.colors.accent.text,
-        modifier =
-            modifier
-                .padding(
-                    start = HemisphereSpacing.l,
-                    end = HemisphereSpacing.l,
-                    top = HemisphereSpacing.l,
-                    bottom = HemisphereSpacing.xs,
-                ).semantics { heading() },
-    )
+    Column(modifier) {
+        if (!first) {
+            HorizontalDivider(
+                modifier = Modifier.padding(top = HemisphereSpacing.s),
+                thickness = HemisphereSizes.border,
+                color = HemisphereTheme.colors.borderDefault,
+            )
+        }
+        Text(
+            text = text,
+            style = HemisphereTheme.typography.title,
+            color = HemisphereTheme.colors.textPrimary,
+            modifier =
+                Modifier
+                    .padding(
+                        start = HemisphereSpacing.l,
+                        end = HemisphereSpacing.l,
+                        top = if (first) HemisphereSpacing.s else HemisphereSpacing.xl,
+                        bottom = HemisphereSpacing.s,
+                    ).semantics { heading() },
+        )
+    }
 }
 
 /** A tappable setting row that opens something, with an optional value at the end (prototype `.set-row`). */
 @Composable
 fun SettingLink(
     title: String,
-    hint: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: String? = null,
     value: String? = null,
 ) {
     FocusFill {
@@ -113,7 +126,8 @@ fun SettingRow(
                 .semantics(mergeDescendants = true) {}
                 // Shorter with a gamepad, as the prototype's `.dev[data-in="pad"] .set-row` (48dp).
                 .heightIn(min = if (gamepad) HemisphereRowHeight.default else HemisphereSizes.settingRow)
-                .padding(horizontal = HemisphereSpacing.l, vertical = HemisphereSpacing.s),
+                // With the margin, the text starts under the section titles.
+                .padding(horizontal = HemisphereSpacing.m, vertical = HemisphereSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.m),
     ) {
@@ -124,7 +138,7 @@ fun SettingRow(
             }
         }
         if (value != null) {
-            Text(value, style = HemisphereTheme.typography.meta, color = HemisphereTheme.colors.textSecondary)
+            Text(value, style = HemisphereTheme.typography.body, color = HemisphereTheme.colors.textSecondary)
         }
         trailing?.invoke()
     }

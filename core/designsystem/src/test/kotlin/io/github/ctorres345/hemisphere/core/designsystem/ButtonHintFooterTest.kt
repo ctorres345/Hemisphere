@@ -77,7 +77,7 @@ class ButtonHintFooterTest {
     @Test
     fun `in Single, Select shows Dual instead of L1 and R1`() {
         show(InputMode.Gamepad, FaceButtonLayout.Xbox, dual = false)
-        compose.onNodeWithText("Dual").assert(hasText("Select"))
+        compose.onNodeWithText("Two panes").assert(hasText("Select"))
         compose.onNodeWithText("Pane").assertDoesNotExist()
     }
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="browser_home">Home</string>
-    <string name="browser_switch_to_dual">Switch to Dual</string>
-    <string name="browser_switch_to_single">Switch to Single</string>
+    <string name="browser_switch_to_dual">Show two panes</string>
+    <string name="browser_switch_to_single">Show one pane</string>
     <string name="places_title">Places</string>
     <string name="places_storage">Storage</string>
     <string name="places_bookmarks">Bookmarks</string>

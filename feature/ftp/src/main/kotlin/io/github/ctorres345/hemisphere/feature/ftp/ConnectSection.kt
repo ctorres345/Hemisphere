@@ -87,7 +87,7 @@ private fun LargeRow(
                 // In line with the setting rows below.
                 .padding(horizontal = HemisphereSpacing.xs)
                 .heightIn(min = HemisphereSizes.settingRow)
-                .padding(horizontal = HemisphereSpacing.l, vertical = HemisphereSpacing.s),
+                .padding(horizontal = HemisphereSpacing.m, vertical = HemisphereSpacing.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(HemisphereSpacing.s),
     ) {

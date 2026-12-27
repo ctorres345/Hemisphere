@@ -1,0 +1,9 @@
+{
+  "uniqueId": "org.brailleinstitute:atkinson-hyperlegible-next",
+  "artifactVersion": "2.001",
+  "name": "Atkinson Hyperlegible Next",
+  "website": "https://www.brailleinstitute.org/freefont/",
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

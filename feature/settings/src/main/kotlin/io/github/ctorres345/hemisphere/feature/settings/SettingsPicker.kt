@@ -32,10 +32,10 @@ import io.github.ctorres345.hemisphere.core.designsystem.R as DesignSystemR
 @Composable
 internal fun <T> SettingPicker(
     title: String,
-    hint: String,
     choices: List<Pair<T, String>>,
     selected: T,
     onChoose: (T) -> Unit,
+    hint: String? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
