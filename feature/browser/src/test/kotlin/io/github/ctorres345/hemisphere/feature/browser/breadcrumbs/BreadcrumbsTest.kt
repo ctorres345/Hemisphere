@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -52,6 +53,7 @@ import io.github.ctorres345.hemisphere.feature.browser.pane.PaneIntent
 import io.github.ctorres345.hemisphere.feature.browser.pane.PaneState
 import io.github.ctorres345.hemisphere.feature.browser.pane.TabState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,7 +90,7 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
         folder: FsPath,
         volume: Volume?,
         modifier: Modifier = Modifier,
-    ) = Breadcrumbs(crumbsOf(folder, volume), onOpen = {
+    ) = Breadcrumbs(HeaderInfo(crumbsOf(folder, volume), volume?.kind, items = 3), onOpen = {
         opened += it
     }, onPathCopied = { copies++ }, modifier = modifier)
 
@@ -106,6 +108,23 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
         compose.onNodeWithText("SD card").performClick()
 
         assertEquals(listOf(roms, root), opened)
+    }
+
+    @Test
+    fun `only the folders above show, with the number of items at the end`() {
+        show(gba)
+
+        compose.onNodeWithText("GBA").assertDoesNotExist()
+        val count = compose.onNodeWithText("3 items").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(count.left > compose.onNodeWithText("ROMs").getBoundsInRoot().right)
+    }
+
+    @Test
+    fun `at the root of a storage the row says what storage it is`() {
+        show(root)
+
+        compose.onNodeWithText("Removable storage").assertIsDisplayed()
+        compose.onNodeWithText("SD card").assertDoesNotExist()
     }
 
     @Test
@@ -139,7 +158,7 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
     fun `without a grant the crumbs show but cannot be tapped`() {
         show(gba, card.copy(access = Volume.Access.NeedsGrant))
 
-        listOf("SD card", "ROMs", "GBA").forEach {
+        listOf("SD card", "ROMs").forEach {
             compose.onNodeWithText(it).assertIsDisplayed().assertIsNotEnabled()
         }
         compose.onNodeWithText("ROMs").performTouchInput { click() }
@@ -150,7 +169,7 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
     fun `a long path starts at its end, and scrolls back to the volume`() {
         show(deep)
 
-        compose.onNodeWithText("Folder number 12").assertIsDisplayed()
+        compose.onNodeWithText("Folder number 11").assertIsDisplayed()
         compose.onNodeWithText("SD card").assertIsNotDisplayed()
 
         compose.onNodeWithText("SD card").performScrollTo().assertIsDisplayed()
@@ -164,10 +183,10 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
         compose.onNodeWithText("SD card").performScrollTo()
 
         folder = deep.child("Last")
-        compose.onNodeWithText("Last").assertIsDisplayed()
+        compose.onNodeWithText("Folder number 12").assertIsDisplayed()
 
-        width = Dp(200f)
-        compose.onNodeWithText("Last").assertIsDisplayed()
+        width = Dp(240f)
+        compose.onNodeWithText("Folder number 12").assertIsDisplayed()
     }
 
     @Test
@@ -193,7 +212,7 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
         assertEquals("SD card/ROMs/GBA", clipboardText())
 
         folder = roms
-        compose.onNodeWithText("ROMs").performTouchInput { longClick() }
+        compose.onNodeWithText("SD card").performTouchInput { longClick() }
         compose.waitForIdle()
         assertEquals("SD card/ROMs", clipboardText())
     }
@@ -203,7 +222,7 @@ class BreadcrumbsTest : BrowserViewModelFixture() {
     fun `before Android 13 the app says the path was copied`() {
         show(gba)
 
-        compose.onNodeWithText("GBA").performTouchInput { longClick() }
+        compose.onNodeWithText("ROMs").performTouchInput { longClick() }
         compose.waitForIdle()
 
         assertEquals("SD card/ROMs/GBA", clipboardText())

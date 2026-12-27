@@ -36,7 +36,7 @@ internal fun factsOf(
         details.file
             ?.entry
             ?.size
-            ?.let { add(Fact(R.string.details_size, exactSizeText(it))) }
+            ?.let { add(Fact(R.string.details_size, sizeText(it), exactSizeText(it))) }
         addAll(totalFacts(details))
         addAll(details.facts?.let { insideFacts(it) }.orEmpty())
         single
@@ -50,11 +50,12 @@ internal fun factsOf(
 @Composable
 private fun totalFacts(details: Details): List<Fact> {
     val total = details.total ?: return emptyList()
+    val exact = exactSizeText(total.bytes)
     val private = if (total.leavesOutPrivate) stringResource(R.string.details_private_left_out) else null
     val unread = if (total.leavesOutUnread) stringResource(R.string.details_unread_left_out) else null
-    val note = listOfNotNull(private, unread).joinToString("\n").ifEmpty { null }
+    val note = listOfNotNull(exact, private, unread).joinToString("\n").ifEmpty { null }
     return listOf(
-        Fact(R.string.details_size, exactSizeText(total.bytes), note),
+        Fact(R.string.details_size, sizeText(total.bytes), note),
         Fact(R.string.details_contains, total.containsText()),
     )
 }

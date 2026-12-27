@@ -4,7 +4,9 @@ import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +25,7 @@ import io.github.ctorres345.hemisphere.core.model.insideArchive
 import io.github.ctorres345.hemisphere.feature.browser.gamepad.GamepadScreenFixture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,10 +63,34 @@ class DetailsScreenTest : GamepadScreenFixture() {
         show()
         openDetails("photo.jpg")
 
-        listOf("Picture (JPG)", "9 B (9 bytes)", "4000 × 3000").forEach {
-            compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        mapOf("Type" to "Picture (JPG)", "Size" to "9 B", "Picture" to "4000 × 3000").forEach { (label, value) ->
+            compose.onNode(hasText(label) and hasText(value)).performScrollTo().assertIsDisplayed()
         }
     }
+
+    @Test
+    fun `a value is beside its label`() {
+        show()
+        openDetails("photo.jpg")
+
+        val (label, value) = boundsOf("Type", "Picture (JPG)")
+        assertTrue(value.left > label.right)
+        assertTrue(value.top < label.bottom)
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `with very large text a value is under its label`() {
+        show()
+        openDetails("photo.jpg")
+
+        val (label, value) = boundsOf("Type", "Picture (JPG)")
+        assertEquals(label.left, value.left)
+        assertTrue(value.top >= label.bottom)
+    }
+
+    private fun boundsOf(vararg texts: String) =
+        texts.map { compose.onNodeWithText(it, useUnmergedTree = true).performScrollTo().getBoundsInRoot() }
 
     @Test
     fun `a folder's details count what it holds`() {
@@ -148,8 +175,8 @@ class DetailsScreenTest : GamepadScreenFixture() {
         show()
         openDetails("odd.bin")
 
-        compose.onNodeWithText("1 B (1 byte)").assertIsDisplayed()
-        compose.onNodeWithText("Date modified").assertDoesNotExist()
+        compose.onNode(hasText("1 B") and hasText("Size")).assertIsDisplayed()
+        compose.onNodeWithText("Changed").assertDoesNotExist()
     }
 
     @Test

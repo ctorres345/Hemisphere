@@ -152,6 +152,48 @@ class FocusOrderTest : GamepadScreenFixture() {
     }
 
     @Test
+    fun `from an empty folder the D-pad reaches New folder in both layouts`() {
+        provider.addFolder(home, folder("Empty"), *files("a.txt"))
+        provider.addFolder(home.child("Empty"))
+        show()
+        row("Empty").requestFocus()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithText("New folder").assertIsNotFocused()
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.onNodeWithText("New folder").assertIsFocused()
+
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        press(KeyEvent.KEYCODE_BUTTON_SELECT)
+        row("Empty").requestFocus()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        compose.onNodeWithText("New folder").assertIsNotFocused()
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        compose.onNodeWithText("New folder").assertIsFocused()
+    }
+
+    @Test
+    fun `a file that arrives while New folder has the focus gets it, in both layouts`() {
+        val empty = home.child("Empty")
+        provider.addFolder(home, folder("Empty"), *files("a.txt"))
+        provider.addFolder(empty)
+        show()
+        press(KeyEvent.KEYCODE_BUTTON_SELECT)
+        listOf("one.txt", "two.txt").forEach { name ->
+            row("Empty").requestFocus()
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            repeat(if (dual) 1 else 2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            compose.onNodeWithText("New folder").assertIsFocused()
+
+            outsideTheApp { provider.addFolder(empty, *files(name)) }
+            row(name).assertIsFocused()
+
+            outsideTheApp { provider.addFolder(empty) }
+            press(KeyEvent.KEYCODE_BUTTON_B)
+            press(KeyEvent.KEYCODE_BUTTON_SELECT)
+        }
+    }
+
+    @Test
     fun `in Single, the only row deleted leaves the focus on the screen`() {
         provider.addFolder(home, *files("a.txt"))
         show()

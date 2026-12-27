@@ -22,16 +22,20 @@ private const val DATE_AND_TIME =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or
         DateUtils.FORMAT_SHOW_TIME
 
-/** "1.2 GB (1,234,567,890 bytes)" */
+/** "1,234,567,890 bytes"; null for a size that [sizeText] already gives in bytes. */
 @Composable
-internal fun exactSizeText(bytes: Long): String {
+internal fun exactSizeText(bytes: Long): String? {
+    if (bytes <= SHOWN_IN_BYTES) return null
     // Only the choice of plural is made from an Int.
     val quantity = bytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    return pluralStringResource(R.plurals.details_size_value, quantity, sizeText(bytes), bytes)
+    return pluralStringResource(R.plurals.details_size_value, quantity, bytes)
 }
 
+/** Up to this size Android writes "900 B", and "0.90 kB" above it. */
+private const val SHOWN_IN_BYTES = 900L
+
 @Composable
-private fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+internal fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 /** Null for a date that no file has, such as one a broken archive names: Android cannot show every [Instant]. */
 @Composable

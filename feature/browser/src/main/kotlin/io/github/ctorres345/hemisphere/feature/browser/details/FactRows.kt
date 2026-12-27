@@ -5,7 +5,10 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,9 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import io.github.ctorres345.hemisphere.core.designsystem.FocusRingPlacement
+import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSizes
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereSpacing
 import io.github.ctorres345.hemisphere.core.designsystem.HemisphereTheme
 import io.github.ctorres345.hemisphere.core.designsystem.focusRing
@@ -48,16 +53,34 @@ internal fun FactRows(
     }
 }
 
+/** The label at the start and the value beside it, or below it when the text is too large for two columns. */
 @Composable
 private fun FactRow(fact: Fact) {
     val colors = HemisphereTheme.colors
     val typography = HemisphereTheme.typography
-    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-        Text(stringResource(fact.label), style = typography.caption, color = colors.textSecondary)
+    val label: @Composable (Modifier) -> Unit = {
+        Text(stringResource(fact.label), it, style = typography.body, color = colors.textSecondary)
+    }
+    val value: @Composable () -> Unit = {
         Text(fact.value, style = typography.body, color = colors.textPrimary)
         fact.note?.let { Text(it, style = typography.meta, color = colors.textSecondary) }
     }
+    val asOne = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+    if (LocalDensity.current.fontScale < ONE_COLUMN_FROM) {
+        Row(asOne) {
+            label(Modifier.width(HemisphereSizes.factLabel).padding(end = HemisphereSpacing.s).alignByBaseline())
+            Column(Modifier.weight(1f).alignByBaseline()) { value() }
+        }
+    } else {
+        Column(asOne) {
+            label(Modifier)
+            value()
+        }
+    }
 }
+
+/** The system's text size from which the labels do not fit beside the values. */
+private const val ONE_COLUMN_FROM = 1.5f
 
 /** [scroll], but down only as far as the end of a block at its start that is [height] pixels high. */
 private class ScrollWithin(

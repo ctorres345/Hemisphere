@@ -59,6 +59,10 @@ internal val Entry.isDiscImage: Boolean get() = kind == Entry.Kind.File && Archi
 /** Whether nothing can be changed or added where this tab is: inside an archive. */
 internal val TabState.isReadOnly: Boolean get() = folder.archive != null
 
+/** Whether the open folder is empty and shows a New folder button. */
+internal val TabState.offersNewFolder: Boolean get() =
+    hasNoRows && search == null && !lock.locked && !isReadOnly && listing.hiddenLeftOut == 0
+
 /** Whether this row is in an archive. A search from inside one can find what is not. */
 internal val LocatedEntry.isReadOnly: Boolean get() = folder.archive != null
 

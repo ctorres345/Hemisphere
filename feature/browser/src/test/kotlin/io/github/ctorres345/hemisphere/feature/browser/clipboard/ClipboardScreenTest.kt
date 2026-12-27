@@ -215,8 +215,7 @@ class ClipboardScreenTest : BrowserViewModelFixture() {
         viewModel.openAndWait("Empty")
         compose.onNodeWithContentDescription("Places").requestFocus()
 
-        press(Key.DirectionDown)
-        press(Key.DirectionDown)
+        repeat(3) { press(Key.DirectionDown) }
         button("Paste here").assertIsFocused()
         press(Key.Enter)
 

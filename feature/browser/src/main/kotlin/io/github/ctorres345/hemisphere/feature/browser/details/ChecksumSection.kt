@@ -3,6 +3,7 @@ package io.github.ctorres345.hemisphere.feature.browser.details
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,22 +64,44 @@ internal fun ChecksumSection(
 ) {
     val progress = details.checksums
     Column(verticalArrangement = Arrangement.spacedBy(HemisphereSpacing.s)) {
-        Text(
-            text = stringResource(R.string.checksum_title),
-            style = HemisphereTheme.typography.heading,
-            color = HemisphereTheme.colors.textPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-        when (progress) {
-            null -> SecondaryText(stringResource(R.string.checksum_hint))
-            is ChecksumProgress.Reading -> ReadingLine(progress)
-            ChecksumProgress.Changed -> Problem(stringResource(R.string.checksum_changed))
-            is ChecksumProgress.Failed -> Problem(stringResource(progress.error.messageRes()))
-            is ChecksumProgress.Done -> Results(progress.checksums, details, onIntent, first)
+        // Large text takes the button to a line of its own.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = stringResource(R.string.checksum_title),
+                    style = HemisphereTheme.typography.heading,
+                    color = HemisphereTheme.colors.textPrimary,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (progress == null) SecondaryText(stringResource(R.string.checksum_hint))
+            }
+            // One button in one place, so that it keeps the focus while its text changes.
+            if (progress !is ChecksumProgress.Done) {
+                ReadOrStop(progress, onIntent, Modifier.onFocusChanged { onStopFocus(it.isFocused) })
+            }
         }
-        // One button in one place, so that it keeps the focus while its text changes.
-        if (progress !is ChecksumProgress.Done) {
-            ReadOrStop(progress, onIntent, Modifier.onFocusChanged { onStopFocus(it.isFocused) })
+        when (progress) {
+            null -> {}
+
+            is ChecksumProgress.Reading -> {
+                ReadingLine(progress)
+            }
+
+            ChecksumProgress.Changed -> {
+                Problem(stringResource(R.string.checksum_changed))
+            }
+
+            is ChecksumProgress.Failed -> {
+                Problem(stringResource(progress.error.messageRes()))
+            }
+
+            is ChecksumProgress.Done -> {
+                Results(progress.checksums, details, onIntent, first)
+            }
         }
     }
 }
