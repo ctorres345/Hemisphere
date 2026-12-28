@@ -50,10 +50,11 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
   step away.
 - **Single and Dual layouts.** One pane on a narrow screen, two side by side on a wide one. You can
   also fix the layout yourself, separately for portrait and landscape.
+- **Tabs**: keep up to 8 folders open in each pane.
 - **Copy, move, rename, delete, and create folders and files.** In Dual, send files straight to the other pane.
 - **A queue for long jobs**, with progress, pause and cancel. Jobs keep running in the background.
 - **Safe with your files.** When a name is taken you choose Skip, Replace or Keep both. Deleted files
-  go to Trash, where you can restore them for 30 days (you can change this in Settings). After that they
+  go to Trash: tap Undo right after, or restore them for 30 days (you can change this in Settings). After that they
   are removed for good. Where there is no Trash, the app asks before it deletes for good.
 - **Look inside archives**: zip, rar, 7z, tar, gz, bz2 and xz open like a folder. Copy out only the files you
   want, or open one in another app. Disc images (iso) too, with Look inside in their menu.
@@ -69,8 +70,9 @@ Until then, work lands on the `mvp` branch. `main` gets the first release as one
 - **Share a folder with your computer over Wi-Fi** (FTP), to put files on the device or take them off it with no cable.
   The computer can only read until you allow changes.
 - **Light, Dark and AMOLED themes**, with 8 accent colors.
-- **Private.** No ads and no tracking: Hemisphere sends no data anywhere by itself. Android lists the internet
-  permission for it, which sharing a folder with your computer over Wi-Fi needs. That is off until you start it.
+- **Private.** No ads and no tracking: Hemisphere sends no data anywhere by itself. After a crash it offers a
+  report that you can read, and only you can share. Android lists the internet permission for the app, which
+  sharing a folder with your computer over Wi-Fi needs. That is off until you start it.
 
 ## Gamepad controls
 
@@ -84,6 +86,7 @@ Every screen works with a D-pad. While you use a gamepad, a ring shows which ite
 | X | Menu |
 | Y | Mark a file. Hold it and move to mark several |
 | L1 / R1 | Switch pane (Dual) |
+| L2 / R2 | Previous or next tab |
 | Right stick | Page up or down |
 | Start | Open the job queue |
 | Select | Switch between Single and Dual |

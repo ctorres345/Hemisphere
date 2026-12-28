@@ -9,8 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Tracks the last input kind used: last event wins (docs/design-system.md §3). Feed it every input event
- * with [onKey] and [onMotion] (or [onInput], [onTouch], [onGamepad]); [mode] changes only on the first event of
- * another kind.
+ * with [onKey] and [onMotion] (or [onInput], [onTouch]); [mode] changes only on the first event of another kind.
  */
 class InputModeTracker(
     initial: InputMode = InputMode.Touch,
@@ -22,9 +21,6 @@ class InputModeTracker(
 
     /** A touch (or pointer) event happened. */
     fun onTouch() = onInput(InputMode.Touch)
-
-    /** A gamepad key or axis event happened. */
-    fun onGamepad() = onInput(InputMode.Gamepad)
 
     /** A key event reached the app: see [KeyEvent.inputMode]. */
     fun onKey(event: KeyEvent) {
