@@ -13,11 +13,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 
@@ -42,6 +44,17 @@ class FtpSafetyTest {
         ) {
             false
         }
+
+    /**
+     * [address] as a second machine. Linux answers on all of 127.0.0.0/8, but a Mac only on 127.0.0.1, so there the
+     * test is skipped unless `sudo ifconfig lo0 alias` added the address. On any other system it is never skipped.
+     */
+    private fun otherMachine(address: String): InetAddress {
+        val other = InetAddress.getByName(address)
+        val isMac = System.getProperty("os.name").orEmpty().startsWith("Mac")
+        assumeTrue("$address is not set up on this Mac", !isMac || NetworkInterface.getByInetAddress(other) != null)
+        return other
+    }
 
     @Test
     fun `it is off until it is started, and no port is open once it is off`() {
@@ -281,10 +294,11 @@ class FtpSafetyTest {
 
     @Test
     fun `the server does not connect to another machine`() {
+        val otherAddress = otherMachine("127.0.0.2")
         ftp.put("a", "a")
         ftp.start()
         val client = ftp.login()
-        ServerSocket(0, 1, InetAddress.getByName("127.0.0.2")).use { other ->
+        ServerSocket(0, 1, otherAddress).use { other ->
             other.soTimeout = 500
             val (high, low) = other.localPort / 256 to other.localPort % 256
             assertFalse(FTPReply.isPositiveCompletion(client.sendCommand("PORT 127,0,0,2,$high,$low")))
@@ -298,6 +312,7 @@ class FtpSafetyTest {
 
     @Test
     fun `another device cannot take the port opened for a client`() {
+        val otherAddress = otherMachine("127.0.0.3")
         ftp.put("a", "secret")
         ftp.start()
         val client = ftp.login()
@@ -311,7 +326,7 @@ class FtpSafetyTest {
                 .takeLast(2)
                 .map { it.toInt() }
         client.sendCommand("RETR a")
-        Socket(loopback, high * 256 + low, InetAddress.getByName("127.0.0.3"), 0).use { other ->
+        Socket(loopback, high * 256 + low, otherAddress, 0).use { other ->
             other.soTimeout = 5_000
             assertEquals(-1, other.getInputStream().read())
         }
