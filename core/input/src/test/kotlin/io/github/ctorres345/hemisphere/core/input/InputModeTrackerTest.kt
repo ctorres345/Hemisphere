@@ -16,7 +16,7 @@ class InputModeTrackerTest {
     @Test
     fun gamepadEventFlipsToGamepadAndTouchFlipsBack() {
         val tracker = InputModeTracker()
-        tracker.onGamepad()
+        tracker.onInput(InputMode.Gamepad)
         assertEquals(InputMode.Gamepad, tracker.mode.value)
         tracker.onTouch()
         assertEquals(InputMode.Touch, tracker.mode.value)
@@ -29,7 +29,7 @@ class InputModeTrackerTest {
         assertEquals(InputMode.Keyboard, tracker.mode.value)
         tracker.onTouch()
         assertEquals(InputMode.Touch, tracker.mode.value)
-        tracker.onGamepad()
+        tracker.onInput(InputMode.Gamepad)
         assertEquals(InputMode.Gamepad, tracker.mode.value)
         tracker.onInput(InputMode.Keyboard)
         assertEquals(InputMode.Keyboard, tracker.mode.value)
@@ -42,7 +42,7 @@ class InputModeTrackerTest {
             val seen = mutableListOf<InputMode>()
             val job = launch { tracker.mode.collect { seen += it } }
             repeat(3) { tracker.onTouch() }
-            repeat(3) { tracker.onGamepad() }
+            repeat(3) { tracker.onInput(InputMode.Gamepad) }
             repeat(2) { tracker.onTouch() }
             job.cancel()
             assertEquals(listOf(InputMode.Touch, InputMode.Gamepad, InputMode.Touch), seen)

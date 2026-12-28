@@ -88,7 +88,7 @@
     },
     {
       "id": "VIA-prototype-b034222a",
-      "status": "open",
+      "status": "fixed",
       "first_seen": "2026-11-17T15:42:37",
       "screen": "prototype",
       "rule": "narrow-viewport",
@@ -97,12 +97,11 @@
       "line": 99,
       "issue": "At 390px wide the device frame runs past the viewport, cutting the meta column and status bar. Pre-existing prototype harness layout.",
       "last_seen": "2026-11-17T15:51:17",
-      "run": "20261117T205052Z",
-      "ticket": "docs/design/tickets/prototype-harness.md"
+      "run": "20261117T205052Z"
     },
     {
       "id": "VIA-prototype-bd847faf",
-      "status": "open",
+      "status": "fixed",
       "first_seen": "2026-11-17T15:42:37",
       "screen": "prototype",
       "rule": "legend-glyphs",
@@ -111,8 +110,7 @@
       "line": 859,
       "issue": "Button glyphs in the notes panel legend are small.",
       "last_seen": "2026-11-17T15:51:17",
-      "run": "20261117T205052Z",
-      "ticket": "docs/design/tickets/prototype-harness.md"
+      "run": "20261117T205052Z"
     },
     {
       "id": "VIA-prototype-df10c7fd",
@@ -130,7 +128,7 @@
     },
     {
       "id": "VIA-prototype-ebd9144a",
-      "status": "open",
+      "status": "fixed",
       "first_seen": "2026-11-17T15:42:37",
       "screen": "prototype",
       "rule": "middle-cut-gap",
@@ -139,8 +137,7 @@
       "line": 441,
       "issue": "The middle cut leaves a space after the ellipsis (\"th…  (USA\").",
       "last_seen": "2026-11-17T15:51:17",
-      "run": "20261117T205052Z",
-      "ticket": "docs/design/tickets/prototype.md"
+      "run": "20261117T205052Z"
     },
     {
       "id": "VIA-selection-2d688562",
@@ -182,10 +179,10 @@
 | VIA-dual-6eb3e438 | dual | med | fixed | docs/prototype/index.html\:191 | The inactive pane's selected tab chip looks the same as the active pane's, so it is unclear which pane is active. |
 | VIA-dual-b8efbe00 | dual | low | fixed | docs/prototype/index.html\:199 | Hint footer text (11sp) is small on a handheld. |
 | VIA-launcher-icon-a6f8433d | launcher-icon | low | new | app/src/main/res/drawable/ic\_launcher\_monochrome.xml | In the dark themed icon the lists are dimmer than in the prototype, which draws them at full strength there. One layer serves light and dark. |
-| VIA-prototype-b034222a | prototype | med | open | docs/prototype/index.html\:99 | At 390px wide the device frame runs past the viewport, cutting the meta column and status bar. Pre-existing prototype harness layout. |
-| VIA-prototype-bd847faf | prototype | low | open | docs/prototype/index.html\:859 | Button glyphs in the notes panel legend are small. |
+| VIA-prototype-b034222a | prototype | med | fixed | docs/prototype/index.html\:99 | At 390px wide the device frame runs past the viewport, cutting the meta column and status bar. Pre-existing prototype harness layout. |
+| VIA-prototype-bd847faf | prototype | low | fixed | docs/prototype/index.html\:859 | Button glyphs in the notes panel legend are small. |
 | VIA-prototype-df10c7fd | prototype | high | fixed | docs/prototype/index.html\:864 | The first shots showed only Phone · Single, so the changed selected-row text and accents could not be judged. |
-| VIA-prototype-ebd9144a | prototype | low | open | docs/prototype/index.html\:441 | The middle cut leaves a space after the ellipsis ("th…  (USA"). |
+| VIA-prototype-ebd9144a | prototype | low | fixed | docs/prototype/index.html\:441 | The middle cut leaves a space after the ellipsis ("th…  (USA"). |
 | VIA-selection-2d688562 | selection | low | fixed | docs/prototype/index.html\:128 | Neighbouring selected rows merge into one block with no divider. |
 | VIA-settings-b4ac2aea | settings | med | fixed | docs/prototype/index.html\:159 | Focus on a theme chip is hard to tell from the selected chip. |
 <!-- via:ledger:end -->
