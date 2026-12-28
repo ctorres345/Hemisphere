@@ -1079,8 +1079,8 @@ Pane back stacks (browser):  left:  [ /Internal ] → [ /Internal/Download ]
 
 ## 9. Dependency injection
 
-Hilt. Each data-layer module (`core:fs`, `core:jobs`, `core:data`, `core:archive`) exposes interfaces, keeps its
-implementations `internal`, and has one Hilt `@Module` that binds them. Use cases in `core:domain`
+Hilt. Each data-layer module (`core:fs`, `core:jobs`, `core:data`, `core:ftp`, `core:archive`) exposes interfaces, keeps
+its implementations `internal`, and has one Hilt `@Module` that binds them. Use cases in `core:domain`
 are public classes with an `@Inject constructor` and need no module. `app` is the only
 `@HiltAndroidApp`. ViewModels use `@HiltViewModel` and are created with `hiltViewModel()`.
 Dispatchers are injected (`@IoDispatcher`, `@DefaultDispatcher`), never hard-coded, so tests can

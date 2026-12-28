@@ -89,8 +89,8 @@ class FtpSafetyTest {
 
     @Test
     fun `it listens on the address of the network only`() {
+        val another = otherMachine("127.0.0.2")
         ftp.start()
-        val another = InetAddress.getByName("127.0.0.2")
         assertThrows(IOException::class.java) { Socket(another, on().port).close() }
     }
 
