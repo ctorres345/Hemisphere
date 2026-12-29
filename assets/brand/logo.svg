@@ -1,0 +1,6 @@
+<!-- The launcher icon (app/src/main/res/drawable/ic_launcher_*.xml), cropped to what a launcher shows. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="288" height="288" role="img" aria-label="Hemisphere">
+  <rect x="18" y="18" width="72" height="72" rx="17" fill="#202226"/>
+  <path fill="#EF8E5A" d="M26.69 52.6A27.4 27.4 0 0 1 81.31 52.6Z"/>
+  <path fill="#80A9FE" d="M29.8 56H47.9a3.8 3.8 0 0 1 0 7.6H29.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 56H78.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM31.8 65.6H47.9a3.8 3.8 0 0 1 0 7.6H31.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 65.6H76.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6ZM40.8 75.2H47.9a3.8 3.8 0 0 1 0 7.6H40.8a3.8 3.8 0 0 1 0 -7.6ZM60.1 75.2H67.2a3.8 3.8 0 0 1 0 7.6H60.1a3.8 3.8 0 0 1 0 -7.6Z"/>
+</svg>
